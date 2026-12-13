@@ -915,6 +915,7 @@ export function RoomView({
         display: 'flex',
         flexDirection: 'column',
         height: '100%',
+        overflow: 'hidden',
         backgroundImage: roomBgImage,
         backgroundSize: isDamaskMode ? '160px 160px, 100% 100%' : 'cover',
         backgroundPosition: 'center',
@@ -929,17 +930,23 @@ export function RoomView({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '12px 14px 6px',
+          gap: 6,
+          padding: '10px 10px 4px',
+          flexShrink: 0,
         }}
       >
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: 8,
-            background: 'rgba(255,255,255,0.1)',
+            gap: 6,
+            flex: 1,
+            minWidth: 0,
+            background: isDamaskMode ? 'rgba(64,9,21,0.72)' : 'rgba(255,255,255,0.1)',
+            border: isDamaskMode ? '1px solid rgba(223,176,76,0.45)' : 'none',
             borderRadius: 24,
-            padding: '5px 12px',
+            padding: '4px 8px',
+            overflow: 'hidden',
           }}
         >
           {isHostOrAdmin ? (
@@ -1006,9 +1013,11 @@ export function RoomView({
               <AvatarDisplay avatarUrl={room?.logo_url || room?.host_avatar} size={34} fallback="👑" />
             );
           })()}
-          <div>
-            <div style={{ fontWeight: 800, fontSize: 13 }}>{room?.title || 'Loading...'}</div>
-            <div style={{ fontSize: 11, color: 'var(--text-emerald)' }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontWeight: 800, fontSize: 12.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {room?.title || 'Loading...'}
+            </div>
+            <div style={{ fontSize: 10.5, color: 'var(--text-emerald)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               ID: {room?.room_code || '---'}
             </div>
           </div>
@@ -1023,13 +1032,14 @@ export function RoomView({
               fontSize: 10,
               fontWeight: 800,
               cursor: 'pointer',
+              flexShrink: 0,
             }}
           >
             Rules
           </button>
         </div>
 
-        <div style={{ display: 'flex', gap: 6, position: 'relative', zIndex: 2 }}>
+        <div style={{ display: 'flex', gap: 4, position: 'relative', zIndex: 2, flexShrink: 0 }}>
           <button
             onClick={() => setMusicOn(toggleAmbientMusic())}
             style={{
@@ -1085,7 +1095,7 @@ export function RoomView({
       </div>
 
       {/* Sub-bar: Heat, Coins, Live Mic Control & Audio Unlock */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 14px 8px', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '2px 10px 6px', flexWrap: 'wrap', flexShrink: 0 }}>
         <span style={chipStyle}>🏆 {room?.heat_score || 0}</span>
         <span style={chipStyle}>🪙 {user.coinBalance.toLocaleString()}</span>
         <button
@@ -1180,7 +1190,7 @@ export function RoomView({
       </div>
 
       {micStatus === 'idle' ? (
-        <div style={{ padding: '0 14px 8px' }}>
+        <div style={{ padding: '0 10px 6px', flexShrink: 0 }}>
           <button
             onClick={handleQuickMicToggle}
             className="gold-btn"
@@ -1230,7 +1240,7 @@ export function RoomView({
         const throneOccupied = Boolean(throneSeat?.user_id);
         const throneSpeaking = Boolean(throneSeat?.user_id && speakingUsers[throneSeat.user_id]);
         return (
-          <div style={{ padding: '4px 10px 8px' }}>
+          <div style={{ padding: '2px 8px 4px', flexShrink: 0 }}>
             {throneSeat ? (
               <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 8 }}>
                 <button
@@ -1432,134 +1442,161 @@ export function RoomView({
       ) : null}
 
       {/* Chat Area */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '0 14px', minHeight: 0, position: 'relative' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8, flexWrap: 'wrap' }}>
-          {(['all', 'chat'] as const).map((f) => (
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '0 10px', minHeight: 0, overflow: 'hidden', position: 'relative' }}>
+        {/* Compact Room Action & Shortcut Row (No overlap on seats or chat) */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexShrink: 0, overflowX: 'auto' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+            {(['all', 'chat'] as const).map((f) => (
+              <button
+                key={f}
+                onClick={() => setChatFilter(f)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  borderBottom: chatFilter === f ? '2px solid var(--gold-primary)' : '2px solid transparent',
+                  color: chatFilter === f ? '#fff' : 'rgba(255,255,255,0.55)',
+                  fontWeight: 700,
+                  fontSize: 13,
+                  padding: '2px 0',
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                }}
+              >
+                {f === 'all' ? 'All' : 'Chat'}
+              </button>
+            ))}
+          </div>
+
+          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+            <button onClick={() => setRocketModalVisible(true)} style={{ ...chipStyle, padding: '3px 7px', fontSize: 10, display: 'inline-flex', alignItems: 'center', gap: 3, cursor: 'pointer' }}>
+              <Rocket size={11} color="#38bdf8" /> LV.{rocket?.level || 1}
+            </button>
+            <button onClick={() => setCheckinVisible(true)} style={{ ...chipStyle, padding: '3px 7px', fontSize: 10, display: 'inline-flex', alignItems: 'center', gap: 3, cursor: 'pointer' }}>
+              🎁 Daily
+            </button>
+            <button onClick={() => onOpenGameCenter('greedy_cat')} style={{ ...chipStyle, padding: '3px 7px', fontSize: 10, display: 'inline-flex', alignItems: 'center', gap: 3, cursor: 'pointer' }}>
+              🐱 Greedy
+            </button>
+          </div>
+        </div>
+
+        {isHostOrAdmin ? (
+          <div style={{ display: 'flex', gap: 5, marginBottom: 6, flexShrink: 0, overflowX: 'auto', paddingBottom: 2 }}>
             <button
-              key={f}
-              onClick={() => setChatFilter(f)}
+              onClick={() => handleSeatControl(2, 'mute_all')}
+              className="room-damask-pill"
               style={{
-                background: 'none',
-                border: 'none',
-                borderBottom: chatFilter === f ? '2px solid var(--gold-primary)' : '2px solid transparent',
-                color: chatFilter === f ? '#fff' : 'rgba(255,255,255,0.55)',
-                fontWeight: 700,
-                fontSize: 14,
-                padding: '2px 0',
+                background: 'rgba(239,68,68,0.25)',
+                border: '1px solid rgba(239,68,68,0.6)',
+                borderRadius: 12,
+                padding: '4px 8px',
+                color: '#fecaca',
+                fontSize: 10,
+                fontWeight: 800,
                 cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
               }}
             >
-              {f === 'all' ? 'All' : 'Chat'}
+              🔇 Mute All
             </button>
-          ))}
-          {isHostOrAdmin ? (
-            <div style={{ marginLeft: 'auto', display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-              <button
-                onClick={() => handleSeatControl(2, 'mute_all')}
-                className="room-damask-pill"
-                style={{
-                  background: 'rgba(239,68,68,0.25)',
-                  border: '1px solid rgba(239,68,68,0.6)',
-                  borderRadius: 12,
-                  padding: '4px 8px',
-                  color: '#fecaca',
-                  fontSize: 10,
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                }}
-              >
-                🔇 Mute All
-              </button>
-              <button
-                onClick={() => {
-                  setEditTitle(room?.title || '');
-                  setEditLogoUrl(room?.logo_url || 'crown_emerald');
-                  setEditRules(room?.rules || '1. Respect all guests. 2. Clean audio. 3. Have fun!');
-                  setEditAnn(room?.announcement || '');
-                  setSettingsModalVisible(true);
-                }}
-                className="room-damask-pill-emerald"
-                style={{
-                  background: 'rgba(16,185,129,0.28)',
-                  border: '1px solid #34d399',
-                  borderRadius: 12,
-                  padding: '4px 8px',
-                  color: '#ecfdf5',
-                  fontSize: 11,
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                }}
-              >
-                ⚙ Photo & Rules
-              </button>
-              <button
-                onClick={() => {
-                  setAnnouncementInput(room?.announcement || '');
-                  setAnnouncementModalVisible(true);
-                }}
-                className="room-damask-pill"
-                style={{
-                  background: 'rgba(255,255,255,0.12)',
-                  border: '1px solid rgba(245,194,66,0.45)',
-                  borderRadius: 12,
-                  padding: '4px 8px',
-                  color: 'var(--gold-light)',
-                  fontSize: 11,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                📢 Notice
-              </button>
-              <button
-                onClick={() => setThemeModalVisible(true)}
-                className="room-damask-pill"
-                style={{
-                  background: 'rgba(245,194,66,0.2)',
-                  border: '1px solid var(--gold-primary)',
-                  borderRadius: 12,
-                  padding: '4px 8px',
-                  color: 'var(--gold-light)',
-                  fontSize: 11,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                🎨 Theme
-              </button>
-            </div>
-          ) : null}
-        </div>
+            <button
+              onClick={() => {
+                setEditTitle(room?.title || '');
+                setEditLogoUrl(room?.logo_url || 'crown_emerald');
+                setEditRules(room?.rules || '1. Respect all guests. 2. Clean audio. 3. Have fun!');
+                setEditAnn(room?.announcement || '');
+                setSettingsModalVisible(true);
+              }}
+              className="room-damask-pill-emerald"
+              style={{
+                background: 'rgba(16,185,129,0.28)',
+                border: '1px solid #34d399',
+                borderRadius: 12,
+                padding: '4px 8px',
+                color: '#ecfdf5',
+                fontSize: 10.5,
+                fontWeight: 800,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+              }}
+            >
+              ⚙ Photo & Rules
+            </button>
+            <button
+              onClick={() => {
+                setAnnouncementInput(room?.announcement || '');
+                setAnnouncementModalVisible(true);
+              }}
+              className="room-damask-pill"
+              style={{
+                background: 'rgba(255,255,255,0.12)',
+                border: '1px solid rgba(245,194,66,0.45)',
+                borderRadius: 12,
+                padding: '4px 8px',
+                color: 'var(--gold-light)',
+                fontSize: 10.5,
+                fontWeight: 700,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+              }}
+            >
+              📢 Notice
+            </button>
+            <button
+              onClick={() => setThemeModalVisible(true)}
+              className="room-damask-pill"
+              style={{
+                background: 'rgba(245,194,66,0.2)',
+                border: '1px solid var(--gold-primary)',
+                borderRadius: 12,
+                padding: '4px 8px',
+                color: 'var(--gold-light)',
+                fontSize: 10.5,
+                fontWeight: 700,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+              }}
+            >
+              🎨 Theme
+            </button>
+          </div>
+        ) : null}
 
         <div
           className="damask-parchment"
           style={{
             background: 'rgba(0,0,0,0.34)',
             borderRadius: 12,
-            padding: '7px 10px',
-            marginBottom: 6,
+            padding: '6px 10px',
+            marginBottom: 5,
             border: '1px solid rgba(166,222,193,0.22)',
             fontSize: 11,
             color: '#bde7d2',
-            lineHeight: 1.4,
+            lineHeight: 1.35,
+            flexShrink: 0,
           }}
         >
           📢 {room?.announcement || 'Tap any seat to grant Microphone permission & speak live via WebRTC.'}
         </div>
 
         {/* Live Reaction Strip */}
-        <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
+        <div style={{ display: 'flex', gap: 5, marginBottom: 5, flexShrink: 0, overflowX: 'auto' }}>
           {['👏', '❤️', '🔥', '😂', '👑', '🎉'].map((emoji) => (
             <button
               key={emoji}
               onClick={() => sendWs({ type: 'reaction', emoji })}
               style={{
-                background: 'rgba(255,255,255,0.1)',
-                border: '1px solid rgba(245,194,66,0.25)',
+                background: isDamaskMode ? 'rgba(72,10,24,0.85)' : 'rgba(255,255,255,0.1)',
+                border: '1px solid rgba(223,176,76,0.45)',
                 borderRadius: 14,
                 padding: '3px 8px',
                 fontSize: 13,
                 cursor: 'pointer',
+                flexShrink: 0,
               }}
             >
               {emoji}
@@ -1599,7 +1636,7 @@ export function RoomView({
           </div>
         ) : null}
 
-        <div className="scroll-area" style={{ paddingRight: 64, paddingBottom: 10 }}>
+        <div className="scroll-area" style={{ paddingRight: 2, paddingBottom: 8 }}>
           {displayedMessages.map((m) => {
             let meta: any = {};
             try {
@@ -1609,13 +1646,13 @@ export function RoomView({
             }
             const bubbleBg =
               meta.chatBubble === 'bubble_hayi_cyan'
-                ? 'linear-gradient(135deg, #0284c7cc, #0e7490cc)'
+                ? 'linear-gradient(135deg, #082f49e8, #0284c7d8)'
                 : meta.chatBubble === 'bubble_royal_gold'
-                ? 'linear-gradient(135deg, #b45309cc, #78350fcc)'
+                ? 'linear-gradient(135deg, #78350fe8, #b45309d8)'
                 : meta.chatBubble === 'bubble_love_heart'
-                ? 'linear-gradient(135deg, #be185dcc, #831843cc)'
+                ? 'linear-gradient(135deg, #831843e8, #db2777d8)'
                 : meta.chatBubble === 'bubble_emerald_vip'
-                ? 'linear-gradient(135deg, #047857cc, #064e3bcc)'
+                ? 'linear-gradient(135deg, #064e3be8, #059669d8)'
                 : m.type === 'gift'
                 ? 'rgba(245,194,66,0.25)'
                 : m.type === 'system'
@@ -1624,21 +1661,37 @@ export function RoomView({
                 ? 'rgba(147,51,234,0.28)'
                 : isDamaskMode ? 'rgba(66,8,21,0.78)' : 'rgba(0,0,0,0.34)';
 
+            const bubbleRadius =
+              meta.chatBubble === 'bubble_hayi_cyan'
+                ? '4px 14px 4px 14px'
+                : meta.chatBubble === 'bubble_royal_gold'
+                ? 6
+                : 12;
+
             return (
               <div
                 key={m.id}
                 style={{
                   background: bubbleBg,
                   border:
-                    m.type === 'gift' || meta.chatBubble || isDamaskMode
+                    meta.chatBubble === 'bubble_hayi_cyan'
+                      ? '1.5px solid #67e8f9'
+                      : meta.chatBubble === 'bubble_royal_gold'
+                      ? '2px double #fde047'
+                      : meta.chatBubble === 'bubble_love_heart'
+                      ? '1.5px solid #fbcfe8'
+                      : meta.chatBubble === 'bubble_emerald_vip'
+                      ? '1.5px solid #6ee7b7'
+                      : m.type === 'gift' || isDamaskMode
                       ? '1px solid rgba(223,176,76,0.58)'
                       : 'none',
-                  borderRadius: 12,
+                  borderRadius: bubbleRadius,
                   padding: '6px 10px',
                   marginBottom: 6,
                   fontSize: 12,
                   lineHeight: 1.4,
                   maxWidth: '94%',
+                  boxShadow: meta.chatBubble ? '0 3px 12px rgba(0,0,0,0.45)' : undefined,
                 }}
               >
                 <button
@@ -1688,43 +1741,21 @@ export function RoomView({
           })}
           <div ref={chatEndRef} />
         </div>
-
-        {/* Right Floating Shortcuts (Screenshot #6: Daily Recharge, Rocket, Games) */}
-        <div
-          style={{
-            position: 'absolute',
-            right: 12,
-            bottom: 12,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 8,
-          }}
-        >
-          <button onClick={() => setRocketModalVisible(true)} style={floatShortcutStyle}>
-            <AuraIcon name="rocket" size={23} />
-            <span style={{ fontSize: 9, fontWeight: 800, color: '#fde047' }}>LV.{rocket?.level || 1}</span>
-          </button>
-          <button onClick={() => setCheckinVisible(true)} style={floatShortcutStyle}>
-            <AuraIcon name="gift" size={23} />
-            <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--gold-light)' }}>Daily</span>
-          </button>
-          <button onClick={() => onOpenGameCenter('greedy_cat')} style={floatShortcutStyle}>
-            <AuraIcon name="cat" size={23} />
-            <span style={{ fontSize: 9, fontWeight: 700, color: '#67e8f9' }}>Greedy</span>
-          </button>
-        </div>
       </div>
 
-      {/* Free Normal Emoji Tray above Chat Input */}
+      {/* Free Normal Emoji Tray above Chat Input (Non-overlapping, compact scrollable tray) */}
       {emojiPickerOpen ? (
         <div
           style={{
             display: 'flex',
             flexWrap: 'wrap',
-            gap: 6,
-            padding: '8px 12px',
-            background: 'rgba(11,15,28,0.95)',
-            borderTop: '1px solid rgba(255,255,255,0.08)',
+            gap: 5,
+            padding: '6px 10px',
+            maxHeight: 92,
+            overflowY: 'auto',
+            flexShrink: 0,
+            background: isDamaskMode ? 'rgba(56,6,17,0.97)' : 'rgba(11,15,28,0.97)',
+            borderTop: '1px solid rgba(223,176,76,0.45)',
           }}
         >
           {['😂', '❤️', '🔥', '😭', '👏', '🥳', '😍', '😎', '🙏', '🥰', '🤯', '🫡', '💃', '🕺', '✨', '👍', '💯', '😅', '🤦', '🤗'].map((em) => (
@@ -1756,17 +1787,19 @@ export function RoomView({
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: 6,
-          padding: '8px 10px 12px',
-          background: 'rgba(0,0,0,0.42)',
+          gap: 5,
+          padding: '6px 10px 10px',
+          flexShrink: 0,
+          background: isDamaskMode ? 'rgba(38,4,11,0.85)' : 'rgba(0,0,0,0.42)',
+          borderTop: isDamaskMode ? '1px solid rgba(223,176,76,0.3)' : 'none',
         }}
       >
         <button
           type="button"
           onClick={() => setEmojiPickerOpen((v) => !v)}
           style={{
-            width: 34,
-            height: 34,
+            width: 32,
+            height: 32,
             borderRadius: '50%',
             border: emojiPickerOpen ? '1px solid #f5c242' : 'none',
             background: 'rgba(255,255,255,0.12)',
@@ -1779,7 +1812,7 @@ export function RoomView({
           }}
           title="Free Emojis"
         >
-          <Smile size={18} />
+          <Smile size={17} />
         </button>
         <input
           value={chatText}
@@ -1787,20 +1820,21 @@ export function RoomView({
           placeholder="Chat or send free emoji..."
           style={{
             flex: 1,
+            minWidth: 0,
             background: isDamaskMode ? 'rgba(72,10,24,0.9)' : 'rgba(255,255,255,0.12)',
             border: isDamaskMode ? '1.25px solid #d4a644' : 'none',
             borderRadius: 20,
-            padding: '9px 14px',
+            padding: '8px 12px',
             color: '#fff',
-            fontSize: 13,
+            fontSize: 12.5,
             outline: 'none',
           }}
         />
         <button
           type="submit"
           style={{
-            width: 34,
-            height: 34,
+            width: 32,
+            height: 32,
             borderRadius: '50%',
             border: 'none',
             background: 'rgba(245,194,66,0.28)',
@@ -1809,29 +1843,31 @@ export function RoomView({
             alignItems: 'center',
             justifyContent: 'center',
             cursor: 'pointer',
+            flexShrink: 0,
           }}
         >
-          <Send size={15} />
+          <Send size={14} />
         </button>
         <button
           type="button"
           onClick={() => setGiftModalVisible(true)}
           style={{
-            width: 44,
-            height: 44,
+            width: 38,
+            height: 38,
             borderRadius: '50%',
             border: isDamaskMode ? '2px solid #fff3c4' : '1.5px solid var(--gold-light)',
             background: isDamaskMode
               ? 'radial-gradient(circle at 35% 30%, #ffe994 0%, #dfb04c 60%, #9a6507 100%)'
               : 'linear-gradient(135deg, #27b85c 0%, #12853e 100%)',
-            boxShadow: isDamaskMode ? '0 0 18px rgba(245,194,66,0.65)' : undefined,
+            boxShadow: isDamaskMode ? '0 0 16px rgba(245,194,66,0.65)' : undefined,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             cursor: 'pointer',
+            flexShrink: 0,
           }}
         >
-          <AuraIcon name="gift" size={24} />
+          <AuraIcon name="gift" size={22} />
         </button>
         <button
           type="button"
@@ -1840,17 +1876,17 @@ export function RoomView({
             setDrawerTableId('');
             setGamesVisible(true);
           }}
-          style={actionCircleStyle}
+          style={{ ...actionCircleStyle, width: 34, height: 34, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
           title="Multiplayer Arena & Party Games"
         >
-          <AuraIcon name="gamepad" size={22} />
+          <AuraIcon name="gamepad" size={19} />
         </button>
         <button
           type="button"
           onClick={onOpenWallet}
-          style={actionCircleStyle}
+          style={{ ...actionCircleStyle, width: 34, height: 34, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
         >
-          <AuraIcon name="coin" size={22} />
+          <AuraIcon name="coin" size={19} />
         </button>
       </form>
 
@@ -2484,8 +2520,8 @@ export function RoomView({
 }
 
 const ctrlBtnStyle: React.CSSProperties = {
-  width: 32,
-  height: 32,
+  width: 28,
+  height: 28,
   borderRadius: '50%',
   border: 'none',
   background: 'rgba(255,255,255,0.14)',
@@ -2494,6 +2530,7 @@ const ctrlBtnStyle: React.CSSProperties = {
   alignItems: 'center',
   justifyContent: 'center',
   cursor: 'pointer',
+  flexShrink: 0,
 };
 
 const chipStyle: React.CSSProperties = {

@@ -29,6 +29,16 @@ interface RoyalFrameSpec {
   motif: 'wings' | 'frost' | 'flame' | 'crescent' | 'laurel' | 'cyber' | 'rose';
 }
 
+const STORE_FRAME_IMAGES = new Set([
+  'frame_royal_wings',
+  'frame_frost_crown',
+  'frame_speed_racer',
+  'frame_crescent_eid',
+  'frame_golden_laurel',
+  'frame_cyber_matrix',
+  'frame_love_rose',
+]);
+
 const FRAME_STYLES: Record<string, RoyalFrameSpec> = {
   frame_royal_wings: {
     c1: '#fde047',
@@ -261,11 +271,17 @@ export function AvatarDisplay({
   userLevel,
 }: AvatarDisplayProps) {
   const [imgError, setImgError] = useState(false);
+  const [frameImgErr, setFrameImgErr] = useState(false);
 
   useEffect(() => {
     setImgError(false);
   }, [avatarUrl]);
 
+  useEffect(() => {
+    setFrameImgErr(false);
+  }, [frameId]);
+
+  const hasPngFrame = Boolean(frameId && STORE_FRAME_IMAGES.has(frameId) && !frameImgErr);
   const src = resolveMediaUrl(avatarUrl);
   const frameSpec = (frameId ? FRAME_STYLES[frameId] : undefined) || getLevelRingSpec(userLevel);
   const waveColor = (micWaveId && MIC_WAVE_COLORS[micWaveId]) || '#4eff9f';
@@ -340,7 +356,27 @@ export function AvatarDisplay({
         />
       ) : null}
 
-      {frameSpec ? <RoyalOrnamentalRingSvg spec={frameSpec} /> : null}
+      {hasPngFrame ? (
+        <img
+          src={`/assets/store/${frameId}.png`}
+          alt=""
+          onError={() => setFrameImgErr(true)}
+          style={{
+            position: 'absolute',
+            top: '50%',
+            left: '50%',
+            width: Math.round(size * 1.42),
+            height: Math.round(size * 1.42),
+            transform: 'translate(-50%, -50%)',
+            objectFit: 'contain',
+            pointerEvents: 'none',
+            zIndex: 3,
+            filter: `drop-shadow(0 0 6px ${frameSpec?.c2 || '#f5c242'})`,
+          }}
+        />
+      ) : frameSpec ? (
+        <RoyalOrnamentalRingSvg spec={frameSpec} />
+      ) : null}
     </div>
   );
 }

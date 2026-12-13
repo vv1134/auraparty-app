@@ -85,11 +85,6 @@ export function GiftModal({
     <div className="modal-backdrop bottom" onClick={onClose}>
       <div
         className="modal-sheet"
-        style={{
-          background: '#072f21',
-          color: '#fff',
-          borderTop: '2px solid var(--gold-primary)',
-        }}
         onClick={(e) => e.stopPropagation()}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

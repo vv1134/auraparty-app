@@ -3,26 +3,8 @@ import { Backpack, Play } from 'lucide-react';
 import { apiRequest } from '../api';
 import { StoreItem, UserProfile } from '../types';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
-import { AvatarDisplay } from '../components/AvatarDisplay';
 import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
-
-const STORE_ART_MAP: Record<string, string> = {
-  enter_golden_knight: '/assets/art/crest_lion.jpg',
-  enter_hypercar: '/assets/art/prop_balloon_car.jpg',
-  enter_balloon_car: '/assets/art/prop_balloon_car.jpg',
-  theme_royal_empress: '/assets/art/theme_emperor.jpg',
-  theme_royal_emperor: '/assets/art/theme_emperor.jpg',
-  theme_sunset_highway: '/assets/art/theme_campfire.jpg',
-  theme_blossom_beach: '/assets/art/prop_balloon_car.jpg',
-  theme_treasure_crimson: '/assets/art/banner_treasure.jpg',
-  theme_treasure_violet: '/assets/art/banner_dragon.jpg',
-  theme_obsidian_lounge: '/assets/art/crest_lion.jpg',
-  theme_cyber_neon: '/assets/art/game_crash.jpg',
-  theme_celestial_jade: '/assets/art/theme_emperor.jpg',
-  theme_diamond_gala: '/assets/art/game_olympus.jpg',
-  frame_royal_wings: '/assets/art/app_icon.jpg',
-  frame_golden_laurel: '/assets/art/crest_lion.jpg',
-};
+import { StorePropArtwork } from '../components/StorePropArtwork';
 
 interface StoreViewProps {
   user: UserProfile;
@@ -42,19 +24,6 @@ const CATEGORIES: { id: string; label: string; icon: AuraIconName }[] = [
   { id: 'themes', label: 'Themes', icon: 'palace' },
   { id: 'custom_id', label: 'ID', icon: 'gem' },
 ];
-
-function getStoreItemIcon(item: StoreItem): AuraIconName {
-  if (item.id.includes('knight') || item.id.includes('lion')) return 'lion';
-  if (item.id.includes('car')) return 'sportscar';
-  if (item.id.includes('bike') || item.id.includes('rocket')) return 'rocket';
-  if (item.id.includes('wolf') || item.id.includes('tiger')) return 'tiger';
-  if (item.category === 'frames') return 'crown';
-  if (item.category === 'themes') return 'palace';
-  if (item.category === 'chat_bubble') return 'message';
-  if (item.category === 'chat_card') return 'vip';
-  if (item.category === 'mic_voice') return 'party';
-  return 'gem';
-}
 
 export function StoreView({
   user,
@@ -270,8 +239,8 @@ export function StoreView({
               <span>Your custom ID</span>
               <span>{user.customUid ? '30 days active' : 'Not claimed yet'}</span>
             </div>
-            <div style={{ fontSize: 26, fontWeight: 900, color: '#fde047', letterSpacing: 1, marginBottom: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-              <AuraIcon name="crown" size={28} />
+            <div style={{ fontSize: 26, fontWeight: 900, color: '#fde047', letterSpacing: 1, marginBottom: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+              <img src="/assets/store/id_vip_gold_8.png" alt="VIP ID" style={{ width: 44, height: 44, objectFit: 'contain' }} />
               ID {user.customUid || user.uid}
             </div>
             <input
@@ -370,11 +339,11 @@ export function StoreView({
                     onClick={() => setPreviewItem(item)}
                     className="shimmer-card"
                     style={{
-                      height: 86,
+                      height: 94,
                       margin: '8px 0',
                       borderRadius: 12,
-                      background: `radial-gradient(circle, ${item.primaryColor}44, ${item.secondaryColor}18)`,
-                      border: `1.5px solid ${item.primaryColor}`,
+                      background: `radial-gradient(circle, ${item.primaryColor}38, rgba(9,13,26,0.92))`,
+                      border: `1.5px solid ${item.primaryColor}aa`,
                       display: 'flex',
                       flexDirection: 'column',
                       alignItems: 'center',
@@ -384,40 +353,7 @@ export function StoreView({
                       position: 'relative',
                     }}
                   >
-                    {item.category === 'frames' ? (
-                      <div style={{ position: 'relative', zIndex: 2 }}>
-                        <AvatarDisplay avatarUrl={user.avatarUrl} size={56} frameId={item.id} />
-                      </div>
-                    ) : (
-                      <>
-                        {STORE_ART_MAP[item.id] ? (
-                          <img
-                            src={STORE_ART_MAP[item.id]}
-                            alt={item.name}
-                            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: 0.9 }}
-                          />
-                        ) : null}
-                        <span style={{ position: 'relative', zIndex: 1, filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.85))' }}>
-                          <AuraIcon name={getStoreItemIcon(item)} size={36} />
-                        </span>
-                      </>
-                    )}
-                    {item.category === 'chat_bubble' ? (
-                      <span
-                        style={{
-                          marginTop: 4,
-                          fontSize: 10,
-                          fontWeight: 800,
-                          padding: '2px 8px',
-                          borderRadius: 999,
-                          background: item.primaryColor,
-                          position: 'relative',
-                          zIndex: 1,
-                        }}
-                      >
-                        AuraParty
-                      </span>
-                    ) : null}
+                    <StorePropArtwork item={item} user={user} />
                   </div>
 
                   <div style={{ fontSize: 12, fontWeight: 800, textAlign: 'center', marginBottom: 4 }}>
@@ -518,31 +454,7 @@ export function StoreView({
                   animation: 'haloPedestalSpin 3.5s linear infinite',
                 }}
               />
-              {previewItem.category === 'frames' ? (
-                <div style={{ position: 'relative', zIndex: 2, animation: 'stageBeatPulse 2s infinite' }}>
-                  <AvatarDisplay avatarUrl={user.avatarUrl} size={96} frameId={previewItem.id} />
-                </div>
-              ) : STORE_ART_MAP[previewItem.id] ? (
-                <img
-                  src={STORE_ART_MAP[previewItem.id]}
-                  alt={previewItem.name}
-                  style={{
-                    position: 'relative',
-                    zIndex: 2,
-                    width: 196,
-                    height: 126,
-                    borderRadius: 18,
-                    objectFit: 'cover',
-                    border: `2px solid ${previewItem.secondaryColor || '#fde047'}`,
-                    boxShadow: '0 12px 32px rgba(0,0,0,0.75)',
-                    animation: previewItem.category === 'enter_effect' ? 'hypercarDriveIn 3.2s ease-in-out infinite' : 'giftPopIn 1.6s infinite',
-                  }}
-                />
-              ) : (
-                <div style={{ position: 'relative', zIndex: 2, animation: 'giftPopIn 1.5s infinite' }}>
-                  <AuraIcon name={getStoreItemIcon(previewItem)} size={82} />
-                </div>
-              )}
+              <StorePropArtwork item={previewItem} user={user} large />
             </div>
             <h3 style={{ margin: '6px 0 4px', fontSize: 18, color: '#fef08a' }}>{previewItem.name}</h3>
             <p style={{ fontSize: 12, color: '#cbd5e1', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, marginBottom: 14 }}>
@@ -559,7 +471,7 @@ export function StoreView({
       {/* Send Prop to Friend Modal */}
       {sendTargetItem ? (
         <div className="modal-backdrop bottom" onClick={() => setSendTargetItem(null)}>
-          <div className="modal-sheet" style={{ background: '#072f21', color: '#fff' }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <h3 style={{ margin: '0 0 10px', display: 'flex', alignItems: 'center', gap: 6 }}>
               <AuraIcon name="gift" size={18} />
               Send {sendTargetItem.name} (<AuraIcon name="coin" size={14} />
