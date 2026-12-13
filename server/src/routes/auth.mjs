@@ -8,8 +8,58 @@ import {
   verifyPassword,
   signToken,
   sanitizeUser,
+  sealAccountBackup,
+  unsealAccountBackup,
 } from '../auth.mjs';
 import { generateUid, runInTransaction, adjustBalance } from '../db.mjs';
+
+function buildRecoveryBlob(db, user, jwtSecret) {
+  const inventory = db
+    .prepare('SELECT id, item_id, category, expires_at, created_at FROM user_inventory WHERE user_id = ?')
+    .all(user.id);
+  return sealAccountBackup(
+    {
+      v: 1,
+      id: user.id,
+      uid: user.uid,
+      role: user.role || 'user',
+      name: user.name,
+      email: user.email,
+      phone: user.phone,
+      passwordHash: user.password_hash,
+      avatarUrl: user.avatar_url,
+      countryCode: user.country_code,
+      gender: user.gender,
+      age: user.age,
+      bio: user.bio,
+      coinBalance: user.coin_balance,
+      diamondBalance: user.diamond_balance,
+      gemBalance: user.gem_balance,
+      charmScore: user.charm_score,
+      vipLevel: user.vip_level,
+      userLevel: user.user_level,
+      xp: user.xp,
+      kycStatus: user.kyc_status,
+      kycUpiId: user.kyc_upi_id || '',
+      inviteCode: user.invite_code,
+      checkinStreak: user.checkin_streak,
+      lastCheckinDate: user.last_checkin_date || '',
+      customUid: user.custom_uid || '',
+      equippedFrame: user.equipped_frame || '',
+      equippedEnterEffect: user.equipped_enter_effect || '',
+      equippedChatBubble: user.equipped_chat_bubble || '',
+      equippedMicWave: user.equipped_mic_wave || '',
+      equippedChatCard: user.equipped_chat_card || '',
+      equippedTheme: user.equipped_theme || '',
+      agencyId: user.agency_id || '',
+      hostPoints: user.host_points || 0,
+      nobleTier: user.noble_tier || 0,
+      createdAt: user.created_at,
+      inventory,
+    },
+    jwtSecret
+  );
+}
 import { ECONOMY } from '../config.mjs';
 
 const registerSchema = z.object({
@@ -163,7 +213,8 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir }) {
     });
 
     const token = signToken(user, config.jwtSecret);
-    res.status(201).json({ token, user: sanitizeUser(user, true) });
+    const recoveryBlob = buildRecoveryBlob(db, user, config.jwtSecret);
+    res.status(201).json({ token, user: sanitizeUser(user, true), recoveryBlob });
   });
 
   router.post('/login', (req, res) => {
@@ -186,7 +237,99 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir }) {
     }
 
     const token = signToken(user, config.jwtSecret);
-    res.json({ token, user: sanitizeUser(user, true) });
+    const recoveryBlob = buildRecoveryBlob(db, user, config.jwtSecret);
+    res.json({ token, user: sanitizeUser(user, true), recoveryBlob });
+  });
+
+  // Seamless Encrypted Account Restore across ephemeral Render deploys / APK updates
+  router.post('/restore-account', (req, res) => {
+    const blob = String(req.body?.recoveryBlob || '');
+    const snap = unsealAccountBackup(blob, config.jwtSecret);
+    if (!snap || !snap.id || !snap.email) {
+      return res.status(401).json({ error: 'Invalid or expired account recovery receipt' });
+    }
+
+    let user = db
+      .prepare('SELECT * FROM users WHERE id = ? OR email = ?')
+      .get(snap.id, snap.email.toLowerCase());
+
+    if (!user) {
+      const now = new Date().toISOString();
+      user = runInTransaction(db, () => {
+        const uidCandidate = db.prepare('SELECT 1 FROM users WHERE uid = ?').get(snap.uid)
+          ? generateUid(db)
+          : snap.uid;
+        const inviteCandidate = db.prepare('SELECT 1 FROM users WHERE invite_code = ?').get(snap.inviteCode)
+          ? `AP${uidCandidate.slice(-6)}`
+          : snap.inviteCode || `AP${uidCandidate.slice(-6)}`;
+
+        db.prepare(
+          `INSERT INTO users (
+            id, uid, role, name, email, phone, password_hash, avatar_url, country_code,
+            gender, age, bio, coin_balance, diamond_balance, gem_balance,
+            charm_score, vip_level, user_level, xp, kyc_status, kyc_upi_id,
+            invite_code, last_checkin_date, checkin_streak,
+            custom_uid, equipped_frame, equipped_enter_effect, equipped_chat_bubble,
+            equipped_mic_wave, equipped_chat_card, equipped_theme, agency_id, host_points, noble_tier, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).run(
+          snap.id,
+          uidCandidate,
+          snap.role || 'user',
+          snap.name,
+          snap.email.toLowerCase(),
+          snap.phone || '+910000000000',
+          snap.passwordHash,
+          snap.avatarUrl || '👑',
+          snap.countryCode || 'IN',
+          snap.gender || 'other',
+          Number(snap.age || 22),
+          snap.bio || '',
+          Number(snap.coinBalance || 0),
+          Number(snap.diamondBalance || 0),
+          Number(snap.gemBalance || 0),
+          Number(snap.charmScore || 0),
+          Number(snap.vipLevel || 0),
+          Number(snap.userLevel || 1),
+          Number(snap.xp || 0),
+          snap.kycStatus || 'unverified',
+          snap.kycUpiId || '',
+          inviteCandidate,
+          snap.lastCheckinDate || '',
+          Number(snap.checkinStreak || 0),
+          snap.customUid || '',
+          snap.equippedFrame || '',
+          snap.equippedEnterEffect || '',
+          snap.equippedChatBubble || '',
+          snap.equippedMicWave || '',
+          snap.equippedChatCard || '',
+          snap.equippedTheme || '',
+          snap.agencyId || '',
+          Number(snap.hostPoints || 0),
+          Number(snap.nobleTier || 0),
+          snap.createdAt || now
+        );
+
+        if (Array.isArray(snap.inventory)) {
+          const insInv = db.prepare(
+            'INSERT OR IGNORE INTO user_inventory (id, user_id, item_id, category, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+          );
+          for (const inv of snap.inventory) {
+            if (inv?.item_id && inv?.expires_at > now) {
+              insInv.run(inv.id || `inv_${crypto.randomUUID()}`, snap.id, inv.item_id, inv.category || 'frames', inv.expires_at, inv.created_at || now);
+            }
+          }
+        }
+        return db.prepare('SELECT * FROM users WHERE id = ?').get(snap.id);
+      });
+    }
+
+    if (user.is_banned) {
+      return res.status(403).json({ error: 'Account is suspended by Admin' });
+    }
+    const token = signToken(user, config.jwtSecret);
+    const recoveryBlob = buildRecoveryBlob(db, user, config.jwtSecret);
+    res.json({ token, user: sanitizeUser(user, true), recoveryBlob, restored: true });
   });
 
   router.get('/me', requireAuth, (req, res) => {
@@ -196,6 +339,7 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir }) {
     const fansCount = db
       .prepare('SELECT COUNT(*) AS cnt FROM follows WHERE following_id = ?')
       .get(req.user.id).cnt;
+    const recoveryBlob = buildRecoveryBlob(db, req.user, config.jwtSecret);
 
     res.json({
       user: {
@@ -203,6 +347,7 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir }) {
         followCount,
         fansCount,
       },
+      recoveryBlob,
     });
   });
 

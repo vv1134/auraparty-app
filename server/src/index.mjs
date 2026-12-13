@@ -2,10 +2,25 @@ import 'dotenv/config';
 import https from 'node:https';
 import path from 'node:path';
 import { createAppServer } from './app.mjs';
-import { SERVER_ROOT } from './config.mjs';
+import { getConfig, SERVER_ROOT } from './config.mjs';
 import { ensureSelfSignedCert } from './tls.mjs';
+import { createCloudSyncScheduler, restoreDatabaseSnapshotIfConfigured } from './cloudSync.mjs';
 
-const { app, server, config, attachUpgradeServer } = createAppServer();
+const bootConfig = getConfig();
+await restoreDatabaseSnapshotIfConfigured(bootConfig.dbPath);
+
+const { app, server, config, db, attachUpgradeServer } = createAppServer();
+const cloudSync = createCloudSyncScheduler({ db, dbPath: config.dbPath });
+
+async function gracefulShutdown(signal) {
+  console.log(`Received ${signal}, flushing cloud DB snapshot...`);
+  cloudSync.stop();
+  await cloudSync.flushNow();
+  process.exit(0);
+}
+
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
 server.listen(config.port, config.host, () => {
   console.log(

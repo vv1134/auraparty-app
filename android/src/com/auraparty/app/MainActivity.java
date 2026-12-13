@@ -9,15 +9,21 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.AssetManager;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.view.Gravity;
+import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -27,6 +33,11 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -37,10 +48,13 @@ import java.util.Map;
 public class MainActivity extends Activity {
     private static final String VIRTUAL_HOST = "app.auraparty.local";
     private static final String CHANNEL_ID = "auraparty_alerts";
+    private static final String VAULT_PREFS = "auraparty_vault";
     private static final int REQ_PERMISSIONS = 1001;
     private static final int REQ_FILE_CHOOSER = 1002;
 
     private WebView webView;
+    private View nativeSplash;
+    private long launchTimeMs;
     private ValueCallback<Uri[]> filePathCallback;
     private PermissionRequest pendingWebPermission;
     private int notifySeq = 1;
@@ -49,15 +63,20 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        launchTimeMs = System.currentTimeMillis();
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            getWindow().setStatusBarColor(Color.parseColor("#042116"));
+            getWindow().setStatusBarColor(Color.parseColor("#070a14"));
         }
 
         createNotificationChannel();
         ensureAudioMode();
 
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.parseColor("#070a14"));
+
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#042116"));
+        webView.setBackgroundColor(Color.parseColor("#070a14"));
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -73,9 +92,87 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new LocalAssetClient(getAssets()));
         webView.setWebChromeClient(new AuraChromeClient());
 
-        setContentView(webView);
+        nativeSplash = buildNativeSplashView();
+
+        root.addView(webView, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+        root.addView(nativeSplash, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+
+        setContentView(root);
         webView.loadUrl("https://" + VIRTUAL_HOST + "/index.html");
         requestRuntimePermissions();
+    }
+
+    private View buildNativeSplashView() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setBackgroundColor(Color.parseColor("#070a14"));
+
+        float dp = getResources().getDisplayMetrics().density;
+
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.mipmap.ic_launcher);
+        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams((int) (112 * dp), (int) (112 * dp));
+        logoParams.bottomMargin = (int) (18 * dp);
+        box.addView(logo, logoParams);
+
+        TextView title = new TextView(this);
+        title.setText("AuraParty");
+        title.setTextColor(Color.parseColor("#ffe994"));
+        title.setTextSize(30);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.CENTER);
+        box.addView(title);
+
+        TextView sub = new TextView(this);
+        sub.setText("Voice Rooms • 9 Games • Royal Gifts");
+        sub.setTextColor(Color.parseColor("#6ee7b7"));
+        sub.setTextSize(13);
+        sub.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams subParams = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        subParams.topMargin = (int) (6 * dp);
+        subParams.bottomMargin = (int) (24 * dp);
+        box.addView(sub, subParams);
+
+        ProgressBar spinner = new ProgressBar(this);
+        spinner.setIndeterminate(true);
+        box.addView(spinner);
+
+        return box;
+    }
+
+    private void hideNativeSplash() {
+        if (nativeSplash == null || nativeSplash.getVisibility() != View.VISIBLE) return;
+        long elapsed = System.currentTimeMillis() - launchTimeMs;
+        long delay = Math.max(0, 900 - elapsed);
+        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (nativeSplash != null && nativeSplash.getVisibility() == View.VISIBLE) {
+                    nativeSplash.animate()
+                        .alpha(0f)
+                        .setDuration(320)
+                        .withEndAction(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (nativeSplash != null) {
+                                    nativeSplash.setVisibility(View.GONE);
+                                }
+                            }
+                        })
+                        .start();
+                }
+            }
+        }, delay);
     }
 
     private void ensureAudioMode() {
@@ -174,6 +271,31 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void saveVault(String key, String value) {
+            if (key == null) return;
+            SharedPreferences prefs = getSharedPreferences(VAULT_PREFS, Context.MODE_PRIVATE);
+            if (value == null || value.isEmpty()) {
+                prefs.edit().remove(key).apply();
+            } else {
+                prefs.edit().putString(key, value).apply();
+            }
+        }
+
+        @JavascriptInterface
+        public String loadVault(String key) {
+            if (key == null) return "";
+            SharedPreferences prefs = getSharedPreferences(VAULT_PREFS, Context.MODE_PRIVATE);
+            return prefs.getString(key, "");
+        }
+
+        @JavascriptInterface
+        public void removeVault(String key) {
+            if (key == null) return;
+            SharedPreferences prefs = getSharedPreferences(VAULT_PREFS, Context.MODE_PRIVATE);
+            prefs.edit().remove(key).apply();
+        }
+
+        @JavascriptInterface
         public void requestAppPermissions() {
             runOnUiThread(new Runnable() {
                 @Override
@@ -263,11 +385,17 @@ public class MainActivity extends Activity {
         }
     }
 
-    private static class LocalAssetClient extends WebViewClient {
+    private class LocalAssetClient extends WebViewClient {
         private final AssetManager assets;
 
         LocalAssetClient(AssetManager assets) {
             this.assets = assets;
+        }
+
+        @Override
+        public void onPageFinished(WebView view, String url) {
+            super.onPageFinished(view, url);
+            hideNativeSplash();
         }
 
         @Override
@@ -295,7 +423,6 @@ public class MainActivity extends Activity {
                 headers.put("Access-Control-Allow-Origin", "*");
                 return new WebResourceResponse(mime, encoding, 200, "OK", headers, stream);
             } catch (IOException e) {
-                // SPA fallback to index.html
                 try {
                     InputStream indexStream = assets.open("www/index.html");
                     return new WebResourceResponse("text/html", "UTF-8", 200, "OK", null, indexStream);
@@ -305,7 +432,7 @@ public class MainActivity extends Activity {
             }
         }
 
-        private static String guessMime(String path) {
+        private String guessMime(String path) {
             String p = path.toLowerCase();
             if (p.endsWith(".html")) return "text/html";
             if (p.endsWith(".js") || p.endsWith(".mjs")) return "application/javascript";
@@ -314,11 +441,12 @@ public class MainActivity extends Activity {
             if (p.endsWith(".jpg") || p.endsWith(".jpeg")) return "image/jpeg";
             if (p.endsWith(".png")) return "image/png";
             if (p.endsWith(".svg")) return "image/svg+xml";
+            if (p.endsWith(".wav")) return "audio/wav";
             if (p.endsWith(".wasm")) return "application/wasm";
             return "application/octet-stream";
         }
 
-        private static boolean isTextMime(String mime) {
+        private boolean isTextMime(String mime) {
             return mime.startsWith("text/")
                 || mime.equals("application/javascript")
                 || mime.equals("application/json")

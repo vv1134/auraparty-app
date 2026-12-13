@@ -150,4 +150,25 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.equal(funClaim.status, 201);
   assert.equal(funClaim.data.granted, 50000);
   assert.ok(funClaim.data.coinBalance >= 50000);
+
+  // 6. Account Backup & Seamless Restore across Ephemeral Server DB Wipe
+  const meWithBackup = await api(srv.baseUrl, '/api/auth/me', { token: fanToken });
+  assert.ok(meWithBackup.data.recoveryBlob);
+  const savedUid = meWithBackup.data.user.uid;
+  const savedCoins = meWithBackup.data.user.coinBalance;
+
+  // Simulate ephemeral Render SQLite reset removing user row
+  srv.db.prepare('DELETE FROM users WHERE id = ?').run(fanId);
+  const afterWipeMe = await api(srv.baseUrl, '/api/auth/me', { token: fanToken });
+  assert.equal(afterWipeMe.status, 401);
+
+  const restoreRes = await api(srv.baseUrl, '/api/auth/restore-account', {
+    method: 'POST',
+    body: { recoveryBlob: meWithBackup.data.recoveryBlob },
+  });
+  assert.equal(restoreRes.status, 200);
+  assert.equal(restoreRes.data.restored, true);
+  assert.equal(restoreRes.data.user.uid, savedUid);
+  assert.equal(restoreRes.data.user.coinBalance, savedCoins);
+  assert.equal(restoreRes.data.user.equippedFrame, 'frame_golden_laurel');
 });

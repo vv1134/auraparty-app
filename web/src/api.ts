@@ -1,4 +1,5 @@
 const TOKEN_KEY = 'auraparty_web_jwt';
+const RECOVERY_KEY = 'auraparty_recovery_blob';
 const SERVER_URL_KEY = 'auraparty_server_url';
 export const DEFAULT_CLOUD_SERVER = 'https://auraparty-app.onrender.com';
 
@@ -9,7 +10,51 @@ declare global {
       notify?: (title: string, body: string, category?: string) => void;
       vibrate?: (ms: number) => void;
       requestAppPermissions?: () => void;
+      saveVault?: (key: string, value: string) => void;
+      loadVault?: (key: string) => string;
+      removeVault?: (key: string) => void;
     };
+  }
+}
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status = 0) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function readPersistent(key: string): string {
+  const fromLocal = localStorage.getItem(key) || '';
+  if (fromLocal) return fromLocal;
+  try {
+    const fromVault = window.AuraNative?.loadVault?.(key) || '';
+    if (fromVault) {
+      localStorage.setItem(key, fromVault);
+      return fromVault;
+    }
+  } catch {
+    // Ignore outside Android WebView
+  }
+  return '';
+}
+
+function writePersistent(key: string, value: string) {
+  if (value) {
+    localStorage.setItem(key, value);
+    try {
+      window.AuraNative?.saveVault?.(key, value);
+    } catch {
+      // Ignore
+    }
+  } else {
+    localStorage.removeItem(key);
+    try {
+      window.AuraNative?.removeVault?.(key);
+    } catch {
+      // Ignore
+    }
   }
 }
 
@@ -22,7 +67,7 @@ export function isNativeAndroidApk(): boolean {
 }
 
 export function getServerBaseUrl(): string {
-  const saved = (localStorage.getItem(SERVER_URL_KEY) || '').trim().replace(/\/+$/, '');
+  const saved = readPersistent(SERVER_URL_KEY).trim().replace(/\/+$/, '');
   if (saved) return saved;
   if (isNativeAndroidApk()) return DEFAULT_CLOUD_SERVER;
   return '';
@@ -30,11 +75,7 @@ export function getServerBaseUrl(): string {
 
 export function setServerBaseUrl(url: string) {
   const cleaned = url.trim().replace(/\/+$/, '');
-  if (cleaned) {
-    localStorage.setItem(SERVER_URL_KEY, cleaned);
-  } else {
-    localStorage.removeItem(SERVER_URL_KEY);
-  }
+  writePersistent(SERVER_URL_KEY, cleaned);
 }
 
 export function resolveMediaUrl(url?: string | null): string {
@@ -71,15 +112,19 @@ export function requestNativePermissions() {
 }
 
 export function getStoredToken(): string {
-  return localStorage.getItem(TOKEN_KEY) || '';
+  return readPersistent(TOKEN_KEY);
 }
 
 export function setStoredToken(token: string) {
-  if (token) {
-    localStorage.setItem(TOKEN_KEY, token);
-  } else {
-    localStorage.removeItem(TOKEN_KEY);
-  }
+  writePersistent(TOKEN_KEY, token);
+}
+
+export function getRecoveryBlob(): string {
+  return readPersistent(RECOVERY_KEY);
+}
+
+export function setRecoveryBlob(blob: string) {
+  writePersistent(RECOVERY_KEY, blob);
 }
 
 export function getWsUrl(): string {
@@ -95,22 +140,35 @@ export function getWsUrl(): string {
 
 export async function apiRequest<T = any>(
   path: string,
-  options: { method?: string; body?: unknown } = {}
+  options: { method?: string; body?: unknown; timeoutMs?: number } = {}
 ): Promise<T> {
   const token = getStoredToken();
   const base = getServerBaseUrl();
   const targetUrl = path.startsWith('http') ? path : `${base}${path}`;
-  const res = await fetch(targetUrl, {
-    method: options.method || 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
-  });
+
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), options.timeoutMs ?? 20000);
+
+  let res: Response;
+  try {
+    res = await fetch(targetUrl, {
+      method: options.method || 'GET',
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+    });
+  } catch (err: any) {
+    window.clearTimeout(timer);
+    throw new ApiError(err?.name === 'AbortError' ? 'Server waking up, retrying...' : 'Network unreachable', 0);
+  }
+  window.clearTimeout(timer);
+
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status})`);
+    throw new ApiError(data.error || `Request failed (${res.status})`, res.status);
   }
   return data as T;
 }

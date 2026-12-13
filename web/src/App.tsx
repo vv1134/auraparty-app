@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  ApiError,
   apiRequest,
+  getRecoveryBlob,
   getStoredToken,
   getWsUrl,
   nativeNotify,
   requestNativePermissions,
+  setRecoveryBlob,
   setStoredToken,
 } from './api';
 import { GlobalBanner, LuckyBag, UserProfile } from './types';
+import { SplashScreen } from './components/SplashScreen';
 import { AuthView } from './screens/AuthView';
 import { PartyView } from './screens/PartyView';
 import { DiscoverView } from './screens/DiscoverView';
@@ -39,6 +43,7 @@ type Route =
 export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [splashStatus, setSplashStatus] = useState('Loading AuraParty Experience...');
   const [activeTab, setActiveTab] = useState<MainTab>('party');
   const [route, setRoute] = useState<Route>({ name: 'tabs' });
   const [toast, setToast] = useState('');
@@ -54,23 +59,104 @@ export default function App() {
 
   const refreshUser = useCallback(async () => {
     const [meRes, msgRes] = await Promise.all([
-      apiRequest<{ user: UserProfile }>('/api/auth/me'),
+      apiRequest<{ user: UserProfile; recoveryBlob?: string }>('/api/auth/me'),
       apiRequest<{ unreadCount: number }>('/api/messages/summary').catch(() => ({ unreadCount: 0 })),
     ]);
     setUser(meRes.user);
+    if (meRes.recoveryBlob) setRecoveryBlob(meRes.recoveryBlob);
     setUnreadNoticesCount(msgRes.unreadCount || 0);
   }, []);
 
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token) {
-      setLoading(false);
-      return;
+    let cancelled = false;
+
+    async function bootstrapSession() {
+      const startAt = Date.now();
+      const token = getStoredToken();
+      const backup = getRecoveryBlob();
+
+      if (!token && !backup) {
+        await new Promise((r) => setTimeout(r, 1400));
+        if (!cancelled) setLoading(false);
+        return;
+      }
+
+      const tryRestoreFromBackup = async () => {
+        if (!backup) return false;
+        if (!cancelled) setSplashStatus('Restoring your account & wallet data...');
+        try {
+          const restored = await apiRequest<{
+            token: string;
+            user: UserProfile;
+            recoveryBlob: string;
+          }>('/api/auth/restore-account', {
+            method: 'POST',
+            body: { recoveryBlob: backup },
+            timeoutMs: 25000,
+          });
+          setStoredToken(restored.token);
+          if (restored.recoveryBlob) setRecoveryBlob(restored.recoveryBlob);
+          if (!cancelled) {
+            setUser(restored.user);
+            showToast('✨ Account & coins restored seamlessly!');
+          }
+          return true;
+        } catch {
+          return false;
+        }
+      };
+
+      // Retry gently if Cloud Server is waking up (Render Free 50s spin-up), never wipe token on 5xx/timeout
+      let authenticated = false;
+      for (let attempt = 0; attempt < 4 && !cancelled; attempt++) {
+        if (attempt > 0) {
+          setSplashStatus(`Waking cloud server (${attempt}/3)...`);
+          await new Promise((r) => setTimeout(r, 2500));
+        } else {
+          setSplashStatus('Signing in safely...');
+        }
+
+        if (getStoredToken()) {
+          try {
+            await refreshUser();
+            authenticated = true;
+            break;
+          } catch (err: any) {
+            const status = err instanceof ApiError ? err.status : 0;
+            if (status === 401 || status === 403) {
+              setStoredToken('');
+              const ok = await tryRestoreFromBackup();
+              authenticated = ok;
+              break;
+            }
+            // Network / 502 / 503 -> retry waking up
+          }
+        } else if (backup) {
+          const ok = await tryRestoreFromBackup();
+          if (ok) {
+            authenticated = true;
+            break;
+          }
+        }
+      }
+
+      const remainingSplash = Math.max(0, 1500 - (Date.now() - startAt));
+      if (remainingSplash > 0) {
+        await new Promise((r) => setTimeout(r, remainingSplash));
+      }
+      if (!cancelled) {
+        if (!authenticated && !getStoredToken() && !getRecoveryBlob()) {
+          setUser(null);
+        }
+        setLoading(false);
+      }
     }
-    refreshUser()
-      .catch(() => setStoredToken(''))
-      .finally(() => setLoading(false));
-  }, [refreshUser]);
+
+    bootstrapSession();
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshUser, showToast]);
 
   // Global App-Level WebSocket Listener for Notifications & Big-Win / Gift Broadcasts
   useEffect(() => {
@@ -159,6 +245,7 @@ export default function App() {
 
   const handleLogout = () => {
     setStoredToken('');
+    setRecoveryBlob('');
     setUser(null);
     setGlobalBanner(null);
     setLuckyBagBanner(null);
@@ -200,20 +287,7 @@ export default function App() {
         ) : null}
 
         {loading ? (
-          <div
-            style={{
-              flex: 1,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              background: 'linear-gradient(160deg, #042116 0%, #0a3d2a 100%)',
-              color: 'var(--gold-light)',
-            }}
-          >
-            <div style={{ fontSize: 38, marginBottom: 10 }}>👑</div>
-            <div style={{ fontWeight: 800 }}>Loading AuraParty...</div>
-          </div>
+          <SplashScreen statusText={splashStatus} />
         ) : !user ? (
           <AuthView
             onAuthenticated={(loggedInUser) => {

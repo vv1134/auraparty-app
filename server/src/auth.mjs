@@ -46,6 +46,41 @@ export function verifyToken(token, jwtSecret) {
 }
 
 /**
+ * Encrypts a user's persistent account snapshot using AES-256-GCM keyed by JWT_SECRET.
+ */
+export function sealAccountBackup(accountPayload, jwtSecret) {
+  const key = crypto.createHash('sha256').update(String(jwtSecret)).digest();
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const encrypted = Buffer.concat([
+    cipher.update(JSON.stringify(accountPayload), 'utf8'),
+    cipher.final(),
+  ]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString('base64url')}.${tag.toString('base64url')}.${encrypted.toString('base64url')}`;
+}
+
+/**
+ * Decrypts and verifies an authenticated account snapshot or returns null if tampered.
+ */
+export function unsealAccountBackup(blob, jwtSecret) {
+  try {
+    const parts = String(blob || '').split('.');
+    if (parts.length !== 3) return null;
+    const key = crypto.createHash('sha256').update(String(jwtSecret)).digest();
+    const iv = Buffer.from(parts[0], 'base64url');
+    const tag = Buffer.from(parts[1], 'base64url');
+    const data = Buffer.from(parts[2], 'base64url');
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+    decipher.setAuthTag(tag);
+    const plain = Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8');
+    return JSON.parse(plain);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Express middleware enforcing a valid Bearer JWT and fresh user lookup.
  */
 export function createAuthMiddleware(db, jwtSecret) {

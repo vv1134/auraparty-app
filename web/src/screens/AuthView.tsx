@@ -4,6 +4,7 @@ import {
   DEFAULT_CLOUD_SERVER,
   getServerBaseUrl,
   isNativeAndroidApk,
+  setRecoveryBlob,
   setServerBaseUrl,
   setStoredToken,
 } from '../api';
@@ -49,14 +50,15 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
         setServerBaseUrl(serverUrl.trim());
       }
       if (mode === 'login' || mode === 'admin') {
-        const res = await apiRequest<{ token: string; user: UserProfile }>('/api/auth/login', {
+        const res = await apiRequest<{ token: string; user: UserProfile; recoveryBlob?: string }>('/api/auth/login', {
           method: 'POST',
           body: { email: email.trim(), password, asAdmin: mode === 'admin' },
         });
         setStoredToken(res.token);
+        if (res.recoveryBlob) setRecoveryBlob(res.recoveryBlob);
         onAuthenticated(res.user);
       } else {
-        const res = await apiRequest<{ token: string; user: UserProfile }>('/api/auth/register', {
+        const res = await apiRequest<{ token: string; user: UserProfile; recoveryBlob?: string }>('/api/auth/register', {
           method: 'POST',
           body: {
             name: name.trim(),
@@ -70,6 +72,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
           },
         });
         setStoredToken(res.token);
+        if (res.recoveryBlob) setRecoveryBlob(res.recoveryBlob);
         onAuthenticated(res.user);
       }
     } catch (err: any) {
