@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
+  <defs>
+    <g id="damaskMotif" fill="none" stroke="rgba(255,215,130,0.16)" stroke-width="1.2">
+      <path d="M80 12 C92 26, 104 34, 96 52 C108 46, 118 54, 112 68 C98 74, 90 66, 80 78 C70 66, 62 74, 48 68 C42 54, 52 46, 64 52 C56 34, 68 26, 80 12 Z" fill="rgba(255,255,255,0.045)"/>
+      <path d="M80 148 C92 134, 104 126, 96 108 C108 114, 118 106, 112 92 C98 86, 90 94, 80 82 C70 94, 62 86, 48 92 C42 106, 52 114, 64 108 C56 126, 68 134, 80 148 Z" fill="rgba(255,255,255,0.045)"/>
+      <path d="M80 42 C88 52, 92 64, 80 76 C68 64, 72 52, 80 42 Z" fill="rgba(255,215,130,0.07)"/>
+      <path d="M80 118 C88 108, 92 96, 80 84 C68 96, 72 108, 80 118 Z" fill="rgba(255,215,130,0.07)"/>
+      <path d="M40 80 C50 70, 62 66, 76 80 C62 94, 50 90, 40 80 Z" fill="rgba(255,255,255,0.03)"/>
+      <path d="M120 80 C110 70, 98 66, 84 80 C98 94, 110 90, 120 80 Z" fill="rgba(255,255,255,0.03)"/>
+      <circle cx="80" cy="80" r="6" fill="rgba(255,215,130,0.12)"/>
+      <circle cx="80" cy="24" r="2.2" fill="rgba(255,215,130,0.18)"/>
+      <circle cx="80" cy="136" r="2.2" fill="rgba(255,215,130,0.18)"/>
+    </g>
+  </defs>
+  <use href="#damaskMotif"/>
+  <use href="#damaskMotif" x="-80" y="-80"/>
+  <use href="#damaskMotif" x="80" y="-80"/>
+  <use href="#damaskMotif" x="-80" y="80"/>
+  <use href="#damaskMotif" x="80" y="80"/>
+</svg>

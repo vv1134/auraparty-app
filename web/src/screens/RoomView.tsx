@@ -10,6 +10,7 @@ import { LiveStageCanvas } from '../components/LiveStageCanvas';
 import { BadgeChip } from '../components/badges/BadgeChip';
 import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
 import { resizeImageToDataUrl } from '../utils/imageResize';
+import { AppThemeId, getAppTheme } from '../utils/appTheme';
 
 const ROOM_LOGO_PRESETS: Array<{ id: string; label: string; icon: AuraIconName }> = [
   { id: 'crown_emerald', label: 'Crown', icon: 'crown' },
@@ -147,6 +148,13 @@ export function RoomView({
   const [floatingReaction, setFloatingReaction] = useState('');
   const [gamesState, setGamesState] = useState<RoomGamesState | null>(null);
   const [giftBanner, setGiftBanner] = useState('');
+  const [appTheme, setAppThemeState] = useState<AppThemeId>(() => getAppTheme());
+
+  useEffect(() => {
+    const onThemeChange = () => setAppThemeState(getAppTheme());
+    window.addEventListener('auraparty_theme_change', onThemeChange);
+    return () => window.removeEventListener('auraparty_theme_change', onThemeChange);
+  }, []);
 
   // Live WebRTC Voice State
   const [micStatus, setMicStatus] = useState<MicPermissionState>('idle');
@@ -893,6 +901,11 @@ export function RoomView({
       ? '/assets/art/theme_emperor.jpg'
       : '/assets/art/theme_campfire.jpg';
 
+  const isDamaskMode = appTheme === 'damask' || activeTheme.id === 'theme_imperial_damask';
+  const roomBgImage = isDamaskMode
+    ? `url('/assets/art/damask_pattern.svg'), linear-gradient(180deg, rgba(84,10,25,0.92) 0%, rgba(44,4,13,0.96) 55%, rgba(28,3,8,0.98) 100%)`
+    : `linear-gradient(180deg, ${activeTheme.bgTop}d8 0%, ${activeTheme.bgBottom}b8 55%, ${activeTheme.bgTop}ee 100%), url('${wallpaperUrl}')`;
+
   const displayedMessages =
     chatFilter === 'chat' ? messages.filter((m) => m.type === 'chat') : messages;
 
@@ -902,8 +915,8 @@ export function RoomView({
         display: 'flex',
         flexDirection: 'column',
         height: '100%',
-        backgroundImage: `linear-gradient(180deg, ${activeTheme.bgTop}d8 0%, ${activeTheme.bgBottom}b8 55%, ${activeTheme.bgTop}ee 100%), url('${wallpaperUrl}')`,
-        backgroundSize: 'cover',
+        backgroundImage: roomBgImage,
+        backgroundSize: isDamaskMode ? '160px 160px, 100% 100%' : 'cover',
         backgroundPosition: 'center',
         color: '#fff',
         position: 'relative',
@@ -1222,9 +1235,12 @@ export function RoomView({
               <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 8 }}>
                 <button
                   onClick={() => handleSeatTap(throneSeat)}
+                  className="damask-gold-frame"
                   style={{
-                    background: 'linear-gradient(135deg, rgba(229,184,66,0.16), rgba(11,58,40,0.55))',
-                    border: `1.5px solid ${throneSpeaking ? '#4eff9f' : 'rgba(229,184,66,0.75)'}`,
+                    background: isDamaskMode
+                      ? 'linear-gradient(135deg, rgba(112,16,38,0.92), rgba(52,6,17,0.94))'
+                      : 'linear-gradient(135deg, rgba(229,184,66,0.16), rgba(11,58,40,0.55))',
+                    border: `1.5px solid ${throneSpeaking ? '#4eff9f' : '#dfb04c'}`,
                     borderRadius: 20,
                     padding: '6px 18px',
                     color: '#fff',
@@ -1297,12 +1313,28 @@ export function RoomView({
                             ? '#4eff9f'
                             : seatIsRoomAdmin
                             ? '#38bdf8'
+                            : isDamaskMode
+                            ? '#dfb04c'
                             : occupied
                             ? '#2ec96b'
                             : 'rgba(229,184,66,0.45)'
                         }`,
-                        boxShadow: isSpeaking ? '0 0 14px rgba(78, 255, 159, 0.85)' : 'none',
-                        background: occupied ? 'rgba(25,156,77,0.32)' : 'rgba(0,0,0,0.3)',
+                        boxShadow: isSpeaking
+                          ? '0 0 14px rgba(78, 255, 159, 0.85)'
+                          : isDamaskMode
+                          ? 'inset 0 0 0 2px rgba(255,224,140,0.28), 0 4px 10px rgba(0,0,0,0.45)'
+                          : 'none',
+                        background: occupied
+                          ? isDamaskMode
+                            ? 'radial-gradient(circle, #7a1026, #420612)'
+                            : 'rgba(25,156,77,0.32)'
+                          : isDamaskMode
+                          ? [
+                              'radial-gradient(circle, #7a1026, #420612)',
+                              'radial-gradient(circle, #0e5a3b, #06301d)',
+                              'radial-gradient(circle, #174475, #0a203b)',
+                            ][(seat.seat_number - 2) % 3]
+                          : 'rgba(0,0,0,0.3)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -1424,6 +1456,7 @@ export function RoomView({
             <div style={{ marginLeft: 'auto', display: 'flex', gap: 5, flexWrap: 'wrap' }}>
               <button
                 onClick={() => handleSeatControl(2, 'mute_all')}
+                className="room-damask-pill"
                 style={{
                   background: 'rgba(239,68,68,0.25)',
                   border: '1px solid rgba(239,68,68,0.6)',
@@ -1445,6 +1478,7 @@ export function RoomView({
                   setEditAnn(room?.announcement || '');
                   setSettingsModalVisible(true);
                 }}
+                className="room-damask-pill-emerald"
                 style={{
                   background: 'rgba(16,185,129,0.28)',
                   border: '1px solid #34d399',
@@ -1463,6 +1497,7 @@ export function RoomView({
                   setAnnouncementInput(room?.announcement || '');
                   setAnnouncementModalVisible(true);
                 }}
+                className="room-damask-pill"
                 style={{
                   background: 'rgba(255,255,255,0.12)',
                   border: '1px solid rgba(245,194,66,0.45)',
@@ -1478,6 +1513,7 @@ export function RoomView({
               </button>
               <button
                 onClick={() => setThemeModalVisible(true)}
+                className="room-damask-pill"
                 style={{
                   background: 'rgba(245,194,66,0.2)',
                   border: '1px solid var(--gold-primary)',
@@ -1496,6 +1532,7 @@ export function RoomView({
         </div>
 
         <div
+          className="damask-parchment"
           style={{
             background: 'rgba(0,0,0,0.34)',
             borderRadius: 12,
@@ -1582,10 +1619,10 @@ export function RoomView({
                 : m.type === 'gift'
                 ? 'rgba(245,194,66,0.25)'
                 : m.type === 'system'
-                ? 'rgba(255,255,255,0.09)'
+                ? isDamaskMode ? 'rgba(92,14,32,0.82)' : 'rgba(255,255,255,0.09)'
                 : m.type === 'game'
                 ? 'rgba(147,51,234,0.28)'
-                : 'rgba(0,0,0,0.34)';
+                : isDamaskMode ? 'rgba(66,8,21,0.78)' : 'rgba(0,0,0,0.34)';
 
             return (
               <div
@@ -1593,8 +1630,8 @@ export function RoomView({
                 style={{
                   background: bubbleBg,
                   border:
-                    m.type === 'gift' || meta.chatBubble
-                      ? '1px solid rgba(245,194,66,0.65)'
+                    m.type === 'gift' || meta.chatBubble || isDamaskMode
+                      ? '1px solid rgba(223,176,76,0.58)'
                       : 'none',
                   borderRadius: 12,
                   padding: '6px 10px',
@@ -1750,8 +1787,8 @@ export function RoomView({
           placeholder="Chat or send free emoji..."
           style={{
             flex: 1,
-            background: 'rgba(255,255,255,0.12)',
-            border: 'none',
+            background: isDamaskMode ? 'rgba(72,10,24,0.9)' : 'rgba(255,255,255,0.12)',
+            border: isDamaskMode ? '1.25px solid #d4a644' : 'none',
             borderRadius: 20,
             padding: '9px 14px',
             color: '#fff',
@@ -1783,8 +1820,11 @@ export function RoomView({
             width: 44,
             height: 44,
             borderRadius: '50%',
-            border: '1.5px solid var(--gold-light)',
-            background: 'linear-gradient(135deg, #27b85c 0%, #12853e 100%)',
+            border: isDamaskMode ? '2px solid #fff3c4' : '1.5px solid var(--gold-light)',
+            background: isDamaskMode
+              ? 'radial-gradient(circle at 35% 30%, #ffe994 0%, #dfb04c 60%, #9a6507 100%)'
+              : 'linear-gradient(135deg, #27b85c 0%, #12853e 100%)',
+            boxShadow: isDamaskMode ? '0 0 18px rgba(245,194,66,0.65)' : undefined,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',

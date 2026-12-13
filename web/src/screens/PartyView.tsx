@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BarChart2, CheckSquare, Plus, Search, Share2, X } from 'lucide-react';
+import { BarChart2, CheckSquare, Palette, Plus, Search, Share2, X } from 'lucide-react';
 import { apiRequest } from '../api';
+import { getAppTheme, toggleAppTheme } from '../utils/appTheme';
 import { OrnateHeader } from '../components/OrnateHeader';
 import { DailyCheckinModal } from '../components/DailyCheckinModal';
 import { AvatarDisplay } from '../components/AvatarDisplay';
@@ -169,6 +170,16 @@ export function PartyView({
         onTabChange={(k) => setHeaderTab(k as any)}
         rightElement={
           <>
+            <button
+              className="icon-btn-circle"
+              onClick={() => {
+                const next = toggleAppTheme();
+                onToast(next === 'damask' ? '🏰 Imperial Damask Theme Activated!' : '💎 Royal Emerald Theme Activated!');
+              }}
+              title={`Switch App Theme (Current: ${getAppTheme() === 'damask' ? 'Imperial Damask' : 'Royal Emerald'})`}
+            >
+              <Palette size={15} />
+            </button>
             <button className="icon-btn-circle" onClick={openLanModal} title="Share Local Server Link">
               <Share2 size={15} />
             </button>
@@ -195,6 +206,7 @@ export function PartyView({
         {/* Global Search Bar for User UID/Name or Room Code */}
         <div style={{ marginBottom: 10, position: 'relative' }}>
           <div
+            className="damask-parchment"
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -307,7 +319,7 @@ export function PartyView({
         {/* Hero Wallet Banner: Fun Coins (1-time Claim) + Real Coins Overview */}
         <button
           onClick={() => onOpenFreeCoins?.()}
-          className="shimmer-card"
+          className="shimmer-card damask-gold-frame"
           style={{
             width: '100%',
             backgroundImage: "linear-gradient(90deg, rgba(10,12,28,0.88) 0%, rgba(16,24,48,0.45) 60%, rgba(10,12,28,0.75) 100%), url('/assets/art/banner_treasure.jpg')",
@@ -352,7 +364,7 @@ export function PartyView({
             <button
               key={c.key}
               onClick={() => onOpenRankings(c.key as any)}
-              className="shimmer-card"
+              className="shimmer-card damask-gold-frame"
               style={{
                 background: c.bg,
                 borderRadius: 14,
@@ -376,7 +388,7 @@ export function PartyView({
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12 }}>
           <button
             onClick={() => onOpenGames?.()}
-            className="shimmer-card"
+            className="shimmer-card damask-gold-frame"
             style={{
               background: 'linear-gradient(135deg, #0284c7, #1e3a8a)',
               borderRadius: 12,
@@ -396,7 +408,7 @@ export function PartyView({
           </button>
           <button
             onClick={() => onOpenStore?.()}
-            className="shimmer-card"
+            className="shimmer-card damask-gold-frame"
             style={{
               background: 'linear-gradient(135deg, #0e583c, #042116)',
               borderRadius: 12,
@@ -416,7 +428,7 @@ export function PartyView({
           </button>
           <button
             onClick={() => onOpenAgency?.()}
-            className="shimmer-card"
+            className="shimmer-card damask-gold-frame"
             style={{
               background: 'linear-gradient(135deg, #6d28d9, #3b0764)',
               borderRadius: 12,
@@ -473,6 +485,7 @@ export function PartyView({
               <button
                 key={room.id}
                 onClick={() => onOpenRoom(room.id)}
+                className="damask-gold-frame"
                 style={{
                   position: 'relative',
                   borderRadius: 16,

@@ -657,3 +657,205 @@ html, body, #root {
   0% { transform: rotateX(64deg) rotateZ(0deg); }
   100% { transform: rotateX(64deg) rotateZ(360deg); }
 }
+
+/* =========================================================
+   SECONDARY THEME: IMPERIAL DAMASK (CRIMSON & BAROQUE GOLD)
+   ========================================================= */
+.phone-shell[data-theme="damask"] {
+  --gold-light: #fde8a3;
+  --gold-primary: #dfb04c;
+  --gold-rich: #c88e22;
+  --gold-dark: #7c520d;
+  --gold-border: rgba(223, 176, 76, 0.58);
+  --sandstone: rgba(74, 10, 24, 0.9);
+  --sandstone-muted: rgba(98, 16, 35, 0.88);
+  --bg-light: transparent;
+  --bg-surface: #450715;
+  --text-dark: #2c1406;
+  --text-ink: #fff8e7;
+  --text-muted: #e7c5a1;
+  --text-light: #fff6dc;
+  --text-emerald: #fde08d;
+  --divider: rgba(223, 176, 76, 0.25);
+
+  background-color: #360611;
+  background-image:
+    url('/assets/art/damask_pattern.svg'),
+    radial-gradient(circle at 50% 16%, rgba(162, 24, 50, 0.52) 0%, transparent 62%),
+    linear-gradient(180deg, #4f0918 0%, #34050e 58%, #25030a 100%);
+  background-size: 160px 160px, 100% 100%, 100% 100%;
+}
+
+.phone-shell[data-theme="damask"] .ornate-header {
+  background:
+    url('/assets/art/damask_pattern.svg'),
+    linear-gradient(180deg, rgba(84, 11, 27, 0.96) 0%, rgba(56, 6, 17, 0.96) 100%);
+  background-size: 140px 140px, 100% 100%;
+  border-bottom: 1.5px solid #d4a644;
+  box-shadow:
+    inset 0 -1px 0 rgba(255, 232, 163, 0.25),
+    0 5px 18px rgba(0, 0, 0, 0.48);
+  color: #fde8a3;
+}
+
+.phone-shell[data-theme="damask"] .header-tab-btn {
+  color: rgba(253, 232, 163, 0.65);
+}
+
+.phone-shell[data-theme="damask"] .header-tab-btn.active {
+  color: #fde8a3;
+  text-shadow: 0 0 12px rgba(245, 194, 66, 0.6);
+}
+
+.phone-shell[data-theme="damask"] .tab-underline {
+  background: linear-gradient(90deg, #fde8a3, #dfb04c);
+}
+
+.phone-shell[data-theme="damask"] .icon-btn-circle {
+  background: radial-gradient(circle at 35% 30%, #7d152a, #410713);
+  border: 1.5px solid #dfb04c;
+  box-shadow: inset 0 0 0 1px rgba(255, 226, 150, 0.28), 0 2px 8px rgba(0, 0, 0, 0.45);
+  color: #fde8a3;
+}
+
+.phone-shell[data-theme="damask"] .card-white {
+  background:
+    url('/assets/art/damask_pattern.svg'),
+    linear-gradient(155deg, rgba(84, 12, 26, 0.92) 0%, rgba(44, 5, 14, 0.96) 100%);
+  background-size: 160px 160px, 100% 100%;
+  border: 1.5px solid #d4a644;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 224, 140, 0.22),
+    0 10px 26px rgba(0, 0, 0, 0.45);
+  color: #fff8e7;
+}
+
+.phone-shell[data-theme="damask"] .modal-card,
+.phone-shell[data-theme="damask"] .modal-sheet {
+  background:
+    url('/assets/art/damask_pattern.svg'),
+    linear-gradient(165deg, #590c1d 0%, #2b040c 100%);
+  background-size: 160px 160px, 100% 100%;
+  border: 1.5px solid #dfb04c;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 224, 140, 0.25),
+    0 16px 44px rgba(0, 0, 0, 0.72);
+  color: #fff8e7;
+}
+
+.phone-shell[data-theme="damask"] .input-sand,
+.phone-shell[data-theme="damask"] .input-dark {
+  background: linear-gradient(180deg, rgba(64, 9, 21, 0.94) 0%, rgba(41, 5, 13, 0.96) 100%);
+  border: 1.5px solid #d4a644;
+  color: #fff8e7;
+}
+
+.phone-shell[data-theme="damask"] .input-sand::placeholder,
+.phone-shell[data-theme="damask"] .input-dark::placeholder {
+  color: #d6a98b;
+}
+
+.phone-shell[data-theme="damask"] .emerald-btn {
+  background: linear-gradient(135deg, #9d1734 0%, #5b091b 100%);
+  border: 1.5px solid #dfb04c;
+  color: #fde8a3;
+  box-shadow: inset 0 0 0 1px rgba(255, 228, 154, 0.25), 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+
+.phone-shell[data-theme="damask"] .gold-btn {
+  background: linear-gradient(180deg, #f9df8c 0%, #d89b2d 55%, #aa7213 100%);
+  border: 1.5px solid #fff3c4;
+  color: #3a1c04;
+  box-shadow: 0 4px 16px rgba(216, 155, 45, 0.38);
+}
+
+.phone-shell[data-theme="damask"] .bottom-nav {
+  background:
+    url('/assets/art/damask_pattern.svg'),
+    linear-gradient(180deg, rgba(78, 10, 25, 0.97) 0%, rgba(39, 4, 11, 0.99) 100%);
+  background-size: 140px 140px, 100% 100%;
+  border-top: 1.5px solid #d4a644;
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.62);
+}
+
+.phone-shell[data-theme="damask"] .nav-item {
+  color: #dfb995;
+}
+
+.phone-shell[data-theme="damask"] .nav-item.active {
+  color: #fde8a3;
+  text-shadow: 0 0 10px rgba(253, 232, 163, 0.55);
+}
+
+.phone-shell[data-theme="damask"] .center-medallion {
+  width: 58px;
+  height: 58px;
+  background: radial-gradient(circle at 32% 28%, #fff3b8 0%, #f0bd48 48%, #a66d11 100%);
+  border: 2.5px solid #fff7d6;
+  box-shadow:
+    0 0 0 2px #7c4b09,
+    0 0 24px rgba(245, 194, 66, 0.72),
+    0 6px 16px rgba(0, 0, 0, 0.55);
+  color: #5c3405;
+  margin-top: -22px;
+  font-size: 25px;
+}
+
+/* Baroque Filigree Gold Frame & Parchment Scroll Helpers */
+.damask-gold-frame {
+  position: relative;
+  overflow: hidden;
+}
+
+.phone-shell[data-theme="damask"] .damask-gold-frame {
+  border: 1.5px solid #d4a644 !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 224, 140, 0.34),
+    0 8px 20px rgba(0, 0, 0, 0.48) !important;
+}
+
+.phone-shell[data-theme="damask"] .damask-gold-frame::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image: url('/assets/art/damask_pattern.svg');
+  background-size: 130px 130px;
+  opacity: 0.72;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.phone-shell[data-theme="damask"] .damask-gold-frame > * {
+  position: relative;
+  z-index: 1;
+}
+
+.phone-shell[data-theme="damask"] .damask-parchment {
+  background: linear-gradient(180deg, #f5e5bd 0%, #e4c688 100%) !important;
+  border: 1.5px solid #c68e28 !important;
+  color: #462507 !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 248, 220, 0.65),
+    0 4px 12px rgba(0, 0, 0, 0.35) !important;
+}
+
+.phone-shell[data-theme="damask"] .damask-parchment input,
+.phone-shell[data-theme="damask"] .damask-parchment ::placeholder {
+  color: #5c3614 !important;
+}
+
+.phone-shell[data-theme="damask"] .room-damask-pill {
+  background: linear-gradient(180deg, #640c20 0%, #3a0612 100%) !important;
+  border: 1.25px solid #d4a644 !important;
+  color: #fde8a3 !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 224, 140, 0.2), 0 2px 8px rgba(0,0,0,0.4) !important;
+}
+
+.phone-shell[data-theme="damask"] .room-damask-pill-emerald {
+  background: linear-gradient(180deg, #0b5a36 0%, #06331e 100%) !important;
+  border: 1.25px solid #d4a644 !important;
+  color: #fde8a3 !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 224, 140, 0.2), 0 2px 8px rgba(0,0,0,0.4) !important;
+}
+

@@ -15,6 +15,7 @@ import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
 import { UserProfile } from '../types';
 import { resizeImageToDataUrl } from '../utils/imageResize';
 import { getProfileAuraTier } from '../utils/profileTier';
+import { AppThemeId, getAppTheme, setAppTheme } from '../utils/appTheme';
 
 interface ProfileViewProps {
   user: UserProfile;
@@ -579,6 +580,7 @@ export function ProfileView({
         {/* Host Kendra Banner Card (Screenshot #13 -> opens #11) */}
         <button
           onClick={() => onOpenHostCenter('center')}
+          className="damask-gold-frame"
           style={{
             width: '100%',
             borderRadius: 16,
@@ -605,6 +607,7 @@ export function ProfileView({
         {user.role === 'admin' || user.role === 'super_admin' ? (
           <button
             onClick={onOpenAdmin}
+            className="damask-gold-frame"
             style={{
               width: '100%',
               borderRadius: 16,
@@ -665,6 +668,7 @@ export function ProfileView({
         {/* Promo Live Event Banner */}
         <button
           onClick={() => onOpenGames('greedy_cat')}
+          className="damask-gold-frame"
           style={{
             width: '100%',
             borderRadius: 14,
@@ -862,7 +866,45 @@ export function ProfileView({
               })()
             ) : (
               <>
-                <h3 style={{ margin: '0 0 8px' }}>⚙️ Server URL & App Permissions</h3>
+                <h3 style={{ margin: '0 0 8px' }}>🎨 App Theme & Settings</h3>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 6, fontWeight: 700 }}>
+                  Choose App Look (Ludo & Carrom keep their Rosewood Baroque boards in both themes):
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 14 }}>
+                  {(
+                    [
+                      { id: 'damask', label: '🏰 Imperial Damask', sub: 'Ruby Crimson & Gold', bg: 'linear-gradient(135deg, #6e0f23, #3a0612)' },
+                      { id: 'emerald', label: '💎 Royal Emerald', sub: 'Deep Obsidian & Jade', bg: 'linear-gradient(135deg, #0b4a33, #071923)' },
+                    ] as Array<{ id: AppThemeId; label: string; sub: string; bg: string }>
+                  ).map((opt) => {
+                    const selected = getAppTheme() === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setAppTheme(opt.id);
+                          onToast(`${opt.label} Activated!`);
+                        }}
+                        style={{
+                          padding: '9px 8px',
+                          borderRadius: 12,
+                          background: opt.bg,
+                          border: selected ? '2px solid #fde047' : '1px solid rgba(255,255,255,0.2)',
+                          boxShadow: selected ? '0 0 14px rgba(253,224,71,0.45)' : 'none',
+                          color: '#fff',
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                        }}
+                      >
+                        <div style={{ fontSize: 11, fontWeight: 900, color: selected ? '#fde047' : '#fff' }}>{opt.label}</div>
+                        <div style={{ fontSize: 9, color: '#e2e8f0', marginTop: 2 }}>{opt.sub}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 6 }}>⚙️ Server URL & App Permissions</div>
                 <input
                   className="input-sand"
                   value={serverUrlInput}

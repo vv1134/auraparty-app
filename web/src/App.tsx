@@ -36,6 +36,7 @@ import { DirectChatModal, ChatPeer } from './components/DirectChatModal';
 import { GiftModal } from './components/GiftModal';
 import { AuraIcon } from './components/icons/AuraSvgIcons';
 import { getNotifyPrefs, playNotificationChime } from './utils/soundFx';
+import { AppThemeId, getAppTheme } from './utils/appTheme';
 
 type MainTab = 'party' | 'discover' | 'rewards' | 'message' | 'my';
 type Route =
@@ -419,9 +420,17 @@ export default function App() {
     setActiveTab('party');
   };
 
+  const [appTheme, setAppThemeState] = useState<AppThemeId>(() => getAppTheme());
+
+  useEffect(() => {
+    const onThemeChange = () => setAppThemeState(getAppTheme());
+    window.addEventListener('auraparty_theme_change', onThemeChange);
+    return () => window.removeEventListener('auraparty_theme_change', onThemeChange);
+  }, []);
+
   return (
     <div className="app-viewport">
-      <div className="phone-shell">
+      <div className="phone-shell" data-theme={appTheme}>
         {toast ? <div className="toast-banner">{toast}</div> : null}
 
         {user ? (
@@ -620,23 +629,26 @@ export default function App() {
             onPointerUp={() => {
               dragRef.current = null;
             }}
-            style={{
-              position: 'absolute',
-              right: minBubblePos.right,
-              bottom: minBubblePos.bottom,
-              zIndex: 165,
-              touchAction: 'none',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              background: 'rgba(11, 16, 30, 0.94)',
-              backdropFilter: 'blur(16px)',
-              border: '1.5px solid #e5b842',
-              borderRadius: 999,
-              padding: '6px 10px 6px 6px',
-              boxShadow: '0 8px 24px rgba(0,0,0,0.65)',
-              cursor: 'grab',
-            }}
+              style={{
+                position: 'absolute',
+                right: minBubblePos.right,
+                bottom: minBubblePos.bottom,
+                zIndex: 165,
+                touchAction: 'none',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                background:
+                  appTheme === 'damask'
+                    ? 'linear-gradient(150deg, #5e0c1f, #2b040c)'
+                    : 'rgba(11, 16, 30, 0.94)',
+                backdropFilter: 'blur(16px)',
+                border: '1.5px solid #dfb04c',
+                borderRadius: 999,
+                padding: '6px 10px 6px 6px',
+                boxShadow: 'inset 0 0 0 1px rgba(255,224,140,0.22), 0 8px 24px rgba(0,0,0,0.65)',
+                cursor: 'grab',
+              }}
           >
             <button
               type="button"

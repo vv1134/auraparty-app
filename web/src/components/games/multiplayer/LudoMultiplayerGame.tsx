@@ -26,49 +26,86 @@ const COLOR_HEX: Record<string, { bg: string; glow: string }> = {
   blue: { bg: '#2563eb', glow: '#60a5fa' },
 };
 
-// Classic 52-cell clockwise outer Ludo ring coordinates [row, col] in 15x15 grid
-const OUTER_RING: Array<[number, number]> = [
-  [6, 1], [6, 2], [6, 3], [6, 4], [6, 5],
-  [5, 6], [4, 6], [3, 6], [2, 6], [1, 6], [0, 6],
-  [0, 7], [0, 8],
-  [1, 8], [2, 8], [3, 8], [4, 8], [5, 8],
-  [6, 9], [6, 10], [6, 11], [6, 12], [6, 13], [6, 14],
-  [7, 14], [8, 14],
-  [8, 13], [8, 12], [8, 11], [8, 10], [8, 9],
-  [9, 8], [10, 8], [11, 8], [12, 8], [13, 8], [14, 8],
-  [14, 7], [14, 6],
-  [13, 6], [12, 6], [11, 6], [10, 6], [9, 6],
-  [8, 5], [8, 4], [8, 3], [8, 2], [8, 1], [8, 0],
-  [7, 0], [6, 0],
+// Exact cell centers (%) measured on the 13x13 (5 + 3 + 5) Baroque Ludo board asset
+const GRID_PCT = [5.03, 12.35, 19.68, 27.0, 34.33, 42.0, 49.95, 57.9, 65.59, 72.93, 80.27, 87.62, 94.96];
+
+// 44-tile clockwise outer perimeter [rowIdx, colIdx] in 0..12 grid
+const PERIM_44: Array<[number, number]> = [
+  // Seat 0 (Red TL) arm -> Top-Left
+  [5, 1], [5, 2], [5, 3], [5, 4],
+  [4, 5], [3, 5], [2, 5], [1, 5], [0, 5],
+  [0, 6], [0, 7],
+  // Seat 1 (Green TR) arm -> Top-Right
+  [1, 7], [2, 7], [3, 7], [4, 7],
+  [5, 8], [5, 9], [5, 10], [5, 11], [5, 12],
+  [6, 12], [7, 12],
+  // Seat 2 (Blue BR) arm -> Bottom-Right
+  [7, 11], [7, 10], [7, 9], [7, 8],
+  [8, 7], [9, 7], [10, 7], [11, 7], [12, 7],
+  [12, 6], [12, 5],
+  // Seat 3 (Yellow BL) arm -> Bottom-Left
+  [11, 5], [10, 5], [9, 5], [8, 5],
+  [7, 4], [7, 3], [7, 2], [7, 1], [7, 0],
+  [6, 0], [5, 0],
 ];
 
-const STARTS = [0, 13, 26, 39];
+const LOCAL_QUADRANT_POS = [0, 0.85, 1.7, 2.55, 3.4, 4.25, 5.1, 6.0, 6.9, 7.8, 8.7, 9.45, 10.15];
+
+// Exact 4 home lanes [rowFrac, colFrac] on the 13x13 Baroque grid (steps 51..56)
 const HOME_LANES: Array<Array<[number, number]>> = [
-  [[7, 1], [7, 2], [7, 3], [7, 4], [7, 5], [7, 6]],
-  [[1, 7], [2, 7], [3, 7], [4, 7], [5, 7], [6, 7]],
-  [[7, 13], [7, 12], [7, 11], [7, 10], [7, 9], [7, 8]],
-  [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7], [8, 7]],
+  [[6, 1], [6, 2], [6, 3], [6, 4], [6, 4.65], [6, 5.2]],
+  [[1, 6], [2, 6], [3, 6], [4, 6], [4.65, 6], [5.2, 6]],
+  [[6, 11], [6, 10], [6, 9], [6, 8], [6, 7.35], [6, 6.8]],
+  [[11, 6], [10, 6], [9, 6], [8, 6], [7.35, 6], [6.8, 6]],
 ];
 
-// Exact fractional center coords [rowFrac, colFrac] matching ludo_board_hd.jpg circular yard docks
-const YARD_CENTER_FRACS: Array<Array<[number, number]>> = [
-  [[1.9, 1.9], [1.9, 4.1], [4.1, 1.9], [4.1, 4.1]],
-  [[1.9, 10.9], [1.9, 13.1], [4.1, 10.9], [4.1, 13.1]],
-  [[10.9, 10.9], [10.9, 13.1], [13.1, 10.9], [13.1, 13.1]],
-  [[10.9, 1.9], [10.9, 4.1], [13.1, 1.9], [13.1, 4.1]],
+const FINISH_CENTER_PCT: Array<[number, number]> = [
+  [49.95, 43.2], // Red left triangle
+  [43.2, 49.95], // Green top triangle
+  [49.95, 56.7], // Blue right triangle
+  [56.7, 49.95], // Yellow bottom triangle
 ];
 
-function getTokenCenterFrac(seatIdx: number, tokenIdx: number, step: number): [number, number] {
-  if (step < 0) return YARD_CENTER_FRACS[seatIdx % 4][tokenIdx % 4];
+// Exact circular filigree yard docks [topPct, leftPct] matching ludo_board_hd.jpg
+const YARD_DOCK_PCT: Array<Array<[number, number]>> = [
+  [[12.55, 12.55], [12.55, 25.73], [25.73, 12.55], [25.73, 25.73]],
+  [[12.55, 73.29], [12.55, 86.47], [25.73, 73.29], [25.73, 86.47]],
+  [[73.29, 73.29], [73.29, 86.47], [86.47, 73.29], [86.47, 86.47]],
+  [[73.29, 12.55], [73.29, 25.73], [86.47, 12.55], [86.47, 25.73]],
+];
+
+function gridCoordToPct(val: number): number {
+  const clamped = Math.max(0, Math.min(12, val));
+  const lo = Math.floor(clamped);
+  const hi = Math.min(12, lo + 1);
+  const t = clamped - lo;
+  return GRID_PCT[lo] + (GRID_PCT[hi] - GRID_PCT[lo]) * t;
+}
+
+function getTokenCenterPct(seatIdx: number, tokenIdx: number, step: number): [number, number] {
+  const s = seatIdx % 4;
+  if (step < 0) return YARD_DOCK_PCT[s][tokenIdx % 4];
   if (step <= 50) {
-    const [r, c] = OUTER_RING[(STARTS[seatIdx % 4] + step) % 52];
-    return [r + 0.5, c + 0.5];
+    // Map server 0..50 across 4 quadrants (13 steps each -> 11 perimeter tiles each)
+    const startPerim = s * 11;
+    const quadrant = Math.floor(step / 13);
+    const local = step % 13;
+    const pFloat = (startPerim + quadrant * 11 + LOCAL_QUADRANT_POS[local]) % 44;
+    const i0 = Math.floor(pFloat) % 44;
+    const i1 = (i0 + 1) % 44;
+    const frac = pFloat - Math.floor(pFloat);
+    const [r0, c0] = PERIM_44[i0];
+    const [r1, c1] = PERIM_44[i1];
+    // Interpolate along straight axis smoothly; snap if turning corner
+    const r = Math.abs(r1 - r0) <= 1 ? r0 + (r1 - r0) * frac : r0;
+    const c = Math.abs(c1 - c0) <= 1 ? c0 + (c1 - c0) * frac : c0;
+    return [gridCoordToPct(r), gridCoordToPct(c)];
   }
   if (step <= 56) {
-    const [r, c] = HOME_LANES[seatIdx % 4][step - 51];
-    return [r + 0.5, c + 0.5];
+    const [r, c] = HOME_LANES[s][Math.min(5, step - 51)];
+    return [gridCoordToPct(r), gridCoordToPct(c)];
   }
-  return [7.5, 7.5];
+  return FINISH_CENTER_PCT[s];
 }
 
 export function LudoMultiplayerGame({ tableId, players, currentUserId, state, disabled, onAction }: LudoMultiplayerGameProps) {
@@ -96,14 +133,14 @@ export function LudoMultiplayerGame({ tableId, players, currentUserId, state, di
   };
 
   // Group overlapping tokens at exact same tile/socket for crisp fan offset
-  const coordBuckets = new Map<string, Array<{ seatIdx: number; tokenIdx: number; color: string; r: number; c: number; movable: boolean }>>();
+  const coordBuckets = new Map<string, Array<{ seatIdx: number; tokenIdx: number; color: string; topPct: number; leftPct: number; movable: boolean }>>();
   (state.tokens || []).forEach((arr, seatIdx) => {
     const color = state.colors?.[seatIdx] || 'red';
     arr.forEach((step, tokenIdx) => {
-      const [r, c] = getTokenCenterFrac(seatIdx, tokenIdx, step);
-      const key = `${r.toFixed(1)},${c.toFixed(1)}`;
+      const [topPct, leftPct] = getTokenCenterPct(seatIdx, tokenIdx, step);
+      const key = `${topPct.toFixed(1)},${leftPct.toFixed(1)}`;
       const list = coordBuckets.get(key) || [];
-      list.push({ seatIdx, tokenIdx, color, r, c, movable: canMoveToken(seatIdx, tokenIdx) });
+      list.push({ seatIdx, tokenIdx, color, topPct, leftPct, movable: canMoveToken(seatIdx, tokenIdx) });
       coordBuckets.set(key, list);
     });
   });
@@ -158,8 +195,8 @@ export function LudoMultiplayerGame({ tableId, players, currentUserId, state, di
           style={{ width: '100%', height: '100%', display: 'block', objectFit: 'cover', pointerEvents: 'none' }}
         />
 
-        {/* Inner Playfield Matches 32px Bezel Margin of 1024x1024 Texture (3.125%) */}
-        <div style={{ position: 'absolute', inset: '3.125%' }}>
+        {/* Direct Full-Bleed Overlay Mapped Pixel-Exact to 1024x1024 Baroque Board */}
+        <div style={{ position: 'absolute', inset: 0 }}>
           {Array.from(coordBuckets.values()).flatMap((group) =>
             group.map((tk, stackIdx) => {
               const offsetX = group.length > 1 ? ((stackIdx % 2) - 0.5) * 2.1 : 0;
@@ -175,8 +212,8 @@ export function LudoMultiplayerGame({ tableId, players, currentUserId, state, di
                   }}
                   style={{
                     position: 'absolute',
-                    left: `${(tk.c / 15) * 100 + offsetX}%`,
-                    top: `${(tk.r / 15) * 100 + offsetY}%`,
+                    left: `${tk.leftPct + offsetX}%`,
+                    top: `${tk.topPct + offsetY}%`,
                     transform: `translate(-50%, -56%) scale(${tk.movable ? 1.24 : 1})`,
                     background: 'transparent',
                     border: 'none',

@@ -407,6 +407,7 @@ export const GIFT_CATALOG = [
 ];
 
 export const ROOM_THEMES = [
+  { id: 'theme_imperial_damask', name: 'Imperial Ruby Damask', bgTop: '#4a0816', bgBottom: '#2b040c', accent: '#f5c242' },
   { id: 'emerald_palace', name: 'Emerald Crescent', bgTop: '#062c1e', bgBottom: '#0b4a33', accent: '#f3c14b' },
   { id: 'royal_gold', name: 'Royal Gold Gala', bgTop: '#332104', bgBottom: '#5a3a08', accent: '#ffd56a' },
   { id: 'midnight_sky', name: 'Midnight Star', bgTop: '#0d1536', bgBottom: '#1c2a63', accent: '#7cd4ff' },

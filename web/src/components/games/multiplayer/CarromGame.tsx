@@ -29,17 +29,17 @@ interface CarromGameProps {
 }
 
 const BOARD = 400;
-const WALL_MARGIN = 22.7;
+const WALL_MARGIN = 40.6;
 const POCKETS = [
-  { x: 33.6, y: 33.6 },
-  { x: 366.4, y: 33.6 },
-  { x: 33.6, y: 366.4 },
-  { x: 366.4, y: 366.4 },
+  { x: 51.6, y: 51.6 },
+  { x: 348.4, y: 51.6 },
+  { x: 51.6, y: 348.4 },
+  { x: 348.4, y: 348.4 },
 ];
-const POCKET_R = 18;
-const PUCK_R = 10.5;
-const STRIKER_R = 14.5;
-const BASE_Y = 335;
+const POCKET_R = 20.5;
+const PUCK_R = 9.5;
+const STRIKER_R = 13.0;
+const BASE_Y = 319;
 
 export function CarromGame({ tableId, players, currentUserId, state, disabled, onShootComplete }: CarromGameProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -539,8 +539,8 @@ export function CarromGame({ tableId, players, currentUserId, state, disabled, o
         </div>
         <input
           type="range"
-          min={78}
-          max={322}
+          min={104}
+          max={296}
           disabled={!isMyTurn}
           value={isMyTurn ? strikerX : remoteAim?.strikerX ?? strikerX}
           onChange={(e) => {

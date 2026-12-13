@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { resolveMediaUrl } from '../api';
 
 interface AvatarDisplayProps {
@@ -260,14 +260,21 @@ export function AvatarDisplay({
   isSpeaking = false,
   userLevel,
 }: AvatarDisplayProps) {
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [avatarUrl]);
+
   const src = resolveMediaUrl(avatarUrl);
   const frameSpec = (frameId ? FRAME_STYLES[frameId] : undefined) || getLevelRingSpec(userLevel);
   const waveColor = (micWaveId && MIC_WAVE_COLORS[micWaveId]) || '#4eff9f';
 
-  const core = isImageAvatar(avatarUrl) ? (
+  const core = isImageAvatar(avatarUrl) && !imgError ? (
     <img
       src={src}
-      alt="Profile"
+      alt=""
+      onError={() => setImgError(true)}
       style={{
         width: size,
         height: size,
@@ -288,7 +295,7 @@ export function AvatarDisplay({
         height: size,
       }}
     >
-      {avatarUrl || fallback}
+      {isImageAvatar(avatarUrl) ? fallback : avatarUrl || fallback}
     </span>
   );
 
