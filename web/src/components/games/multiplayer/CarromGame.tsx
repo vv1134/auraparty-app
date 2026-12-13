@@ -240,29 +240,45 @@ export function CarromGame({ players, currentUserId, state, disabled, onShootCom
       ctx.fillStyle = woodGrad;
       ctx.fillRect(0, 0, BOARD, BOARD);
 
-      // Gold outer bevel
+      // Gold outer bevel + 4 Brass Corner Rivets
       ctx.strokeStyle = '#f59e0b';
       ctx.lineWidth = 2.5;
       ctx.strokeRect(4, 4, BOARD - 8, BOARD - 8);
+      for (const [rx, ry] of [[10, 10], [BOARD - 10, 10], [10, BOARD - 10], [BOARD - 10, BOARD - 10]]) {
+        ctx.beginPath();
+        ctx.arc(rx, ry, 4, 0, Math.PI * 2);
+        ctx.fillStyle = '#fde047';
+        ctx.fill();
+      }
 
-      // Playing Surface (Warm Royal Cream Wood)
+      // Playing Surface (Warm Royal Ivory-Cedar Board)
       const feltGrad = ctx.createRadialGradient(200, 200, 20, 200, 200, 250);
-      feltGrad.addColorStop(0, '#fdf6e4');
-      feltGrad.addColorStop(1, '#ead7b4');
+      feltGrad.addColorStop(0, '#fff9eb');
+      feltGrad.addColorStop(1, '#e8d0a3');
       ctx.fillStyle = feltGrad;
       ctx.fillRect(18, 18, BOARD - 36, BOARD - 36);
 
-      // Center Royal Rose Mandala
-      ctx.strokeStyle = 'rgba(180, 83, 9, 0.35)';
+      // Ornate 8-Petal Royal Rose Mandala Centerpiece
+      ctx.save();
+      ctx.strokeStyle = 'rgba(180, 83, 9, 0.42)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.arc(200, 200, 52, 0, Math.PI * 2);
       ctx.stroke();
+      for (let petal = 0; petal < 8; petal++) {
+        const ang = (petal * Math.PI) / 4;
+        ctx.beginPath();
+        ctx.ellipse(200 + Math.cos(ang) * 34, 200 + Math.sin(ang) * 34, 15, 7, ang, 0, Math.PI * 2);
+        ctx.fillStyle = petal % 2 === 0 ? 'rgba(220, 38, 38, 0.14)' : 'rgba(217, 119, 6, 0.14)';
+        ctx.fill();
+        ctx.stroke();
+      }
       ctx.beginPath();
       ctx.arc(200, 200, 16, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(220, 38, 38, 0.22)';
+      ctx.fillStyle = 'rgba(220, 38, 38, 0.28)';
       ctx.fill();
       ctx.stroke();
+      ctx.restore();
 
       // 4 Diagonal Foul Lines & Arrows
       ctx.strokeStyle = 'rgba(30, 41, 59, 0.35)';
@@ -310,29 +326,41 @@ export function CarromGame({ players, currentUserId, state, disabled, onShootCom
         ctx.fill();
       }
 
-      // Carrom Pucks
+      // 3D Glossy Specular Carrom Pucks
       for (const p of sim.pucks) {
         if (p.pocketed) continue;
         ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.35)';
+        ctx.shadowBlur = 4;
+        ctx.shadowOffsetY = 2;
         ctx.beginPath();
         ctx.arc(p.x, p.y, PUCK_R, 0, Math.PI * 2);
+        const pGrad = ctx.createRadialGradient(p.x - 3, p.y - 3, 1.5, p.x, p.y, PUCK_R);
         if (p.color === 'queen') {
-          ctx.fillStyle = '#dc2626';
+          pGrad.addColorStop(0, '#f87171');
+          pGrad.addColorStop(0.65, '#dc2626');
+          pGrad.addColorStop(1, '#7f1d1d');
           ctx.strokeStyle = '#fde047';
         } else if (p.color === 'white') {
-          ctx.fillStyle = '#fef3c7';
-          ctx.strokeStyle = '#b45309';
+          pGrad.addColorStop(0, '#ffffff');
+          pGrad.addColorStop(0.65, '#fef3c7');
+          pGrad.addColorStop(1, '#d97706');
+          ctx.strokeStyle = '#92400e';
         } else {
-          ctx.fillStyle = '#1e293b';
-          ctx.strokeStyle = '#64748b';
+          pGrad.addColorStop(0, '#64748b');
+          pGrad.addColorStop(0.6, '#1e293b');
+          pGrad.addColorStop(1, '#020617');
+          ctx.strokeStyle = '#94a3b8';
         }
+        ctx.fillStyle = pGrad;
         ctx.fill();
-        ctx.lineWidth = 2;
+        ctx.shadowColor = 'transparent';
+        ctx.lineWidth = 1.6;
         ctx.stroke();
 
-        // Inner concentric ridge
+        // Inner concentric lathe grooves
         ctx.beginPath();
-        ctx.arc(p.x, p.y, PUCK_R * 0.52, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, PUCK_R * 0.56, 0, Math.PI * 2);
         ctx.strokeStyle = p.color === 'black' ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.22)';
         ctx.lineWidth = 1;
         ctx.stroke();

@@ -159,7 +159,7 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
         overflow: 'hidden',
       }}
     >
-      {/* Room Entrance Ride-In Banner with HD Prop Artwork */}
+      {/* Cinematic Stage Entrance VFX + Holographic Pedestal Portal */}
       {entranceEvent ? (
         (() => {
           const meta = ENTER_META[entranceEvent.enterEffectId] || ENTER_META.enter_fire_bike;
@@ -168,16 +168,19 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
               key={entranceEvent.id}
               style={{
                 position: 'absolute',
-                top: 96,
-                left: 16,
-                right: 16,
+                inset: 0,
                 display: 'flex',
-                justifyContent: 'center',
-                animation: 'sweepAcross 3.2s ease-in-out forwards',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '90px 14px 72px',
+                background: 'radial-gradient(circle at center, rgba(14,165,233,0.16) 0%, rgba(7,10,20,0.45) 70%, transparent 100%)',
               }}
             >
+              {/* Top Entrance Ribbon */}
               <div
                 style={{
+                  animation: 'sweepAcross 3.3s ease-in-out forwards',
                   background: meta.gradient,
                   borderRadius: 999,
                   border: '2px solid #fff7d6',
@@ -196,15 +199,51 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
                   </div>
                   <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.95 }}>{meta.label}</div>
                 </div>
-                {meta.art ? (
-                  <img
-                    src={meta.art}
-                    alt=""
-                    style={{ width: 34, height: 34, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid #fff' }}
-                  />
-                ) : (
-                  <AuraIcon name={meta.svgIcon} size={28} />
-                )}
+              </div>
+
+              {/* Center Stage Cruising Prop / Vehicle + Rotating Floor Speedometer Portal */}
+              <div style={{ position: 'relative', width: 250, height: 180, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                {/* Holographic Stage Floor Pedestal */}
+                <div
+                  style={{
+                    position: 'absolute',
+                    bottom: 6,
+                    width: 210,
+                    height: 210,
+                    borderRadius: '50%',
+                    border: '4px dashed #38bdf8',
+                    boxShadow: '0 0 38px rgba(56,189,248,0.8), inset 0 0 28px rgba(245,194,66,0.45)',
+                    background: 'radial-gradient(circle, rgba(56,189,248,0.34) 0%, rgba(168,85,247,0.22) 60%, transparent 72%)',
+                    animation: 'haloPedestalSpin 3.2s linear infinite',
+                  }}
+                />
+                <div
+                  style={{
+                    position: 'relative',
+                    zIndex: 2,
+                    animation: 'hypercarDriveIn 3.3s cubic-bezier(0.22, 0.85, 0.36, 1) forwards',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                  }}
+                >
+                  {meta.art ? (
+                    <img
+                      src={meta.art}
+                      alt=""
+                      style={{
+                        width: 152,
+                        height: 98,
+                        borderRadius: 22,
+                        objectFit: 'cover',
+                        border: '2.5px solid #fde047',
+                        boxShadow: '0 10px 30px rgba(0,0,0,0.75), 0 0 24px rgba(56,189,248,0.65)',
+                      }}
+                    />
+                  ) : (
+                    <AuraIcon name={meta.svgIcon} size={96} />
+                  )}
+                </div>
               </div>
             </div>
           );

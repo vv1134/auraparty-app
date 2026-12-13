@@ -88,23 +88,25 @@ export function NotificationOverlay({
         </div>
       ) : null}
 
-      {/* Screenshot #7 Imperial Red-Gold Global Big Win / Luxury Gift Crest Banner */}
+      {/* Reference Video Cosmic-Violet / Imperial Gold Global Big Win & Luxury Gift Banner */}
       {banner ? (
         <div
-          className="banner-slide-in"
+          className="banner-slide-in shimmer-card"
           style={{
             pointerEvents: 'auto',
             background:
               banner.kind === 'level_up'
-                ? 'linear-gradient(90deg, #5b21b6 0%, #7c3aed 100%)'
-                : 'linear-gradient(90deg, #7f1d1d 0%, #b91c1c 50%, #92400e 100%)',
-            borderRadius: 18,
-            border: '2px solid #facc15',
-            padding: '7px 10px',
+                ? 'linear-gradient(90deg, #4c1d95 0%, #7e22ce 50%, #ec4899 100%)'
+                : banner.kind === 'big_win'
+                ? 'linear-gradient(90deg, #581c87 0%, #9333ea 50%, #c026d3 100%)'
+                : 'linear-gradient(90deg, #7f1d1d 0%, #b91c1c 50%, #d97706 100%)',
+            borderRadius: 999,
+            border: '2px solid #fde047',
+            padding: '7px 12px',
             display: 'flex',
             alignItems: 'center',
             gap: 8,
-            boxShadow: '0 10px 28px rgba(0,0,0,0.5)',
+            boxShadow: '0 10px 28px rgba(88,28,135,0.55)',
             color: '#fff',
           }}
         >

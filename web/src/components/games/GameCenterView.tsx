@@ -6,6 +6,7 @@ import { LiveStageCanvas } from '../LiveStageCanvas';
 import { GreedyCatGame } from './GreedyCatGame';
 import { ArcadeGameShell } from './ArcadeGames';
 import { MultiplayerLobby, MultiplayerGameType } from './multiplayer/MultiplayerLobby';
+import { GameCoverArt } from './multiplayer/MultiplayerGameArt';
 
 interface GameCenterViewProps {
   user: UserProfile;
@@ -294,31 +295,41 @@ export function GameCenterView({
               Open Lobby
             </button>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 7 }}>
             {[
-              { id: 'ludo' as const, icon: '🎲', label: 'Ludo 4P' },
-              { id: 'carrom' as const, icon: '🎯', label: 'Carrom' },
-              { id: 'cards' as const, icon: '🃏', label: 'UNO' },
-              { id: 'ttt' as const, icon: '⭕', label: 'TTT 1v1' },
+              { id: 'ludo' as const, label: 'Ludo 4P' },
+              { id: 'carrom' as const, label: 'Carrom' },
+              { id: 'cards' as const, label: 'UNO' },
+              { id: 'ttt' as const, label: 'TTT 1v1' },
             ].map((mp) => (
               <button
                 key={mp.id}
                 onClick={() => setMultiplayerGame(mp.id)}
+                className="shimmer-card"
                 style={{
-                  background: 'rgba(255,255,255,0.08)',
-                  border: '1px solid rgba(250,204,21,0.35)',
+                  position: 'relative',
+                  border: '1.5px solid rgba(250,204,21,0.45)',
                   borderRadius: 12,
-                  padding: '8px 4px',
-                  color: '#fff',
+                  padding: 0,
+                  overflow: 'hidden',
                   cursor: 'pointer',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: 2,
+                  background: '#090d1e',
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.45)',
                 }}
               >
-                <span style={{ fontSize: 20 }}>{mp.icon}</span>
-                <span style={{ fontSize: 10, fontWeight: 800, color: '#fde047' }}>{mp.label}</span>
+                <GameCoverArt gameType={mp.id} height={54} />
+                <div
+                  style={{
+                    background: 'rgba(5,8,20,0.92)',
+                    padding: '3px 2px',
+                    fontSize: 10,
+                    fontWeight: 900,
+                    color: '#fde047',
+                    textAlign: 'center',
+                  }}
+                >
+                  {mp.label}
+                </div>
               </button>
             ))}
           </div>

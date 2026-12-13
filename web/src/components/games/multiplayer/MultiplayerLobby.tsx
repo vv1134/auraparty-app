@@ -6,6 +6,7 @@ import { CarromGame } from './CarromGame';
 import { LudoMultiplayerGame } from './LudoMultiplayerGame';
 import { RoyalCardsGame } from './RoyalCardsGame';
 import { TicTacToeMultiplayerGame } from './TicTacToeMultiplayerGame';
+import { GameCoverArt } from './MultiplayerGameArt';
 import { playGameFx } from '../../../utils/soundFx';
 
 export type MultiplayerGameType = 'ludo' | 'carrom' | 'cards' | 'ttt';
@@ -483,32 +484,68 @@ export function MultiplayerLobby({
         </div>
       ) : null}
 
-      {/* 4 Interactive Multiplayer Game Tiles */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
+      {/* 4 Illustrated SVG Cover Art Game Tiles */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
         {(['ludo', 'carrom', 'cards', 'ttt'] as MultiplayerGameType[]).map((gt) => {
           const meta = GAME_META[gt];
           const selected = gameType === gt;
           return (
             <button
               key={gt}
+              type="button"
               onClick={() => {
                 setGameType(gt);
                 if (gt === 'ttt') setMaxPlayers(2);
               }}
+              className="shimmer-card"
               style={{
-                background: meta.gradient,
-                border: selected ? '2px solid #fde047' : '1px solid rgba(255,255,255,0.18)',
-                borderRadius: 14,
-                padding: compact ? '9px 8px' : '12px 10px',
+                position: 'relative',
+                border: selected ? '2px solid #fde047' : '1px solid rgba(255,255,255,0.2)',
+                borderRadius: 16,
+                padding: 0,
+                overflow: 'hidden',
                 color: '#fff',
                 textAlign: 'left',
                 cursor: 'pointer',
-                boxShadow: selected ? '0 0 18px rgba(250,204,21,0.35)' : undefined,
+                boxShadow: selected ? '0 0 22px rgba(250,204,21,0.45)' : '0 8px 18px rgba(0,0,0,0.45)',
               }}
             >
-              <div style={{ fontSize: compact ? 22 : 26 }}>{meta.icon}</div>
-              <div style={{ fontSize: 13, fontWeight: 900, marginTop: 2 }}>{meta.title}</div>
-              <div style={{ fontSize: 10, opacity: 0.85 }}>{meta.subtitle}</div>
+              <GameCoverArt gameType={gt} height={compact ? 72 : 86} />
+              <div
+                style={{
+                  position: 'absolute',
+                  left: 8,
+                  top: 8,
+                  bottom: 8,
+                  maxWidth: '54%',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'flex-end',
+                  textShadow: '0 2px 6px rgba(0,0,0,0.9)',
+                }}
+              >
+                <div style={{ fontSize: 13, fontWeight: 900, color: selected ? '#fde047' : '#fff' }}>
+                  {meta.title}
+                </div>
+                <div style={{ fontSize: 10, fontWeight: 700, color: '#cbd5e1' }}>{meta.subtitle}</div>
+              </div>
+              {selected ? (
+                <span
+                  style={{
+                    position: 'absolute',
+                    top: 6,
+                    right: 6,
+                    background: '#fde047',
+                    color: '#1c1917',
+                    fontSize: 9,
+                    fontWeight: 900,
+                    padding: '1px 7px',
+                    borderRadius: 999,
+                  }}
+                >
+                  SELECTED
+                </span>
+              ) : null}
             </button>
           );
         })}

@@ -1,4 +1,5 @@
 import { playGameFx } from '../../../utils/soundFx';
+import { TttSymbolSvg } from './MultiplayerGameArt';
 
 interface TicTacToeMultiplayerProps {
   players: Array<{ id: string; name: string; avatarUrl?: string; isBot?: boolean }>;
@@ -13,6 +14,12 @@ interface TicTacToeMultiplayerProps {
   onAction: (action: string, payload?: Record<string, unknown>) => Promise<void>;
 }
 
+const CELL_CENTERS: Array<[number, number]> = [
+  [16.6, 16.6], [50, 16.6], [83.3, 16.6],
+  [16.6, 50], [50, 50], [83.3, 50],
+  [16.6, 83.3], [50, 83.3], [83.3, 83.3],
+];
+
 export function TicTacToeMultiplayerGame({
   players,
   currentUserId,
@@ -22,27 +29,32 @@ export function TicTacToeMultiplayerGame({
 }: TicTacToeMultiplayerProps) {
   const mySeat = players.findIndex((p) => p.id === currentUserId);
   const isMyTurn = !disabled && mySeat >= 0 && mySeat === state.turnIndex;
+  const winLine = state.winLine;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, padding: '8px 0' }}>
       <div style={{ display: 'flex', gap: 10, justifyContent: 'center', width: '100%' }}>
         {players.map((p, idx) => {
           const sym = idx === 0 ? 'X' : 'O';
-          const active = idx === state.turnIndex && !state.winLine;
+          const active = idx === state.turnIndex && !winLine;
           return (
             <div
               key={p.id}
               style={{
                 flex: 1,
-                maxWidth: 150,
-                textAlign: 'center',
-                padding: '8px 10px',
-                borderRadius: 12,
-                background: active ? 'rgba(245,194,66,0.22)' : 'rgba(255,255,255,0.06)',
+                maxWidth: 155,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '7px 10px',
+                borderRadius: 14,
+                background: active
+                  ? 'linear-gradient(135deg, rgba(245,194,66,0.28), rgba(6,78,59,0.8))'
+                  : 'rgba(255,255,255,0.06)',
                 border: active ? '1.5px solid #fde047' : '1px solid rgba(255,255,255,0.14)',
               }}
             >
-              <div style={{ fontSize: 15, fontWeight: 900, color: sym === 'X' ? '#fde047' : '#34d399' }}>{sym}</div>
+              <TttSymbolSvg mark={sym} size={22} />
               <div style={{ fontSize: 12, fontWeight: 800, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {p.name}
               </div>
@@ -51,47 +63,76 @@ export function TicTacToeMultiplayerGame({
         })}
       </div>
 
+      {/* Carved Obsidian-Emerald Stone Grid + Winning Beam */}
       <div
         style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(3, 84px)',
-          gap: 10,
+          position: 'relative',
           padding: 14,
-          borderRadius: 18,
-          background: 'linear-gradient(145deg, rgba(6,44,30,0.88), rgba(15,23,42,0.95))',
-          border: '2px solid rgba(245,194,66,0.48)',
-          boxShadow: '0 12px 30px rgba(0,0,0,0.55)',
+          borderRadius: 22,
+          background: 'radial-gradient(circle at top, #0a3d2b 0%, #090e1c 80%)',
+          border: '2.5px solid #eab308',
+          boxShadow: '0 16px 36px rgba(0,0,0,0.65), inset 0 0 18px rgba(52,211,153,0.18)',
         }}
       >
-        {(state.board || Array(9).fill(null)).map((cell, idx) => {
-          const isWinCell = state.winLine?.includes(idx);
-          const playable = isMyTurn && !cell;
-          return (
-            <button
-              key={idx}
-              disabled={!playable}
-              onClick={() => {
-                playGameFx('spin');
-                onAction('ttt_move', { cellIndex: idx }).catch(() => {});
-              }}
-              className={cell ? 'card-flip-in' : ''}
-              style={{
-                width: 84,
-                height: 84,
-                borderRadius: 14,
-                border: isWinCell ? '2px solid #fde047' : '1.5px solid rgba(255,255,255,0.18)',
-                background: isWinCell ? 'rgba(245,194,66,0.28)' : 'rgba(255,255,255,0.08)',
-                color: cell === 'X' ? '#fde047' : '#34d399',
-                fontSize: 38,
-                fontWeight: 900,
-                cursor: playable ? 'pointer' : 'default',
-                textShadow: cell ? '0 0 14px currentColor' : 'none',
-              }}
+        <div
+          style={{
+            position: 'relative',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(3, 86px)',
+            gap: 10,
+          }}
+        >
+          {(state.board || Array(9).fill(null)).map((cell, idx) => {
+            const isWinCell = winLine?.includes(idx);
+            const playable = isMyTurn && !cell;
+            return (
+              <button
+                key={idx}
+                type="button"
+                disabled={!playable}
+                onClick={() => {
+                  playGameFx('spin');
+                  onAction('ttt_move', { cellIndex: idx }).catch(() => {});
+                }}
+                className={cell ? 'card-flip-in' : ''}
+                style={{
+                  width: 86,
+                  height: 86,
+                  borderRadius: 16,
+                  border: isWinCell ? '2px solid #fde047' : '1.5px solid rgba(245,194,66,0.28)',
+                  background: isWinCell
+                    ? 'radial-gradient(circle, rgba(250,204,21,0.34), rgba(16,24,48,0.92))'
+                    : 'linear-gradient(155deg, rgba(255,255,255,0.11), rgba(15,23,42,0.88))',
+                  boxShadow: playable ? 'inset 0 0 12px rgba(250,204,21,0.12)' : '0 4px 10px rgba(0,0,0,0.45)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: playable ? 'pointer' : 'default',
+                }}
+              >
+                <TttSymbolSvg mark={cell} size={46} />
+              </button>
+            );
+          })}
+
+          {winLine && winLine.length === 3 ? (
+            <svg
+              viewBox="0 0 100 100"
+              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 4 }}
             >
-              {cell || ''}
-            </button>
-          );
-        })}
+              <line
+                x1={CELL_CENTERS[winLine[0]][0]}
+                y1={CELL_CENTERS[winLine[0]][1]}
+                x2={CELL_CENTERS[winLine[2]][0]}
+                y2={CELL_CENTERS[winLine[2]][1]}
+                stroke="#fde047"
+                strokeWidth="4"
+                strokeLinecap="round"
+                opacity="0.92"
+              />
+            </svg>
+          ) : null}
+        </div>
       </div>
 
       <div style={{ fontSize: 12, fontWeight: 800, color: '#fde047', textAlign: 'center' }}>

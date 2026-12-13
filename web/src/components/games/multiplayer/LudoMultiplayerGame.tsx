@@ -1,4 +1,5 @@
 import { playGameFx } from '../../../utils/soundFx';
+import { LudoDiceSvg, LudoPawnSvg } from './MultiplayerGameArt';
 
 interface LudoMultiplayerGameProps {
   players: Array<{ id: string; name: string; avatarUrl?: string; isBot?: boolean }>;
@@ -137,96 +138,138 @@ export function LudoMultiplayerGame({ players, currentUserId, state, disabled, o
         })}
       </div>
 
-      {/* 15x15 Royal Ludo Board */}
+      {/* 15x15 Ornate Royal Ludo Board */}
       <div
         style={{
+          position: 'relative',
           width: '100%',
-          maxWidth: 330,
+          maxWidth: 332,
           aspectRatio: '1 / 1',
-          display: 'grid',
-          gridTemplateColumns: 'repeat(15, 1fr)',
-          gridTemplateRows: 'repeat(15, 1fr)',
-          background: '#1e293b',
-          border: '3px solid #f59e0b',
-          borderRadius: 10,
-          overflow: 'hidden',
-          boxShadow: '0 10px 26px rgba(0,0,0,0.65)',
+          padding: 4,
+          background: 'linear-gradient(135deg, #92400e, #451a03)',
+          border: '2.5px solid #fde047',
+          borderRadius: 16,
+          boxShadow: '0 14px 32px rgba(0,0,0,0.72), inset 0 0 12px rgba(250,204,21,0.35)',
         }}
       >
-        {Array.from({ length: 225 }, (_, cellIdx) => {
-          const r = Math.floor(cellIdx / 15);
-          const c = cellIdx % 15;
-          const key = `${r},${c}`;
-          const tokensHere = cellTokens.get(key) || [];
-          const ringIdx = ringIdxMap.get(key);
-          const isSafe = ringIdx !== undefined && SAFE_GLOBAL.has(ringIdx);
-          const isCenter = r === 7 && c === 7;
+        <div
+          style={{
+            position: 'relative',
+            width: '100%',
+            height: '100%',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(15, 1fr)',
+            gridTemplateRows: 'repeat(15, 1fr)',
+            background: '#1e293b',
+            borderRadius: 10,
+            overflow: 'hidden',
+          }}
+        >
+          {/* Ornate Center 4-Triangle Finish Sanctuary SVG Overlay */}
+          <svg
+            viewBox="0 0 100 100"
+            style={{
+              position: 'absolute',
+              left: '40%',
+              top: '40%',
+              width: '20%',
+              height: '20%',
+              pointerEvents: 'none',
+              zIndex: 1,
+            }}
+          >
+            <polygon points="0,0 100,0 50,50" fill="#10b981" stroke="#fff" strokeWidth="2" />
+            <polygon points="100,0 100,100 50,50" fill="#f59e0b" stroke="#fff" strokeWidth="2" />
+            <polygon points="0,100 100,100 50,50" fill="#3b82f6" stroke="#fff" strokeWidth="2" />
+            <polygon points="0,0 0,100 50,50" fill="#ef4444" stroke="#fff" strokeWidth="2" />
+            <circle cx="50" cy="50" r="14" fill="#fffbeb" stroke="#d97706" strokeWidth="2" />
+          </svg>
 
-          return (
-            <div
-              key={key}
-              style={{
-                position: 'relative',
-                background: renderCellBg(r, c),
-                border: '0.5px solid rgba(15,23,42,0.22)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              {isCenter ? <span style={{ fontSize: 11 }}>👑</span> : isSafe ? <span style={{ fontSize: 8, color: '#64748b' }}>★</span> : null}
+          {Array.from({ length: 225 }, (_, cellIdx) => {
+            const r = Math.floor(cellIdx / 15);
+            const c = cellIdx % 15;
+            const key = `${r},${c}`;
+            const tokensHere = cellTokens.get(key) || [];
+            const ringIdx = ringIdxMap.get(key);
+            const isSafe = ringIdx !== undefined && SAFE_GLOBAL.has(ringIdx);
+            const isCenter = r === 7 && c === 7;
+            const isYardSlot =
+              YARD_SLOTS.some((slots) => slots.some(([sr, sc]) => sr === r && sc === c));
 
-              {tokensHere.map((tk, stackIdx) => {
-                const pal = COLOR_HEX[tk.color] || COLOR_HEX.red;
-                return (
-                  <button
-                    key={`${tk.seatIdx}_${tk.tokenIdx}`}
-                    disabled={!tk.movable}
-                    onClick={() => {
-                      playGameFx('spin');
-                      onAction('ludo_move', { tokenIndex: tk.tokenIdx }).catch(() => {});
-                    }}
-                    style={{
-                      position: 'absolute',
-                      width: tk.movable ? 16 : 13,
-                      height: tk.movable ? 16 : 13,
-                      borderRadius: '50%',
-                      background: pal.bg,
-                      border: tk.movable ? '2px solid #fff' : '1.5px solid #fef08a',
-                      boxShadow: tk.movable ? `0 0 8px #fde047, 0 0 0 2px ${pal.glow}` : '0 1px 3px rgba(0,0,0,0.5)',
-                      transform: `translate(${(stackIdx % 2) * 3 - (tokensHere.length > 1 ? 1.5 : 0)}px, ${Math.floor(stackIdx / 2) * 3}px)`,
-                      cursor: tk.movable ? 'pointer' : 'default',
-                      zIndex: tk.movable ? 5 : 2,
-                      padding: 0,
-                    }}
-                    title={`Token #${tk.tokenIdx + 1}`}
-                  />
-                );
-              })}
-            </div>
-          );
-        })}
+            return (
+              <div
+                key={key}
+                style={{
+                  position: 'relative',
+                  background: isYardSlot ? '#fffbeb' : renderCellBg(r, c),
+                  border: isYardSlot ? '1.5px solid #fde047' : '0.5px solid rgba(15,23,42,0.18)',
+                  borderRadius: isYardSlot ? '50%' : 0,
+                  margin: isYardSlot ? 1.5 : 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                {isCenter ? (
+                  <span style={{ fontSize: 12, position: 'relative', zIndex: 2 }}>👑</span>
+                ) : isSafe ? (
+                  <span style={{ fontSize: 10, color: '#d97706', fontWeight: 900 }}>★</span>
+                ) : null}
+
+                {tokensHere.map((tk, stackIdx) => {
+                  return (
+                    <button
+                      key={`${tk.seatIdx}_${tk.tokenIdx}`}
+                      disabled={!tk.movable}
+                      onClick={() => {
+                        playGameFx('spin');
+                        onAction('ludo_move', { tokenIndex: tk.tokenIdx }).catch(() => {});
+                      }}
+                      style={{
+                        position: 'absolute',
+                        background: 'transparent',
+                        border: 'none',
+                        transform: `translate(${(stackIdx % 2) * 4 - (tokensHere.length > 1 ? 2 : 0)}px, ${Math.floor(stackIdx / 2) * 3}px) scale(${tk.movable ? 1.15 : 1})`,
+                        cursor: tk.movable ? 'pointer' : 'default',
+                        zIndex: tk.movable ? 6 : 3,
+                        padding: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                      title={`Token #${tk.tokenIdx + 1}`}
+                    >
+                      <LudoPawnSvg color={tk.color} movable={tk.movable} />
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Dice & Status Footer */}
+      {/* Glossy 3D Dice & Status Footer */}
       <div
         style={{
           width: '100%',
-          maxWidth: 330,
+          maxWidth: 332,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 10,
-          background: 'rgba(0,0,0,0.42)',
-          borderRadius: 12,
+          background: 'linear-gradient(135deg, rgba(16,24,48,0.92), rgba(6,44,30,0.88))',
+          borderRadius: 14,
           padding: '8px 12px',
-          border: '1px solid rgba(245,194,66,0.35)',
+          border: '1.5px solid rgba(245,194,66,0.45)',
+          boxShadow: '0 6px 18px rgba(0,0,0,0.45)',
         }}
       >
-        <div style={{ fontSize: 11, fontWeight: 700, color: '#e2e8f0', flex: 1 }}>
+        <div style={{ fontSize: 11, fontWeight: 800, color: '#fef3c7', flex: 1 }}>
           {state.lastEvent || 'Roll the Dice!'}
         </div>
         <button
+          type="button"
           disabled={!isMyTurn || state.phase !== 'roll'}
           onClick={() => {
             playGameFx('dice');
@@ -234,13 +277,16 @@ export function LudoMultiplayerGame({ players, currentUserId, state, disabled, o
           }}
           className="gold-btn"
           style={{
-            padding: '8px 14px',
-            fontSize: 13,
-            minWidth: 104,
-            opacity: isMyTurn && state.phase === 'roll' ? 1 : 0.65,
+            padding: '5px 12px',
+            fontSize: 12,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            opacity: isMyTurn && state.phase === 'roll' ? 1 : 0.7,
           }}
         >
-          🎲 {state.phase === 'move' && isMyTurn ? `Rolled ${state.dice}` : isMyTurn ? `Roll (${currentDice})` : `Last: ${currentDice}`}
+          <LudoDiceSvg value={currentDice} rolling={isMyTurn && state.phase === 'roll'} size={28} />
+          <span>{state.phase === 'move' && isMyTurn ? `Pick (${state.dice})` : isMyTurn ? 'ROLL' : `${currentDice}`}</span>
         </button>
       </div>
     </div>

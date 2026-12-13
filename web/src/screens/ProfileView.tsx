@@ -59,6 +59,7 @@ export function ProfileView({
   const [editName, setEditName] = useState(user.name);
   const [editBio, setEditBio] = useState(user.bio || '');
   const [infoModal, setInfoModal] = useState<'vip' | 'noble' | 'level' | 'server' | null>(null);
+  const [previewSvipTier, setPreviewSvipTier] = useState(Math.max(1, user.vipLevel || 1));
   const [serverUrlInput, setServerUrlInput] = useState(getServerBaseUrl() || DEFAULT_CLOUD_SERVER);
   const [relData, setRelData] = useState<{ active: any[]; incoming: any[] }>({ active: [], incoming: [] });
 
@@ -469,6 +470,57 @@ export function ProfileView({
           </div>
         ) : null}
 
+        {/* Twin Vivid Wallet & Store Gradient Hero Cards (Reference Video Match) */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
+          <button
+            type="button"
+            onClick={onOpenWallet}
+            className="shimmer-card"
+            style={{
+              background: 'linear-gradient(135deg, #ec4899 0%, #9333ea 100%)',
+              borderRadius: 16,
+              padding: '12px 14px',
+              border: '1.5px solid rgba(255,255,255,0.28)',
+              color: '#fff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              cursor: 'pointer',
+              boxShadow: '0 8px 20px rgba(236,72,153,0.3)',
+            }}
+          >
+            <div style={{ textAlign: 'left' }}>
+              <div style={{ fontSize: 15, fontWeight: 900 }}>Wallet</div>
+              <div style={{ fontSize: 11, color: '#fce7f3', fontWeight: 800 }}>🪙 {user.coinBalance.toLocaleString()}</div>
+            </div>
+            <AuraIcon name="coin" size={32} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenStore('store')}
+            className="shimmer-card"
+            style={{
+              background: 'linear-gradient(135deg, #fb7185 0%, #ea580c 100%)',
+              borderRadius: 16,
+              padding: '12px 14px',
+              border: '1.5px solid rgba(255,255,255,0.28)',
+              color: '#fff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              cursor: 'pointer',
+              boxShadow: '0 8px 20px rgba(234,88,12,0.3)',
+            }}
+          >
+            <div style={{ textAlign: 'left' }}>
+              <div style={{ fontSize: 15, fontWeight: 900 }}>Store</div>
+              <div style={{ fontSize: 11, color: '#ffedd5', fontWeight: 800 }}>Frames • Cars</div>
+            </div>
+            <AuraIcon name="store" size={32} />
+          </button>
+        </div>
+
         {/* Triple Wallet Bar: Real Coins, Fun Coins & Withdrawable Diamonds */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 10 }}>
           <button
@@ -726,12 +778,88 @@ export function ProfileView({
                 </div>
               </>
             ) : infoModal === 'vip' || infoModal === 'noble' ? (
-              <>
-                <h3 style={{ margin: '0 0 8px' }}>{infoModal === 'vip' ? '🟡 VIP Kendra' : '🪲 Noble Privilege'}</h3>
-                <p style={{ fontSize: 13, lineHeight: 1.5, margin: 0 }}>
-                  Your status: <strong>VIP {user.vipLevel}</strong>. Sending room gifts automatically unlocks VIP 1 to VIP 5 badges, special room entrance banners, and cosmic gift VFX overlays!
-                </p>
-              </>
+              (() => {
+                const svipPalettes: Record<number, { name: string; color: string; glow: string; reward: string }> = {
+                  1: { name: 'SVIP 1 • Emerald Crest', color: '#10b981', glow: 'rgba(16,185,129,0.45)', reward: '100K' },
+                  2: { name: 'SVIP 2 • Cobalt Wings', color: '#38bdf8', glow: 'rgba(56,189,248,0.45)', reward: '500K' },
+                  3: { name: 'SVIP 3 • Ruby Noble', color: '#f43f5e', glow: 'rgba(244,63,94,0.45)', reward: '2M' },
+                  4: { name: 'SVIP 4 • Mystic Sovereign', color: '#a855f7', glow: 'rgba(168,85,247,0.5)', reward: '11M' },
+                  5: { name: 'SVIP 5 • Imperial Gold', color: '#facc15', glow: 'rgba(250,204,21,0.6)', reward: '22M' },
+                };
+                const cur = svipPalettes[previewSvipTier] || svipPalettes[1];
+                return (
+                  <div style={{ textAlign: 'center' }}>
+                    <div style={{ display: 'flex', justifyContent: 'center', gap: 5, marginBottom: 12 }}>
+                      {[1, 2, 3, 4, 5].map((tierNum) => (
+                        <button
+                          key={tierNum}
+                          type="button"
+                          onClick={() => setPreviewSvipTier(tierNum)}
+                          style={{
+                            padding: '4px 9px',
+                            borderRadius: 999,
+                            border: previewSvipTier === tierNum ? '1.5px solid #fff' : '1px solid rgba(255,255,255,0.16)',
+                            background: previewSvipTier === tierNum ? svipPalettes[tierNum].color : 'rgba(255,255,255,0.08)',
+                            color: previewSvipTier === tierNum && tierNum === 5 ? '#1c1917' : '#fff',
+                            fontSize: 10,
+                            fontWeight: 900,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          SVIP{tierNum}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Rotating Wing Pedestal Showcase */}
+                    <div
+                      style={{
+                        position: 'relative',
+                        padding: '16px 10px',
+                        borderRadius: 18,
+                        background: `radial-gradient(circle at top, ${cur.glow}, rgba(10,12,26,0.96) 75%)`,
+                        border: `1.5px solid ${cur.color}`,
+                        marginBottom: 12,
+                      }}
+                    >
+                      <div className="winner-roar-pop" style={{ fontSize: 42, filter: `drop-shadow(0 0 14px ${cur.color})` }}>
+                        {previewSvipTier >= 5 ? '👑' : previewSvipTier >= 3 ? '🦅' : '🛡️'}
+                      </div>
+                      <div style={{ fontSize: 16, fontWeight: 900, color: cur.color, marginTop: 4 }}>{cur.name}</div>
+                      <div style={{ fontSize: 11, color: '#cbd5e1', marginTop: 2 }}>
+                        Your Status: <strong>VIP {user.vipLevel}</strong> ({user.xp.toLocaleString()} XP)
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 6 }}>
+                      {[
+                        { icon: '🎖️', title: 'Wealth Crest' },
+                        { icon: '🪙', title: `${cur.reward} Target` },
+                        { icon: '💬', title: 'Chat Bubble' },
+                        { icon: '🎙️', title: 'Mic EQ Wave' },
+                        { icon: '🚀', title: 'Float Banner' },
+                        { icon: '🖼️', title: 'SVIP Frame' },
+                      ].map((perk) => (
+                        <div
+                          key={perk.title}
+                          style={{
+                            background: 'rgba(255,255,255,0.06)',
+                            border: '1px solid rgba(255,255,255,0.12)',
+                            borderRadius: 10,
+                            padding: '8px 4px',
+                            fontSize: 10,
+                            fontWeight: 800,
+                            color: '#e2e8f0',
+                          }}
+                        >
+                          <div style={{ fontSize: 18, marginBottom: 2 }}>{perk.icon}</div>
+                          {perk.title}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()
             ) : (
               <>
                 <h3 style={{ margin: '0 0 8px' }}>⚙️ Server URL & App Permissions</h3>

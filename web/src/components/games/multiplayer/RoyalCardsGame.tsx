@@ -23,13 +23,66 @@ interface RoyalCardsGameProps {
   onAction: (action: string, payload?: Record<string, unknown>) => Promise<void>;
 }
 
-const SUIT_BG: Record<string, string> = {
-  red: 'linear-gradient(155deg, #ef4444, #7f1d1d)',
-  emerald: 'linear-gradient(155deg, #10b981, #064e3b)',
-  gold: 'linear-gradient(155deg, #f59e0b, #78350f)',
-  sapphire: 'linear-gradient(155deg, #3b82f6, #1e3a8a)',
-  wild: 'linear-gradient(155deg, #9333ea, #111827)',
+const SUIT_THEME: Record<string, { bg: string; ring: string; emblem: string }> = {
+  red: { bg: 'linear-gradient(160deg, #dc2626 0%, #7f1d1d 100%)', ring: '#fca5a5', emblem: '♦' },
+  emerald: { bg: 'linear-gradient(160deg, #10b981 0%, #064e3b 100%)', ring: '#6ee7b7', emblem: '♣' },
+  gold: { bg: 'linear-gradient(160deg, #f59e0b 0%, #78350f 100%)', ring: '#fde047', emblem: '★' },
+  sapphire: { bg: 'linear-gradient(160deg, #2563eb 0%, #172554 100%)', ring: '#93c5fd', emblem: '♠' },
+  wild: { bg: 'linear-gradient(160deg, #7e22ce 0%, #111827 100%)', ring: '#facc15', emblem: '👑' },
 };
+
+function OrnateCardFace({ card, activeColor }: { card: CardItem; activeColor?: string }) {
+  const th = SUIT_THEME[card.color] || SUIT_THEME.wild;
+  const displayLabel =
+    card.value === 'Rev' ? '⇄' : card.value === 'Skip' ? '⊘' : card.value === 'Wild' ? '👑' : card.value;
+
+  return (
+    <div
+      style={{
+        position: 'relative',
+        width: '100%',
+        height: '100%',
+        borderRadius: 11,
+        background: th.bg,
+        border: `2px solid ${th.ring}`,
+        color: '#fff',
+        overflow: 'hidden',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        boxShadow: 'inset 0 0 12px rgba(0,0,0,0.45)',
+      }}
+    >
+      {/* Top-Left Corner Pip */}
+      <span style={{ position: 'absolute', top: 4, left: 6, fontSize: 10, fontWeight: 900, lineHeight: 1 }}>
+        {displayLabel}
+      </span>
+      {/* Tilted Casino Oval Crest */}
+      <div
+        style={{
+          width: '74%',
+          height: '60%',
+          borderRadius: '50%',
+          border: '1.5px solid rgba(255,255,255,0.4)',
+          background: 'rgba(0,0,0,0.22)',
+          transform: 'rotate(-16deg)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <strong style={{ fontSize: 22, transform: 'rotate(16deg)', textShadow: '0 2px 6px rgba(0,0,0,0.65)' }}>
+          {displayLabel}
+        </strong>
+      </div>
+      {/* Bottom-Right Corner Pip */}
+      <span style={{ position: 'absolute', bottom: 4, right: 6, fontSize: 10, fontWeight: 900, lineHeight: 1 }}>
+        {activeColor && card.color === 'wild' ? activeColor.slice(0, 1).toUpperCase() : th.emblem}
+      </span>
+    </div>
+  );
+}
 
 export function RoyalCardsGame({ players, currentUserId, state, disabled, onAction }: RoyalCardsGameProps) {
   const [wildPendingIdx, setWildPendingIdx] = useState<number | null>(null);
@@ -49,7 +102,7 @@ export function RoyalCardsGame({ players, currentUserId, state, disabled, onActi
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      {/* Opponents Bar */}
+      {/* Opponents Pill Row */}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
         {players.map((p, idx) => {
           const active = idx === state.turnIndex;
@@ -74,88 +127,74 @@ export function RoyalCardsGame({ players, currentUserId, state, disabled, onActi
         })}
       </div>
 
-      {/* Center Deck & Discard */}
+      {/* Royal Casino Felt Stage: Ornate Deck Back + Glowing Discard Pile */}
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: 18,
-          padding: 16,
-          borderRadius: 16,
-          background: 'radial-gradient(circle, rgba(6,78,59,0.72), rgba(15,23,42,0.92))',
-          border: '1.5px solid rgba(245,194,66,0.4)',
+          gap: 22,
+          padding: 18,
+          borderRadius: 20,
+          background: 'radial-gradient(circle, #0b5d44 0%, #052e22 65%, #07101f 100%)',
+          border: '2px solid #eab308',
+          boxShadow: 'inset 0 0 28px rgba(0,0,0,0.55), 0 12px 26px rgba(0,0,0,0.5)',
         }}
       >
         <button
+          type="button"
           disabled={!isMyTurn}
           onClick={() => {
             playGameFx('dice');
             onAction('cards_draw', {}).catch(() => {});
           }}
           style={{
-            width: 72,
-            height: 102,
+            width: 78,
+            height: 112,
             borderRadius: 12,
-            background: 'linear-gradient(155deg, #1e293b, #020617)',
-            border: '2px solid #fde047',
+            background: 'repeating-linear-gradient(45deg, #1e1b4b, #1e1b4b 6px, #312e81 6px, #312e81 12px)',
+            border: '2.5px solid #fde047',
             color: '#fde047',
             fontWeight: 900,
-            fontSize: 12,
+            fontSize: 11,
             cursor: isMyTurn ? 'pointer' : 'default',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
             gap: 4,
+            boxShadow: isMyTurn ? '0 0 18px rgba(250,204,21,0.4)' : '0 6px 14px rgba(0,0,0,0.5)',
           }}
         >
-          <span style={{ fontSize: 22 }}>🃏</span>
+          <span style={{ fontSize: 22 }}>👑</span>
           <span>DRAW</span>
-          <span style={{ fontSize: 9, opacity: 0.75 }}>{state.deckCount ?? 0} left</span>
+          <span style={{ fontSize: 9, color: '#cbd5e1' }}>{state.deckCount ?? 0} cards</span>
         </button>
 
         {top ? (
-          <div
-            className="card-flip-in"
-            style={{
-              width: 78,
-              height: 108,
-              borderRadius: 12,
-              background: SUIT_BG[top.color] || SUIT_BG.wild,
-              border: '3px solid #fff',
-              color: '#fff',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '0 8px 20px rgba(0,0,0,0.55)',
-            }}
-          >
-            <span style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', opacity: 0.9 }}>
-              {state.activeColor}
-            </span>
-            <strong style={{ fontSize: 24 }}>{top.value}</strong>
+          <div className="card-flip-in" style={{ width: 82, height: 116, boxShadow: '0 10px 24px rgba(0,0,0,0.65)' }}>
+            <OrnateCardFace card={top} activeColor={state.activeColor} />
           </div>
         ) : null}
       </div>
 
       <div style={{ textAlign: 'center', fontSize: 11, fontWeight: 800, color: '#fde047' }}>
-        {state.lastEvent || (isMyTurn ? 'Play a matching card or Draw!' : 'Waiting for opponent...')}
+        Active Suit: <span style={{ color: '#fff', textTransform: 'uppercase' }}>{state.activeColor}</span> • {state.lastEvent}
       </div>
 
-      {/* Wild Card Color Picker */}
+      {/* Wild Card Suit Picker */}
       {wildPendingIdx !== null ? (
         <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
           {(['red', 'emerald', 'gold', 'sapphire'] as const).map((col) => (
             <button
               key={col}
+              type="button"
               onClick={() => playCard(wildPendingIdx, col)}
               style={{
                 padding: '7px 14px',
                 borderRadius: 999,
                 border: '2px solid #fff',
-                background: SUIT_BG[col],
+                background: SUIT_THEME[col].bg,
                 color: '#fff',
                 fontSize: 11,
                 fontWeight: 900,
@@ -169,45 +208,42 @@ export function RoyalCardsGame({ players, currentUserId, state, disabled, onActi
         </div>
       ) : null}
 
-      {/* My Fanned Hand */}
+      {/* Angled Overlapping Fanned Player Hand */}
       <div
         style={{
           display: 'flex',
-          gap: 6,
           overflowX: 'auto',
-          padding: '8px 4px',
-          justifyContent: hand.length <= 5 ? 'center' : 'flex-start',
+          padding: '14px 10px 8px',
+          justifyContent: hand.length <= 6 ? 'center' : 'flex-start',
         }}
       >
         {hand.map((c, idx) => {
           const playable = isPlayable(c);
+          const tilt = (idx - (hand.length - 1) / 2) * 2.4;
           return (
             <button
               key={c.id}
+              type="button"
               disabled={!playable}
               onClick={() => {
                 if (c.color === 'wild') setWildPendingIdx(idx);
                 else playCard(idx);
               }}
               style={{
-                minWidth: 58,
-                height: 84,
-                borderRadius: 10,
-                background: SUIT_BG[c.color] || SUIT_BG.wild,
-                border: playable ? '2.5px solid #fde047' : '1.5px solid rgba(255,255,255,0.28)',
-                color: '#fff',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                transform: playable ? 'translateY(-4px)' : 'none',
-                opacity: playable ? 1 : 0.62,
+                width: 64,
+                height: 94,
+                marginLeft: idx === 0 ? 0 : -12,
+                padding: 0,
+                border: 'none',
+                background: 'transparent',
+                transform: `rotate(${tilt}deg) translateY(${playable ? -8 : 0}px)`,
+                opacity: playable ? 1 : 0.68,
                 cursor: playable ? 'pointer' : 'default',
                 flexShrink: 0,
+                transition: 'transform 0.16s ease',
               }}
             >
-              <span style={{ fontSize: 9, fontWeight: 800, textTransform: 'uppercase' }}>{c.color}</span>
-              <strong style={{ fontSize: 18 }}>{c.value}</strong>
+              <OrnateCardFace card={c} />
             </button>
           );
         })}

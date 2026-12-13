@@ -487,32 +487,70 @@ export function StoreView({
         )}
       </div>
 
-      {/* Preview Animation Modal */}
+      {/* Full Stage Animated Prop Preview Modal (Prop Warehouse Showcase) */}
       {previewItem ? (
-        <div className="modal-backdrop" onClick={() => setPreviewItem(null)}>
+        <div className="modal-backdrop" onClick={() => setPreviewItem(null)} style={{ background: 'rgba(4,6,14,0.88)', backdropFilter: 'blur(12px)' }}>
           <div
             className="modal-card"
             style={{
-              background: `linear-gradient(135deg, ${previewItem.primaryColor}, #042116)`,
+              position: 'relative',
+              overflow: 'hidden',
+              background: `radial-gradient(circle at center, ${previewItem.primaryColor}88 0%, #070b18 76%)`,
+              border: `2px solid ${previewItem.secondaryColor || '#fde047'}`,
+              boxShadow: `0 0 42px ${previewItem.primaryColor}88`,
               color: '#fff',
               textAlign: 'center',
+              padding: '22px 18px',
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ display: 'flex', justifyContent: 'center', margin: '10px 0', animation: 'giftPopIn 1.4s infinite' }}>
+            {/* Spinning Neon Halo Stage Ring */}
+            <div style={{ position: 'relative', height: 158, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
+              <div
+                style={{
+                  position: 'absolute',
+                  bottom: 4,
+                  width: 170,
+                  height: 170,
+                  borderRadius: '50%',
+                  border: `3px dashed ${previewItem.secondaryColor || '#38bdf8'}`,
+                  boxShadow: `0 0 28px ${previewItem.primaryColor}`,
+                  animation: 'haloPedestalSpin 3.5s linear infinite',
+                }}
+              />
               {previewItem.category === 'frames' ? (
-                <AvatarDisplay avatarUrl={user.avatarUrl} size={88} frameId={previewItem.id} />
+                <div style={{ position: 'relative', zIndex: 2, animation: 'stageBeatPulse 2s infinite' }}>
+                  <AvatarDisplay avatarUrl={user.avatarUrl} size={96} frameId={previewItem.id} />
+                </div>
+              ) : STORE_ART_MAP[previewItem.id] ? (
+                <img
+                  src={STORE_ART_MAP[previewItem.id]}
+                  alt={previewItem.name}
+                  style={{
+                    position: 'relative',
+                    zIndex: 2,
+                    width: 196,
+                    height: 126,
+                    borderRadius: 18,
+                    objectFit: 'cover',
+                    border: `2px solid ${previewItem.secondaryColor || '#fde047'}`,
+                    boxShadow: '0 12px 32px rgba(0,0,0,0.75)',
+                    animation: previewItem.category === 'enter_effect' ? 'hypercarDriveIn 3.2s ease-in-out infinite' : 'giftPopIn 1.6s infinite',
+                  }}
+                />
               ) : (
-                <AuraIcon name={getStoreItemIcon(previewItem)} size={66} />
+                <div style={{ position: 'relative', zIndex: 2, animation: 'giftPopIn 1.5s infinite' }}>
+                  <AuraIcon name={getStoreItemIcon(previewItem)} size={82} />
+                </div>
               )}
             </div>
-            <h3 style={{ margin: '8px 0 4px' }}>{previewItem.name}</h3>
-            <p style={{ fontSize: 12, color: '#fde047', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-              Tier {previewItem.tier} • {previewItem.days} Days • <AuraIcon name="coin" size={14} />
-              {previewItem.coinCost}
+            <h3 style={{ margin: '6px 0 4px', fontSize: 18, color: '#fef08a' }}>{previewItem.name}</h3>
+            <p style={{ fontSize: 12, color: '#cbd5e1', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, marginBottom: 14 }}>
+              Tier <strong style={{ color: '#fde047' }}>{previewItem.tier}</strong> • {previewItem.days} Days • <AuraIcon name="coin" size={14} />
+              <strong>{previewItem.coinCost}</strong>
             </p>
             <button onClick={() => setPreviewItem(null)} className="gold-btn" style={{ width: '100%' }}>
-              Close Preview
+              Close Stage Preview
             </button>
           </div>
         </div>
