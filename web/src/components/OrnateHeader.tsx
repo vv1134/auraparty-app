@@ -1,0 +1,72 @@
+import React from 'react';
+import { ChevronLeft } from 'lucide-react';
+
+interface HeaderTab {
+  key: string;
+  label: string;
+  badgeDot?: boolean;
+}
+
+interface OrnateHeaderProps {
+  title?: string;
+  tabs?: HeaderTab[];
+  activeTab?: string;
+  onTabChange?: (key: string) => void;
+  onBack?: () => void;
+  rightElement?: React.ReactNode;
+  variant?: 'gold' | 'emerald';
+}
+
+export function OrnateHeader({
+  title,
+  tabs,
+  activeTab,
+  onTabChange,
+  onBack,
+  rightElement,
+  variant = 'gold',
+}: OrnateHeaderProps) {
+  return (
+    <header className={`ornate-header ${variant === 'emerald' ? 'emerald' : ''}`}>
+      <span className="ornate-deco-left">🏮 ✦</span>
+      <span className="ornate-deco-right">☪ 🏮</span>
+
+      <div className="header-row">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1 }}>
+          {onBack ? (
+            <button className="back-btn" onClick={onBack} aria-label="Back">
+              <ChevronLeft size={24} />
+            </button>
+          ) : null}
+
+          {title ? (
+            <span style={{ fontSize: 18, fontWeight: 800 }}>{title}</span>
+          ) : null}
+
+          {tabs && tabs.length > 0 ? (
+            <div className="header-tabs">
+              {tabs.map((t) => {
+                const active = t.key === activeTab;
+                return (
+                  <button
+                    key={t.key}
+                    onClick={() => onTabChange?.(t.key)}
+                    className={`header-tab-btn ${active ? 'active' : ''}`}
+                  >
+                    <span>{t.label}</span>
+                    {t.badgeDot ? <span className="badge-dot" /> : null}
+                    {active ? <span className="tab-underline" /> : null}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {rightElement}
+        </div>
+      </div>
+    </header>
+  );
+}

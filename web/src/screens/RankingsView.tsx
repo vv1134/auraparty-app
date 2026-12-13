@@ -1,0 +1,105 @@
+import { useEffect, useState } from 'react';
+import { apiRequest } from '../api';
+import { OrnateHeader } from '../components/OrnateHeader';
+import { AvatarDisplay } from '../components/AvatarDisplay';
+
+interface RankingsViewProps {
+  initialTab: 'gift' | 'cp' | 'family';
+  onBack: () => void;
+}
+
+export function RankingsView({ initialTab, onBack }: RankingsViewProps) {
+  const [tab, setTab] = useState<'gift' | 'cp' | 'family'>(initialTab);
+  const [data, setData] = useState<{
+    giftRanking: any[];
+    cpRanking: any[];
+    familyRanking: any[];
+  }>({ giftRanking: [], cpRanking: [], familyRanking: [] });
+
+  useEffect(() => {
+    apiRequest<any>('/api/rooms/rankings').then(setData).catch(() => {});
+  }, []);
+
+  const rows =
+    tab === 'gift' ? data.giftRanking : tab === 'cp' ? data.cpRanking : data.familyRanking;
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+      <OrnateHeader title="Rankings" onBack={onBack} />
+
+      <div style={{ display: 'flex', gap: 8, padding: 12 }}>
+        {[
+          { key: 'gift', label: '👑 Gift Ranking' },
+          { key: 'cp', label: '💜 Level Ranking' },
+          { key: 'family', label: '🏰 Top Rooms' },
+        ].map((item) => {
+          const active = tab === item.key;
+          return (
+            <button
+              key={item.key}
+              onClick={() => setTab(item.key as any)}
+              style={{
+                flex: 1,
+                padding: '8px 4px',
+                borderRadius: 16,
+                border: 'none',
+                background: active ? 'var(--gold-primary)' : 'var(--sandstone-muted)',
+                color: active ? 'var(--text-dark)' : 'var(--text-muted)',
+                fontSize: 12,
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="scroll-area" style={{ padding: '0 12px 30px' }}>
+        {rows.map((item, idx) => (
+          <div
+            key={item.id}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              padding: 12,
+              borderRadius: 14,
+              marginBottom: 8,
+              border: '1px solid var(--gold-border)',
+              background:
+                idx === 0
+                  ? 'linear-gradient(135deg, #ffdf6d 0%, #f5b82e 100%)'
+                  : 'linear-gradient(135deg, #ffffff 0%, #fffaf0 100%)',
+            }}
+          >
+            <strong style={{ width: 32, fontSize: 16 }}>#{idx + 1}</strong>
+            <AvatarDisplay
+              avatarUrl={tab === 'family' ? item.host_avatar : item.avatar_url}
+              size={38}
+              fallback={tab === 'family' ? '🏰' : '👑'}
+            />
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 15, fontWeight: 800 }}>
+                {tab === 'family' ? item.title : item.name}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                {tab === 'family'
+                  ? `Host: ${item.host_name}`
+                  : `UID: ${item.uid} • Lv.${item.user_level}`}
+              </div>
+            </div>
+            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--emerald-mid)' }}>
+              {tab === 'gift'
+                ? `${Number(item.charm_score || 0).toLocaleString()} Charm`
+                : tab === 'cp'
+                ? `${Number(item.xp || 0).toLocaleString()} XP`
+                : `${Number(item.heat_score || 0).toLocaleString()} Heat`}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

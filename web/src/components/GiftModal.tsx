@@ -1,0 +1,247 @@
+import { useState } from 'react';
+import { GiftItem, SeatMember } from '../types';
+import { AvatarDisplay } from './AvatarDisplay';
+
+interface GiftModalProps {
+  visible: boolean;
+  onClose: () => void;
+  gifts: GiftItem[];
+  seats: SeatMember[];
+  currentUserId: string;
+  coinBalance: number;
+  onOpenWallet: () => void;
+  onSendGift: (payload: { recipientId: string; giftId: string; quantity: number }) => Promise<void>;
+}
+
+export function GiftModal({
+  visible,
+  onClose,
+  gifts,
+  seats,
+  currentUserId,
+  coinBalance,
+  onOpenWallet,
+  onSendGift,
+}: GiftModalProps) {
+  const eligibleRecipients = seats.filter((s) => s.user_id && s.user_id !== currentUserId);
+  const [selectedRecipientId, setSelectedRecipientId] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('All');
+  const [selectedGiftId, setSelectedGiftId] = useState(gifts[0]?.id || 'gift_rose');
+  const [quantity, setQuantity] = useState(1);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  if (!visible) return null;
+
+  const categories = ['All', ...Array.from(new Set(gifts.map((g) => g.category)))];
+  const visibleGifts =
+    selectedCategory === 'All'
+      ? gifts
+      : gifts.filter((g) => g.category === selectedCategory);
+
+  const targetId =
+    selectedRecipientId && eligibleRecipients.some((r) => r.user_id === selectedRecipientId)
+      ? selectedRecipientId
+      : eligibleRecipients[0]?.user_id || '';
+
+  const activeGift = gifts.find((g) => g.id === selectedGiftId) || gifts[0];
+  const totalCost = activeGift ? activeGift.coinCost * quantity : 0;
+  const creatorDiamonds = Math.floor(totalCost * 0.7);
+
+  const handleSend = async () => {
+    if (!targetId || !activeGift) return;
+    setBusy(true);
+    setError('');
+    try {
+      await onSendGift({ recipientId: targetId, giftId: activeGift.id, quantity });
+      onClose();
+    } catch (err: any) {
+      setError(err.message || 'Could not send gift');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="modal-backdrop bottom" onClick={onClose}>
+      <div
+        className="modal-sheet"
+        style={{
+          background: '#072f21',
+          color: '#fff',
+          borderTop: '2px solid var(--gold-primary)',
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <strong style={{ color: 'var(--gold-light)', fontSize: 16 }}>🎁 Send Creator Gift</strong>
+          <button
+            onClick={onClose}
+            style={{ background: 'none', border: 'none', color: '#fff', fontSize: 18, cursor: 'pointer' }}
+          >
+            ✕
+          </button>
+        </div>
+
+        <p style={{ fontSize: 11, color: 'var(--text-emerald)', margin: '6px 0 10px' }}>
+          Transparent Creator Share: 70% of gift value is credited as withdrawable Creator Diamonds (₹0.10/💎).
+        </p>
+
+        <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Select Seated Speaker:</div>
+        {eligibleRecipients.length === 0 ? (
+          <div style={{ fontSize: 12, color: '#f7b29c', marginBottom: 10 }}>
+            No other speakers are currently seated on mic.
+          </div>
+        ) : (
+          <div style={{ display: 'flex', gap: 8, overflowX: 'auto', marginBottom: 12, paddingBottom: 2 }}>
+            {eligibleRecipients.map((r) => {
+              const selected = r.user_id === targetId;
+              return (
+                <button
+                  key={r.seat_number}
+                  onClick={() => setSelectedRecipientId(r.user_id!)}
+                  style={{
+                    flexShrink: 0,
+                    padding: '6px 10px',
+                    borderRadius: 20,
+                    background: selected ? 'rgba(245,194,66,0.28)' : 'rgba(255,255,255,0.08)',
+                    border: `1px solid ${selected ? 'var(--gold-primary)' : 'rgba(245,194,66,0.25)'}`,
+                    color: '#fff',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <AvatarDisplay avatarUrl={r.avatar_url} size={20} fallback="🎤" />
+                  <span>{r.seat_number === 1 ? 'Host' : `#${r.seat_number}`} {r.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Category Tabs for 54+ Gifts */}
+        <div style={{ display: 'flex', gap: 6, overflowX: 'auto', marginBottom: 10, paddingBottom: 2 }}>
+          {categories.map((cat) => {
+            const active = selectedCategory === cat;
+            return (
+              <button
+                key={cat}
+                onClick={() => setSelectedCategory(cat)}
+                style={{
+                  flexShrink: 0,
+                  padding: '4px 10px',
+                  borderRadius: 14,
+                  border: 'none',
+                  background: active ? 'var(--gold-primary)' : 'rgba(255,255,255,0.1)',
+                  color: active ? 'var(--text-dark)' : '#fff',
+                  fontSize: 11,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                {cat}
+              </button>
+            );
+          })}
+        </div>
+
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(3, 1fr)',
+            gap: 8,
+            marginBottom: 12,
+            maxHeight: 220,
+            overflowY: 'auto',
+            paddingRight: 2,
+          }}
+        >
+          {visibleGifts.map((g) => {
+            const selected = g.id === activeGift?.id;
+            return (
+              <button
+                key={g.id}
+                onClick={() => setSelectedGiftId(g.id)}
+                style={{
+                  background: selected ? 'rgba(245,194,66,0.22)' : 'rgba(255,255,255,0.06)',
+                  border: `1px solid ${selected ? 'var(--gold-primary)' : 'rgba(255,255,255,0.1)'}`,
+                  borderRadius: 12,
+                  padding: '10px 6px',
+                  color: '#fff',
+                  cursor: 'pointer',
+                }}
+              >
+                <div style={{ fontSize: 26 }}>{g.icon}</div>
+                <div style={{ fontSize: 11, fontWeight: 700, marginTop: 4 }}>{g.name}</div>
+                <div style={{ fontSize: 11, color: 'var(--gold-primary)', fontWeight: 800 }}>
+                  🪙 {g.coinCost}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+          <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--gold-light)' }}>
+            Coins: 🪙 {coinBalance.toLocaleString()}
+          </span>
+          <div style={{ display: 'flex', gap: 6 }}>
+            {[1, 5, 10].map((q) => (
+              <button
+                key={q}
+                onClick={() => setQuantity(q)}
+                style={{
+                  padding: '5px 10px',
+                  borderRadius: 14,
+                  border: 'none',
+                  background: quantity === q ? 'var(--gold-primary)' : 'rgba(255,255,255,0.12)',
+                  color: quantity === q ? 'var(--text-dark)' : '#fff',
+                  fontSize: 12,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                x{q}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {error ? (
+          <div style={{ color: '#ff9696', fontSize: 12, textAlign: 'center', marginBottom: 8 }}>
+            {error}
+          </div>
+        ) : null}
+
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button
+            onClick={onOpenWallet}
+            style={{
+              padding: '10px 14px',
+              borderRadius: 22,
+              background: 'none',
+              border: '1px solid var(--gold-primary)',
+              color: 'var(--gold-primary)',
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            + Recharge
+          </button>
+          <button
+            disabled={busy || !targetId}
+            onClick={handleSend}
+            className="emerald-btn"
+            style={{ flex: 1 }}
+          >
+            {busy ? 'Sending...' : `Send (${totalCost} 🪙 → ${creatorDiamonds} 💎)`}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

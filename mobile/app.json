@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "AuraParty",
+    "slug": "auraparty-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.auraparty.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#062c1e"
+      }
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.auraparty.app"
+    },
+    "plugins": [
+      "expo-secure-store"
+    ]
+  }
+}

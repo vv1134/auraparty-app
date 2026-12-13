@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Local SQLite database, uploaded avatars & local self-signed TLS certs
+server/data/
+*.db
+*.db-shm
+*.db-wal
+*.pem
+
+# Build artifacts & caches
+web/dist/
+mobile/.expo/
+mobile/dist/
+.DS_Store
+*.log

@@ -1,0 +1,340 @@
+import { useState } from 'react';
+import { apiRequest, setStoredToken } from '../api';
+import { UserProfile } from '../types';
+import { resizeImageToDataUrl } from '../utils/imageResize';
+
+interface AuthViewProps {
+  onAuthenticated: (user: UserProfile) => void;
+}
+
+export function AuthView({ onAuthenticated }: AuthViewProps) {
+  const [mode, setMode] = useState<'login' | 'admin' | 'register'>('login');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('+91');
+  const [password, setPassword] = useState('');
+  const [gender, setGender] = useState<'male' | 'female' | 'other'>('male');
+  const [inviteCode, setInviteCode] = useState('');
+  const [avatarDataUrl, setAvatarDataUrl] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const handlePickPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const resized = await resizeImageToDataUrl(file);
+      setAvatarDataUrl(resized);
+    } catch (err: any) {
+      setError(err.message || 'Could not process image');
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setBusy(true);
+    try {
+      if (mode === 'login' || mode === 'admin') {
+        const res = await apiRequest<{ token: string; user: UserProfile }>('/api/auth/login', {
+          method: 'POST',
+          body: { email: email.trim(), password, asAdmin: mode === 'admin' },
+        });
+        setStoredToken(res.token);
+        onAuthenticated(res.user);
+      } else {
+        const res = await apiRequest<{ token: string; user: UserProfile }>('/api/auth/register', {
+          method: 'POST',
+          body: {
+            name: name.trim(),
+            email: email.trim(),
+            phone: phone.trim(),
+            password,
+            gender,
+            age: 22,
+            inviteCode: inviteCode.trim(),
+            avatarDataUrl,
+          },
+        });
+        setStoredToken(res.token);
+        onAuthenticated(res.user);
+      }
+    } catch (err: any) {
+      setError(err.message || 'Authentication failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div
+      className="scroll-area"
+      style={{
+        background: 'linear-gradient(160deg, #042116 0%, #0a3d2a 55%, #062c1e 100%)',
+        padding: '28px 18px 40px',
+        color: '#fff',
+      }}
+    >
+      <div style={{ textAlign: 'center', marginBottom: 20 }}>
+        <div
+          style={{
+            width: 68,
+            height: 68,
+            borderRadius: '50%',
+            background: 'linear-gradient(135deg, #ffdf6d 0%, #f5b82e 100%)',
+            border: '2px solid #fff5cf',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: 34,
+            marginBottom: 10,
+          }}
+        >
+          👑
+        </div>
+        <div style={{ fontSize: 28, fontWeight: 900, color: 'var(--gold-light)' }}>AuraParty</div>
+        <div style={{ fontSize: 12, color: 'var(--text-emerald)', marginTop: 4 }}>
+          Live Chatrooms • Creator Gifting • Safe Social Games
+        </div>
+      </div>
+
+      <form
+        onSubmit={handleSubmit}
+        style={{
+          background: 'rgba(11, 58, 40, 0.92)',
+          borderRadius: 22,
+          padding: 18,
+          border: '1.5px solid var(--gold-primary)',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            background: 'rgba(0,0,0,0.3)',
+            borderRadius: 16,
+            padding: 4,
+            marginBottom: 14,
+          }}
+        >
+          {[
+            { key: 'login', label: 'Sign In' },
+            { key: 'admin', label: 'Admin' },
+            { key: 'register', label: 'Sign Up' },
+          ].map((t) => {
+            const active = mode === t.key;
+            return (
+              <button
+                type="button"
+                key={t.key}
+                onClick={() => {
+                  setMode(t.key as any);
+                  setError('');
+                }}
+                style={{
+                  flex: 1,
+                  padding: '9px 6px',
+                  borderRadius: 12,
+                  border: 'none',
+                  background: active ? 'var(--gold-primary)' : 'transparent',
+                  color: active ? 'var(--text-dark)' : 'var(--text-light)',
+                  fontWeight: active ? 800 : 700,
+                  fontSize: 13,
+                  cursor: 'pointer',
+                }}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {mode === 'admin' ? (
+          <div
+            style={{
+              background: 'rgba(245, 194, 66, 0.14)',
+              borderRadius: 12,
+              padding: 10,
+              border: '1px solid var(--gold-primary)',
+              marginBottom: 10,
+              fontSize: 11,
+              fontWeight: 700,
+              color: 'var(--gold-light)',
+              lineHeight: 1.45,
+            }}
+          >
+            🛡️ Admin Portal — Sign in with your `ADMIN_EMAIL` & `ADMIN_PASSWORD` configured in server `.env`.
+          </div>
+        ) : null}
+
+        {mode === 'register' ? (
+          <>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
+              <div
+                style={{
+                  width: 56,
+                  height: 56,
+                  borderRadius: '50%',
+                  background: 'rgba(255,255,255,0.1)',
+                  border: '2px solid var(--gold-primary)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  overflow: 'hidden',
+                  flexShrink: 0,
+                  fontSize: 26,
+                }}
+              >
+                {avatarDataUrl ? (
+                  <img
+                    src={avatarDataUrl}
+                    alt="Preview"
+                    style={{ width: 56, height: 56, objectFit: 'cover' }}
+                  />
+                ) : (
+                  '📷'
+                )}
+              </div>
+              <label
+                style={{
+                  background: 'rgba(245, 194, 66, 0.2)',
+                  border: '1px solid var(--gold-primary)',
+                  borderRadius: 14,
+                  padding: '8px 12px',
+                  fontSize: 12,
+                  fontWeight: 800,
+                  color: 'var(--gold-light)',
+                  cursor: 'pointer',
+                }}
+              >
+                {avatarDataUrl ? 'Change Profile Photo' : 'Upload Profile Photo (Optional)'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePickPhoto}
+                  style={{ display: 'none' }}
+                />
+              </label>
+            </div>
+
+            <label style={labelStyle}>Display Name</label>
+            <input
+              className="input-dark"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Enter your name"
+              required
+            />
+
+            <label style={labelStyle}>Phone Number (for UPI / Cashfree)</label>
+            <input
+              className="input-dark"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="+919876543210"
+              required
+            />
+
+            <label style={labelStyle}>Gender</label>
+            <div style={{ display: 'flex', gap: 8, marginBottom: 6 }}>
+              {(['male', 'female', 'other'] as const).map((g) => (
+                <button
+                  type="button"
+                  key={g}
+                  onClick={() => setGender(g)}
+                  style={{
+                    flex: 1,
+                    padding: '8px 4px',
+                    borderRadius: 12,
+                    border: '1px solid rgba(245,194,66,0.3)',
+                    background: gender === g ? 'var(--gold-primary)' : 'rgba(255,255,255,0.08)',
+                    color: gender === g ? 'var(--text-dark)' : 'var(--text-light)',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {g === 'male' ? '♂ Male' : g === 'female' ? '♀ Female' : '✦ Other'}
+                </button>
+              ))}
+            </div>
+          </>
+        ) : null}
+
+        <label style={labelStyle}>Email Address</label>
+        <input
+          className="input-dark"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder={mode === 'admin' ? 'admin@auraparty.app' : 'you@example.com'}
+          required
+        />
+
+        <label style={labelStyle}>Password</label>
+        <input
+          className="input-dark"
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="Minimum 6 characters"
+          required
+        />
+
+        {mode === 'register' ? (
+          <>
+            <label style={labelStyle}>Invite Code (Optional)</label>
+            <input
+              className="input-dark"
+              value={inviteCode}
+              onChange={(e) => setInviteCode(e.target.value)}
+              placeholder="e.g. AARAV01"
+            />
+          </>
+        ) : null}
+
+        {error ? (
+          <div style={{ color: '#ff9494', fontSize: 12, fontWeight: 700, textAlign: 'center', marginTop: 10 }}>
+            {error}
+          </div>
+        ) : null}
+
+        <button
+          type="submit"
+          disabled={busy}
+          className="gold-btn"
+          style={{ width: '100%', marginTop: 16, padding: '13px 16px' }}
+        >
+          {busy
+            ? 'Please wait...'
+            : mode === 'admin'
+            ? 'Sign In as Admin 🛡️'
+            : mode === 'login'
+            ? 'Sign In to AuraParty'
+            : 'Register & Join'}
+        </button>
+
+        <div
+          style={{
+            marginTop: 14,
+            paddingTop: 12,
+            borderTop: '1px solid rgba(255,255,255,0.1)',
+            color: '#a3d9bf',
+            fontSize: 11,
+            textAlign: 'center',
+            lineHeight: 1.45,
+          }}
+        >
+          🔒 Real Accounts • Cashfree UPI/Card Gateway • 70% Transparent Creator Gifting • Zero Gambling
+        </div>
+      </form>
+    </div>
+  );
+}
+
+const labelStyle: React.CSSProperties = {
+  display: 'block',
+  color: 'var(--gold-light)',
+  fontSize: 12,
+  fontWeight: 700,
+  margin: '10px 0 5px',
+};

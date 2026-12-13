@@ -1,0 +1,14 @@
+{
+  "name": "auraparty-platform",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "install:all": "pnpm --dir server install && pnpm --dir web install",
+    "build": "pnpm --dir web build",
+    "start": "pnpm --dir server start",
+    "test": "pnpm --dir server test"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

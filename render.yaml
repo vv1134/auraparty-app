@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: auraparty-app
+    runtime: node
+    plan: free
+    buildCommand: pnpm --dir server install && pnpm --dir web install && pnpm --dir web build
+    startCommand: node server/src/index.mjs
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ENABLE_LOCAL_HTTPS
+        value: "false"
+      - key: CASHFREE_ENV
+        value: sandbox
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        value: admin@auraparty.app
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
