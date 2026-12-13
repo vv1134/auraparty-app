@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   apiRequest,
   DEFAULT_CLOUD_SERVER,
@@ -9,6 +9,7 @@ import {
 import { OrnateHeader } from '../components/OrnateHeader';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
+import { PullToRefresh } from '../components/PullToRefresh';
 import { BadgeChip } from '../components/badges/BadgeChip';
 import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
 import { UserProfile } from '../types';
@@ -58,6 +59,34 @@ export function ProfileView({
   const [editBio, setEditBio] = useState(user.bio || '');
   const [infoModal, setInfoModal] = useState<'vip' | 'noble' | 'level' | 'server' | null>(null);
   const [serverUrlInput, setServerUrlInput] = useState(getServerBaseUrl() || DEFAULT_CLOUD_SERVER);
+  const [relData, setRelData] = useState<{ active: any[]; incoming: any[] }>({ active: [], incoming: [] });
+
+  const loadRel = useCallback(async () => {
+    try {
+      const res = await apiRequest<{ active: any[]; incoming: any[] }>('/api/relationships/mine');
+      setRelData({ active: res.active || [], incoming: res.incoming || [] });
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    loadRel();
+  }, [loadRel]);
+
+  const respondRel = async (relId: string, accept: boolean) => {
+    try {
+      await apiRequest(`/api/relationships/${relId}/respond`, {
+        method: 'POST',
+        body: { accept },
+      });
+      await loadRel();
+      onRefreshUser();
+      onToast(accept ? 'Relationship bond is now active on both profiles!' : 'Declined & Coins refunded');
+    } catch (err: any) {
+      onToast(err.message);
+    }
+  };
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -165,7 +194,13 @@ export function ProfileView({
       <LiveStageCanvas variant="gold" density={22} />
       <OrnateHeader title="Me • Profile Hub" />
 
-      <div className="scroll-area" style={{ position: 'relative', zIndex: 1, padding: '12px 14px 86px' }}>
+      <PullToRefresh
+        onRefresh={async () => {
+          await Promise.all([onRefreshUser(), loadRel()]);
+          onToast('Profile refreshed');
+        }}
+        style={{ position: 'relative', zIndex: 1, padding: '12px 14px 86px' }}
+      >
         {/* Golden-Dragon Profile Header Card (Screenshot #13) */}
         <div
           className="shimmer-card"
@@ -311,6 +346,100 @@ export function ProfileView({
             </button>
           ) : null}
         </div>
+
+        {/* Linked Relationships Dual-DP Showcase & Incoming Bond Invites */}
+        {relData.incoming.length > 0 ? (
+          <div className="card-white" style={{ marginBottom: 10, borderColor: '#ec4899' }}>
+            <div style={{ fontSize: 12, fontWeight: 900, color: '#f9a8d4', marginBottom: 8 }}>
+              Incoming Relationship Invites ({relData.incoming.length})
+            </div>
+            {relData.incoming.map((inv) => (
+              <div
+                key={inv.id}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  padding: '6px 0',
+                  borderTop: '1px solid rgba(255,255,255,0.08)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <AvatarDisplay avatarUrl={inv.from_avatar} size={34} />
+                  <div>
+                    <div style={{ fontSize: 12, fontWeight: 800 }}>
+                      {inv.from_name} → <span style={{ color: '#fde047' }}>{inv.rel_type.toUpperCase()}</span>
+                    </div>
+                    <div style={{ fontSize: 10, color: '#94a3b8' }}>Gift value: {inv.coin_cost.toLocaleString()} Coins</div>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: 5 }}>
+                  <button onClick={() => respondRel(inv.id, true)} className="emerald-btn" style={{ padding: '5px 10px', fontSize: 11 }}>
+                    Accept
+                  </button>
+                  <button
+                    onClick={() => respondRel(inv.id, false)}
+                    style={{ padding: '5px 10px', fontSize: 11, borderRadius: 999, border: 'none', background: '#ef4444', color: '#fff', fontWeight: 800, cursor: 'pointer' }}
+                  >
+                    Decline
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        {relData.active.length > 0 ? (
+          <div className="card-white" style={{ marginBottom: 10 }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: '#e5b842', marginBottom: 8 }}>
+              CP, FAMILY & BEST FRIENDSHIPS
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              {relData.active.map((rel) => {
+                const relTitle =
+                  rel.rel_type === 'cp'
+                    ? 'CP Couple'
+                    : rel.rel_type === 'brother'
+                    ? 'Brother'
+                    : rel.rel_type === 'sister'
+                    ? 'Sister'
+                    : 'Best Friend';
+                return (
+                  <button
+                    key={rel.id}
+                    onClick={() => onOpenPublicProfile?.(rel.partner_id)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      padding: '8px 10px',
+                      borderRadius: 12,
+                      background: 'rgba(255,255,255,0.05)',
+                      border: '1px solid rgba(229,184,66,0.38)',
+                      color: '#fff',
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                      <AvatarDisplay avatarUrl={user.avatarUrl} size={28} />
+                      <span style={{ marginLeft: -9 }}>
+                        <AvatarDisplay avatarUrl={rel.partner_avatar} size={28} />
+                      </span>
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 9, fontWeight: 900, color: '#f9a8d4' }}>{relTitle}</div>
+                      <div style={{ fontSize: 11, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {rel.partner_name}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
 
         {/* Triple Wallet Bar: Real Coins, Fun Coins & Withdrawable Diamonds */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 10 }}>
@@ -548,7 +677,7 @@ export function ProfileView({
         >
           Sign Out
         </button>
-      </div>
+      </PullToRefresh>
 
       {/* Info Modals for VIP Kendra, Noble, Level Gift VFX Guide & Server Settings */}
       {infoModal ? (

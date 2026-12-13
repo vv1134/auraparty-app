@@ -5,6 +5,7 @@ import { OrnateHeader } from '../components/OrnateHeader';
 import { DailyCheckinModal } from '../components/DailyCheckinModal';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
+import { PullToRefresh } from '../components/PullToRefresh';
 import { BadgeChip } from '../components/badges/BadgeChip';
 import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
 import { resizeImageToDataUrl } from '../utils/imageResize';
@@ -184,7 +185,13 @@ export function PartyView({
         }
       />
 
-      <div className="scroll-area" style={{ position: 'relative', zIndex: 1, padding: '12px 12px 84px' }}>
+      <PullToRefresh
+        onRefresh={async () => {
+          await Promise.all([loadRooms(), onRefreshUser()]);
+          onToast('Rooms refreshed');
+        }}
+        style={{ position: 'relative', zIndex: 1, padding: '12px 12px 84px' }}
+      >
         {/* Global Search Bar for User UID/Name or Room Code */}
         <div style={{ marginBottom: 10, position: 'relative' }}>
           <div
@@ -625,7 +632,7 @@ export function PartyView({
             No rooms yet in this tab. Tap + above to create one!
           </div>
         ) : null}
-      </div>
+      </PullToRefresh>
 
       <button className="floating-gift" onClick={() => setCheckinVisible(true)}>
         <AuraIcon name="gift" size={34} />

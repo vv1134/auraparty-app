@@ -16,6 +16,13 @@ const merchantSellSchema = z.object({
   note: z.string().trim().max(120).optional().default('Official Merchant Coin Sale'),
 });
 
+const whatsappSchema = z.object({
+  whatsappNumber: z
+    .string()
+    .trim()
+    .regex(/^\+?[0-9]{8,16}$/, 'Enter valid WhatsApp number with country code (e.g. +919876543210)'),
+});
+
 const lastHeartbeatByUser = new Map();
 
 /**
@@ -32,12 +39,12 @@ export function createBadgesRouter({ db, requireAuth, notifyUser }) {
 
     const merchants = db
       .prepare(
-        `SELECT u.id, u.uid, u.custom_uid, u.name, u.avatar_url, u.vip_level, u.user_level, u.equipped_badge,
-                ub.created_at AS merchant_since
+        `SELECT u.id, u.uid, u.custom_uid, u.name, u.avatar_url, u.vip_level, u.user_level,
+                u.equipped_badge, u.whatsapp_number, ub.badge_id AS seller_role, ub.created_at AS merchant_since
          FROM user_badges ub
          JOIN users u ON u.id = ub.user_id
-         WHERE ub.badge_id = 'merchant' AND u.is_banned = 0
-         ORDER BY ub.created_at ASC LIMIT 30`
+         WHERE ub.badge_id IN ('super_merchant', 'merchant') AND u.is_banned = 0
+         ORDER BY CASE WHEN ub.badge_id = 'super_merchant' THEN 0 ELSE 1 END, ub.created_at ASC LIMIT 40`
       )
       .all();
 
@@ -199,7 +206,67 @@ export function createBadgesRouter({ db, requireAuth, notifyUser }) {
     res.json({ user: sanitizeUser(updated, true, badges), equippedBadge: badgeId });
   });
 
-  // Official Merchant Coin Resell / Transfer to any user by UID / Custom UID
+  // Official Merchant or Super Merchant adds/updates their WhatsApp contact number
+  router.patch('/whatsapp', requireAuth, (req, res) => {
+    const parsed = whatsappSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0].message });
+    }
+    const isSeller = db
+      .prepare("SELECT 1 FROM user_badges WHERE user_id = ? AND badge_id IN ('merchant', 'super_merchant')")
+      .get(req.user.id);
+    const isAdmin = req.user.role === 'admin' || req.user.role === 'super_admin';
+    if (!isSeller && !isAdmin) {
+      return res.status(403).json({ error: 'Only Official Merchants or Super Merchants can register a seller WhatsApp number' });
+    }
+
+    const cleaned = parsed.data.whatsappNumber.replace(/\s+/g, '');
+    db.prepare('UPDATE users SET whatsapp_number = ? WHERE id = ?').run(cleaned, req.user.id);
+    const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    const badges = getUserBadges(db, req.user.id);
+    res.json({ user: sanitizeUser(updated, true, badges), whatsappNumber: cleaned });
+  });
+
+  // Super Merchant (or Super Admin) can appoint a user as Official Merchant under their supply chain
+  router.post('/super-merchant-appoint', requireAuth, (req, res) => {
+    const targetUid = String(req.body?.targetUid || '').trim();
+    if (!targetUid) return res.status(400).json({ error: 'Target UID is required' });
+
+    const isSuperMerchant = db
+      .prepare("SELECT 1 FROM user_badges WHERE user_id = ? AND badge_id = 'super_merchant'")
+      .get(req.user.id);
+    if (!isSuperMerchant && req.user.role !== 'super_admin') {
+      return res.status(403).json({ error: 'Only Super Merchant or Super Admin can appoint Official Merchants' });
+    }
+
+    const target = db.prepare('SELECT * FROM users WHERE uid = ? OR custom_uid = ? OR id = ?').get(targetUid, targetUid, targetUid);
+    if (!target || target.is_banned) return res.status(404).json({ error: 'Target user not found' });
+
+    const now = new Date().toISOString();
+    runInTransaction(db, () => {
+      db.prepare(
+        `INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, granted_by, note, created_at)
+         VALUES (?, ?, 'merchant', ?, ?, ?)`
+      ).run(`ub_${crypto.randomUUID()}`, target.id, req.user.id, `Appointed by ${req.user.name}`, now);
+      db.prepare(
+        "UPDATE users SET merchant_parent_id = ?, equipped_badge = CASE WHEN equipped_badge = '' THEN 'merchant' ELSE equipped_badge END WHERE id = ?"
+      ).run(req.user.id, target.id);
+      db.prepare(
+        `INSERT INTO notices (id, user_id, title, body, category, action_route, meta_json, is_read, created_at)
+         VALUES (?, ?, ?, ?, 'reward', 'badges', '{}', 0, ?)`
+      ).run(
+        `ntc_${crypto.randomUUID()}`,
+        target.id,
+        'Official Merchant Appointed! Add Your WhatsApp',
+        `${req.user.name} appointed you as Official Merchant! Open Badges Center and add your WhatsApp number so buyers can message you directly.`,
+        now
+      );
+    });
+
+    res.status(201).json({ ok: true, targetId: target.id, targetName: target.name });
+  });
+
+  // Official Merchant / Super Merchant Coin Resell / Transfer to any user or downstream Merchant by UID
   router.post('/merchant-sell', requireAuth, (req, res) => {
     const parsed = merchantSellSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -207,12 +274,15 @@ export function createBadgesRouter({ db, requireAuth, notifyUser }) {
     }
     const { buyerUid, amountCoins, note } = parsed.data;
 
-    const isMerchant = db
-      .prepare("SELECT 1 FROM user_badges WHERE user_id = ? AND badge_id = 'merchant'")
-      .get(req.user.id);
+    const sellerBadges = db
+      .prepare("SELECT badge_id FROM user_badges WHERE user_id = ? AND badge_id IN ('merchant', 'super_merchant')")
+      .all(req.user.id)
+      .map((r) => r.badge_id);
+    const isSuperMerchant = sellerBadges.includes('super_merchant');
+    const isMerchant = sellerBadges.includes('merchant') || isSuperMerchant;
     const isAdmin = req.user.role === 'admin' || req.user.role === 'super_admin';
     if (!isMerchant && !isAdmin) {
-      return res.status(403).json({ error: 'Official Merchant badge required to sell Real Coins' });
+      return res.status(403).json({ error: 'Official Merchant or Super Merchant badge required to sell Real Coins' });
     }
 
     const buyer = db

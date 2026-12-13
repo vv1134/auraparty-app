@@ -103,7 +103,7 @@ export function GiftModal({
         </div>
 
         <p style={{ fontSize: 11, color: 'var(--text-emerald)', margin: '6px 0 10px' }}>
-          Transparent Creator Share: 70% of gift value is credited as withdrawable Creator Diamonds (₹0.10/💎).
+          Transparent Creator Share: 70% of gift value becomes Creator Diamonds (100 Diamonds = ₹1 / 10,000 = ₹100).
         </p>
 
         <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Select Seated Speaker:</div>

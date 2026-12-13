@@ -22,6 +22,8 @@ interface MerchantRow {
   avatar_url: string;
   vip_level: number;
   user_level: number;
+  whatsapp_number?: string;
+  seller_role?: string;
 }
 
 interface WalletSummary {
@@ -50,7 +52,7 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
   const [recordsVisible, setRecordsVisible] = useState(false);
   const [ledgerRecords, setLedgerRecords] = useState<any[]>([]);
 
-  const [payoutDiamonds, setPayoutDiamonds] = useState('1000');
+  const [payoutDiamonds, setPayoutDiamonds] = useState('10000');
   const [payoutUpi, setPayoutUpi] = useState('');
   const [payoutBusy, setPayoutBusy] = useState(false);
 
@@ -77,8 +79,8 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
   const handlePayout = async (e: React.FormEvent) => {
     e.preventDefault();
     const numDiamonds = parseInt(payoutDiamonds, 10);
-    if (!Number.isFinite(numDiamonds) || numDiamonds < 1000) {
-      onToast('Minimum withdrawal is 1,000 Diamonds (₹100).');
+    if (!Number.isFinite(numDiamonds) || numDiamonds < 10000) {
+      onToast('Minimum withdrawal is 10,000 Diamonds (₹100).');
       return;
     }
     setPayoutBusy(true);
@@ -202,29 +204,52 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
-                      padding: '8px 0',
+                      gap: 8,
+                      padding: '9px 0',
                       borderTop: '1px solid rgba(255,255,255,0.08)',
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
                       <AvatarDisplay avatarUrl={m.avatar_url} size={36} userLevel={m.user_level} />
-                      <div>
-                        <div style={{ fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
-                          {m.name} <BadgeChip badgeId="merchant" compact />
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          {m.name} <BadgeChip badgeId={m.seller_role || 'merchant'} compact />
                         </div>
-                        <div style={{ fontSize: 11, color: '#94a3b8' }}>Merchant UID: {m.custom_uid || m.uid}</div>
+                        <div style={{ fontSize: 11, color: '#94a3b8' }}>
+                          UID: {m.custom_uid || m.uid} {m.whatsapp_number ? `• ${m.whatsapp_number}` : ''}
+                        </div>
                       </div>
                     </div>
-                    <button
-                      onClick={() => {
-                        navigator.clipboard?.writeText(m.custom_uid || m.uid).catch(() => {});
-                        onToast(`Copied Merchant UID ${m.custom_uid || m.uid}`);
-                      }}
-                      className="emerald-btn"
-                      style={{ padding: '6px 12px', fontSize: 11 }}
-                    >
-                      Copy UID
-                    </button>
+                    <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
+                      {m.whatsapp_number ? (
+                        <a
+                          href={`https://wa.me/${m.whatsapp_number.replace(/[^0-9]/g, '')}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          style={{
+                            padding: '6px 10px',
+                            borderRadius: 999,
+                            background: '#16a34a',
+                            color: '#fff',
+                            fontSize: 11,
+                            fontWeight: 800,
+                            textDecoration: 'none',
+                          }}
+                        >
+                          WhatsApp
+                        </a>
+                      ) : null}
+                      <button
+                        onClick={() => {
+                          navigator.clipboard?.writeText(m.custom_uid || m.uid).catch(() => {});
+                          onToast(`Copied UID ${m.custom_uid || m.uid}`);
+                        }}
+                        className="gold-btn"
+                        style={{ padding: '6px 10px', fontSize: 11 }}
+                      >
+                        UID
+                      </button>
+                    </div>
                   </div>
                 ))
               )}
@@ -288,7 +313,7 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
                 {(wallet?.diamondBalance ?? 0).toLocaleString()}
               </div>
               <div style={{ fontSize: 12, fontWeight: 700, color: '#e3efff' }}>
-                ≈ ₹{((wallet?.diamondBalance ?? 0) / 10).toFixed(2)} INR (10 Diamonds = ₹1)
+                ≈ ₹{((wallet?.diamondBalance ?? 0) / 100).toFixed(2)} INR (100 Diamonds = ₹1 • 10,000 = ₹100)
               </div>
             </div>
 
@@ -301,11 +326,11 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
                 </strong>
                 {wallet?.kycStatus !== 'verified' ? ' — Verify KYC in My tab first.' : ''}
               </div>
-              <label style={{ fontSize: 12, fontWeight: 700 }}>Diamonds (Min 1,000 = ₹100)</label>
+              <label style={{ fontSize: 12, fontWeight: 700 }}>Diamonds (Min 10,000 = ₹100)</label>
               <input
                 className="input-sand"
                 type="number"
-                min={1000}
+                min={10000}
                 value={payoutDiamonds}
                 onChange={(e) => setPayoutDiamonds(e.target.value)}
                 style={{ margin: '4px 0 10px' }}
@@ -326,7 +351,7 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
               >
                 {payoutBusy
                   ? 'Submitting...'
-                  : `Submit Withdrawal (₹${((parseInt(payoutDiamonds, 10) || 0) / 10).toFixed(2)})`}
+                  : `Submit Withdrawal (₹${((parseInt(payoutDiamonds, 10) || 0) / 100).toFixed(2)})`}
               </button>
             </form>
 

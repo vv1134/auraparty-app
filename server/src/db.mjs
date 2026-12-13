@@ -370,6 +370,42 @@ export function initDatabase(dbPath, config = {}) {
     CREATE INDEX IF NOT EXISTS idx_gift_history_recipient ON gift_history(recipient_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_gift_history_sender ON gift_history(sender_id, created_at DESC);
 
+    CREATE TABLE IF NOT EXISTS relationships (
+      id TEXT PRIMARY KEY,
+      user_a TEXT NOT NULL,
+      user_b TEXT NOT NULL,
+      rel_type TEXT NOT NULL CHECK (rel_type IN ('cp', 'brother', 'sister', 'friend')),
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'active', 'rejected')),
+      coin_cost INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      accepted_at TEXT DEFAULT '',
+      FOREIGN KEY (user_a) REFERENCES users(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_b) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_relationships_users ON relationships(user_a, user_b, status);
+
+    CREATE TABLE IF NOT EXISTS room_admins (
+      room_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      granted_by TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (room_id, user_id),
+      FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS room_bans (
+      room_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      banned_by TEXT NOT NULL,
+      reason TEXT DEFAULT '',
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (room_id, user_id),
+      FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
     CREATE TABLE IF NOT EXISTS admin_payouts (
       id TEXT PRIMARY KEY,
       transfer_id TEXT UNIQUE NOT NULL,
@@ -417,6 +453,9 @@ function ensureRoleColumnAndAdmin(db, config) {
     ["fun_coins_claimed", "INTEGER NOT NULL DEFAULT 0"],
     ["active_minutes", "INTEGER NOT NULL DEFAULT 0"],
     ["equipped_badge", "TEXT DEFAULT ''"],
+    ["whatsapp_number", "TEXT DEFAULT ''"],
+    ["merchant_parent_id", "TEXT DEFAULT ''"],
+    ["google_sub", "TEXT DEFAULT ''"],
   ];
   for (const [colName, colDef] of cosmeticCols) {
     if (!cols.some((c) => c.name === colName)) {
@@ -576,7 +615,7 @@ function seedInitialData(db) {
   ).run(
     'ntc_safety_1',
     'Official Merchant Coins & Creator Withdrawals',
-    'Buy Real Coins safely from Official Merchants or Admin. Gifts credit 70% Creator Diamonds (₹0.10/Diamond), withdrawable after KYC!',
+    'Buy Real Coins safely from Official Merchants or Super Merchants on WhatsApp. Gifts credit 70% Creator Diamonds (100 Diamonds = ₹1 / 10,000 Diamonds = ₹100), withdrawable after KYC!',
     now
   );
   db.prepare(

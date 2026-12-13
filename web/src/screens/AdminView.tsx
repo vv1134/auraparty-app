@@ -376,6 +376,34 @@ export function AdminView({ currentUser, onBack, onToast }: AdminViewProps) {
       <div className="scroll-area" style={{ padding: '12px 12px 32px' }}>
         {tab === 'overview' ? (
           <>
+            <div
+              className="card-white"
+              style={{
+                marginBottom: 10,
+                borderColor: stats?.dbStorage?.persistent ? '#10b981' : '#f59e0b',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+              }}
+            >
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 900, color: stats?.dbStorage?.persistent ? '#6ee7b7' : '#fde047' }}>
+                  {stats?.dbStorage?.persistent
+                    ? `Cloud Database Active (${stats.dbStorage.provider})`
+                    : 'Local Ephemeral Storage Only'}
+                </div>
+                <div style={{ fontSize: 10, color: '#cbd5e1', marginTop: 2 }}>
+                  {stats?.dbStorage?.persistent
+                    ? 'Users, coins, rooms & chats persist safely across all updates.'
+                    : 'Add Neon PostgreSQL DATABASE_URL in Render Environment so redeploys keep all data.'}
+                </div>
+              </div>
+              <span style={{ fontSize: 11, fontWeight: 800, color: '#fff' }}>
+                SM: {stats?.totalSuperMerchants ?? 0} • M: {stats?.totalMerchants ?? 0}
+              </span>
+            </div>
+
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
               {[
                 { label: 'Users / Banned', val: `${stats?.totalUsers ?? 0} / ${stats?.bannedCount ?? 0}` },
@@ -390,6 +418,7 @@ export function AdminView({ currentUser, onBack, onToast }: AdminViewProps) {
                     padding: 12,
                     border: '1px solid var(--gold-dark)',
                     background: 'linear-gradient(135deg, #ffdf6d 0%, #f5b82e 100%)',
+                    color: '#231604',
                   }}
                 >
                   <div style={{ fontSize: 20, fontWeight: 900 }}>{s.val}</div>

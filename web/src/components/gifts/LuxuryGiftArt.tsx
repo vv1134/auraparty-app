@@ -135,6 +135,90 @@ export function LuxuryGiftArt({ giftId, category, size = 56 }: LuxuryGiftArtProp
       );
     }
 
+    // Studio-sculpted Prank/Tease Gifts: Golden Couture Chappal, Cracked Royal Egg, Crystal Splash & Ruby Tomato
+    if (giftId === 'gift_slipper') {
+      return (
+        <svg width={size} height={size} viewBox="0 0 96 96" style={{ display: 'block' }}>
+          <defs>
+            <linearGradient id={`sl_${uid}`} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#fde047" />
+              <stop offset="50%" stopColor="#ea580c" />
+              <stop offset="100%" stopColor="#7c2d12" />
+            </linearGradient>
+          </defs>
+          <circle cx="48" cy="48" r="42" fill="rgba(234,88,12,0.18)" />
+          <g transform="rotate(-24 48 48)">
+            <ellipse cx="48" cy="50" rx="20" ry="34" fill={`url(#sl_${uid})`} stroke="#fffbeb" strokeWidth="2.2" />
+            <ellipse cx="48" cy="50" rx="14" ry="27" fill="rgba(15,23,42,0.28)" />
+            <path d="M31 36C40 24 56 24 65 36" fill="none" stroke="#fffbeb" strokeWidth="5" strokeLinecap="round" />
+            <path d="M48 24V44" stroke="#f59e0b" strokeWidth="3.5" strokeLinecap="round" />
+          </g>
+          {/* Impact motion arcs */}
+          <path d="M72 22L82 18M76 30L86 29M66 15L74 9" stroke="#fde047" strokeWidth="2.5" strokeLinecap="round" />
+        </svg>
+      );
+    }
+
+    if (giftId === 'gift_egg_splat') {
+      return (
+        <svg width={size} height={size} viewBox="0 0 96 96" style={{ display: 'block' }}>
+          <defs>
+            <radialGradient id={`yk_${uid}`} cx="40%" cy="35%" r="55%">
+              <stop offset="0%" stopColor="#fef08a" />
+              <stop offset="55%" stopColor="#f59e0b" />
+              <stop offset="100%" stopColor="#b45309" />
+            </radialGradient>
+          </defs>
+          <circle cx="48" cy="48" r="42" fill="rgba(245,158,11,0.16)" />
+          <path d="M22 44C18 32 30 22 42 26C52 16 70 20 72 34C82 40 80 60 66 64C62 78 40 80 34 68C20 70 16 56 22 44Z" fill="#fffbeb" stroke="#fde68a" strokeWidth="2" />
+          <circle cx="48" cy="48" r="17" fill={`url(#yk_${uid})`} stroke="#fef3c7" strokeWidth="1.5" />
+          <circle cx="43" cy="43" r="4.5" fill="#fff" opacity="0.7" />
+          {/* Cracked top porcelain shards */}
+          <polygon points="32,20 44,12 40,26" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1" />
+          <polygon points="56,14 68,20 55,25" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1" />
+        </svg>
+      );
+    }
+
+    if (giftId === 'gift_water_splash') {
+      return (
+        <svg width={size} height={size} viewBox="0 0 96 96" style={{ display: 'block' }}>
+          <defs>
+            <linearGradient id={`ws_${uid}`} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#e0f2fe" />
+              <stop offset="50%" stopColor="#38bdf8" />
+              <stop offset="100%" stopColor="#0369a1" />
+            </linearGradient>
+          </defs>
+          <circle cx="48" cy="48" r="42" fill="rgba(56,189,248,0.18)" />
+          <path d="M48 16C62 34 72 48 72 60C72 74 61 82 48 82C35 82 24 74 24 60C24 48 34 34 48 16Z" fill={`url(#ws_${uid})`} stroke="#f0f9ff" strokeWidth="2" />
+          <path d="M37 56C37 64 41 70 48 72" fill="none" stroke="#ffffff" strokeWidth="2.8" strokeLinecap="round" opacity="0.8" />
+          <circle cx="24" cy="34" r="5" fill="#7dd3fc" opacity="0.85" />
+          <circle cx="72" cy="32" r="4" fill="#bae6fd" opacity="0.85" />
+          <circle cx="68" cy="22" r="2.5" fill="#ffffff" />
+        </svg>
+      );
+    }
+
+    if (giftId === 'gift_tomato') {
+      return (
+        <svg width={size} height={size} viewBox="0 0 96 96" style={{ display: 'block' }}>
+          <defs>
+            <radialGradient id={`tm_${uid}`} cx="38%" cy="35%" r="60%">
+              <stop offset="0%" stopColor="#fca5a5" />
+              <stop offset="50%" stopColor="#ef4444" />
+              <stop offset="100%" stopColor="#991b1b" />
+            </radialGradient>
+          </defs>
+          <circle cx="48" cy="48" r="42" fill="rgba(239,68,68,0.16)" />
+          <circle cx="48" cy="52" r="25" fill={`url(#tm_${uid})`} stroke="#fecaca" strokeWidth="1.8" />
+          <path d="M48 28L38 22L44 30L34 32L44 35L48 28Z" fill="#22c55e" stroke="#bbf7d0" strokeWidth="1" />
+          <path d="M48 28L58 22L52 30L62 32L52 35L48 28Z" fill="#16a34a" stroke="#bbf7d0" strokeWidth="1" />
+          <circle cx="38" cy="44" r="5" fill="#fff" opacity="0.45" />
+        </svg>
+      );
+    }
+
     return <AuraIcon name={mapGiftToIconName(giftId, category)} size={Math.round(size * 0.88)} />;
   };
 

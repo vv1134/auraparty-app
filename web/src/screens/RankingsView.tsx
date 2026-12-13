@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { apiRequest } from '../api';
 import { OrnateHeader } from '../components/OrnateHeader';
 import { AvatarDisplay } from '../components/AvatarDisplay';
+import { PullToRefresh } from '../components/PullToRefresh';
 
 interface RankingsViewProps {
   initialTab: 'gift' | 'cp' | 'family';
@@ -58,7 +59,13 @@ export function RankingsView({ initialTab, onBack, onOpenProfile, onOpenRoom }: 
         })}
       </div>
 
-      <div className="scroll-area" style={{ padding: '0 12px 30px' }}>
+      <PullToRefresh
+        onRefresh={async () => {
+          const d = await apiRequest<any>('/api/rooms/rankings');
+          setData(d);
+        }}
+        style={{ padding: '0 12px 30px' }}
+      >
         {rows.map((item, idx) => (
           <button
             type="button"
@@ -110,7 +117,7 @@ export function RankingsView({ initialTab, onBack, onOpenProfile, onOpenRoom }: 
             </span>
           </button>
         ))}
-      </div>
+      </PullToRefresh>
     </div>
   );
 }

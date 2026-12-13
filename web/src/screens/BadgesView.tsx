@@ -27,6 +27,8 @@ interface BadgesResponse {
     avatar_url: string;
     vip_level: number;
     user_level: number;
+    whatsapp_number?: string;
+    seller_role?: string;
   }>;
   transfers: Array<{
     id: string;
@@ -49,6 +51,8 @@ export function BadgesView({ user, onBack, onRefreshUser, onToast }: BadgesViewP
   const [buyerUid, setBuyerUid] = useState('');
   const [sellCoins, setSellCoins] = useState('500');
   const [sellNote, setSellNote] = useState('Official Coin Sale');
+  const [waNumber, setWaNumber] = useState(user.whatsappNumber || '');
+  const [appointUid, setAppointUid] = useState('');
 
   const loadBadges = useCallback(async () => {
     const res = await apiRequest<BadgesResponse>('/api/badges');
@@ -63,8 +67,46 @@ export function BadgesView({ user, onBack, onRefreshUser, onToast }: BadgesViewP
   const pendingMap = new Map(
     (data?.applications || []).filter((a) => a.status === 'pending').map((a) => [a.badge_id, a])
   );
+  const isSuperMerchant = ownedSet.has('super_merchant');
   const isMerchantOrAdmin =
-    ownedSet.has('merchant') || user.role === 'admin' || user.role === 'super_admin';
+    isSuperMerchant || ownedSet.has('merchant') || user.role === 'admin' || user.role === 'super_admin';
+
+  const handleSaveWhatsApp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusyId('wa');
+    try {
+      await apiRequest('/api/badges/whatsapp', {
+        method: 'PATCH',
+        body: { whatsappNumber: waNumber.trim() },
+      });
+      await loadBadges();
+      onRefreshUser();
+      onToast('Seller WhatsApp number saved! Buyers can now message you.');
+    } catch (err: any) {
+      onToast(err.message);
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const handleAppointMerchant = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!appointUid.trim()) return;
+    setBusyId('appoint');
+    try {
+      const res = await apiRequest<{ targetName: string }>('/api/badges/super-merchant-appoint', {
+        method: 'POST',
+        body: { targetUid: appointUid.trim() },
+      });
+      setAppointUid('');
+      await loadBadges();
+      onToast(`Appointed ${res.targetName} as Official Merchant!`);
+    } catch (err: any) {
+      onToast(err.message);
+    } finally {
+      setBusyId('');
+    }
+  };
 
   const handleApply = async (b: BadgeDefinition) => {
     setBusyId(b.id);
@@ -275,41 +317,85 @@ export function BadgesView({ user, onBack, onRefreshUser, onToast }: BadgesViewP
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {isMerchantOrAdmin ? (
-              <form onSubmit={handleMerchantSell} className="card-white" style={{ borderColor: '#f59e0b' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-                  <BadgeChip badgeId="merchant" />
-                  <strong style={{ fontSize: 13, color: '#fde047' }}>Sell / Transfer Real Coins</strong>
-                </div>
-                <div style={{ fontSize: 11, color: '#cbd5e1', marginBottom: 8 }}>
-                  Available Stock: <strong style={{ color: '#fde047' }}>{user.coinBalance.toLocaleString()} Real Coins</strong>
-                </div>
-                <input
-                  className="input-sand"
-                  placeholder="Buyer UID or Custom UID (e.g. 10601191)"
-                  value={buyerUid}
-                  onChange={(e) => setBuyerUid(e.target.value)}
-                  style={{ marginBottom: 8 }}
-                />
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+              <>
+                <form onSubmit={handleSaveWhatsApp} className="card-white" style={{ borderColor: '#22c55e' }}>
+                  <strong style={{ fontSize: 13, color: '#86efac', display: 'block', marginBottom: 4 }}>
+                    Seller WhatsApp Contact {user.whatsappNumber ? '(Saved)' : '(Action Needed!)'}
+                  </strong>
+                  <div style={{ fontSize: 11, color: '#cbd5e1', marginBottom: 8 }}>
+                    Add your WhatsApp number so coin buyers and Merchants can chat with you directly before purchase.
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <input
+                      className="input-sand"
+                      placeholder="+919876543210"
+                      value={waNumber}
+                      onChange={(e) => setWaNumber(e.target.value)}
+                    />
+                    <button disabled={busyId === 'wa'} type="submit" className="emerald-btn" style={{ padding: '8px 14px', fontSize: 12 }}>
+                      {busyId === 'wa' ? '...' : 'Save'}
+                    </button>
+                  </div>
+                </form>
+
+                {(isSuperMerchant || user.role === 'super_admin') ? (
+                  <form onSubmit={handleAppointMerchant} className="card-white" style={{ borderColor: '#f59e0b' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                      <BadgeChip badgeId="super_merchant" compact />
+                      <strong style={{ fontSize: 13, color: '#fde047' }}>Super Merchant Desk: Appoint Official Merchant</strong>
+                    </div>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <input
+                        className="input-sand"
+                        placeholder="Target User UID"
+                        value={appointUid}
+                        onChange={(e) => setAppointUid(e.target.value)}
+                      />
+                      <button disabled={busyId === 'appoint'} type="submit" className="gold-btn" style={{ padding: '8px 14px', fontSize: 12 }}>
+                        Appoint
+                      </button>
+                    </div>
+                  </form>
+                ) : null}
+
+                <form onSubmit={handleMerchantSell} className="card-white" style={{ borderColor: '#f59e0b' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+                    <BadgeChip badgeId={isSuperMerchant ? 'super_merchant' : 'merchant'} />
+                    <strong style={{ fontSize: 13, color: '#fde047' }}>
+                      {isSuperMerchant ? 'Wholesale / Retail Coin Transfer' : 'Sell / Transfer Real Coins'}
+                    </strong>
+                  </div>
+                  <div style={{ fontSize: 11, color: '#cbd5e1', marginBottom: 8 }}>
+                    Available Stock: <strong style={{ color: '#fde047' }}>{user.coinBalance.toLocaleString()} Real Coins</strong>
+                  </div>
                   <input
                     className="input-sand"
-                    type="number"
-                    min={10}
-                    placeholder="Coins amount"
-                    value={sellCoins}
-                    onChange={(e) => setSellCoins(e.target.value)}
+                    placeholder="Buyer / Merchant UID"
+                    value={buyerUid}
+                    onChange={(e) => setBuyerUid(e.target.value)}
+                    style={{ marginBottom: 8 }}
                   />
-                  <input
-                    className="input-sand"
-                    placeholder="Note / Order Ref"
-                    value={sellNote}
-                    onChange={(e) => setSellNote(e.target.value)}
-                  />
-                </div>
-                <button disabled={busyId === 'sell'} type="submit" className="gold-btn" style={{ width: '100%' }}>
-                  {busyId === 'sell' ? 'Transferring...' : 'Transfer Real Coins Now'}
-                </button>
-              </form>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+                    <input
+                      className="input-sand"
+                      type="number"
+                      min={10}
+                      placeholder="Coins amount"
+                      value={sellCoins}
+                      onChange={(e) => setSellCoins(e.target.value)}
+                    />
+                    <input
+                      className="input-sand"
+                      placeholder="Note / Order Ref"
+                      value={sellNote}
+                      onChange={(e) => setSellNote(e.target.value)}
+                    />
+                  </div>
+                  <button disabled={busyId === 'sell'} type="submit" className="gold-btn" style={{ width: '100%' }}>
+                    {busyId === 'sell' ? 'Transferring...' : 'Transfer Real Coins Now'}
+                  </button>
+                </form>
+              </>
             ) : (
               <div className="card-white" style={{ fontSize: 12, color: '#cbd5e1', lineHeight: 1.5 }}>
                 <strong style={{ color: '#fde047' }}>How to get Real Coins & Withdrawals:</strong>
@@ -341,22 +427,44 @@ export function BadgesView({ user, onBack, onRefreshUser, onToast }: BadgesViewP
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <AvatarDisplay avatarUrl={m.avatar_url} size={36} userLevel={m.user_level} />
                       <div>
-                        <div style={{ fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
-                          {m.name} <BadgeChip badgeId="merchant" compact />
+                        <div style={{ fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          {m.name} <BadgeChip badgeId={m.seller_role || 'merchant'} compact />
                         </div>
-                        <div style={{ fontSize: 11, color: '#94a3b8' }}>UID: {m.custom_uid || m.uid}</div>
+                        <div style={{ fontSize: 11, color: '#94a3b8' }}>
+                          UID: {m.custom_uid || m.uid} {m.whatsapp_number ? `• ${m.whatsapp_number}` : ''}
+                        </div>
                       </div>
                     </div>
-                    <button
-                      onClick={() => {
-                        navigator.clipboard?.writeText(m.custom_uid || m.uid).catch(() => {});
-                        onToast(`Copied Merchant UID ${m.custom_uid || m.uid}`);
-                      }}
-                      className="emerald-btn"
-                      style={{ padding: '5px 10px', fontSize: 11 }}
-                    >
-                      Copy UID
-                    </button>
+                    <div style={{ display: 'flex', gap: 5 }}>
+                      {m.whatsapp_number ? (
+                        <a
+                          href={`https://wa.me/${m.whatsapp_number.replace(/[^0-9]/g, '')}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          style={{
+                            padding: '5px 10px',
+                            borderRadius: 999,
+                            background: '#16a34a',
+                            color: '#fff',
+                            fontSize: 11,
+                            fontWeight: 800,
+                            textDecoration: 'none',
+                          }}
+                        >
+                          WhatsApp
+                        </a>
+                      ) : null}
+                      <button
+                        onClick={() => {
+                          navigator.clipboard?.writeText(m.custom_uid || m.uid).catch(() => {});
+                          onToast(`Copied UID ${m.custom_uid || m.uid}`);
+                        }}
+                        className="emerald-btn"
+                        style={{ padding: '5px 10px', fontSize: 11 }}
+                      >
+                        Copy UID
+                      </button>
+                    </div>
                   </div>
                 ))
               )}

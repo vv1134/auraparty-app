@@ -3,6 +3,7 @@ import { Bell, CheckCheck, MessageCircle, Settings } from 'lucide-react';
 import { apiRequest } from '../api';
 import { OrnateHeader } from '../components/OrnateHeader';
 import { AvatarDisplay } from '../components/AvatarDisplay';
+import { PullToRefresh } from '../components/PullToRefresh';
 import { UserProfile } from '../types';
 import { getNotifyPrefs, NotifyPrefs, saveNotifyPrefs } from '../utils/soundFx';
 
@@ -186,7 +187,7 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
         }
       />
 
-      <div className="scroll-area" style={{ padding: '12px 12px 84px' }}>
+      <PullToRefresh onRefresh={loadSummary} style={{ padding: '12px 12px 84px' }}>
         <div
           style={{
             background: 'linear-gradient(90deg, #5c2808 0%, #a35114 50%, #5c2808 100%)',
@@ -476,7 +477,7 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
             </div>
           ))
         )}
-      </div>
+      </PullToRefresh>
 
       {/* Notification Preferences Modal */}
       {showPrefs ? (

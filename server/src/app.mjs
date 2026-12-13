@@ -8,6 +8,7 @@ import { getConfig, SERVER_ROOT } from './config.mjs';
 import { initDatabase } from './db.mjs';
 import { createAuthMiddleware, requireAdmin, requireSuperAdmin } from './auth.mjs';
 import { attachWebSocketServer } from './ws.mjs';
+import { getCloudDbStatus } from './cloudSync.mjs';
 import { createAuthRouter } from './routes/auth.mjs';
 import { createAdminRouter } from './routes/admin.mjs';
 import { createRoomsRouter } from './routes/rooms.mjs';
@@ -20,6 +21,7 @@ import { createStoreRouter } from './routes/store.mjs';
 import { createGamesRouter } from './routes/games.mjs';
 import { createAgencyRouter } from './routes/agency.mjs';
 import { createBadgesRouter } from './routes/badges.mjs';
+import { createRelationshipsRouter } from './routes/relationships.mjs';
 
 /**
  * Builds the Express app, SQLite database, and HTTP + WebSocket server.
@@ -80,12 +82,24 @@ export function createAppServer(configOverrides = {}) {
 
   app.get('/health', (_req, res) => {
     const meta = readWebBuildMeta();
-    res.json({ ok: true, service: 'auraparty-server', cashfreeEnv: config.cashfree.env, ...meta });
+    res.json({
+      ok: true,
+      service: 'auraparty-server',
+      cashfreeEnv: config.cashfree.env,
+      dbStorage: getCloudDbStatus(),
+      googleClientId: config.googleClientId || '',
+      ...meta,
+    });
   });
 
   app.get('/api/version', (_req, res) => {
     const meta = readWebBuildMeta();
-    res.json({ ok: true, ...meta });
+    res.json({
+      ok: true,
+      googleClientId: config.googleClientId || '',
+      dbStorage: getCloudDbStatus(),
+      ...meta,
+    });
   });
 
   app.get('/api/network-info', requireAuth, (req, res) => {
@@ -107,9 +121,9 @@ export function createAppServer(configOverrides = {}) {
     res.json({ urls, httpsUrls, port: httpPort, httpsPort });
   });
 
-  app.use('/api/auth', createAuthRouter({ db, config, requireAuth, uploadsDir }));
+  app.use('/api/auth', createAuthRouter({ db, config, requireAuth, uploadsDir, verifyGoogleToken: configOverrides.verifyGoogleToken }));
   app.use('/api/admin', createAdminRouter({ db, config, requireAuth, requireAdmin, requireSuperAdmin }));
-  app.use('/api/rooms', createRoomsRouter({ db, requireAuth, broadcastToRoom, uploadsDir }));
+  app.use('/api/rooms', createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser, uploadsDir }));
   app.use('/api/wallet', createWalletRouter({ db, config, requireAuth }));
   app.use('/api/gifts', createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser, broadcastGlobal }));
   app.use('/api/discover', createDiscoverRouter({ db, requireAuth, uploadsDir }));
@@ -119,6 +133,7 @@ export function createAppServer(configOverrides = {}) {
   app.use('/api/games', createGamesRouter({ db, requireAuth, broadcastGlobal }));
   app.use('/api/agency', createAgencyRouter({ db, requireAuth, notifyUser }));
   app.use('/api/badges', createBadgesRouter({ db, requireAuth, notifyUser }));
+  app.use('/api/relationships', createRelationshipsRouter({ db, requireAuth, notifyUser }));
 
   // Serve built Web App if present
   if (fs.existsSync(webDistPath)) {

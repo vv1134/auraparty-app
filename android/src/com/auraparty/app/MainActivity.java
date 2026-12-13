@@ -127,7 +127,7 @@ public class MainActivity extends Activity {
         float dp = getResources().getDisplayMetrics().density;
 
         TextView vipPill = new TextView(this);
-        vipPill.setText("AURAPARTY VIP • v7.0");
+        vipPill.setText("AURAPARTY VIP • v8.0");
         vipPill.setTextColor(Color.parseColor("#fde047"));
         vipPill.setTextSize(10);
         vipPill.setTypeface(Typeface.DEFAULT_BOLD);

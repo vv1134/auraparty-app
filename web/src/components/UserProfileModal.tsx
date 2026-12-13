@@ -207,12 +207,95 @@ export function UserProfileModal({
                 </div>
               ) : null}
 
-              {/* All Earned Badges Showcase */}
+              {/* All Earned Badges & Relationships Dual-DP Showcase */}
               {Array.isArray(p.badges) && p.badges.length > 0 ? (
                 <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 8 }}>
                   {p.badges.map((b: any) => (
                     <BadgeChip key={b.badge_id} badgeId={b.badge_id} compact />
                   ))}
+                </div>
+              ) : null}
+
+              {p.whatsappNumber ? (
+                <a
+                  href={`https://wa.me/${p.whatsappNumber.replace(/[^0-9]/g, '')}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{
+                    marginTop: 8,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '6px 12px',
+                    borderRadius: 999,
+                    background: 'rgba(34,197,94,0.18)',
+                    border: '1px solid #22c55e',
+                    color: '#86efac',
+                    fontSize: 11,
+                    fontWeight: 800,
+                    textDecoration: 'none',
+                  }}
+                >
+                  WhatsApp Coin Seller: {p.whatsappNumber}
+                </a>
+              ) : null}
+
+              {Array.isArray(data.relationships) && data.relationships.length > 0 ? (
+                <div style={{ marginTop: 10 }}>
+                  <div style={{ fontSize: 10, fontWeight: 800, color: '#e5b842', letterSpacing: 0.4, marginBottom: 6 }}>
+                    LINKED RELATIONSHIPS
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                    {data.relationships.map((rel: any) => {
+                      const relColor =
+                        rel.rel_type === 'cp'
+                          ? '#ec4899'
+                          : rel.rel_type === 'friend'
+                          ? '#38bdf8'
+                          : rel.rel_type === 'sister'
+                          ? '#a855f7'
+                          : '#10b981';
+                      const relTitle =
+                        rel.rel_type === 'cp'
+                          ? 'CP Couple'
+                          : rel.rel_type === 'brother'
+                          ? 'Brother'
+                          : rel.rel_type === 'sister'
+                          ? 'Sister'
+                          : 'Best Friend';
+                      return (
+                        <button
+                          key={rel.id}
+                          onClick={() => onSelectUser(rel.partner_id)}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 8,
+                            padding: '7px 9px',
+                            borderRadius: 12,
+                            background: 'rgba(255,255,255,0.06)',
+                            border: `1px solid ${relColor}`,
+                            color: '#fff',
+                            textAlign: 'left',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                            <AvatarDisplay avatarUrl={p.avatarUrl} size={26} />
+                            <span style={{ marginLeft: -8 }}>
+                              <AvatarDisplay avatarUrl={rel.partner_avatar} size={26} />
+                            </span>
+                          </div>
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontSize: 9, fontWeight: 900, color: relColor }}>{relTitle}</div>
+                            <div style={{ fontSize: 11, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {rel.partner_name}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               ) : null}
 
@@ -240,60 +323,114 @@ export function UserProfileModal({
 
               {/* Mutual Action Buttons: Follow, Direct Chat, Send Gift */}
               {!isSelf ? (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginTop: 10 }}>
-                  <button
-                    disabled={followBusy}
-                    onClick={toggleFollow}
-                    className={data.isFollowing ? 'card-white' : 'emerald-btn'}
+                <>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginTop: 10 }}>
+                    <button
+                      disabled={followBusy}
+                      onClick={toggleFollow}
+                      className={data.isFollowing ? 'card-white' : 'emerald-btn'}
+                      style={{
+                        padding: '8px 6px',
+                        fontSize: 12,
+                        fontWeight: 900,
+                        borderRadius: 999,
+                        border: data.isFollowing ? '1px solid #34d399' : undefined,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {data.isFollowing ? (data.followsMe ? 'Friends ✓' : 'Following ✓') : '+ Follow'}
+                    </button>
+                    <button
+                      onClick={() => {
+                        onClose();
+                        onStartChat({
+                          id: p.id,
+                          uid: p.customUid || p.uid,
+                          name: p.name,
+                          avatar_url: p.avatarUrl,
+                          vip_level: p.vipLevel,
+                          user_level: p.userLevel,
+                          equipped_frame: p.equippedFrame,
+                          equipped_badge: p.equippedBadge,
+                        });
+                      }}
+                      className="card-white"
+                      style={{
+                        padding: '8px 6px',
+                        fontSize: 12,
+                        fontWeight: 900,
+                        borderRadius: 999,
+                        border: '1px solid #38bdf8',
+                        color: '#bae6fd',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Chat
+                    </button>
+                    <button
+                      onClick={() => {
+                        onClose();
+                        onSendGiftToUser({ id: p.id, name: p.name, avatar_url: p.avatarUrl });
+                      }}
+                      className="gold-btn"
+                      style={{ padding: '8px 6px', fontSize: 12 }}
+                    >
+                      Send Gift
+                    </button>
+                  </div>
+
+                  {/* Send CP / Brother / Sister / Friendship Relationship Bond Proposal */}
+                  <div
                     style={{
-                      padding: '8px 6px',
-                      fontSize: 12,
-                      fontWeight: 900,
-                      borderRadius: 999,
-                      border: data.isFollowing ? '1px solid #34d399' : undefined,
-                      cursor: 'pointer',
+                      marginTop: 10,
+                      padding: 10,
+                      borderRadius: 12,
+                      background: 'rgba(255,255,255,0.04)',
+                      border: '1px solid rgba(255,255,255,0.08)',
                     }}
                   >
-                    {data.isFollowing ? (data.followsMe ? 'Friends ✓' : 'Following ✓') : '+ Follow'}
-                  </button>
-                  <button
-                    onClick={() => {
-                      onClose();
-                      onStartChat({
-                        id: p.id,
-                        uid: p.customUid || p.uid,
-                        name: p.name,
-                        avatar_url: p.avatarUrl,
-                        vip_level: p.vipLevel,
-                        user_level: p.userLevel,
-                        equipped_frame: p.equippedFrame,
-                        equipped_badge: p.equippedBadge,
-                      });
-                    }}
-                    className="card-white"
-                    style={{
-                      padding: '8px 6px',
-                      fontSize: 12,
-                      fontWeight: 900,
-                      borderRadius: 999,
-                      border: '1px solid #38bdf8',
-                      color: '#bae6fd',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    💬 Chat
-                  </button>
-                  <button
-                    onClick={() => {
-                      onClose();
-                      onSendGiftToUser({ id: p.id, name: p.name, avatar_url: p.avatarUrl });
-                    }}
-                    className="gold-btn"
-                    style={{ padding: '8px 6px', fontSize: 12 }}
-                  >
-                    🎁 Send Gift
-                  </button>
-                </div>
+                    <div style={{ fontSize: 10, fontWeight: 800, color: '#94a3b8', marginBottom: 6 }}>
+                      PROPOSE LINKED PROFILE BADGE
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 5 }}>
+                      {[
+                        { type: 'cp', label: 'CP', cost: '10k' },
+                        { type: 'brother', label: 'Bro', cost: '5k' },
+                        { type: 'sister', label: 'Sis', cost: '5k' },
+                        { type: 'friend', label: 'Bestie', cost: '15k' },
+                      ].map((opt) => (
+                        <button
+                          key={opt.type}
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await apiRequest('/api/relationships/propose', {
+                                method: 'POST',
+                                body: { targetUserId: p.id, relType: opt.type },
+                              });
+                              onRefreshSelf?.();
+                              onToast(`Sent ${opt.label} proposal (${opt.cost} Coins)!`);
+                            } catch (err: any) {
+                              onToast(err.message || 'Could not send proposal');
+                            }
+                          }}
+                          style={{
+                            padding: '6px 4px',
+                            borderRadius: 10,
+                            background: 'rgba(229,184,66,0.12)',
+                            border: '1px solid rgba(229,184,66,0.35)',
+                            color: '#fef0b8',
+                            fontSize: 10,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {opt.label} ({opt.cost})
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </>
               ) : null}
 
               {roomModeration?.isHostOrAdmin && roomModeration.seatNumber && roomModeration.seatNumber >= 2 ? (

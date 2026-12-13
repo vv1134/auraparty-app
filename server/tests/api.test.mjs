@@ -174,11 +174,11 @@ test('AuraParty full backend lifecycle: Auth, Cashfree Webhook, Atomic Gifting, 
   assert.equal(giftRes.data.creatorDiamonds, 2100);
   assert.equal(giftRes.data.recipientDiamondBalance, 2100);
 
-  // 4. Payout requires KYC verification first, then debits Diamonds cleanly
+  // 4. Payout requires KYC verification first, then debits Diamonds cleanly (10,000 Diamonds = ₹100 rate)
   const unverifiedPayout = await api(srv.baseUrl, '/api/wallet/payout', {
     method: 'POST',
     token: creatorToken,
-    body: { diamonds: 1000, upiId: 'priya@okicici' },
+    body: { diamonds: 10000, upiId: 'priya@okicici' },
   });
   assert.equal(unverifiedPayout.status, 403);
 
@@ -190,14 +190,17 @@ test('AuraParty full backend lifecycle: Auth, Cashfree Webhook, Atomic Gifting, 
   assert.equal(kycRes.status, 200);
   assert.equal(kycRes.data.user.kycStatus, 'verified');
 
+  // Give creator enough diamonds (from e.g. large gifts) to meet 10,000 Diamond (₹100) threshold
+  srv.db.prepare('UPDATE users SET diamond_balance = diamond_balance + 14000 WHERE id = ?').run(creatorUser.id);
+
   const payoutRes = await api(srv.baseUrl, '/api/wallet/payout', {
     method: 'POST',
     token: creatorToken,
-    body: { diamonds: 1500 },
+    body: { diamonds: 15000 },
   });
   assert.equal(payoutRes.status, 201);
   assert.equal(payoutRes.data.payout.amount_inr, 150);
-  assert.equal(payoutRes.data.diamondBalance, 600);
+  assert.equal(payoutRes.data.diamondBalance, 1100);
 
   // 5. Discover Posts, Daily Check-in, and Messages Records
   const postRes = await api(srv.baseUrl, '/api/discover/posts', {
@@ -342,11 +345,9 @@ test('AuraParty full backend lifecycle: Auth, Cashfree Webhook, Atomic Gifting, 
   assert.equal(overview.status, 200);
   assert.equal(overview.data.stats.paidInr, 550);
 
-  // Admin rejects payout -> atomically refunds 1500 Diamonds back to creator (600 + 1500 = 2100)
-  const payoutReject = await api(
-    srv.baseUrl,
-    `/api/admin/payouts/${payoutRes.data.payout.id}`,
-    {
+  // Admin rejects payout -> atomically refunds 15000 Diamonds back to creator (1100 + 15000 = 16100)
+  const payoutReject = await api(srv.baseUrl,
+    `/api/admin/payouts/${payoutRes.data.payout.id}`, {
       method: 'POST',
       token: adminToken,
       body: { status: 'FAILED' },
@@ -356,7 +357,7 @@ test('AuraParty full backend lifecycle: Auth, Cashfree Webhook, Atomic Gifting, 
   assert.equal(payoutReject.data.payout.status, 'FAILED');
 
   const creatorAfterRefund = await api(srv.baseUrl, '/api/auth/me', { token: creatorToken });
-  assert.equal(creatorAfterRefund.data.user.diamondBalance, 2100);
+  assert.equal(creatorAfterRefund.data.user.diamondBalance, 16100);
 
   const noticeRes = await api(srv.baseUrl, '/api/admin/notices', {
     method: 'POST',

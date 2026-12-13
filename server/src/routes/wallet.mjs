@@ -102,11 +102,12 @@ export function createWalletRouter({ db, config, requireAuth }) {
       .all(req.user.id);
     const merchants = db
       .prepare(
-        `SELECT u.id, u.uid, u.custom_uid, u.name, u.avatar_url, u.vip_level, u.user_level
+        `SELECT u.id, u.uid, u.custom_uid, u.name, u.avatar_url, u.vip_level, u.user_level,
+                u.whatsapp_number, ub.badge_id AS seller_role
          FROM user_badges ub
          JOIN users u ON u.id = ub.user_id
-         WHERE ub.badge_id = 'merchant' AND u.is_banned = 0
-         ORDER BY ub.created_at ASC LIMIT 25`
+         WHERE ub.badge_id IN ('super_merchant', 'merchant') AND u.is_banned = 0
+         ORDER BY CASE WHEN ub.badge_id = 'super_merchant' THEN 0 ELSE 1 END, ub.created_at ASC LIMIT 30`
       )
       .all();
 

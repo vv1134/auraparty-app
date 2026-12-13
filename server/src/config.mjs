@@ -62,6 +62,10 @@ export function getConfig(overrides = {}) {
         process.env.CASHFREE_PAYOUT_CLIENT_SECRET ??
         '',
     },
+    googleClientId:
+      overrides.googleClientId ??
+      process.env.GOOGLE_CLIENT_ID ??
+      '',
   };
 }
 
@@ -69,15 +73,23 @@ export function getConfig(overrides = {}) {
  * Transparent exchange rates:
  * - Recharge rate: 10 Coins = ₹1 INR (plus package bonus)
  * - Creator gifting share: 70% of gift Coins become Creator Diamonds
- * - Payout rate: 10 Diamonds = ₹1 INR (₹0.10 per Diamond), min ₹100 (1000 Diamonds)
+ * - Payout rate: 100 Diamonds = ₹1 INR (₹0.01 per Diamond), min ₹100 (10,000 Diamonds)
  */
 export const ECONOMY = {
   COINS_PER_INR: 10,
   CREATOR_SHARE_RATIO: 0.7,
-  DIAMONDS_PER_INR: 10,
+  DIAMONDS_PER_INR: 100,
+  MIN_PAYOUT_DIAMONDS: 10000,
   INVITE_REWARD_GEMS: 150,
   DAILY_CHECKIN_GEMS: [25, 40, 60, 80, 100, 140, 250],
   FUN_BONUS_COINS: 50000,
+};
+
+export const RELATIONSHIP_TYPES = {
+  cp: { id: 'cp', label: 'CP (Couple)', coinCost: 10000 },
+  brother: { id: 'brother', label: 'Brother', coinCost: 5000 },
+  sister: { id: 'sister', label: 'Sister', coinCost: 5000 },
+  friend: { id: 'friend', label: 'Best Friend', coinCost: 15000 },
 };
 
 export const BADGE_CATALOG = [
@@ -113,6 +125,17 @@ export const BADGE_CATALOG = [
     adminOnly: true,
     desc: 'Official AuraParty Staff & Support Emblem',
     color: '#38bdf8',
+  },
+  {
+    id: 'super_merchant',
+    name: 'Super Merchant',
+    category: 'commerce',
+    coinFee: 0,
+    minMinutes: 0,
+    autoUnlock: false,
+    adminOnly: true,
+    desc: 'Platform Master Coin Supplier — Appointed only by Super Admin to supply Official Merchants',
+    color: '#f59e0b',
   },
   {
     id: 'merchant',
@@ -308,6 +331,12 @@ export const GIFT_CATALOG = [
   { id: 'gift_chopper', name: 'VIP Chopper', icon: '🚁', coinCost: 6000, category: 'Grand' },
   { id: 'gift_jet', name: 'Private Jet', icon: '🛩️', coinCost: 8000, category: 'Grand' },
   { id: 'gift_rocket', name: 'Galaxy Rocket', icon: '🚀', coinCost: 10000, category: 'Grand' },
+
+  // Prank / Teasing Interactive Gifts (4)
+  { id: 'gift_tomato', name: 'Velvet Tomato', icon: '🍅', coinCost: 150, category: 'Prank', tier: 'B' },
+  { id: 'gift_slipper', name: 'Golden Chappal', icon: '🩴', coinCost: 200, category: 'Prank', tier: 'A' },
+  { id: 'gift_water_splash', name: 'Crystal Splash', icon: '💦', coinCost: 250, category: 'Prank', tier: 'A' },
+  { id: 'gift_egg_splat', name: 'Golden Egg Splat', icon: '🥚', coinCost: 300, category: 'Prank', tier: 'S' },
 ];
 
 export const ROOM_THEMES = [

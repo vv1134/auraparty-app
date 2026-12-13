@@ -198,8 +198,13 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
       }
 
       if (msg.type === 'join_room' && msg.roomId) {
-        const room = db.prepare('SELECT id FROM rooms WHERE id = ?').get(msg.roomId);
+        const room = db.prepare('SELECT id, host_id FROM rooms WHERE id = ?').get(msg.roomId);
         if (!room) return;
+        const isBanned = db.prepare('SELECT 1 FROM room_bans WHERE room_id = ? AND user_id = ?').get(room.id, user.id);
+        if (isBanned && room.host_id !== user.id && user.role !== 'admin' && user.role !== 'super_admin') {
+          ws.send(JSON.stringify({ type: 'kicked_from_room', roomId: room.id, targetUserId: user.id, banned: true }));
+          return;
+        }
         leaveCurrentRoom(ws);
         ws.roomId = room.id;
         ws.hasMic = false;

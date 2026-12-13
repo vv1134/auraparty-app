@@ -32,6 +32,14 @@ function getProviderConfig() {
   return null;
 }
 
+export function getCloudDbStatus() {
+  const provider = getProviderConfig();
+  return {
+    persistent: Boolean(provider),
+    provider: provider?.kind || 'local_ephemeral',
+  };
+}
+
 function createPgPool(databaseUrl) {
   const isLocal = /localhost|127\.0\.0\.1/.test(databaseUrl);
   return new Pool({

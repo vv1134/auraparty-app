@@ -2,12 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   ApiError,
   apiRequest,
-  DEFAULT_CLOUD_SERVER,
   getRecoveryBlob,
-  getServerBaseUrl,
   getStoredToken,
   getWsUrl,
-  isNativeAndroidApk,
   listSavedAccountVaultEntries,
   nativeNotify,
   requestNativePermissions,
@@ -15,6 +12,7 @@ import {
   setRecoveryBlob,
   setStoredToken,
 } from './api';
+import { AvatarDisplay } from './components/AvatarDisplay';
 import { GiftItem, GlobalBanner, LuckyBag, UserProfile } from './types';
 import { SplashScreen } from './components/SplashScreen';
 import { AuthView } from './screens/AuthView';
@@ -81,7 +79,16 @@ export default function App() {
     user_level?: number;
   } | null>(null);
   const [giftCatalog, setGiftCatalog] = useState<GiftItem[]>([]);
-  const [pendingUpdateBuildId, setPendingUpdateBuildId] = useState<string | null>(null);
+  const [activeRoom, setActiveRoom] = useState<{ id: string; title: string; avatar: string } | null>(null);
+  const [roomMinimized, setRoomMinimized] = useState(false);
+
+  const openLiveRoom = useCallback((roomId: string) => {
+    setActiveRoom((prev) =>
+      prev?.id === roomId ? prev : { id: roomId, title: 'Live Room', avatar: '👑' }
+    );
+    setRoomMinimized(false);
+    setRoute({ name: 'tabs' });
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -316,53 +323,6 @@ export default function App() {
     };
   }, [refreshUser, showToast, user]);
 
-  // Smart Game-Safe Auto-Refresh on App/Website Update: defers when inside active games
-  useEffect(() => {
-    const checkBuildVersion = async () => {
-      try {
-        const base = getServerBaseUrl() || '';
-        const res = await fetch(`${base}/api/version`, { cache: 'no-store' });
-        if (!res.ok) return;
-        const meta = await res.json();
-        const serverBuild = String(meta?.webBuildId || '');
-        const localBuild = typeof __AURAPARTY_BUILD_ID__ !== 'undefined' ? __AURAPARTY_BUILD_ID__ : 'dev';
-        if (serverBuild && serverBuild !== 'dev' && localBuild !== 'dev' && serverBuild !== localBuild) {
-          setPendingUpdateBuildId(serverBuild);
-        }
-      } catch {
-        // Ignore offline/network timeout during background version check
-      }
-    };
-
-    const timer = window.setInterval(checkBuildVersion, 35_000);
-    const onVis = () => {
-      if (document.visibilityState === 'visible') checkBuildVersion();
-    };
-    document.addEventListener('visibilitychange', onVis);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVis);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!pendingUpdateBuildId) return;
-    const isInGame =
-      route.name === 'games' || Boolean((window as any).__AURAPARTY_ACTIVE_GAME_BUSY__);
-    if (isInGame) return;
-
-    const timer = window.setTimeout(() => {
-      const stamp = encodeURIComponent(pendingUpdateBuildId);
-      if (isNativeAndroidApk() && window.location.hostname === 'app.auraparty.local') {
-        const cloudBase = getServerBaseUrl() || DEFAULT_CLOUD_SERVER;
-        window.location.replace(`${cloudBase}/?v=${stamp}`);
-      } else {
-        window.location.replace(`${window.location.pathname}?v=${stamp}`);
-      }
-    }, 900);
-    return () => window.clearTimeout(timer);
-  }, [pendingUpdateBuildId, route.name]);
-
   const handleOpenLuckyBag = async (bag: LuckyBag) => {
     try {
       const res = await apiRequest<{ coinsWon: number }>(`/api/rooms/${bag.room_id}/lucky-bag/${bag.id}/open`, {
@@ -384,12 +344,14 @@ export default function App() {
     else if (actionRoute === 'backpack') setRoute({ name: 'store', initialBackpack: true });
     else if (actionRoute === 'agency') setRoute({ name: 'host_center', sub: 'agency' });
     else if (actionRoute === 'message') setActiveTab('message');
-    else if (actionRoute.startsWith('room:')) setRoute({ name: 'room', roomId: actionRoute.slice(5) });
+    else if (actionRoute.startsWith('room:')) openLiveRoom(actionRoute.slice(5));
   };
 
   const handleLogout = () => {
     setStoredToken('');
     setRecoveryBlob('');
+    setActiveRoom(null);
+    setRoomMinimized(false);
     setUser(null);
     setGlobalBanner(null);
     setLuckyBagBanner(null);
@@ -401,27 +363,6 @@ export default function App() {
     <div className="app-viewport">
       <div className="phone-shell">
         {toast ? <div className="toast-banner">{toast}</div> : null}
-
-        {pendingUpdateBuildId && route.name === 'games' ? (
-          <div
-            style={{
-              position: 'fixed',
-              top: 10,
-              right: 10,
-              zIndex: 420,
-              background: 'rgba(11,58,40,0.92)',
-              border: '1px solid #f5c242',
-              borderRadius: 999,
-              padding: '4px 10px',
-              fontSize: 10,
-              fontWeight: 800,
-              color: '#fde047',
-              pointerEvents: 'none',
-            }}
-          >
-            Update ready — syncing after game
-          </div>
-        ) : null}
 
         {user ? (
           <UserProfileModal
@@ -524,7 +465,7 @@ export default function App() {
             }}
             onOpenRoom={(roomId) => {
               setGlobalBanner(null);
-              setRoute({ name: 'room', roomId });
+              openLiveRoom(roomId);
             }}
           />
         ) : null}
@@ -539,6 +480,122 @@ export default function App() {
             funCoins={user.funCoins || 0}
             funCoinsClaimed={Boolean(user.funCoinsClaimed)}
           />
+        ) : null}
+
+        {user && activeRoom ? (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              zIndex: 180,
+              display: roomMinimized ? 'none' : 'flex',
+              flexDirection: 'column',
+              background: '#060811',
+            }}
+          >
+            <RoomView
+              roomId={activeRoom.id}
+              user={user}
+              onRefreshUser={refreshUser}
+              onBack={() => {
+                setActiveRoom(null);
+                setRoomMinimized(false);
+              }}
+              onMinimize={(info) => {
+                setActiveRoom(info);
+                setRoomMinimized(true);
+              }}
+              onOpenWallet={() => {
+                setRoomMinimized(true);
+                setRoute({ name: 'wallet' });
+              }}
+              onOpenStore={(tab) => {
+                setRoomMinimized(true);
+                setRoute({
+                  name: 'store',
+                  initialStoreTab: tab === 'love' ? 'love' : 'store',
+                  initialBackpack: tab === 'backpack',
+                });
+              }}
+              onOpenGameCenter={(gameId) => {
+                setRoomMinimized(true);
+                setRoute({ name: 'games', gameId });
+              }}
+              onLuckyBagEvent={(bag) => {
+                setLuckyBagBanner(bag);
+                if (bag) playNotificationChime('lucky_bag');
+              }}
+              onGlobalBannerEvent={(b) => setGlobalBanner(b)}
+              onOpenProfile={openProfile}
+              onToast={showToast}
+            />
+          </div>
+        ) : null}
+
+        {user && activeRoom && roomMinimized ? (
+          <div
+            style={{
+              position: 'absolute',
+              right: 12,
+              bottom: 74,
+              zIndex: 165,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              background: 'rgba(11, 16, 30, 0.94)',
+              backdropFilter: 'blur(16px)',
+              border: '1.5px solid #e5b842',
+              borderRadius: 999,
+              padding: '6px 10px 6px 6px',
+              boxShadow: '0 8px 24px rgba(0,0,0,0.65)',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setRoomMinimized(false)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                background: 'none',
+                border: 'none',
+                color: '#fff',
+                padding: 0,
+                cursor: 'pointer',
+              }}
+            >
+              <div className="spin-slow">
+                <AvatarDisplay avatarUrl={activeRoom.avatar} size={34} fallback="👑" />
+              </div>
+              <div style={{ textAlign: 'left' }}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: '#fef0b8', maxWidth: 110, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {activeRoom.title}
+                </div>
+                <div style={{ fontSize: 9, color: '#6ee7b7', fontWeight: 700 }}>Tap to return • Live</div>
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveRoom(null);
+                setRoomMinimized(false);
+              }}
+              style={{
+                width: 24,
+                height: 24,
+                borderRadius: '50%',
+                border: 'none',
+                background: 'rgba(239,68,68,0.28)',
+                color: '#fca5a5',
+                fontSize: 12,
+                fontWeight: 900,
+                cursor: 'pointer',
+              }}
+              title="Leave Minimized Room"
+            >
+              ✕
+            </button>
+          </div>
         ) : null}
 
         {loading ? (
@@ -560,29 +617,6 @@ export default function App() {
                   : { name: 'tabs' }
               );
             }}
-          />
-        ) : route.name === 'room' ? (
-          <RoomView
-            roomId={route.roomId}
-            user={user}
-            onRefreshUser={refreshUser}
-            onBack={() => setRoute({ name: 'tabs' })}
-            onOpenWallet={() => setRoute({ name: 'wallet' })}
-            onOpenStore={(tab) =>
-              setRoute({
-                name: 'store',
-                initialStoreTab: tab === 'love' ? 'love' : 'store',
-                initialBackpack: tab === 'backpack',
-              })
-            }
-            onOpenGameCenter={(gameId) => setRoute({ name: 'games', gameId })}
-            onLuckyBagEvent={(bag) => {
-              setLuckyBagBanner(bag);
-              if (bag) playNotificationChime('lucky_bag');
-            }}
-            onGlobalBannerEvent={(b) => setGlobalBanner(b)}
-            onOpenProfile={openProfile}
-            onToast={showToast}
           />
         ) : route.name === 'wallet' ? (
           <WalletView
@@ -622,7 +656,7 @@ export default function App() {
             user={user}
             initialSubView={route.sub || 'center'}
             onBack={() => setRoute({ name: 'tabs' })}
-            onOpenRoom={(roomId) => setRoute({ name: 'room', roomId })}
+            onOpenRoom={(roomId) => openLiveRoom(roomId)}
             onToast={showToast}
           />
         ) : route.name === 'rankings' ? (
@@ -630,7 +664,7 @@ export default function App() {
             initialTab={route.initialTab}
             onBack={() => setRoute({ name: 'tabs' })}
             onOpenProfile={(id) => openProfile(id)}
-            onOpenRoom={(roomId) => setRoute({ name: 'room', roomId })}
+            onOpenRoom={(roomId) => openLiveRoom(roomId)}
           />
         ) : route.name === 'admin' && (user.role === 'admin' || user.role === 'super_admin') ? (
           <AdminView
@@ -645,7 +679,7 @@ export default function App() {
                 <PartyView
                   user={user}
                   onRefreshUser={refreshUser}
-                  onOpenRoom={(roomId) => setRoute({ name: 'room', roomId })}
+                  onOpenRoom={(roomId) => openLiveRoom(roomId)}
                   onOpenRankings={(initialTab) => setRoute({ name: 'rankings', initialTab })}
                   onOpenGames={(gameId) => setRoute({ name: 'games', gameId })}
                   onOpenStore={() => setRoute({ name: 'store' })}

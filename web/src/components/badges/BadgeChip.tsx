@@ -30,6 +30,13 @@ const BADGE_META: Record<string, BadgeMeta> = {
     text: '#f0f9ff',
     symbol: 'wing',
   },
+  super_merchant: {
+    label: 'SUPER MERCHANT',
+    primary: '#d97706',
+    secondary: '#fffbeb',
+    text: '#fef3c7',
+    symbol: 'crown',
+  },
   merchant: {
     label: 'MERCHANT',
     primary: '#b45309',

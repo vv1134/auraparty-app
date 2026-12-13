@@ -65,6 +65,8 @@ export interface UserProfile {
   equippedTheme?: string;
   equippedBadge?: string;
   badges?: UserBadge[];
+  whatsappNumber?: string;
+  merchantParentId?: string;
   agencyId?: string;
   hostPoints?: number;
   nobleTier?: number;

@@ -98,6 +98,15 @@ const TIER_VISUAL: Record<string, { label: string; animName: string; duration: s
 };
 
 function resolveGiftChoreography(giftId: string, tierAnim: string): { anim: string; duration: string; motifLabel: string; particlePool: AuraIconName[] } {
+  if (['gift_slipper', 'gift_egg_splat', 'gift_water_splash', 'gift_tomato'].includes(giftId)) {
+    const isSmack = giftId === 'gift_slipper';
+    return {
+      anim: isSmack ? 'prankImpact' : 'splatDrop',
+      duration: '3.0s',
+      motifLabel: isSmack ? 'BOOM! Chappal Attack!' : 'Direct Prank Hit!',
+      particlePool: ['gift_confetti', 'diamond', 'gift_disco', 'coin'],
+    };
+  }
   if (['gift_rose', 'gift_tulip', 'gift_hibiscus', 'gift_sunflower', 'gift_bouquet', 'gift_heart'].includes(giftId)) {
     return {
       anim: 'flowerBloom',

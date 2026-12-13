@@ -78,7 +78,7 @@ export function SplashScreen({ statusText, slowNotice, onRetryNow }: SplashScree
           }}
         >
           <AuraIcon name="crown" size={14} />
-          AURAPARTY VIP • v7.0
+          AURAPARTY VIP • v8.0
         </div>
 
         {/* Triple Orbiting Cosmic Halo + App Icon */}

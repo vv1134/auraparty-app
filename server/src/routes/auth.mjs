@@ -12,6 +12,7 @@ import {
   unsealAccountBackup,
 } from '../auth.mjs';
 import { generateUid, getUserBadges, runInTransaction, adjustBalance } from '../db.mjs';
+import { getUserRelationships } from './relationships.mjs';
 
 function buildRecoveryBlob(db, user, jwtSecret) {
   const inventory = db
@@ -223,7 +224,7 @@ function restoreUserFromSnap(db, snap) {
 /**
  * Creates authentication, profile, avatar upload, follow, and creator KYC routes.
  */
-export function createAuthRouter({ db, config, requireAuth, uploadsDir }) {
+export function createAuthRouter({ db, config, requireAuth, uploadsDir, verifyGoogleToken }) {
   const router = Router();
 
   router.post('/register', (req, res) => {
@@ -341,6 +342,96 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir }) {
     }
     if (parsed.data.asAdmin && user.role !== 'admin' && user.role !== 'super_admin') {
       return res.status(403).json({ error: 'This account does not have Admin privileges' });
+    }
+
+    const token = signToken(user, config.jwtSecret);
+    const recoveryBlob = buildRecoveryBlob(db, user, config.jwtSecret);
+    const badges = getUserBadges(db, user.id);
+    res.json({ token, user: sanitizeUser(user, true, badges), recoveryBlob });
+  });
+
+  // Google / Gmail OAuth Sign-In (verifies ID Token via Google tokeninfo or custom test verifier)
+  router.post('/google', async (req, res) => {
+    const idToken = String(req.body?.credential || req.body?.idToken || '').trim();
+    if (!idToken) {
+      return res.status(400).json({ error: 'Google ID token (credential) is required' });
+    }
+
+    let tokenInfo;
+    try {
+      if (verifyGoogleToken) {
+        tokenInfo = await verifyGoogleToken(idToken);
+      } else {
+        const resp = await fetch(
+          `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`
+        );
+        if (!resp.ok) {
+          return res.status(401).json({ error: 'Invalid Google credential' });
+        }
+        tokenInfo = await resp.json();
+      }
+    } catch {
+      return res.status(401).json({ error: 'Could not verify Google account' });
+    }
+
+    const email = String(tokenInfo?.email || '').trim().toLowerCase();
+    const googleSub = String(tokenInfo?.sub || '').trim();
+    const verified = tokenInfo?.email_verified === true || tokenInfo?.email_verified === 'true';
+    if (!email || !verified || !googleSub) {
+      return res.status(401).json({ error: 'Verified Gmail account is required' });
+    }
+    if (config.googleClientId && tokenInfo?.aud && tokenInfo.aud !== config.googleClientId) {
+      return res.status(401).json({ error: 'Google Client ID mismatch' });
+    }
+
+    let user = db
+      .prepare('SELECT * FROM users WHERE google_sub = ? OR email = ?')
+      .get(googleSub, email);
+
+    if (user) {
+      if (user.is_banned) {
+        return res.status(403).json({ error: 'Account is suspended by Admin' });
+      }
+      if (!user.google_sub) {
+        db.prepare('UPDATE users SET google_sub = ? WHERE id = ?').run(googleSub, user.id);
+        user = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
+      }
+    } else {
+      const userId = `usr_${crypto.randomUUID()}`;
+      const uid = generateUid(db);
+      const ownInviteCode = `AP${uid.slice(-6)}`;
+      const now = new Date().toISOString();
+      const displayName = String(tokenInfo?.name || email.split('@')[0] || 'Aura Member').slice(0, 30);
+      const avatarVal = tokenInfo?.picture && String(tokenInfo.picture).startsWith('http')
+        ? String(tokenInfo.picture)
+        : '👑';
+
+      user = runInTransaction(db, () => {
+        db.prepare(
+          `INSERT INTO users (
+            id, uid, name, email, phone, password_hash, avatar_url, country_code,
+            gender, age, bio, coin_balance, diamond_balance, gem_balance,
+            charm_score, vip_level, user_level, xp, kyc_status, invite_code, invited_by, google_sub, created_at
+          ) VALUES (?, ?, ?, ?, '+910000000000', ?, ?, 'IN', 'other', 22, 'Joined via Google • Ready for AuraParty!', 0, 0, 50, 0, 0, 1, 0, 'unverified', ?, '', ?, ?)`
+        ).run(
+          userId,
+          uid,
+          displayName,
+          email,
+          hashPassword(crypto.randomBytes(24).toString('hex')),
+          avatarVal,
+          ownInviteCode,
+          googleSub,
+          now
+        );
+
+        db.prepare(
+          `INSERT INTO ledger_entries (id, user_id, currency, delta, balance_after, tx_type, reference_id, note, created_at)
+           VALUES (?, ?, 'GEM', 50, 50, 'WELCOME_BONUS', ?, 'Welcome free entertainment Gems', ?)`
+        ).run(`led_${crypto.randomUUID()}`, userId, userId, now);
+
+        return db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+      });
     }
 
     const token = signToken(user, config.jwtSecret);
@@ -618,9 +709,12 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir }) {
       )
       .all(req.user.id, target.id);
 
+    const relationships = getUserRelationships(db, target.id);
+
     res.json({
       profile: sanitizeUser(target, target.id === req.user.id, badges),
       agency,
+      relationships: relationships.active,
       followersCount,
       followingCount,
       isFollowing,

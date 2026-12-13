@@ -5,6 +5,7 @@ import { OrnateHeader } from '../components/OrnateHeader';
 import { DailyCheckinModal } from '../components/DailyCheckinModal';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { BadgeChip } from '../components/badges/BadgeChip';
+import { PullToRefresh } from '../components/PullToRefresh';
 import { resizeImageToDataUrl } from '../utils/imageResize';
 import { UserProfile } from '../types';
 
@@ -176,7 +177,13 @@ export function DiscoverView({
         }
       />
 
-      <div className="scroll-area" style={{ padding: '12px 12px 96px' }}>
+      <PullToRefresh
+        onRefresh={async () => {
+          await loadFeed();
+          onToast?.('Moments refreshed');
+        }}
+        style={{ padding: '12px 12px 96px' }}
+      >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <strong style={{ fontSize: 16 }}>Featured Topics</strong>
           {selectedTopic ? (
@@ -474,7 +481,7 @@ export function DiscoverView({
             </div>
           </div>
         ))}
-      </div>
+      </PullToRefresh>
 
       <button
         onClick={() => setCheckinVisible(true)}

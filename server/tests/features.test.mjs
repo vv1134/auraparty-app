@@ -310,4 +310,65 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.equal(loginRecoverRes.status, 200);
   assert.equal(loginRecoverRes.data.user.uid, savedUid);
   assert.equal(loginRecoverRes.data.user.coinBalance, savedCoins);
+
+  // 9. Super Merchant hierarchy, WhatsApp number, CP Relationship (10k Coins) & Room Admin Kick/Ban
+  const superMGrant = await api(srv.baseUrl, `/api/admin/users/${fanId}/badges`, {
+    method: 'POST',
+    token: adminToken,
+    body: { badgeId: 'super_merchant', action: 'grant' },
+  });
+  assert.equal(superMGrant.status, 200);
+  assert.ok(superMGrant.data.badges.some((b) => b.badge_id === 'super_merchant'));
+
+  const waSave = await api(srv.baseUrl, '/api/badges/whatsapp', {
+    method: 'PATCH',
+    token: fanToken,
+    body: { whatsappNumber: '+919876543210' },
+  });
+  assert.equal(waSave.status, 200);
+  assert.equal(waSave.data.whatsappNumber, '+919876543210');
+
+  const appointMerchant = await api(srv.baseUrl, '/api/badges/super-merchant-appoint', {
+    method: 'POST',
+    token: fanToken,
+    body: { targetUid: hostMeBefore.data.user.uid },
+  });
+  assert.equal(appointMerchant.status, 201);
+
+  // CP relationship proposal (10,000 Coins) -> Host proposes to Fan -> Fan accepts -> Visible on both profiles
+  srv.db.prepare('UPDATE users SET coin_balance = coin_balance + 12000 WHERE id = ?').run(hostId);
+  const cpPropose = await api(srv.baseUrl, '/api/relationships/propose', {
+    method: 'POST',
+    token: hostToken,
+    body: { targetUserId: fanId, relType: 'cp' },
+  });
+  assert.equal(cpPropose.status, 201);
+
+  const cpAccept = await api(srv.baseUrl, `/api/relationships/${cpPropose.data.relationship.id}/respond`, {
+    method: 'POST',
+    token: fanToken,
+    body: { accept: true },
+  });
+  assert.equal(cpAccept.status, 200);
+  assert.equal(cpAccept.data.relationship.status, 'active');
+
+  const hostProfileWithCp = await api(srv.baseUrl, `/api/auth/profile/${hostId}`, { token: fanToken });
+  assert.ok(hostProfileWithCp.data.relationships.some((r) => r.rel_type === 'cp' && r.partner_id === fanId));
+
+  // Room Admin promote & ban protection
+  const promoAdmin = await api(srv.baseUrl, `/api/rooms/${roomId}/moderate`, {
+    method: 'POST',
+    token: hostToken,
+    body: { action: 'promote_admin', targetUserId: fanId },
+  });
+  assert.equal(promoAdmin.status, 200);
+  assert.ok(promoAdmin.data.roomAdmins.some((a) => a.user_id === fanId));
+
+  // Promoted Room Admin CANNOT ban/kick the Room Owner!
+  const banOwnerFail = await api(srv.baseUrl, `/api/rooms/${roomId}/moderate`, {
+    method: 'POST',
+    token: fanToken,
+    body: { action: 'ban_room', targetUserId: hostId },
+  });
+  assert.equal(banOwnerFail.status, 403);
 });

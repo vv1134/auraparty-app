@@ -163,6 +163,8 @@ export function sanitizeUser(user, includePrivate = false, badges = []) {
     equippedTheme: user.equipped_theme || '',
     equippedBadge: user.equipped_badge || '',
     badges: Array.isArray(badges) ? badges : [],
+    whatsappNumber: user.whatsapp_number || '',
+    merchantParentId: user.merchant_parent_id || '',
     agencyId: user.agency_id || '',
     hostPoints: user.host_points || 0,
     nobleTier: user.noble_tier || 0,

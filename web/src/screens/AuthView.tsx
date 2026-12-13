@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   apiRequest,
   DEFAULT_CLOUD_SERVER,
@@ -34,7 +34,61 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
   const [error, setError] = useState('');
   const [showServerConfig, setShowServerConfig] = useState(isNativeAndroidApk());
   const [serverUrl, setServerUrlInput] = useState(getServerBaseUrl() || DEFAULT_CLOUD_SERVER);
+  const [googleClientId, setGoogleClientId] = useState('');
+  const googleBtnRef = useRef<HTMLDivElement | null>(null);
   const savedAccounts = listSavedAccountVaultEntries();
+
+  useEffect(() => {
+    const base = getServerBaseUrl() || '';
+    fetch(`${base}/api/version`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((meta) => {
+        if (meta?.googleClientId) setGoogleClientId(String(meta.googleClientId));
+      })
+      .catch(() => {});
+  }, [serverUrl]);
+
+  useEffect(() => {
+    if (!googleClientId || !googleBtnRef.current) return;
+    const gsi = (window as any)?.google?.accounts?.id;
+    if (!gsi) return;
+    try {
+      gsi.initialize({
+        client_id: googleClientId,
+        callback: async (response: { credential?: string }) => {
+          if (!response?.credential) return;
+          setError('');
+          setBusy(true);
+          try {
+            const res = await apiRequest<{ token: string; user: UserProfile; recoveryBlob?: string }>('/api/auth/google', {
+              method: 'POST',
+              body: { credential: response.credential },
+            });
+            setStoredToken(res.token);
+            if (res.recoveryBlob) {
+              setRecoveryBlob(res.recoveryBlob);
+              saveAccountVaultEntry(res.user, res.recoveryBlob);
+            }
+            onAuthenticated(res.user);
+          } catch (err: any) {
+            setError(err.message || 'Google Sign-In failed');
+          } finally {
+            setBusy(false);
+          }
+        },
+      });
+      googleBtnRef.current.innerHTML = '';
+      gsi.renderButton(googleBtnRef.current, {
+        theme: 'filled_black',
+        size: 'large',
+        shape: 'pill',
+        text: 'continue_with',
+        width: 280,
+      });
+    } catch {
+      // Ignore outside browser context
+    }
+  }, [googleClientId, mode, onAuthenticated]);
 
   const restoreSavedAccount = async (entry: SavedAccountEntry) => {
     setError('');
@@ -370,6 +424,29 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
             ? 'Sign In to AuraParty'
             : 'Register & Join'}
         </button>
+
+        {/* Continue with Google / Gmail OAuth */}
+        {mode !== 'admin' ? (
+          <div style={{ marginTop: 12, textAlign: 'center' }}>
+            {googleClientId ? (
+              <div ref={googleBtnRef} style={{ display: 'flex', justifyContent: 'center' }} />
+            ) : (
+              <div
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 12,
+                  background: 'rgba(255,255,255,0.05)',
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  fontSize: 10.5,
+                  color: '#94a3b8',
+                  lineHeight: 1.4,
+                }}
+              >
+                Gmail Sign-In ready: set <code style={{ color: '#fde047' }}>GOOGLE_CLIENT_ID</code> in Render Environment to activate 1-tap Google button.
+              </div>
+            )}
+          </div>
+        ) : null}
 
         <div
           style={{

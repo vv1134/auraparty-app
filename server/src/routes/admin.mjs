@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { hashPassword } from '../auth.mjs';
 import { initiateCashfreePayout } from '../cashfree.mjs';
+import { getCloudDbStatus } from '../cloudSync.mjs';
 import { BADGE_CATALOG } from '../config.mjs';
 import { adjustBalance, generateUid, getUserBadges, runInTransaction } from '../db.mjs';
 
@@ -118,6 +119,9 @@ export function createAdminRouter({ db, config, requireAuth, requireAdmin, requi
         bannedCount,
         totalRooms,
         totalPosts,
+        totalMerchants: db.prepare("SELECT COUNT(DISTINCT user_id) AS cnt FROM user_badges WHERE badge_id = 'merchant'").get().cnt,
+        totalSuperMerchants: db.prepare("SELECT COUNT(DISTINCT user_id) AS cnt FROM user_badges WHERE badge_id = 'super_merchant'").get().cnt,
+        dbStorage: getCloudDbStatus(),
         pendingKyc,
         pendingPayouts,
         paidInr: revenue.grossPaidInr,
@@ -699,15 +703,18 @@ export function createAdminRouter({ db, config, requireAuth, requireAdmin, requi
       }
 
       db.prepare(
-        `INSERT INTO notices (id, user_id, title, body, category, is_read, created_at)
-         VALUES (?, ?, ?, ?, 'notice', 0, ?)`
+        `INSERT INTO notices (id, user_id, title, body, category, action_route, meta_json, is_read, created_at)
+         VALUES (?, ?, ?, ?, 'notice', ?, '{}', 0, ?)`
       ).run(
         `ntc_${crypto.randomUUID()}`,
         appRow.user_id,
         decision === 'approved' ? `🏅 Badge Approved: ${badge?.name || appRow.badge_id}` : 'Badge Application Declined',
         decision === 'approved'
-          ? `Congratulations! You now hold the ${badge?.name || appRow.badge_id} official badge.`
+          ? appRow.badge_id === 'merchant' || appRow.badge_id === 'super_merchant'
+            ? `Congratulations! You are now an Official ${badge?.name}. Open Badges Center and add your WhatsApp number so buyers can message you directly!`
+            : `Congratulations! You now hold the ${badge?.name || appRow.badge_id} official badge.`
           : `Application declined.${appRow.coin_fee_paid > 0 ? ` ${appRow.coin_fee_paid} Real Coins refunded.` : ''}`,
+        decision === 'approved' && (appRow.badge_id === 'merchant' || appRow.badge_id === 'super_merchant') ? 'badges' : '',
         now
       );
     });
@@ -738,13 +745,16 @@ export function createAdminRouter({ db, config, requireAuth, requireAdmin, requi
       ).run(`ub_${crypto.randomUUID()}`, target.id, badgeId, req.user.id, note || `Granted by ${req.user.name}`, now);
       db.prepare("UPDATE users SET equipped_badge = ? WHERE id = ?").run(badgeId, target.id);
       db.prepare(
-        `INSERT INTO notices (id, user_id, title, body, category, is_read, created_at)
-         VALUES (?, ?, ?, ?, 'reward', 0, ?)`
+        `INSERT INTO notices (id, user_id, title, body, category, action_route, meta_json, is_read, created_at)
+         VALUES (?, ?, ?, ?, 'reward', ?, '{}', 0, ?)`
       ).run(
         `ntc_${crypto.randomUUID()}`,
         target.id,
         `🏅 Granted Badge: ${badge.name}`,
-        `Admin ${req.user.name} awarded you the ${badge.name} badge!`,
+        badgeId === 'super_merchant' || badgeId === 'merchant'
+          ? `${req.user.name} appointed you as ${badge.name}! Open Badges Center and add your WhatsApp number so coin buyers & merchants can contact you.`
+          : `Admin ${req.user.name} awarded you the ${badge.name} badge!`,
+        badgeId === 'super_merchant' || badgeId === 'merchant' ? 'badges' : '',
         now
       );
     }
