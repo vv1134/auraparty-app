@@ -416,6 +416,7 @@ export function MultiplayerLobby({
           <div>
             {activeTable.gameType === 'ludo' ? (
               <LudoMultiplayerGame
+                tableId={activeTable.id}
                 players={activeTable.players}
                 currentUserId={user.id}
                 state={activeTable.state}
@@ -424,6 +425,7 @@ export function MultiplayerLobby({
               />
             ) : activeTable.gameType === 'carrom' ? (
               <CarromGame
+                tableId={activeTable.id}
                 players={activeTable.players}
                 currentUserId={user.id}
                 state={activeTable.state}

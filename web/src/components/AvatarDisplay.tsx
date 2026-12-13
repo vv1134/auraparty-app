@@ -177,61 +177,74 @@ function RoyalOrnamentalRingSvg({ spec }: { spec: RoyalFrameSpec }) {
         strokeDasharray="6 3"
       />
 
-      {/* Motif Specific Royal Sculpted Side Wings / Wreath / Tiara */}
+      {/* Motif Specific Multi-Layer Royal Sculpted Wings / Wreath / Imperial Crown */}
       {spec.motif === 'wings' ? (
         <>
+          {/* Outer Dual Layered Feathered Wings */}
           <path
-            d="M12 62 C3 48, 3 30, 18 22 C13 34, 15 44, 21 50 C14 46, 8 44, 12 62 Z"
+            d="M14 66 C-4 50, -4 26, 18 16 C12 30, 14 42, 22 48 C13 45, 7 44, 14 66 Z"
             fill={`url(#${gMain})`}
             stroke="#fffbeb"
-            strokeWidth="0.9"
+            strokeWidth="1.2"
           />
           <path
-            d="M108 62 C117 48, 117 30, 102 22 C107 34, 105 44, 99 50 C106 46, 112 44, 108 62 Z"
+            d="M18 54 C4 44, 4 29, 19 23 C15 33, 17 41, 22 46 Z"
+            fill={`url(#${gSub})`}
+            opacity="0.8"
+          />
+          <path
+            d="M106 66 C124 50, 124 26, 102 16 C108 30, 106 42, 98 48 C107 45, 113 44, 106 66 Z"
             fill={`url(#${gMain})`}
             stroke="#fffbeb"
-            strokeWidth="0.9"
+            strokeWidth="1.2"
           />
-          <path d="M44 13 L48 3 L55 9 L60 1 L65 9 L72 3 L76 13 Z" fill={`url(#${gMain})`} stroke="#fffbeb" strokeWidth="1" />
-          <polygon points="60,104 65,112 60,117 55,112" fill={spec.c1} stroke={spec.c2} strokeWidth="0.9" />
+          <path
+            d="M102 54 C116 44, 116 29, 101 23 C105 33, 103 41, 98 46 Z"
+            fill={`url(#${gSub})`}
+            opacity="0.8"
+          />
+          {/* Top Grand 5-Peak Crown + Ruby Center Gem */}
+          <path d="M40 15 L45 2 L53 10 L60 -2 L67 10 L75 2 L80 15 Z" fill={`url(#${gMain})`} stroke="#fffbeb" strokeWidth="1.2" />
+          <circle cx="60" cy="9" r="2.6" fill="#ef4444" stroke="#fff" strokeWidth="0.7" />
+          <polygon points="60,102 67,112 60,120 53,112" fill={spec.c1} stroke="#fff" strokeWidth="1" />
         </>
       ) : spec.motif === 'frost' ? (
         <>
-          <path d="M46 13 L51 3 L56 9 L60 0 L64 9 L69 3 L74 13 Z" fill={`url(#${gMain})`} stroke="#fff" strokeWidth="1" />
-          <polygon points="10,60 3,55 3,65" fill={spec.c1} />
-          <polygon points="110,60 117,55 117,65" fill={spec.c1} />
-          <polygon points="60,115 66,107 60,104 54,107" fill="#bae6fd" stroke="#0284c7" strokeWidth="0.9" />
+          <path d="M43 15 L49 2 L55 9 L60 -2 L65 9 L71 2 L77 15 Z" fill={`url(#${gMain})`} stroke="#fff" strokeWidth="1.2" />
+          <polygon points="10,60 1,53 1,67" fill={spec.c1} stroke="#fff" strokeWidth="0.8" />
+          <polygon points="110,60 119,53 119,67" fill={spec.c1} stroke="#fff" strokeWidth="0.8" />
+          <polygon points="60,118 68,108 60,102 52,108" fill="#bae6fd" stroke="#fff" strokeWidth="1" />
         </>
       ) : spec.motif === 'laurel' || spec.motif === 'crescent' ? (
         <>
           <path
-            d="M22 92 C10 76, 10 46, 22 28 C17 45, 19 72, 27 86 Z"
+            d="M22 95 C6 76, 6 42, 22 22 C15 43, 18 72, 28 88 Z"
             fill={`url(#${gMain})`}
             stroke="#fef08a"
-            strokeWidth="0.8"
+            strokeWidth="1.1"
           />
           <path
-            d="M98 92 C110 76, 110 46, 98 28 C103 45, 101 72, 93 86 Z"
+            d="M98 95 C114 76, 114 42, 98 22 C105 43, 102 72, 92 88 Z"
             fill={`url(#${gMain})`}
             stroke="#fef08a"
-            strokeWidth="0.8"
+            strokeWidth="1.1"
           />
-          <path d="M47 13 L51 5 L60 2 L69 5 L73 13 Z" fill={`url(#${gMain})`} stroke="#fffbeb" strokeWidth="0.9" />
-          <circle cx="60" cy="110" r="4.5" fill={spec.c1} stroke={spec.c3} strokeWidth="1.2" />
+          <path d="M45 14 L50 3 L60 -1 L70 3 L75 14 Z" fill={`url(#${gMain})`} stroke="#fffbeb" strokeWidth="1.1" />
+          <circle cx="60" cy="110" r="5.5" fill={spec.c1} stroke="#fff" strokeWidth="1.2" />
         </>
       ) : spec.motif === 'rose' ? (
         <>
-          <circle cx="20" cy="30" r="6" fill={spec.c2} stroke="#fbcfe8" strokeWidth="1" />
-          <circle cx="100" cy="30" r="6" fill={spec.c2} stroke="#fbcfe8" strokeWidth="1" />
-          <path d="M52 12 C52 6, 60 6, 60 10 C60 6, 68 6, 68 12 C68 18, 60 20, 60 20 C60 20, 52 18, 52 12 Z" fill="#ec4899" stroke="#fef08a" strokeWidth="1" />
-          <circle cx="60" cy="110" r="4" fill="#fde047" />
+          <circle cx="18" cy="28" r="7" fill={spec.c2} stroke="#fbcfe8" strokeWidth="1.2" />
+          <circle cx="102" cy="28" r="7" fill={spec.c2} stroke="#fbcfe8" strokeWidth="1.2" />
+          <path d="M50 13 C50 5, 60 5, 60 10 C60 5, 70 5, 70 13 C70 20, 60 22, 60 22 C60 22, 50 20, 50 13 Z" fill="#ec4899" stroke="#fef08a" strokeWidth="1.2" />
+          <circle cx="60" cy="110" r="5" fill="#fde047" stroke="#ec4899" strokeWidth="1" />
         </>
       ) : (
         <>
-          <path d="M12 44 L4 34 L16 32 Z" fill={`url(#${gMain})`} />
-          <path d="M108 44 L116 34 L104 32 Z" fill={`url(#${gMain})`} />
-          <polygon points="60,2 67,13 53,13" fill={spec.c1} stroke="#fff" strokeWidth="0.9" />
-          <rect x="44" y="106" width="32" height="7" rx="3.5" fill={`url(#${gMain})`} stroke="#fff" strokeWidth="0.8" />
+          <path d="M12 46 L1 34 L18 30 Z" fill={`url(#${gMain})`} stroke="#fff" strokeWidth="0.9" />
+          <path d="M108 46 L119 34 L102 30 Z" fill={`url(#${gMain})`} stroke="#fff" strokeWidth="0.9" />
+          <polygon points="60,0 69,14 51,14" fill={spec.c1} stroke="#fff" strokeWidth="1.1" />
+          <rect x="42" y="106" width="36" height="8" rx="4" fill={`url(#${gMain})`} stroke="#fff" strokeWidth="0.9" />
         </>
       )}
     </svg>

@@ -16,7 +16,7 @@ import { AvatarDisplay } from './components/AvatarDisplay';
 import { GiftItem, GlobalBanner, LuckyBag, UserProfile } from './types';
 import { SplashScreen } from './components/SplashScreen';
 import { AuthView } from './screens/AuthView';
-import { PartyView } from './screens/PartyView';
+import { PartyView, renderRoomLogo } from './screens/PartyView';
 import { DiscoverView } from './screens/DiscoverView';
 import { InviteRewardsView } from './screens/InviteRewardsView';
 import { MessagesView } from './screens/MessagesView';
@@ -81,6 +81,9 @@ export default function App() {
   const [giftCatalog, setGiftCatalog] = useState<GiftItem[]>([]);
   const [activeRoom, setActiveRoom] = useState<{ id: string; title: string; avatar: string } | null>(null);
   const [roomMinimized, setRoomMinimized] = useState(false);
+  const [minBubblePos, setMinBubblePos] = useState<{ right: number; bottom: number }>({ right: 12, bottom: 76 });
+  const dragRef = useRef<{ startX: number; startY: number; startRight: number; startBottom: number } | null>(null);
+  const wasDraggedRef = useRef(false);
 
   const openLiveRoom = useCallback((roomId: string) => {
     setActiveRoom((prev) =>
@@ -266,6 +269,11 @@ export default function App() {
     let ws: WebSocket | null = null;
     try {
       ws = new WebSocket(getWsUrl());
+      (window as any).__AURAPARTY_SEND_WS__ = (payload: Record<string, unknown>) => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify(payload));
+        }
+      };
       ws.onmessage = (evt) => {
         try {
           const data = JSON.parse(evt.data);
@@ -314,6 +322,8 @@ export default function App() {
             }
           } else if (data.type === 'multiplayer_table' || data.type === 'multiplayer_refresh' || data.type === 'multiplayer_invite') {
             window.dispatchEvent(new CustomEvent('auraparty_mp_event', { detail: data }));
+          } else if (data.type === 'mp_live_event') {
+            window.dispatchEvent(new CustomEvent('auraparty_mp_live', { detail: data }));
           }
         } catch {
           // Ignore malformed frame
@@ -324,6 +334,7 @@ export default function App() {
     }
     return () => {
       window.clearInterval(hbTimer);
+      delete (window as any).__AURAPARTY_SEND_WS__;
       ws?.close();
     };
   }, [refreshUser, showToast, user?.funCoinsClaimed, user?.id]);
@@ -583,11 +594,38 @@ export default function App() {
 
         {user && activeRoom && roomMinimized ? (
           <div
+            onPointerDown={(e) => {
+              wasDraggedRef.current = false;
+              dragRef.current = {
+                startX: e.clientX,
+                startY: e.clientY,
+                startRight: minBubblePos.right,
+                startBottom: minBubblePos.bottom,
+              };
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => {
+              const d = dragRef.current;
+              if (!d) return;
+              const dx = e.clientX - d.startX;
+              const dy = e.clientY - d.startY;
+              if (Math.hypot(dx, dy) >= 6) {
+                wasDraggedRef.current = true;
+                setMinBubblePos({
+                  right: Math.max(8, Math.min(260, d.startRight - dx)),
+                  bottom: Math.max(66, Math.min(window.innerHeight - 90, d.startBottom - dy)),
+                });
+              }
+            }}
+            onPointerUp={() => {
+              dragRef.current = null;
+            }}
             style={{
               position: 'absolute',
-              right: 12,
-              bottom: 74,
+              right: minBubblePos.right,
+              bottom: minBubblePos.bottom,
               zIndex: 165,
+              touchAction: 'none',
               display: 'flex',
               alignItems: 'center',
               gap: 8,
@@ -597,11 +635,18 @@ export default function App() {
               borderRadius: 999,
               padding: '6px 10px 6px 6px',
               boxShadow: '0 8px 24px rgba(0,0,0,0.65)',
+              cursor: 'grab',
             }}
           >
             <button
               type="button"
-              onClick={() => setRoomMinimized(false)}
+              onClick={() => {
+                if (wasDraggedRef.current) {
+                  wasDraggedRef.current = false;
+                  return;
+                }
+                setRoomMinimized(false);
+              }}
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -613,14 +658,14 @@ export default function App() {
                 cursor: 'pointer',
               }}
             >
-              <div className="spin-slow">
-                <AvatarDisplay avatarUrl={activeRoom.avatar} size={34} fallback="👑" />
+              <div className="spin-slow" style={{ flexShrink: 0 }}>
+                {renderRoomLogo(activeRoom.avatar, undefined, 34)}
               </div>
               <div style={{ textAlign: 'left' }}>
-                <div style={{ fontSize: 11, fontWeight: 800, color: '#fef0b8', maxWidth: 110, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: '#fef0b8', maxWidth: 105, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {activeRoom.title}
                 </div>
-                <div style={{ fontSize: 9, color: '#6ee7b7', fontWeight: 700 }}>Tap to return • Live</div>
+                <div style={{ fontSize: 9, color: '#6ee7b7', fontWeight: 700 }}>Drag / Tap • Live</div>
               </div>
             </button>
             <button

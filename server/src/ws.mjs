@@ -282,6 +282,29 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
         return;
       }
 
+      // Real-Time Multiplayer Game Telemetry Relay (Live Carrom Aim/Strike & Ludo Dice Animation across phones)
+      if (msg.type === 'mp_live_event' && msg.tableId && msg.event) {
+        const tableId = String(msg.tableId);
+        const tbl = db
+          .prepare('SELECT players_json FROM multiplayer_tables WHERE id = ? AND status = ?')
+          .get(tableId, 'playing');
+        if (!tbl) return;
+        const players = JSON.parse(tbl.players_json || '[]');
+        if (!players.some((p) => p.id === user.id)) return;
+        for (const p of players) {
+          if (!p.isBot && p.id !== user.id) {
+            notifyUser(p.id, {
+              type: 'mp_live_event',
+              tableId,
+              fromUserId: user.id,
+              fromName: ws.user?.name || user.name,
+              event: msg.event,
+            });
+          }
+        }
+        return;
+      }
+
       if (!ws.roomId) return;
       const roomId = ws.roomId;
       const games = getOrInitGameState(roomId);
