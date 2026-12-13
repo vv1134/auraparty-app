@@ -215,7 +215,7 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.equal(adminLedger.status, 200);
   assert.ok(adminLedger.data.merchantTransfers.length >= 1);
 
-  // 7. Room Logo & Rules settings by Owner
+  // 7. Room Logo, Rules, Mic Seat Lock & Global UID Search + Full Profile + Photo Moments + Conversations
   const roomSettings = await api(srv.baseUrl, `/api/rooms/${roomId}/settings`, {
     method: 'PATCH',
     token: hostToken,
@@ -224,6 +224,53 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.equal(roomSettings.status, 200);
   assert.equal(roomSettings.data.room.logo_url, 'lion_gold');
   assert.equal(roomSettings.data.room.rules, '1. Be kind! 2. Have fun!');
+
+  // Lock seat 4 -> guest cannot sit -> unlock seat 4
+  const lockSeat = await api(srv.baseUrl, `/api/rooms/${roomId}/seat-control`, {
+    method: 'POST',
+    token: hostToken,
+    body: { action: 'lock', seatNumber: 4 },
+  });
+  assert.equal(lockSeat.status, 200);
+  assert.equal(lockSeat.data.seats[3].is_locked, 1);
+
+  const deniedLocked = await api(srv.baseUrl, `/api/rooms/${roomId}/seats`, {
+    method: 'POST',
+    token: fanToken,
+    body: { seatNumber: 4, action: 'take' },
+  });
+  assert.equal(deniedLocked.status, 403);
+
+  // Follow host + upload Moment photo + search by UID + inspect Full Profile
+  await api(srv.baseUrl, `/api/auth/follow/${hostId}`, { method: 'POST', token: fanToken });
+  const tinyPng = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+  const photoPost = await api(srv.baseUrl, '/api/discover/posts', {
+    method: 'POST',
+    token: hostToken,
+    body: { topic: 'Party', content: 'Stage check photo!', imageDataUrl: `data:image/png;base64,${tinyPng}` },
+  });
+  assert.equal(photoPost.status, 201);
+  assert.ok(photoPost.data.post.image_url.startsWith('/uploads/'));
+
+  const searchRes = await api(srv.baseUrl, `/api/auth/search?q=${encodeURIComponent(hostMeBefore.data.user.uid)}`, { token: fanToken });
+  assert.equal(searchRes.status, 200);
+  assert.ok(searchRes.data.users.some((u) => u.id === hostId));
+
+  const roomSearch = await api(srv.baseUrl, `/api/auth/search?q=${encodeURIComponent(roomSettings.data.room.room_code)}`, { token: fanToken });
+  assert.equal(roomSearch.status, 200);
+  assert.ok(roomSearch.data.rooms.some((r) => r.id === roomId));
+
+  const fullProfile = await api(srv.baseUrl, `/api/auth/profile/${hostId}`, { token: fanToken });
+  assert.equal(fullProfile.status, 200);
+  assert.equal(fullProfile.data.isFollowing, true);
+  assert.equal(fullProfile.data.followersCount, 1);
+  assert.ok(fullProfile.data.giftSummary.giftWall.length >= 1);
+  assert.ok(fullProfile.data.giftSummary.sentByViewerCoins >= 500);
+  assert.ok(fullProfile.data.posts.length >= 1);
+
+  const verRes = await api(srv.baseUrl, '/api/version');
+  assert.equal(verRes.status, 200);
+  assert.equal(verRes.data.ok, true);
 
   // 8. Account Backup & Seamless Restore across Ephemeral Server DB Wipe
   const meWithBackup = await api(srv.baseUrl, '/api/auth/me', { token: fanToken });
@@ -249,4 +296,18 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.equal(restoreRes.data.user.funCoins, savedFunCoins);
   assert.equal(restoreRes.data.user.funCoinsClaimed, true);
   assert.equal(restoreRes.data.user.equippedFrame, 'frame_golden_laurel');
+
+  // Verify email+password login with device recoveryBlob also seamlessly restores wiped account
+  srv.db.prepare('DELETE FROM users WHERE id = ?').run(fanId);
+  const loginRecoverRes = await api(srv.baseUrl, '/api/auth/login', {
+    method: 'POST',
+    body: {
+      email: 'fan@example.com',
+      password: 'password123',
+      recoveryBlob: meWithBackup.data.recoveryBlob,
+    },
+  });
+  assert.equal(loginRecoverRes.status, 200);
+  assert.equal(loginRecoverRes.data.user.uid, savedUid);
+  assert.equal(loginRecoverRes.data.user.coinBalance, savedCoins);
 });

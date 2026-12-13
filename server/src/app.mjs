@@ -65,8 +65,27 @@ export function createAppServer(configOverrides = {}) {
   );
   app.use('/uploads', express.static(uploadsDir));
 
+  const webDistPath = path.resolve(SERVER_ROOT, '..', 'web', 'dist');
+  const readWebBuildMeta = () => {
+    try {
+      const metaPath = path.join(webDistPath, 'build-meta.json');
+      if (fs.existsSync(metaPath)) {
+        return JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+      }
+    } catch {
+      // ignore
+    }
+    return { webBuildId: 'dev', builtAt: '' };
+  };
+
   app.get('/health', (_req, res) => {
-    res.json({ ok: true, service: 'auraparty-server', cashfreeEnv: config.cashfree.env });
+    const meta = readWebBuildMeta();
+    res.json({ ok: true, service: 'auraparty-server', cashfreeEnv: config.cashfree.env, ...meta });
+  });
+
+  app.get('/api/version', (_req, res) => {
+    const meta = readWebBuildMeta();
+    res.json({ ok: true, ...meta });
   });
 
   app.get('/api/network-info', requireAuth, (req, res) => {
@@ -93,7 +112,7 @@ export function createAppServer(configOverrides = {}) {
   app.use('/api/rooms', createRoomsRouter({ db, requireAuth, broadcastToRoom, uploadsDir }));
   app.use('/api/wallet', createWalletRouter({ db, config, requireAuth }));
   app.use('/api/gifts', createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser, broadcastGlobal }));
-  app.use('/api/discover', createDiscoverRouter({ db, requireAuth }));
+  app.use('/api/discover', createDiscoverRouter({ db, requireAuth, uploadsDir }));
   app.use('/api/messages', createMessagesRouter({ db, requireAuth, notifyUser }));
   app.use('/api/rewards', createRewardsRouter({ db, requireAuth }));
   app.use('/api/store', createStoreRouter({ db, requireAuth, notifyUser }));
@@ -102,7 +121,6 @@ export function createAppServer(configOverrides = {}) {
   app.use('/api/badges', createBadgesRouter({ db, requireAuth, notifyUser }));
 
   // Serve built Web App if present
-  const webDistPath = path.resolve(SERVER_ROOT, '..', 'web', 'dist');
   if (fs.existsSync(webDistPath)) {
     app.use(
       express.static(webDistPath, {

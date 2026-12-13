@@ -1,6 +1,7 @@
 import { EntranceEvent, GiftAnimEvent } from '../types';
 import { AvatarDisplay } from './AvatarDisplay';
-import { AuraIcon, AuraIconName, mapGiftToIconName } from './icons/AuraSvgIcons';
+import { AuraIcon, AuraIconName } from './icons/AuraSvgIcons';
+import { LuxuryGiftArt } from './gifts/LuxuryGiftArt';
 
 interface GiftAnimationOverlayProps {
   giftEvent: GiftAnimEvent | null;
@@ -298,8 +299,8 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
                   <div
                     style={{
                       position: 'relative',
-                      width: tier === 'SS' ? 148 : 122,
-                      height: tier === 'SS' ? 148 : 122,
+                      width: tier === 'SS' ? 156 : 128,
+                      height: tier === 'SS' ? 156 : 128,
                       borderRadius: '50%',
                       border: `3.5px solid ${aura.border}`,
                       boxShadow: aura.glow,
@@ -311,12 +312,12 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
                       style={{
                         position: 'absolute',
                         bottom: 4,
-                        right: 6,
+                        right: 4,
                         display: 'inline-flex',
-                        filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.85))',
+                        filter: 'drop-shadow(0 2px 8px rgba(0,0,0,0.85))',
                       }}
                     >
-                      <AuraIcon name={mapGiftToIconName(giftEvent.giftId)} size={34} />
+                      <LuxuryGiftArt giftId={giftEvent.giftId} size={46} />
                     </span>
                   </div>
                 ) : (
@@ -328,9 +329,9 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
                       justifyContent: 'center',
                     }}
                   >
-                    <AuraIcon
-                      name={mapGiftToIconName(giftEvent.giftId)}
-                      size={tier === 'SS' ? 116 : tier === 'S' ? 104 : tier === 'A' ? 92 : 82}
+                    <LuxuryGiftArt
+                      giftId={giftEvent.giftId}
+                      size={tier === 'SS' ? 124 : tier === 'S' ? 112 : tier === 'A' ? 100 : 90}
                     />
                   </div>
                 )}

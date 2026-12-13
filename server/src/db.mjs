@@ -351,6 +351,25 @@ export function initDatabase(dbPath, config = {}) {
       FOREIGN KEY (buyer_id) REFERENCES users(id) ON DELETE CASCADE
     );
 
+    CREATE TABLE IF NOT EXISTS gift_history (
+      id TEXT PRIMARY KEY,
+      room_id TEXT DEFAULT '',
+      sender_id TEXT NOT NULL,
+      recipient_id TEXT NOT NULL,
+      gift_id TEXT NOT NULL,
+      gift_name TEXT NOT NULL,
+      gift_icon TEXT DEFAULT '',
+      quantity INTEGER NOT NULL DEFAULT 1,
+      total_coins INTEGER NOT NULL DEFAULT 0,
+      creator_diamonds INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE,
+      FOREIGN KEY (recipient_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_gift_history_recipient ON gift_history(recipient_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_gift_history_sender ON gift_history(sender_id, created_at DESC);
+
     CREATE TABLE IF NOT EXISTS admin_payouts (
       id TEXT PRIMARY KEY,
       transfer_id TEXT UNIQUE NOT NULL,
@@ -421,6 +440,16 @@ function ensureRoleColumnAndAdmin(db, config) {
   }
   if (!noticeCols.some((c) => c.name === 'meta_json')) {
     db.exec("ALTER TABLE notices ADD COLUMN meta_json TEXT DEFAULT '{}';");
+  }
+
+  const postCols = db.prepare('PRAGMA table_info(posts)').all();
+  if (!postCols.some((c) => c.name === 'image_url')) {
+    db.exec("ALTER TABLE posts ADD COLUMN image_url TEXT DEFAULT '';");
+  }
+
+  const seatCols = db.prepare('PRAGMA table_info(room_seats)').all();
+  if (!seatCols.some((c) => c.name === 'is_locked')) {
+    db.exec('ALTER TABLE room_seats ADD COLUMN is_locked INTEGER NOT NULL DEFAULT 0;');
   }
 
   ensureAgencyAndRocketSeed(db);

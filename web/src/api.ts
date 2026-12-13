@@ -127,6 +127,57 @@ export function setRecoveryBlob(blob: string) {
   writePersistent(RECOVERY_KEY, blob);
 }
 
+export interface SavedAccountEntry {
+  email: string;
+  name: string;
+  uid: string;
+  avatarUrl?: string;
+  recoveryBlob: string;
+  savedAt: string;
+}
+
+const ACCOUNTS_VAULT_KEY = 'auraparty_saved_accounts_v1';
+
+export function listSavedAccountVaultEntries(): SavedAccountEntry[] {
+  try {
+    const raw = readPersistent(ACCOUNTS_VAULT_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((x) => x?.email && x?.recoveryBlob) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveAccountVaultEntry(user: {
+  email?: string;
+  name: string;
+  uid: string;
+  avatarUrl?: string;
+}, recoveryBlob: string) {
+  if (!recoveryBlob || !user.email) return;
+  const normalized = user.email.trim().toLowerCase();
+  const existing = listSavedAccountVaultEntries().filter(
+    (entry) => entry.email.toLowerCase() !== normalized
+  );
+  const updated: SavedAccountEntry[] = [
+    {
+      email: normalized,
+      name: user.name,
+      uid: user.uid,
+      avatarUrl: user.avatarUrl || '👑',
+      recoveryBlob,
+      savedAt: new Date().toISOString(),
+    },
+    ...existing,
+  ].slice(0, 6);
+  writePersistent(ACCOUNTS_VAULT_KEY, JSON.stringify(updated));
+}
+
+export function findSavedAccountVaultEntryByEmail(email: string): SavedAccountEntry | undefined {
+  const normalized = email.trim().toLowerCase();
+  return listSavedAccountVaultEntries().find((e) => e.email.toLowerCase() === normalized);
+}
+
 export function getWsUrl(): string {
   const base = getServerBaseUrl();
   if (base) {

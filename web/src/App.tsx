@@ -2,15 +2,20 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   ApiError,
   apiRequest,
+  DEFAULT_CLOUD_SERVER,
   getRecoveryBlob,
+  getServerBaseUrl,
   getStoredToken,
   getWsUrl,
+  isNativeAndroidApk,
+  listSavedAccountVaultEntries,
   nativeNotify,
   requestNativePermissions,
+  saveAccountVaultEntry,
   setRecoveryBlob,
   setStoredToken,
 } from './api';
-import { GlobalBanner, LuckyBag, UserProfile } from './types';
+import { GiftItem, GlobalBanner, LuckyBag, UserProfile } from './types';
 import { SplashScreen } from './components/SplashScreen';
 import { AuthView } from './screens/AuthView';
 import { PartyView } from './screens/PartyView';
@@ -28,6 +33,9 @@ import { BadgesView } from './screens/BadgesView';
 import { GameCenterView } from './components/games/GameCenterView';
 import { NotificationOverlay } from './components/NotificationOverlay';
 import { WalletIntegrationModal } from './components/WalletIntegrationModal';
+import { UserProfileModal } from './components/UserProfileModal';
+import { DirectChatModal, ChatPeer } from './components/DirectChatModal';
+import { GiftModal } from './components/GiftModal';
 import { AuraIcon } from './components/icons/AuraSvgIcons';
 import { getNotifyPrefs, playNotificationChime } from './utils/soundFx';
 
@@ -47,6 +55,8 @@ export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [splashStatus, setSplashStatus] = useState('Loading AuraParty Experience...');
+  const [slowBoot, setSlowBoot] = useState(false);
+  const [bootSeq, setBootSeq] = useState(0);
   const [activeTab, setActiveTab] = useState<MainTab>('party');
   const [route, setRoute] = useState<Route>({ name: 'tabs' });
   const [toast, setToast] = useState('');
@@ -54,6 +64,24 @@ export default function App() {
   const [globalBanner, setGlobalBanner] = useState<GlobalBanner | null>(null);
   const [luckyBagBanner, setLuckyBagBanner] = useState<LuckyBag | null>(null);
   const [walletNoticeOpen, setWalletNoticeOpen] = useState(false);
+
+  // Global v7.0 Profile, Live 1v1 Chat & Direct Gift Modal State
+  const [profileTargetId, setProfileTargetId] = useState<string | null>(null);
+  const [profileRoomMod, setProfileRoomMod] = useState<{
+    roomId: string;
+    seatNumber: number;
+    isLocked?: boolean;
+    onUpdated?: () => void;
+  } | null>(null);
+  const [chatPeer, setChatPeer] = useState<ChatPeer | null>(null);
+  const [directGiftRecipient, setDirectGiftRecipient] = useState<{
+    id: string;
+    name: string;
+    avatar_url?: string;
+    user_level?: number;
+  } | null>(null);
+  const [giftCatalog, setGiftCatalog] = useState<GiftItem[]>([]);
+  const [pendingUpdateBuildId, setPendingUpdateBuildId] = useState<string | null>(null);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -66,9 +94,47 @@ export default function App() {
       apiRequest<{ unreadCount: number }>('/api/messages/summary').catch(() => ({ unreadCount: 0 })),
     ]);
     setUser(meRes.user);
-    if (meRes.recoveryBlob) setRecoveryBlob(meRes.recoveryBlob);
+    if (meRes.recoveryBlob) {
+      setRecoveryBlob(meRes.recoveryBlob);
+      saveAccountVaultEntry(meRes.user, meRes.recoveryBlob);
+    }
     setUnreadNoticesCount(msgRes.unreadCount || 0);
   }, []);
+
+  const openProfile = useCallback(
+    (
+      userIdOrUid: string,
+      seatMod?: { roomId: string; seatNumber: number; isLocked?: boolean; onUpdated?: () => void }
+    ) => {
+      setProfileRoomMod(seatMod || null);
+      setProfileTargetId(userIdOrUid);
+    },
+    []
+  );
+
+  const openChatPeer = useCallback(
+    (
+      peer: Partial<ChatPeer> & {
+        id: string;
+        name: string;
+        avatarUrl?: string;
+        userLevel?: number;
+        vipLevel?: number;
+      }
+    ) => {
+      setChatPeer({
+        id: peer.id,
+        uid: peer.uid,
+        name: peer.name,
+        avatar_url: peer.avatar_url ?? peer.avatarUrl,
+        user_level: peer.user_level ?? peer.userLevel,
+        vip_level: peer.vip_level ?? peer.vipLevel,
+        equipped_frame: peer.equipped_frame,
+        equipped_badge: peer.equipped_badge,
+      });
+    },
+    []
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -76,17 +142,18 @@ export default function App() {
     async function bootstrapSession() {
       const startAt = Date.now();
       const token = getStoredToken();
-      const backup = getRecoveryBlob();
+      const savedEntries = listSavedAccountVaultEntries();
+      const backup = getRecoveryBlob() || savedEntries[0]?.recoveryBlob || '';
 
       if (!token && !backup) {
-        await new Promise((r) => setTimeout(r, 1400));
+        await new Promise((r) => setTimeout(r, 1500));
         if (!cancelled) setLoading(false);
         return;
       }
 
       const tryRestoreFromBackup = async () => {
         if (!backup) return false;
-        if (!cancelled) setSplashStatus('Restoring your account & wallet data...');
+        if (!cancelled) setSplashStatus('Restoring your account, coins & inventory...');
         try {
           const restored = await apiRequest<{
             token: string;
@@ -95,13 +162,16 @@ export default function App() {
           }>('/api/auth/restore-account', {
             method: 'POST',
             body: { recoveryBlob: backup },
-            timeoutMs: 25000,
+            timeoutMs: 30000,
           });
           setStoredToken(restored.token);
-          if (restored.recoveryBlob) setRecoveryBlob(restored.recoveryBlob);
+          if (restored.recoveryBlob) {
+            setRecoveryBlob(restored.recoveryBlob);
+            saveAccountVaultEntry(restored.user, restored.recoveryBlob);
+          }
           if (!cancelled) {
             setUser(restored.user);
-            showToast('✨ Account & coins restored seamlessly!');
+            showToast('Account & wallet restored seamlessly!');
           }
           return true;
         } catch {
@@ -109,12 +179,13 @@ export default function App() {
         }
       };
 
-      // Retry gently if Cloud Server is waking up (Render Free 50s spin-up), never wipe token on 5xx/timeout
+      // Tolerate up to ~50s Render Free cold start so user sessions never get lost on server spin-up
       let authenticated = false;
-      for (let attempt = 0; attempt < 4 && !cancelled; attempt++) {
+      for (let attempt = 0; attempt < 11 && !cancelled; attempt++) {
+        if (attempt >= 2 && !cancelled) setSlowBoot(true);
         if (attempt > 0) {
-          setSplashStatus(`Waking cloud server (${attempt}/3)...`);
-          await new Promise((r) => setTimeout(r, 2500));
+          setSplashStatus(`Connecting to AuraParty Cloud (${attempt}/10)...`);
+          await new Promise((r) => setTimeout(r, 4000));
         } else {
           setSplashStatus('Signing in safely...');
         }
@@ -143,7 +214,7 @@ export default function App() {
         }
       }
 
-      const remainingSplash = Math.max(0, 1500 - (Date.now() - startAt));
+      const remainingSplash = Math.max(0, 1700 - (Date.now() - startAt));
       if (remainingSplash > 0) {
         await new Promise((r) => setTimeout(r, remainingSplash));
       }
@@ -159,7 +230,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [refreshUser, showToast]);
+  }, [bootSeq, refreshUser, showToast]);
 
   // Global App-Level WebSocket Listener + Active Time Heartbeat for Milestone Badges
   useEffect(() => {
@@ -168,6 +239,9 @@ export default function App() {
       sessionStorage.setItem('auraparty_wallet_notice_seen', '1');
       setWalletNoticeOpen(true);
     }
+    apiRequest<{ gifts: GiftItem[] }>('/api/gifts')
+      .then((res) => setGiftCatalog(res.gifts || []))
+      .catch(() => {});
     const hbTimer = window.setInterval(() => {
       apiRequest<{ newlyUnlocked?: Array<{ name: string }> }>('/api/badges/heartbeat', { method: 'POST' })
         .then((res) => {
@@ -219,6 +293,15 @@ export default function App() {
                 data.banner.kind
               );
             }
+          } else if (data.type === 'dm_message' && data.message) {
+            window.dispatchEvent(new CustomEvent('auraparty-dm', { detail: data.message }));
+            if (prefs.sound) playNotificationChime('general');
+            if (prefs.push && data.message.sender_id !== user.id) {
+              nativeNotify('New Direct Message', data.message.content || 'You received a message', 'dm');
+            }
+            if (prefs.banners && data.message.sender_id !== user.id) {
+              showToast(`DM: ${data.message.content}`);
+            }
           }
         } catch {
           // Ignore malformed frame
@@ -232,6 +315,53 @@ export default function App() {
       ws?.close();
     };
   }, [refreshUser, showToast, user]);
+
+  // Smart Game-Safe Auto-Refresh on App/Website Update: defers when inside active games
+  useEffect(() => {
+    const checkBuildVersion = async () => {
+      try {
+        const base = getServerBaseUrl() || '';
+        const res = await fetch(`${base}/api/version`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const meta = await res.json();
+        const serverBuild = String(meta?.webBuildId || '');
+        const localBuild = typeof __AURAPARTY_BUILD_ID__ !== 'undefined' ? __AURAPARTY_BUILD_ID__ : 'dev';
+        if (serverBuild && serverBuild !== 'dev' && localBuild !== 'dev' && serverBuild !== localBuild) {
+          setPendingUpdateBuildId(serverBuild);
+        }
+      } catch {
+        // Ignore offline/network timeout during background version check
+      }
+    };
+
+    const timer = window.setInterval(checkBuildVersion, 35_000);
+    const onVis = () => {
+      if (document.visibilityState === 'visible') checkBuildVersion();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!pendingUpdateBuildId) return;
+    const isInGame =
+      route.name === 'games' || Boolean((window as any).__AURAPARTY_ACTIVE_GAME_BUSY__);
+    if (isInGame) return;
+
+    const timer = window.setTimeout(() => {
+      const stamp = encodeURIComponent(pendingUpdateBuildId);
+      if (isNativeAndroidApk() && window.location.hostname === 'app.auraparty.local') {
+        const cloudBase = getServerBaseUrl() || DEFAULT_CLOUD_SERVER;
+        window.location.replace(`${cloudBase}/?v=${stamp}`);
+      } else {
+        window.location.replace(`${window.location.pathname}?v=${stamp}`);
+      }
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [pendingUpdateBuildId, route.name]);
 
   const handleOpenLuckyBag = async (bag: LuckyBag) => {
     try {
@@ -272,6 +402,115 @@ export default function App() {
       <div className="phone-shell">
         {toast ? <div className="toast-banner">{toast}</div> : null}
 
+        {pendingUpdateBuildId && route.name === 'games' ? (
+          <div
+            style={{
+              position: 'fixed',
+              top: 10,
+              right: 10,
+              zIndex: 420,
+              background: 'rgba(11,58,40,0.92)',
+              border: '1px solid #f5c242',
+              borderRadius: 999,
+              padding: '4px 10px',
+              fontSize: 10,
+              fontWeight: 800,
+              color: '#fde047',
+              pointerEvents: 'none',
+            }}
+          >
+            Update ready — syncing after game
+          </div>
+        ) : null}
+
+        {user ? (
+          <UserProfileModal
+            targetIdOrUid={profileTargetId}
+            currentUserId={user.id}
+            roomModeration={
+              profileRoomMod
+                ? {
+                    isHostOrAdmin: true,
+                    seatNumber: profileRoomMod.seatNumber,
+                    isLocked: profileRoomMod.isLocked,
+                    onKickSeat: async (seatNum) => {
+                      await apiRequest(`/api/rooms/${profileRoomMod.roomId}/kick-seat`, {
+                        method: 'POST',
+                        body: { seatNumber: seatNum },
+                      });
+                      setProfileTargetId(null);
+                      profileRoomMod.onUpdated?.();
+                      showToast(`Removed speaker from seat #${seatNum}`);
+                    },
+                    onLockSeat: async (seatNum, lock) => {
+                      await apiRequest(`/api/rooms/${profileRoomMod.roomId}/seat-control`, {
+                        method: 'POST',
+                        body: { seatNumber: seatNum, action: lock ? 'lock' : 'unlock' },
+                      });
+                      profileRoomMod.onUpdated?.();
+                      showToast(`Seat #${seatNum} ${lock ? 'locked' : 'unlocked'}`);
+                    },
+                  }
+                : undefined
+            }
+            onClose={() => {
+              setProfileTargetId(null);
+              setProfileRoomMod(null);
+            }}
+            onSelectUser={(nextId) => {
+              setProfileRoomMod(null);
+              setProfileTargetId(nextId);
+            }}
+            onStartChat={(peer) => openChatPeer(peer)}
+            onSendGiftToUser={(recipient) =>
+              setDirectGiftRecipient({
+                id: recipient.id,
+                name: recipient.name,
+                avatar_url: recipient.avatar_url,
+              })
+            }
+            onRefreshSelf={refreshUser}
+            onToast={showToast}
+          />
+        ) : null}
+
+        {user ? (
+          <DirectChatModal
+            peer={chatPeer}
+            currentUserId={user.id}
+            onClose={() => setChatPeer(null)}
+            onOpenProfile={(peerId) => {
+              setChatPeer(null);
+              openProfile(peerId);
+            }}
+            onToast={showToast}
+          />
+        ) : null}
+
+        {user && directGiftRecipient ? (
+          <GiftModal
+            visible={Boolean(directGiftRecipient)}
+            onClose={() => setDirectGiftRecipient(null)}
+            gifts={giftCatalog}
+            seats={[]}
+            currentUserId={user.id}
+            coinBalance={user.coinBalance}
+            directRecipient={directGiftRecipient}
+            onOpenWallet={() => {
+              setDirectGiftRecipient(null);
+              setRoute({ name: 'wallet' });
+            }}
+            onSendGift={async ({ recipientId, giftId, quantity }) => {
+              await apiRequest('/api/gifts/send', {
+                method: 'POST',
+                body: { roomId: 'direct', recipientId, giftId, quantity },
+              });
+              await refreshUser();
+              showToast(`Sent gift to ${directGiftRecipient.name}!`);
+            }}
+          />
+        ) : null}
+
         {user ? (
           <NotificationOverlay
             banner={globalBanner}
@@ -303,7 +542,14 @@ export default function App() {
         ) : null}
 
         {loading ? (
-          <SplashScreen statusText={splashStatus} />
+          <SplashScreen
+            statusText={splashStatus}
+            slowNotice={slowBoot}
+            onRetryNow={() => {
+              setSlowBoot(false);
+              setBootSeq((s) => s + 1);
+            }}
+          />
         ) : !user ? (
           <AuthView
             onAuthenticated={(loggedInUser) => {
@@ -335,6 +581,7 @@ export default function App() {
               if (bag) playNotificationChime('lucky_bag');
             }}
             onGlobalBannerEvent={(b) => setGlobalBanner(b)}
+            onOpenProfile={openProfile}
             onToast={showToast}
           />
         ) : route.name === 'wallet' ? (
@@ -382,6 +629,8 @@ export default function App() {
           <RankingsView
             initialTab={route.initialTab}
             onBack={() => setRoute({ name: 'tabs' })}
+            onOpenProfile={(id) => openProfile(id)}
+            onOpenRoom={(roomId) => setRoute({ name: 'room', roomId })}
           />
         ) : route.name === 'admin' && (user.role === 'admin' || user.role === 'super_admin') ? (
           <AdminView
@@ -402,6 +651,7 @@ export default function App() {
                   onOpenStore={() => setRoute({ name: 'store' })}
                   onOpenAgency={() => setRoute({ name: 'host_center', sub: 'agency' })}
                   onOpenFreeCoins={() => setWalletNoticeOpen(true)}
+                  onOpenProfile={(id) => openProfile(id)}
                   onToast={showToast}
                 />
               ) : null}
@@ -411,6 +661,9 @@ export default function App() {
                   user={user}
                   onRefreshUser={refreshUser}
                   onOpenMessages={() => setActiveTab('message')}
+                  onOpenProfile={(id) => openProfile(id)}
+                  onStartChat={openChatPeer}
+                  onToast={showToast}
                 />
               ) : null}
 
@@ -427,6 +680,8 @@ export default function App() {
                 <MessagesView
                   user={user}
                   onNavigate={handleNoticeNavigate}
+                  onOpenProfile={(id) => openProfile(id)}
+                  onStartChat={openChatPeer}
                 />
               ) : null}
 
@@ -448,6 +703,7 @@ export default function App() {
                   onOpenGames={(gameId) => setRoute({ name: 'games', gameId })}
                   onOpenHostCenter={(sub) => setRoute({ name: 'host_center', sub: sub || 'center' })}
                   onOpenBadges={() => setRoute({ name: 'badges' })}
+                  onOpenPublicProfile={(id) => openProfile(id)}
                   onLogout={handleLogout}
                   onToast={showToast}
                 />

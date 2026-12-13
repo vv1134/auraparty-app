@@ -6,9 +6,11 @@ import { AvatarDisplay } from '../components/AvatarDisplay';
 interface RankingsViewProps {
   initialTab: 'gift' | 'cp' | 'family';
   onBack: () => void;
+  onOpenProfile?: (userIdOrUid: string) => void;
+  onOpenRoom?: (roomId: string) => void;
 }
 
-export function RankingsView({ initialTab, onBack }: RankingsViewProps) {
+export function RankingsView({ initialTab, onBack, onOpenProfile, onOpenRoom }: RankingsViewProps) {
   const [tab, setTab] = useState<'gift' | 'cp' | 'family'>(initialTab);
   const [data, setData] = useState<{
     giftRanking: any[];
@@ -58,9 +60,16 @@ export function RankingsView({ initialTab, onBack }: RankingsViewProps) {
 
       <div className="scroll-area" style={{ padding: '0 12px 30px' }}>
         {rows.map((item, idx) => (
-          <div
+          <button
+            type="button"
             key={item.id}
+            onClick={() => {
+              if (tab === 'family') onOpenRoom?.(item.id);
+              else onOpenProfile?.(item.id);
+            }}
             style={{
+              width: '100%',
+              textAlign: 'left',
               display: 'flex',
               alignItems: 'center',
               gap: 10,
@@ -73,6 +82,7 @@ export function RankingsView({ initialTab, onBack }: RankingsViewProps) {
                   ? 'linear-gradient(135deg, #ffdf6d 0%, #f5b82e 100%)'
                   : 'linear-gradient(135deg, rgba(24,30,62,0.92), rgba(13,17,36,0.95))',
               color: idx === 0 ? '#2b1b06' : '#f8fafc',
+              cursor: 'pointer',
             }}
           >
             <strong style={{ width: 32, fontSize: 16 }}>#{idx + 1}</strong>
@@ -98,7 +108,7 @@ export function RankingsView({ initialTab, onBack }: RankingsViewProps) {
                 ? `${Number(item.xp || 0).toLocaleString()} XP`
                 : `${Number(item.heat_score || 0).toLocaleString()} Heat`}
             </span>
-          </div>
+          </button>
         ))}
       </div>
     </div>

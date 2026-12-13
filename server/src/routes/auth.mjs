@@ -83,6 +83,7 @@ const loginSchema = z.object({
   email: z.string().trim().email(),
   password: z.string().min(1),
   asAdmin: z.boolean().optional().default(false),
+  recoveryBlob: z.string().optional().default(''),
 });
 
 const kycSchema = z.object({
@@ -128,6 +129,95 @@ function saveAvatarDataUrl(dataUrl, userId, uploadsDir) {
   const filename = `avatar_${userId.replace(/[^a-zA-Z0-9_-]/g, '')}_${Date.now()}.${ext}`;
   fs.writeFileSync(path.join(uploadsDir, filename), buffer);
   return `/uploads/${filename}`;
+}
+
+/**
+ * Re-inserts a verified encrypted account snapshot into SQLite after ephemeral container restart.
+ */
+function restoreUserFromSnap(db, snap) {
+  const now = new Date().toISOString();
+  return runInTransaction(db, () => {
+    const uidCandidate = db.prepare('SELECT 1 FROM users WHERE uid = ?').get(snap.uid)
+      ? generateUid(db)
+      : snap.uid;
+    const inviteCandidate = db.prepare('SELECT 1 FROM users WHERE invite_code = ?').get(snap.inviteCode)
+      ? `AP${uidCandidate.slice(-6)}`
+      : snap.inviteCode || `AP${uidCandidate.slice(-6)}`;
+
+    db.prepare(
+      `INSERT INTO users (
+        id, uid, role, name, email, phone, password_hash, avatar_url, country_code,
+        gender, age, bio, coin_balance, fun_coins, fun_coins_claimed, active_minutes,
+        diamond_balance, gem_balance, charm_score, vip_level, user_level, xp,
+        kyc_status, kyc_upi_id, invite_code, last_checkin_date, checkin_streak,
+        custom_uid, equipped_frame, equipped_enter_effect, equipped_chat_bubble,
+        equipped_mic_wave, equipped_chat_card, equipped_theme, equipped_badge,
+        agency_id, host_points, noble_tier, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      snap.id,
+      uidCandidate,
+      snap.role || 'user',
+      snap.name,
+      snap.email.toLowerCase(),
+      snap.phone || '+910000000000',
+      snap.passwordHash,
+      snap.avatarUrl || '👑',
+      snap.countryCode || 'IN',
+      snap.gender || 'other',
+      Number(snap.age || 22),
+      snap.bio || '',
+      Number(snap.coinBalance || 0),
+      Number(snap.funCoins || 0),
+      snap.funCoinsClaimed ? 1 : 0,
+      Number(snap.activeMinutes || 0),
+      Number(snap.diamondBalance || 0),
+      Number(snap.gemBalance || 0),
+      Number(snap.charmScore || 0),
+      Number(snap.vipLevel || 0),
+      Number(snap.userLevel || 1),
+      Number(snap.xp || 0),
+      snap.kycStatus || 'unverified',
+      snap.kycUpiId || '',
+      inviteCandidate,
+      snap.lastCheckinDate || '',
+      Number(snap.checkinStreak || 0),
+      snap.customUid || '',
+      snap.equippedFrame || '',
+      snap.equippedEnterEffect || '',
+      snap.equippedChatBubble || '',
+      snap.equippedMicWave || '',
+      snap.equippedChatCard || '',
+      snap.equippedTheme || '',
+      snap.equippedBadge || '',
+      snap.agencyId || '',
+      Number(snap.hostPoints || 0),
+      Number(snap.nobleTier || 0),
+      snap.createdAt || now
+    );
+
+    if (Array.isArray(snap.inventory)) {
+      const insInv = db.prepare(
+        'INSERT OR IGNORE INTO user_inventory (id, user_id, item_id, category, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+      );
+      for (const inv of snap.inventory) {
+        if (inv?.item_id && inv?.expires_at > now) {
+          insInv.run(inv.id || `inv_${crypto.randomUUID()}`, snap.id, inv.item_id, inv.category || 'frames', inv.expires_at, inv.created_at || now);
+        }
+      }
+    }
+    if (Array.isArray(snap.badges)) {
+      const insBadge = db.prepare(
+        'INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, granted_by, note, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+      );
+      for (const b of snap.badges) {
+        if (b?.badge_id) {
+          insBadge.run(`ub_${crypto.randomUUID().slice(0, 8)}`, snap.id, b.badge_id, b.granted_by || 'restore', b.note || '', b.created_at || now);
+        }
+      }
+    }
+    return db.prepare('SELECT * FROM users WHERE id = ?').get(snap.id);
+  });
 }
 
 /**
@@ -229,9 +319,19 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir }) {
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0].message });
     }
-    const user = db
+    const normalizedEmail = parsed.data.email.toLowerCase();
+    let user = db
       .prepare('SELECT * FROM users WHERE email = ?')
-      .get(parsed.data.email.toLowerCase());
+      .get(normalizedEmail);
+
+    if (!user && parsed.data.recoveryBlob) {
+      const snap = unsealAccountBackup(parsed.data.recoveryBlob, config.jwtSecret);
+      if (snap && snap.email && snap.email.toLowerCase() === normalizedEmail && snap.passwordHash) {
+        if (verifyPassword(parsed.data.password, snap.passwordHash)) {
+          user = restoreUserFromSnap(db, snap);
+        }
+      }
+    }
 
     if (!user || !verifyPassword(parsed.data.password, user.password_hash)) {
       return res.status(401).json({ error: 'Invalid email or password' });
@@ -262,89 +362,7 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir }) {
       .get(snap.id, snap.email.toLowerCase());
 
     if (!user) {
-      const now = new Date().toISOString();
-      user = runInTransaction(db, () => {
-        const uidCandidate = db.prepare('SELECT 1 FROM users WHERE uid = ?').get(snap.uid)
-          ? generateUid(db)
-          : snap.uid;
-        const inviteCandidate = db.prepare('SELECT 1 FROM users WHERE invite_code = ?').get(snap.inviteCode)
-          ? `AP${uidCandidate.slice(-6)}`
-          : snap.inviteCode || `AP${uidCandidate.slice(-6)}`;
-
-        db.prepare(
-          `INSERT INTO users (
-            id, uid, role, name, email, phone, password_hash, avatar_url, country_code,
-            gender, age, bio, coin_balance, fun_coins, fun_coins_claimed, active_minutes,
-            diamond_balance, gem_balance, charm_score, vip_level, user_level, xp,
-            kyc_status, kyc_upi_id, invite_code, last_checkin_date, checkin_streak,
-            custom_uid, equipped_frame, equipped_enter_effect, equipped_chat_bubble,
-            equipped_mic_wave, equipped_chat_card, equipped_theme, equipped_badge,
-            agency_id, host_points, noble_tier, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        ).run(
-          snap.id,
-          uidCandidate,
-          snap.role || 'user',
-          snap.name,
-          snap.email.toLowerCase(),
-          snap.phone || '+910000000000',
-          snap.passwordHash,
-          snap.avatarUrl || '👑',
-          snap.countryCode || 'IN',
-          snap.gender || 'other',
-          Number(snap.age || 22),
-          snap.bio || '',
-          Number(snap.coinBalance || 0),
-          Number(snap.funCoins || 0),
-          snap.funCoinsClaimed ? 1 : 0,
-          Number(snap.activeMinutes || 0),
-          Number(snap.diamondBalance || 0),
-          Number(snap.gemBalance || 0),
-          Number(snap.charmScore || 0),
-          Number(snap.vipLevel || 0),
-          Number(snap.userLevel || 1),
-          Number(snap.xp || 0),
-          snap.kycStatus || 'unverified',
-          snap.kycUpiId || '',
-          inviteCandidate,
-          snap.lastCheckinDate || '',
-          Number(snap.checkinStreak || 0),
-          snap.customUid || '',
-          snap.equippedFrame || '',
-          snap.equippedEnterEffect || '',
-          snap.equippedChatBubble || '',
-          snap.equippedMicWave || '',
-          snap.equippedChatCard || '',
-          snap.equippedTheme || '',
-          snap.equippedBadge || '',
-          snap.agencyId || '',
-          Number(snap.hostPoints || 0),
-          Number(snap.nobleTier || 0),
-          snap.createdAt || now
-        );
-
-        if (Array.isArray(snap.inventory)) {
-          const insInv = db.prepare(
-            'INSERT OR IGNORE INTO user_inventory (id, user_id, item_id, category, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)'
-          );
-          for (const inv of snap.inventory) {
-            if (inv?.item_id && inv?.expires_at > now) {
-              insInv.run(inv.id || `inv_${crypto.randomUUID()}`, snap.id, inv.item_id, inv.category || 'frames', inv.expires_at, inv.created_at || now);
-            }
-          }
-        }
-        if (Array.isArray(snap.badges)) {
-          const insBadge = db.prepare(
-            'INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, granted_by, note, created_at) VALUES (?, ?, ?, ?, ?, ?)'
-          );
-          for (const b of snap.badges) {
-            if (b?.badge_id) {
-              insBadge.run(`ub_${crypto.randomUUID().slice(0, 8)}`, snap.id, b.badge_id, b.granted_by || 'restore', b.note || '', b.created_at || now);
-            }
-          }
-        }
-        return db.prepare('SELECT * FROM users WHERE id = ?').get(snap.id);
-      });
+      user = restoreUserFromSnap(db, snap);
     }
 
     if (user.is_banned) {
@@ -464,6 +482,163 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir }) {
       'INSERT INTO follows (follower_id, following_id, created_at) VALUES (?, ?, ?)'
     ).run(req.user.id, targetUserId, new Date().toISOString());
     res.json({ following: true });
+  });
+
+  // Global UID & Name Search for both Users and Live Rooms
+  router.get('/search', requireAuth, (req, res) => {
+    const q = String(req.query.q || '').trim();
+    if (!q) {
+      return res.json({ users: [], rooms: [] });
+    }
+    const likeQ = `%${q}%`;
+    const users = db
+      .prepare(
+        `SELECT id, uid, custom_uid, name, avatar_url, bio, vip_level, user_level, charm_score,
+                equipped_frame, equipped_badge, agency_id
+         FROM users
+         WHERE is_banned = 0 AND (uid = ? OR custom_uid = ? OR uid LIKE ? OR custom_uid LIKE ? OR LOWER(name) LIKE LOWER(?))
+         ORDER BY CASE WHEN uid = ? OR custom_uid = ? THEN 0 ELSE 1 END, charm_score DESC
+         LIMIT 25`
+      )
+      .all(q, q, likeQ, likeQ, likeQ, q, q)
+      .map((u) => ({
+        ...u,
+        badges: getUserBadges(db, u.id),
+      }));
+
+    const rooms = db
+      .prepare(
+        `SELECT r.*, u.name AS host_name, u.avatar_url AS host_avatar, u.vip_level AS host_vip, u.equipped_badge AS host_badge
+         FROM rooms r
+         JOIN users u ON u.id = r.host_id
+         WHERE r.room_code = ? OR r.room_code LIKE ? OR LOWER(r.title) LIKE LOWER(?)
+         ORDER BY CASE WHEN r.room_code = ? THEN 0 ELSE 1 END, r.heat_score DESC
+         LIMIT 20`
+      )
+      .all(q, likeQ, likeQ, q);
+
+    res.json({ users, rooms });
+  });
+
+  // Full Public User Profile (UID lookup, Badges, Family, Followers/Following, Gift Wall & Moments)
+  router.get('/profile/:targetIdOrUid', requireAuth, (req, res) => {
+    const ref = String(req.params.targetIdOrUid || '').trim();
+    const target = db
+      .prepare('SELECT * FROM users WHERE id = ? OR uid = ? OR custom_uid = ?')
+      .get(ref, ref, ref);
+    if (!target) {
+      return res.status(404).json({ error: 'User profile not found' });
+    }
+
+    const badges = getUserBadges(db, target.id);
+    const agency = target.agency_id
+      ? db
+          .prepare('SELECT id, agency_code, name, logo_icon, member_count FROM agencies WHERE id = ?')
+          .get(target.agency_id)
+      : null;
+
+    const followers = db
+      .prepare(
+        `SELECT u.id, u.uid, u.custom_uid, u.name, u.avatar_url, u.vip_level, u.user_level, u.equipped_frame, u.equipped_badge
+         FROM follows f JOIN users u ON u.id = f.follower_id
+         WHERE f.following_id = ?
+         ORDER BY f.created_at DESC LIMIT 40`
+      )
+      .all(target.id);
+
+    const following = db
+      .prepare(
+        `SELECT u.id, u.uid, u.custom_uid, u.name, u.avatar_url, u.vip_level, u.user_level, u.equipped_frame, u.equipped_badge
+         FROM follows f JOIN users u ON u.id = f.following_id
+         WHERE f.follower_id = ?
+         ORDER BY f.created_at DESC LIMIT 40`
+      )
+      .all(target.id);
+
+    const followersCount = db.prepare('SELECT COUNT(*) AS cnt FROM follows WHERE following_id = ?').get(target.id).cnt;
+    const followingCount = db.prepare('SELECT COUNT(*) AS cnt FROM follows WHERE follower_id = ?').get(target.id).cnt;
+    const isFollowing = Boolean(
+      db.prepare('SELECT 1 FROM follows WHERE follower_id = ? AND following_id = ?').get(req.user.id, target.id)
+    );
+    const followsMe = Boolean(
+      db.prepare('SELECT 1 FROM follows WHERE follower_id = ? AND following_id = ?').get(target.id, req.user.id)
+    );
+
+    const giftWall = db
+      .prepare(
+        `SELECT gift_id, gift_name, SUM(quantity) AS total_qty, SUM(total_coins) AS total_coins
+         FROM gift_history
+         WHERE recipient_id = ?
+         GROUP BY gift_id, gift_name
+         ORDER BY total_coins DESC`
+      )
+      .all(target.id);
+
+    const giftTotals = db
+      .prepare(
+        `SELECT COALESCE(SUM(quantity), 0) AS total_qty, COALESCE(SUM(total_coins), 0) AS total_coins
+         FROM gift_history WHERE recipient_id = ?`
+      )
+      .get(target.id);
+
+    const sentTotals = db
+      .prepare(
+        `SELECT COALESCE(SUM(quantity), 0) AS total_qty, COALESCE(SUM(total_coins), 0) AS total_coins
+         FROM gift_history WHERE sender_id = ?`
+      )
+      .get(target.id);
+
+    const sentByViewer = db
+      .prepare(
+        `SELECT COALESCE(SUM(quantity), 0) AS total_qty, COALESCE(SUM(total_coins), 0) AS total_coins
+         FROM gift_history WHERE sender_id = ? AND recipient_id = ?`
+      )
+      .get(req.user.id, target.id);
+
+    const recentReceived = db
+      .prepare(
+        `SELECT gh.*, u.name AS sender_name, u.uid AS sender_uid, u.avatar_url AS sender_avatar
+         FROM gift_history gh
+         JOIN users u ON u.id = gh.sender_id
+         WHERE gh.recipient_id = ?
+         ORDER BY gh.created_at DESC LIMIT 12`
+      )
+      .all(target.id);
+
+    const posts = db
+      .prepare(
+        `SELECT p.*, u.name AS author_name, u.uid AS author_uid, u.avatar_url AS author_avatar,
+                u.gender AS author_gender, u.age AS author_age, u.vip_level AS author_vip,
+                u.user_level AS author_level, u.equipped_frame AS author_frame, u.equipped_badge AS author_badge,
+                EXISTS(SELECT 1 FROM post_likes pl WHERE pl.post_id = p.id AND pl.user_id = ?) AS liked_by_me
+         FROM posts p
+         JOIN users u ON u.id = p.user_id
+         WHERE p.user_id = ?
+         ORDER BY p.created_at DESC LIMIT 25`
+      )
+      .all(req.user.id, target.id);
+
+    res.json({
+      profile: sanitizeUser(target, target.id === req.user.id, badges),
+      agency,
+      followersCount,
+      followingCount,
+      isFollowing,
+      followsMe,
+      followers,
+      following,
+      giftSummary: {
+        totalReceivedQty: giftTotals.total_qty,
+        totalReceivedCoins: giftTotals.total_coins,
+        totalSentQty: sentTotals.total_qty,
+        totalSentCoins: sentTotals.total_coins,
+        sentByViewerQty: sentByViewer.total_qty,
+        sentByViewerCoins: sentByViewer.total_coins,
+        giftWall,
+        recentReceived,
+      },
+      posts,
+    });
   });
 
   return router;

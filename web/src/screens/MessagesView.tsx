@@ -39,24 +39,46 @@ interface DmRow {
   content: string;
 }
 
+interface ConversationRow {
+  peer_id: string;
+  peer_uid: string;
+  peer_name: string;
+  peer_avatar: string;
+  peer_vip: number;
+  peer_level: number;
+  last_content: string;
+  last_at: string;
+  unread_count: number;
+}
+
 interface MessagesViewProps {
   user: UserProfile;
   onNavigate?: (route: string) => void;
+  onOpenProfile?: (userIdOrUid: string) => void;
+  onStartChat?: (peer: {
+    id: string;
+    uid?: string;
+    name: string;
+    avatarUrl?: string;
+    vipLevel?: number;
+    userLevel?: number;
+  }) => void;
 }
 
 const NOTICE_FILTERS = [
   { id: 'all', label: 'All' },
-  { id: 'gift_received', label: '🎁 Gifts' },
-  { id: 'game_reward', label: '🎮 Games' },
-  { id: 'agency', label: '🦁 Agency' },
-  { id: 'notice', label: '🔔 System' },
+  { id: 'gift_received', label: 'Gifts' },
+  { id: 'game_reward', label: 'Games' },
+  { id: 'agency', label: 'Agency' },
+  { id: 'notice', label: 'System' },
 ];
 
-export function MessagesView({ user, onNavigate }: MessagesViewProps) {
+export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: MessagesViewProps) {
   const [tab, setTab] = useState<'message' | 'friends'>('message');
   const [notices, setNotices] = useState<NoticeRow[]>([]);
   const [records, setRecords] = useState<LedgerRow[]>([]);
   const [friends, setFriends] = useState<FriendRow[]>([]);
+  const [conversations, setConversations] = useState<ConversationRow[]>([]);
   const [filterCat, setFilterCat] = useState('all');
   const [expanded, setExpanded] = useState<'notice' | 'records' | null>('notice');
   const [activePeer, setActivePeer] = useState<FriendRow | null>(null);
@@ -70,14 +92,24 @@ export function MessagesView({ user, onNavigate }: MessagesViewProps) {
       notices: NoticeRow[];
       rewardRecords: LedgerRow[];
       friends: FriendRow[];
+      conversations?: ConversationRow[];
     }>('/api/messages/summary');
     setNotices(res.notices);
     setRecords(res.rewardRecords);
     setFriends(res.friends);
+    setConversations(res.conversations || []);
   }, []);
 
   useEffect(() => {
     loadSummary().catch(() => {});
+  }, [loadSummary]);
+
+  useEffect(() => {
+    const onIncomingDm = () => {
+      loadSummary().catch(() => {});
+    };
+    window.addEventListener('auraparty-dm', onIncomingDm);
+    return () => window.removeEventListener('auraparty-dm', onIncomingDm);
   }, [loadSummary]);
 
   const markNoticeRead = async (notice: NoticeRow) => {
@@ -102,6 +134,17 @@ export function MessagesView({ user, onNavigate }: MessagesViewProps) {
   };
 
   const openChatWithPeer = async (peer: FriendRow) => {
+    if (onStartChat) {
+      onStartChat({
+        id: peer.id,
+        uid: peer.uid,
+        name: peer.name,
+        avatarUrl: peer.avatar_url,
+        vipLevel: peer.vip_level,
+        userLevel: peer.user_level,
+      });
+      return;
+    }
     setActivePeer(peer);
     const res = await apiRequest<{ messages: DmRow[] }>(`/api/messages/dm/${peer.id}`);
     setDmMessages(res.messages);
@@ -274,7 +317,7 @@ export function MessagesView({ user, onNavigate }: MessagesViewProps) {
               style={rowBtnStyle}
             >
               <div style={greenIconStyle}>
-                <span>🎁</span>
+                <Bell size={18} color="#fff" />
                 {records.length > 0 ? <span style={badgeStyle}>{records.length}</span> : null}
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -287,6 +330,75 @@ export function MessagesView({ user, onNavigate }: MessagesViewProps) {
                 {expanded === 'records' ? '⌄' : '›'}
               </span>
             </button>
+
+            {conversations.length > 0 ? (
+              <div style={{ marginTop: 14 }}>
+                <div style={{ fontSize: 12, fontWeight: 900, color: 'var(--gold-light)', marginBottom: 8 }}>
+                  Direct Messages ({conversations.length})
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {conversations.map((c) => (
+                    <div
+                      key={c.peer_id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10,
+                        background: 'rgba(255,255,255,0.06)',
+                        borderRadius: 14,
+                        padding: '9px 12px',
+                        border: '1px solid rgba(255,255,255,0.1)',
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onOpenProfile?.(c.peer_id)}
+                        style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', flexShrink: 0 }}
+                      >
+                        <AvatarDisplay avatarUrl={c.peer_avatar} size={42} userLevel={c.peer_level} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openChatWithPeer({
+                            id: c.peer_id,
+                            uid: c.peer_uid,
+                            name: c.peer_name,
+                            avatar_url: c.peer_avatar,
+                            vip_level: c.peer_vip,
+                            user_level: c.peer_level,
+                          })
+                        }
+                        style={{ flex: 1, minWidth: 0, background: 'none', border: 'none', textAlign: 'left', color: '#fff', padding: 0, cursor: 'pointer' }}
+                      >
+                        <div style={{ fontSize: 14, fontWeight: 800 }}>{c.peer_name}</div>
+                        <div style={{ fontSize: 11, color: '#94a3b8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {c.last_content}
+                        </div>
+                      </button>
+                      {c.unread_count > 0 ? <span style={badgeStyle}>{c.unread_count}</span> : null}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openChatWithPeer({
+                            id: c.peer_id,
+                            uid: c.peer_uid,
+                            name: c.peer_name,
+                            avatar_url: c.peer_avatar,
+                            vip_level: c.peer_vip,
+                            user_level: c.peer_level,
+                          })
+                        }
+                        className="gold-btn"
+                        style={{ padding: '4px 10px', fontSize: 11 }}
+                      >
+                        Chat
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
 
             {expanded === 'records' ? (
               <div style={{ padding: '8px 0', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -314,8 +426,10 @@ export function MessagesView({ user, onNavigate }: MessagesViewProps) {
           </>
         ) : (
           friends.map((f) => (
-            <button key={f.id} onClick={() => openChatWithPeer(f)} style={rowBtnStyle}>
-              <div
+            <div key={f.id} style={rowBtnStyle}>
+              <button
+                type="button"
+                onClick={() => onOpenProfile?.(f.id)}
                 style={{
                   width: 48,
                   height: 48,
@@ -327,30 +441,39 @@ export function MessagesView({ user, onNavigate }: MessagesViewProps) {
                   justifyContent: 'center',
                   overflow: 'hidden',
                   flexShrink: 0,
+                  padding: 0,
+                  cursor: 'pointer',
                 }}
               >
-                <AvatarDisplay avatarUrl={f.avatar_url} size={48} fallback="🌟" />
-              </div>
-              <div style={{ flex: 1 }}>
+                <AvatarDisplay avatarUrl={f.avatar_url} size={48} fallback="🌟" userLevel={f.user_level} />
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenProfile?.(f.id)}
+                style={{ flex: 1, background: 'none', border: 'none', textAlign: 'left', color: 'inherit', padding: 0, cursor: 'pointer' }}
+              >
                 <div style={{ fontSize: 16, fontWeight: 800 }}>{f.name}</div>
                 <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                   UID: {f.uid} • Lv.{f.user_level} • VIP {f.vip_level}
                 </div>
-              </div>
-                <span
-                  style={{
-                    background: 'var(--gold-primary)',
-                    border: '1px solid #fff',
-                    borderRadius: 16,
-                    padding: '5px 12px',
-                    fontSize: 12,
-                    fontWeight: 900,
-                    color: '#2b1b06',
-                  }}
-                >
-                  Chat
-                </span>
-            </button>
+              </button>
+              <button
+                type="button"
+                onClick={() => openChatWithPeer(f)}
+                style={{
+                  background: 'var(--gold-primary)',
+                  border: '1px solid #fff',
+                  borderRadius: 16,
+                  padding: '5px 12px',
+                  fontSize: 12,
+                  fontWeight: 900,
+                  color: '#2b1b06',
+                  cursor: 'pointer',
+                }}
+              >
+                Chat
+              </button>
+            </div>
           ))
         )}
       </div>

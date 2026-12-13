@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Mic, MicOff, Power, RefreshCw, Rocket, Send, Volume2 } from 'lucide-react';
+import { Hand, Lock, Mic, MicOff, Power, RefreshCw, Rocket, Send, Unlock, Users, Volume2 } from 'lucide-react';
 import { apiRequest, getWsUrl, nativeVibrate } from '../api';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { GiftModal } from '../components/GiftModal';
@@ -48,6 +48,22 @@ interface RoomDetail {
   heat_score: number;
 }
 
+interface VisitorMember {
+  userId: string;
+  name: string;
+  avatarUrl?: string;
+  userLevel?: number;
+  vipLevel?: number;
+  equippedBadge?: string;
+}
+
+interface MicRequestMember {
+  userId: string;
+  name: string;
+  avatarUrl?: string;
+  userLevel?: number;
+}
+
 interface RoomViewProps {
   roomId: string;
   user: UserProfile;
@@ -58,6 +74,15 @@ interface RoomViewProps {
   onOpenGameCenter: (gameId?: string) => void;
   onLuckyBagEvent: (bag: LuckyBag | null) => void;
   onGlobalBannerEvent: (banner: GlobalBanner) => void;
+  onOpenProfile?: (
+    userIdOrUid: string,
+    seatMod?: {
+      roomId: string;
+      seatNumber: number;
+      isLocked?: boolean;
+      onUpdated?: () => void;
+    }
+  ) => void;
   onToast: (msg: string) => void;
 }
 
@@ -77,6 +102,7 @@ export function RoomView({
   onOpenGameCenter,
   onLuckyBagEvent,
   onGlobalBannerEvent,
+  onOpenProfile,
   onToast,
 }: RoomViewProps) {
   const [room, setRoom] = useState<RoomDetail | null>(null);
@@ -103,6 +129,9 @@ export function RoomView({
   const [announcementInput, setAnnouncementInput] = useState('');
   const [settingsModalVisible, setSettingsModalVisible] = useState(false);
   const [rulesModalVisible, setRulesModalVisible] = useState(false);
+  const [visitorsModalVisible, setVisitorsModalVisible] = useState(false);
+  const [visitors, setVisitors] = useState<VisitorMember[]>([]);
+  const [micRequests, setMicRequests] = useState<MicRequestMember[]>([]);
   const [editTitle, setEditTitle] = useState('');
   const [editLogoUrl, setEditLogoUrl] = useState('crown_emerald');
   const [editRules, setEditRules] = useState('');
@@ -472,6 +501,10 @@ export function RoomView({
           setRoom((prev) => (prev ? { ...prev, theme_id: data.themeId } : prev));
         } else if (data.type === 'room_settings_updated' && data.room) {
           setRoom(data.room);
+        } else if (data.type === 'room_visitors' && Array.isArray(data.visitors)) {
+          setVisitors(data.visitors);
+        } else if (data.type === 'mic_requests' && Array.isArray(data.requests)) {
+          setMicRequests(data.requests);
         } else if (data.type === 'rtc_speaking') {
           setSpeakingUsers((prev) => ({
             ...prev,
@@ -614,6 +647,14 @@ export function RoomView({
 
   const handleSeatTap = (seat: SeatMember) => {
     if (!seat.user_id) {
+      if (seat.is_locked && !isHostOrAdmin) {
+        onToast('Seat is locked by Host. Raise Hand to request a mic seat.');
+        return;
+      }
+      if (seat.is_locked && isHostOrAdmin) {
+        handleSeatControl(seat.seat_number, 'unlock');
+        return;
+      }
       handleSeatAction(seat.seat_number, 'take');
       return;
     }
@@ -625,7 +666,49 @@ export function RoomView({
       setSelectedSpeakerSeat(seat);
       return;
     }
-    setGiftModalVisible(true);
+    if (onOpenProfile) {
+      onOpenProfile(seat.user_id);
+    } else {
+      setGiftModalVisible(true);
+    }
+  };
+
+  const handleSeatControl = async (
+    seatNumber: number,
+    action: 'lock' | 'unlock' | 'mute_all' | 'unmute_all' | 'assign_user',
+    targetUserId?: string
+  ) => {
+    try {
+      const res = await apiRequest<{ seats: SeatMember[] }>(`/api/rooms/${roomId}/seat-control`, {
+        method: 'POST',
+        body: { seatNumber, action, targetUserId },
+      });
+      setSeats(res.seats);
+      if (action === 'lock') onToast(`Seat #${seatNumber} locked`);
+      else if (action === 'unlock') onToast(`Seat #${seatNumber} unlocked`);
+      else if (action === 'mute_all') onToast('All guest mics muted');
+      else if (action === 'unmute_all') onToast('All guest mics unmuted');
+      else if (action === 'assign_user') onToast(`Assigned seat #${seatNumber}`);
+    } catch (err: any) {
+      onToast(err.message || 'Seat control failed');
+    }
+  };
+
+  const handleUploadRoomPhoto = async (ev: React.ChangeEvent<HTMLInputElement>) => {
+    const f = ev.target.files?.[0];
+    if (!f) return;
+    try {
+      const dataUrl = await resizeImageToDataUrl(f);
+      const res = await apiRequest<{ room: RoomDetail }>(`/api/rooms/${roomId}/settings`, {
+        method: 'PATCH',
+        body: { logoUrl: dataUrl },
+      });
+      setRoom(res.room);
+      setEditLogoUrl(res.room.logo_url || dataUrl);
+      onToast('Room cover photo updated!');
+    } catch (err: any) {
+      onToast(err.message || 'Could not upload room photo');
+    }
   };
 
   const isHostOrAdmin =
@@ -737,7 +820,50 @@ export function RoomView({
             padding: '5px 12px',
           }}
         >
-          {(() => {
+          {isHostOrAdmin ? (
+            <label style={{ cursor: 'pointer', position: 'relative', display: 'inline-flex' }} title="Change Room Photo">
+              {(() => {
+                const preset = ROOM_LOGO_PRESETS.find((p) => p.id === room?.logo_url);
+                return preset ? (
+                  <div
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: '50%',
+                      background: 'linear-gradient(135deg, rgba(16,185,129,0.3), rgba(245,194,66,0.3))',
+                      border: '1.5px solid var(--gold-primary)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <AuraIcon name={preset.icon} size={22} />
+                  </div>
+                ) : (
+                  <AvatarDisplay avatarUrl={room?.logo_url || room?.host_avatar} size={34} fallback="👑" />
+                );
+              })()}
+              <span
+                style={{
+                  position: 'absolute',
+                  bottom: -2,
+                  right: -2,
+                  background: '#10b981',
+                  borderRadius: '50%',
+                  width: 14,
+                  height: 14,
+                  fontSize: 8,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  border: '1px solid #fff',
+                }}
+              >
+                +
+              </span>
+              <input type="file" accept="image/*" onChange={handleUploadRoomPhoto} style={{ display: 'none' }} />
+            </label>
+          ) : (() => {
             const preset = ROOM_LOGO_PRESETS.find((p) => p.id === room?.logo_url);
             return preset ? (
               <div
@@ -824,6 +950,44 @@ export function RoomView({
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 14px 8px', flexWrap: 'wrap' }}>
         <span style={chipStyle}>🏆 {room?.heat_score || 0}</span>
         <span style={chipStyle}>🪙 {user.coinBalance.toLocaleString()}</span>
+        <button
+          onClick={() => setVisitorsModalVisible(true)}
+          style={{
+            ...chipStyle,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 4,
+            cursor: 'pointer',
+            background: micRequests.length > 0 && isHostOrAdmin ? 'rgba(245,194,66,0.28)' : 'rgba(0,0,0,0.34)',
+          }}
+        >
+          <Users size={12} />
+          <span>{Math.max(visitors.length, 1)}</span>
+          {micRequests.length > 0 && isHostOrAdmin ? (
+            <span style={{ color: '#fde047', fontWeight: 900 }}>• {micRequests.length} ✋</span>
+          ) : null}
+        </button>
+        {!mySeat && !isHostOrAdmin ? (
+          <button
+            onClick={() => {
+              sendWs({ type: 'raise_hand' });
+              onToast('Raised hand for mic seat!');
+            }}
+            style={{
+              ...chipStyle,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+              cursor: 'pointer',
+              background: 'rgba(56,189,248,0.22)',
+              borderColor: '#38bdf8',
+              color: '#e0f2fe',
+            }}
+          >
+            <Hand size={12} />
+            <span>Raise Hand</span>
+          </button>
+        ) : null}
 
         <button
           onClick={handleQuickMicToggle}
@@ -981,6 +1145,8 @@ export function RoomView({
                     userLevel={seat.user_level}
                     isSpeaking={isSpeaking}
                   />
+                ) : seat.is_locked ? (
+                  <Lock size={20} color="#fbbf24" />
                 ) : (
                   <span style={{ fontSize: 22 }}>{isHostSeat ? '🎙️' : '🪑'}</span>
                 )}
@@ -1061,6 +1227,21 @@ export function RoomView({
           {isHostOrAdmin ? (
             <div style={{ marginLeft: 'auto', display: 'flex', gap: 5, flexWrap: 'wrap' }}>
               <button
+                onClick={() => handleSeatControl(2, 'mute_all')}
+                style={{
+                  background: 'rgba(239,68,68,0.25)',
+                  border: '1px solid rgba(239,68,68,0.6)',
+                  borderRadius: 12,
+                  padding: '4px 8px',
+                  color: '#fecaca',
+                  fontSize: 10,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                🔇 Mute All
+              </button>
+              <button
                 onClick={() => {
                   setEditTitle(room?.title || '');
                   setEditLogoUrl(room?.logo_url || 'crown_emerald');
@@ -1079,7 +1260,7 @@ export function RoomView({
                   cursor: 'pointer',
                 }}
               >
-                ⚙ Logo & Rules
+                ⚙ Photo & Rules
               </button>
               <button
                 onClick={() => {
@@ -1195,11 +1376,28 @@ export function RoomView({
                   maxWidth: '94%',
                 }}
               >
-                <strong style={{ color: 'var(--gold-light)', display: 'inline-flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => m.user_id && onOpenProfile?.(m.user_id)}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    padding: 0,
+                    marginRight: 4,
+                    color: 'var(--gold-light)',
+                    fontWeight: 800,
+                    fontSize: 12,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    flexWrap: 'wrap',
+                    cursor: m.user_id ? 'pointer' : 'default',
+                  }}
+                >
                   {meta.userLevel ? `[Lv.${meta.userLevel}]` : ''}
                   {m.sender_badge ? <BadgeChip badgeId={m.sender_badge} compact /> : null}
-                  <span>{m.sender_name}:</span>{' '}
-                </strong>
+                  <span>{m.sender_name}:</span>
+                </button>
                 {m.content}
               </div>
             );
@@ -1473,6 +1671,23 @@ export function RoomView({
               Seat #{selectedSpeakerSeat.seat_number}: {selectedSpeakerSeat.name}
             </h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {selectedSpeakerSeat.user_id && onOpenProfile ? (
+                <button
+                  className="gold-btn"
+                  onClick={() => {
+                    const targetSeat = selectedSpeakerSeat;
+                    setSelectedSpeakerSeat(null);
+                    onOpenProfile(targetSeat.user_id!, {
+                      roomId,
+                      seatNumber: targetSeat.seat_number,
+                      isLocked: Boolean(targetSeat.is_locked),
+                      onUpdated: () => loadRoom(),
+                    });
+                  }}
+                >
+                  👤 View Public Profile & Gifts Wall
+                </button>
+              ) : null}
               <button
                 className="emerald-btn"
                 onClick={() => {
@@ -1481,6 +1696,30 @@ export function RoomView({
                 }}
               >
                 🎁 Send Creator Gift
+              </button>
+              <button
+                onClick={async () => {
+                  const sn = selectedSpeakerSeat.seat_number;
+                  const nextAction = selectedSpeakerSeat.is_locked ? 'unlock' : 'lock';
+                  setSelectedSpeakerSeat(null);
+                  await handleSeatControl(sn, nextAction);
+                }}
+                style={{
+                  borderRadius: 999,
+                  padding: '10px 16px',
+                  border: '1px solid #f5c242',
+                  background: 'rgba(245,194,66,0.16)',
+                  color: '#fde047',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                }}
+              >
+                {selectedSpeakerSeat.is_locked ? <Unlock size={15} /> : <Lock size={15} />}
+                <span>{selectedSpeakerSeat.is_locked ? 'Unlock Seat' : 'Lock Seat After Kick'}</span>
               </button>
               <button
                 onClick={() => handleKickSpeaker(selectedSpeakerSeat.seat_number)}
@@ -1655,6 +1894,122 @@ export function RoomView({
               <button type="submit" className="emerald-btn" style={{ flex: 1 }}>Save Settings</button>
             </div>
           </form>
+        </div>
+      ) : null}
+
+      {/* Online Visitors & Mic Request Stage Drawer */}
+      {visitorsModalVisible ? (
+        <div className="modal-backdrop bottom" onClick={() => setVisitorsModalVisible(false)}>
+          <div
+            className="modal-sheet"
+            style={{ background: '#0b0f22', color: '#fff', maxHeight: '72vh', display: 'flex', flexDirection: 'column' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <strong style={{ fontSize: 16 }}>👥 Room Visitors ({visitors.length})</strong>
+              <button onClick={() => setVisitorsModalVisible(false)} style={{ background: 'none', border: 'none', color: '#94a3b8', fontSize: 18, cursor: 'pointer' }}>
+                ✕
+              </button>
+            </div>
+
+            {isHostOrAdmin ? (
+              <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+                <button className="gold-btn" style={{ padding: '6px 12px', fontSize: 11 }} onClick={() => handleSeatControl(2, 'unmute_all')}>
+                  🎙️ Unmute All Mics
+                </button>
+                <button
+                  style={{
+                    background: 'rgba(239,68,68,0.2)',
+                    border: '1px solid #ef4444',
+                    color: '#fecaca',
+                    borderRadius: 999,
+                    padding: '6px 12px',
+                    fontSize: 11,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                  onClick={() => handleSeatControl(2, 'mute_all')}
+                >
+                  🔇 Mute All Mics
+                </button>
+              </div>
+            ) : null}
+
+            <div className="scroll-area" style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {micRequests.length > 0 && isHostOrAdmin ? (
+                <div style={{ marginBottom: 8 }}>
+                  <div style={{ fontSize: 12, fontWeight: 900, color: '#fde047', marginBottom: 6 }}>
+                    ✋ Mic Queue Requests ({micRequests.length})
+                  </div>
+                  {micRequests.map((reqUser) => (
+                    <div
+                      key={reqUser.userId}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10,
+                        background: 'rgba(245,194,66,0.14)',
+                        border: '1px solid rgba(245,194,66,0.45)',
+                        borderRadius: 12,
+                        padding: '8px 10px',
+                        marginBottom: 6,
+                      }}
+                    >
+                      <AvatarDisplay avatarUrl={reqUser.avatarUrl} size={34} userLevel={reqUser.userLevel} />
+                      <div style={{ flex: 1, fontSize: 13, fontWeight: 800 }}>{reqUser.name}</div>
+                      <button
+                        className="emerald-btn"
+                        style={{ padding: '5px 12px', fontSize: 11 }}
+                        onClick={async () => {
+                          const freeSeat = seats.find((s) => s.seat_number >= 2 && !s.user_id && !s.is_locked);
+                          if (!freeSeat) {
+                            onToast('No open guest seat available.');
+                            return;
+                          }
+                          await handleSeatControl(freeSeat.seat_number, 'assign_user', reqUser.userId);
+                          sendWs({ type: 'clear_hand', targetUserId: reqUser.userId });
+                        }}
+                      >
+                        Approve Seat
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+
+              {visitors.map((v) => (
+                <button
+                  key={v.userId}
+                  onClick={() => {
+                    setVisitorsModalVisible(false);
+                    onOpenProfile?.(v.userId);
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    background: 'rgba(255,255,255,0.06)',
+                    border: '1px solid rgba(255,255,255,0.1)',
+                    borderRadius: 14,
+                    padding: '8px 10px',
+                    color: '#fff',
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <AvatarDisplay avatarUrl={v.avatarUrl} size={38} userLevel={v.userLevel} />
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span>{v.name}</span>
+                      {v.equippedBadge ? <BadgeChip badgeId={v.equippedBadge} compact /> : null}
+                    </div>
+                    <div style={{ fontSize: 11, color: '#94a3b8' }}>Lv.{v.userLevel || 1} • VIP {v.vipLevel || 0}</div>
+                  </div>
+                  <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--gold-light)' }}>Profile ›</span>
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       ) : null}
 

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Bell, Plus } from 'lucide-react';
-import { apiRequest } from '../api';
+import { Bell, Plus, Search, Trash2, X } from 'lucide-react';
+import { apiRequest, resolveMediaUrl } from '../api';
 import { OrnateHeader } from '../components/OrnateHeader';
 import { DailyCheckinModal } from '../components/DailyCheckinModal';
 import { AvatarDisplay } from '../components/AvatarDisplay';
+import { BadgeChip } from '../components/badges/BadgeChip';
+import { resizeImageToDataUrl } from '../utils/imageResize';
 import { UserProfile } from '../types';
 
 interface TopicItem {
@@ -15,25 +17,60 @@ interface TopicItem {
 
 interface PostRow {
   id: string;
+  user_id: string;
+  author_uid?: string;
   author_name: string;
   author_avatar: string;
   author_gender: string;
   author_age: number;
   author_vip: number;
+  author_level?: number;
+  author_frame?: string;
+  author_badge?: string;
   topic: string;
   content: string;
+  image_url?: string;
   likes_count: number;
   comments_count: number;
   liked_by_me: number;
+}
+
+interface SearchUserItem {
+  id: string;
+  uid: string;
+  custom_uid?: string;
+  name: string;
+  avatar_url: string;
+  vip_level: number;
+  user_level: number;
+  equipped_frame?: string;
+  equipped_badge?: string;
 }
 
 interface DiscoverViewProps {
   user: UserProfile;
   onRefreshUser: () => void;
   onOpenMessages: () => void;
+  onOpenProfile?: (userIdOrUid: string) => void;
+  onStartChat?: (peer: {
+    id: string;
+    uid?: string;
+    name: string;
+    avatarUrl?: string;
+    userLevel?: number;
+    vipLevel?: number;
+  }) => void;
+  onToast?: (msg: string) => void;
 }
 
-export function DiscoverView({ user, onRefreshUser, onOpenMessages }: DiscoverViewProps) {
+export function DiscoverView({
+  user,
+  onRefreshUser,
+  onOpenMessages,
+  onOpenProfile,
+  onStartChat,
+  onToast,
+}: DiscoverViewProps) {
   const [tab, setTab] = useState<'following' | 'popular' | 'latest'>('popular');
   const [selectedTopic, setSelectedTopic] = useState('');
   const [topics, setTopics] = useState<TopicItem[]>([]);
@@ -41,7 +78,25 @@ export function DiscoverView({ user, onRefreshUser, onOpenMessages }: DiscoverVi
   const [createVisible, setCreateVisible] = useState(false);
   const [postContent, setPostContent] = useState('');
   const [postTopic, setPostTopic] = useState<'Party' | 'Family' | 'CP Life' | 'Game'>('Party');
+  const [postImageDataUrl, setPostImageDataUrl] = useState('');
+  const [posting, setPosting] = useState(false);
   const [checkinVisible, setCheckinVisible] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchUsers, setSearchUsers] = useState<SearchUserItem[]>([]);
+
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (!q) {
+      setSearchUsers([]);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      apiRequest<{ users: SearchUserItem[] }>(`/api/auth/search?q=${encodeURIComponent(q)}`)
+        .then((res) => setSearchUsers(res.users || []))
+        .catch(() => setSearchUsers([]));
+    }, 240);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
 
   const loadFeed = useCallback(async () => {
     const topicParam = selectedTopic ? `&topic=${encodeURIComponent(selectedTopic)}` : '';
@@ -71,14 +126,37 @@ export function DiscoverView({ user, onRefreshUser, onOpenMessages }: DiscoverVi
 
   const handleCreatePost = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!postContent.trim()) return;
-    await apiRequest('/api/discover/posts', {
-      method: 'POST',
-      body: { topic: postTopic, content: postContent.trim() },
-    });
-    setCreateVisible(false);
-    setPostContent('');
-    await loadFeed();
+    if (!postContent.trim() && !postImageDataUrl) return;
+    setPosting(true);
+    try {
+      await apiRequest('/api/discover/posts', {
+        method: 'POST',
+        body: {
+          topic: postTopic,
+          content: postContent.trim() || 'Shared a photo moment!',
+          imageDataUrl: postImageDataUrl,
+        },
+      });
+      setCreateVisible(false);
+      setPostContent('');
+      setPostImageDataUrl('');
+      await loadFeed();
+      onToast?.('Moment published!');
+    } catch (err: any) {
+      onToast?.(err.message || 'Could not publish moment');
+    } finally {
+      setPosting(false);
+    }
+  };
+
+  const handleDeletePost = async (postId: string) => {
+    try {
+      await apiRequest(`/api/discover/posts/${postId}`, { method: 'DELETE' });
+      setPosts((prev) => prev.filter((p) => p.id !== postId));
+      onToast?.('Moment deleted');
+    } catch (err: any) {
+      onToast?.(err.message || 'Could not delete post');
+    }
   };
 
   return (
@@ -154,40 +232,117 @@ export function DiscoverView({ user, onRefreshUser, onOpenMessages }: DiscoverVi
           })}
         </div>
 
+        {/* User Search Bar by UID or Name */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            background: 'rgba(255,255,255,0.08)',
+            border: '1px solid rgba(245,194,66,0.35)',
+            borderRadius: 16,
+            padding: '7px 12px',
+            marginBottom: 10,
+          }}
+        >
+          <Search size={15} color="#f5c242" />
+          <input
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search user by UID or name..."
+            style={{
+              flex: 1,
+              background: 'none',
+              border: 'none',
+              color: '#fff',
+              fontSize: 13,
+              outline: 'none',
+            }}
+          />
+          {searchQuery ? (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 0 }}
+            >
+              <X size={14} />
+            </button>
+          ) : null}
+        </div>
+
+        {searchQuery.trim() && searchUsers.length > 0 ? (
+          <div style={{ display: 'flex', gap: 8, overflowX: 'auto', marginBottom: 12, paddingBottom: 4 }}>
+            {searchUsers.map((su) => (
+              <button
+                key={su.id}
+                onClick={() => onOpenProfile?.(su.id)}
+                style={{
+                  flexShrink: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '6px 10px',
+                  borderRadius: 14,
+                  background: 'rgba(11,58,40,0.85)',
+                  border: '1px solid var(--gold-primary)',
+                  color: '#fff',
+                  cursor: 'pointer',
+                }}
+              >
+                <AvatarDisplay avatarUrl={su.avatar_url} size={32} frameId={su.equipped_frame} userLevel={su.user_level} />
+                <div style={{ textAlign: 'left' }}>
+                  <div style={{ fontSize: 12, fontWeight: 800 }}>{su.name}</div>
+                  <div style={{ fontSize: 10, color: '#a6dec1' }}>UID: {su.custom_uid || su.uid}</div>
+                </div>
+              </button>
+            ))}
+          </div>
+        ) : null}
+
         {posts.map((post) => (
           <div key={post.id} className="card-white" style={{ marginBottom: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-              <div
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: '50%',
-                  background: 'var(--sandstone)',
-                  border: '2px solid var(--gold-primary)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  overflow: 'hidden',
-                }}
+              <button
+                type="button"
+                onClick={() => onOpenProfile?.(post.user_id)}
+                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
               >
-                <AvatarDisplay avatarUrl={post.author_avatar} size={44} fallback="🌟" />
-              </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 15, fontWeight: 800 }}>{post.author_name}</div>
-                <span
-                  style={{
-                    display: 'inline-block',
-                    background: '#d9ecff',
-                    color: '#1b5fa8',
-                    fontSize: 10,
-                    fontWeight: 700,
-                    padding: '1px 7px',
-                    borderRadius: 8,
-                  }}
-                >
-                  {post.author_gender === 'female' ? '♀' : '♂'} {post.author_age}
-                </span>
-              </div>
+                <AvatarDisplay
+                  avatarUrl={post.author_avatar}
+                  size={44}
+                  fallback="🌟"
+                  frameId={post.author_frame}
+                  userLevel={post.author_level}
+                />
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenProfile?.(post.user_id)}
+                style={{ flex: 1, background: 'none', border: 'none', textAlign: 'left', padding: 0, color: 'inherit', cursor: 'pointer' }}
+              >
+                <div style={{ fontSize: 15, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                  <span>{post.author_name}</span>
+                  {post.author_badge ? <BadgeChip badgeId={post.author_badge} compact /> : null}
+                </div>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 2 }}>
+                  <span
+                    style={{
+                      display: 'inline-block',
+                      background: '#d9ecff',
+                      color: '#1b5fa8',
+                      fontSize: 10,
+                      fontWeight: 700,
+                      padding: '1px 7px',
+                      borderRadius: 8,
+                    }}
+                  >
+                    {post.author_gender === 'female' ? '♀' : '♂'} {post.author_age}
+                  </span>
+                  {post.author_uid ? (
+                    <span style={{ fontSize: 10, color: '#94a3b8' }}>UID: {post.author_uid}</span>
+                  ) : null}
+                </div>
+              </button>
               {post.author_vip > 0 ? (
                 <span
                   style={{
@@ -202,24 +357,58 @@ export function DiscoverView({ user, onRefreshUser, onOpenMessages }: DiscoverVi
                   VIP {post.author_vip}
                 </span>
               ) : null}
+              {post.user_id === user.id ? (
+                <button
+                  type="button"
+                  onClick={() => handleDeletePost(post.id)}
+                  title="Delete post"
+                  style={{
+                    background: 'rgba(239,68,68,0.16)',
+                    border: '1px solid rgba(239,68,68,0.45)',
+                    color: '#fca5a5',
+                    borderRadius: 10,
+                    padding: '4px 6px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Trash2 size={13} />
+                </button>
+              ) : null}
             </div>
 
             <div style={{ fontSize: 14, lineHeight: 1.45, marginBottom: 10 }}>{post.content}</div>
 
-            <div
-              style={{
-                background: 'linear-gradient(135deg, #104d36 0%, #062c1e 100%)',
-                borderRadius: 12,
-                padding: '14px',
-                border: '1px solid var(--gold-border)',
-                color: 'var(--gold-light)',
-                fontWeight: 800,
-                fontSize: 13,
-                marginBottom: 10,
-              }}
-            >
-              ✨ #{post.topic} Community Moment
-            </div>
+            {post.image_url ? (
+              <div
+                style={{
+                  borderRadius: 14,
+                  overflow: 'hidden',
+                  border: '1px solid rgba(245,194,66,0.4)',
+                  marginBottom: 10,
+                }}
+              >
+                <img
+                  src={resolveMediaUrl(post.image_url)}
+                  alt="Moment"
+                  style={{ width: '100%', maxHeight: 260, objectFit: 'cover', display: 'block' }}
+                />
+              </div>
+            ) : (
+              <div
+                style={{
+                  background: 'linear-gradient(135deg, #104d36 0%, #062c1e 100%)',
+                  borderRadius: 12,
+                  padding: '12px 14px',
+                  border: '1px solid var(--gold-border)',
+                  color: 'var(--gold-light)',
+                  fontWeight: 800,
+                  fontSize: 12,
+                  marginBottom: 10,
+                }}
+              >
+                #{post.topic} Community Moment
+              </div>
+            )}
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
               <button
@@ -239,24 +428,49 @@ export function DiscoverView({ user, onRefreshUser, onOpenMessages }: DiscoverVi
                 <span>{post.liked_by_me ? '❤️' : '🤍'}</span>
                 <span>{post.likes_count}</span>
               </button>
-              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-muted)' }}>
-                💬 {post.comments_count}
-              </div>
               <button
-                onClick={onOpenMessages}
+                type="button"
+                onClick={() => onOpenProfile?.(post.user_id)}
                 style={{
-                  marginLeft: 'auto',
-                  background: 'var(--gold-light)',
-                  border: '1px solid var(--gold-rich)',
-                  borderRadius: 16,
-                  padding: '5px 12px',
+                  background: 'none',
+                  border: 'none',
                   fontSize: 12,
-                  fontWeight: 800,
+                  fontWeight: 700,
+                  color: '#a6dec1',
                   cursor: 'pointer',
                 }}
               >
-                💬 Chat
+                View Profile ›
               </button>
+              {post.user_id !== user.id ? (
+                <button
+                  onClick={() =>
+                    onStartChat
+                      ? onStartChat({
+                          id: post.user_id,
+                          uid: post.author_uid,
+                          name: post.author_name,
+                          avatarUrl: post.author_avatar,
+                          userLevel: post.author_level,
+                          vipLevel: post.author_vip,
+                        })
+                      : onOpenMessages()
+                  }
+                  style={{
+                    marginLeft: 'auto',
+                    background: 'var(--gold-light)',
+                    border: '1px solid var(--gold-rich)',
+                    borderRadius: 16,
+                    padding: '5px 12px',
+                    fontSize: 12,
+                    fontWeight: 800,
+                    color: '#2b1b06',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Chat
+                </button>
+              ) : null}
             </div>
           </div>
         ))}
@@ -329,12 +543,72 @@ export function DiscoverView({ user, onRefreshUser, onOpenMessages }: DiscoverVi
             </div>
             <textarea
               className="input-sand"
-              rows={4}
+              rows={3}
               value={postContent}
               onChange={(e) => setPostContent(e.target.value)}
               placeholder="Write something for the community..."
-              required
             />
+
+            <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 10 }}>
+              <label
+                style={{
+                  background: 'rgba(245,194,66,0.16)',
+                  border: '1px dashed var(--gold-primary)',
+                  color: '#fde047',
+                  borderRadius: 12,
+                  padding: '8px 12px',
+                  fontSize: 12,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                {postImageDataUrl ? 'Change Photo' : 'Add Photo'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  style={{ display: 'none' }}
+                  onChange={async (ev) => {
+                    const f = ev.target.files?.[0];
+                    if (f) {
+                      try {
+                        setPostImageDataUrl(await resizeImageToDataUrl(f));
+                      } catch (err: any) {
+                        onToast?.(err.message || 'Invalid image');
+                      }
+                    }
+                  }}
+                />
+              </label>
+              {postImageDataUrl ? (
+                <div style={{ position: 'relative' }}>
+                  <img
+                    src={postImageDataUrl}
+                    alt="Preview"
+                    style={{ width: 52, height: 52, objectFit: 'cover', borderRadius: 10, border: '1px solid var(--gold-primary)' }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setPostImageDataUrl('')}
+                    style={{
+                      position: 'absolute',
+                      top: -6,
+                      right: -6,
+                      width: 18,
+                      height: 18,
+                      borderRadius: '50%',
+                      border: 'none',
+                      background: '#ef4444',
+                      color: '#fff',
+                      fontSize: 11,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    ×
+                  </button>
+                </div>
+              ) : null}
+            </div>
+
             <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
               <button
                 type="button"
@@ -344,14 +618,15 @@ export function DiscoverView({ user, onRefreshUser, onOpenMessages }: DiscoverVi
                   borderRadius: 18,
                   border: 'none',
                   background: 'var(--sandstone-muted)',
+                  color: '#fff',
                   fontWeight: 700,
                   cursor: 'pointer',
                 }}
               >
                 Cancel
               </button>
-              <button type="submit" className="emerald-btn" style={{ flex: 1 }}>
-                Post
+              <button type="submit" disabled={posting} className="emerald-btn" style={{ flex: 1 }}>
+                {posting ? 'Posting...' : 'Post Moment'}
               </button>
             </div>
           </form>

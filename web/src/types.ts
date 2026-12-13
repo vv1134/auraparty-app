@@ -1,3 +1,7 @@
+declare global {
+  const __AURAPARTY_BUILD_ID__: string;
+}
+
 export interface UserBadge {
   badge_id: string;
   granted_by?: string;
@@ -97,6 +101,7 @@ export interface SeatMember {
   equipped_badge?: string;
   charm_in_room: number;
   is_muted: number;
+  is_locked?: number;
 }
 
 export interface RoomMessage {

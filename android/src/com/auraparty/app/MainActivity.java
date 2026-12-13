@@ -14,6 +14,7 @@ import android.content.pm.PackageManager;
 import android.content.res.AssetManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
@@ -112,40 +113,94 @@ public class MainActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
-        box.setBackgroundColor(Color.parseColor("#070a14"));
+
+        GradientDrawable bg = new GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            new int[] {
+                Color.parseColor("#1b1240"),
+                Color.parseColor("#070a14"),
+                Color.parseColor("#041b14")
+            }
+        );
+        box.setBackground(bg);
 
         float dp = getResources().getDisplayMetrics().density;
 
+        TextView vipPill = new TextView(this);
+        vipPill.setText("AURAPARTY VIP • v7.0");
+        vipPill.setTextColor(Color.parseColor("#fde047"));
+        vipPill.setTextSize(10);
+        vipPill.setTypeface(Typeface.DEFAULT_BOLD);
+        GradientDrawable pillBg = new GradientDrawable();
+        pillBg.setColor(Color.parseColor("#26f5c242"));
+        pillBg.setStroke((int) (1 * dp), Color.parseColor("#f5c242"));
+        pillBg.setCornerRadius(40 * dp);
+        vipPill.setBackground(pillBg);
+        vipPill.setPadding((int) (14 * dp), (int) (5 * dp), (int) (14 * dp), (int) (5 * dp));
+        LinearLayout.LayoutParams pillParams = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        pillParams.bottomMargin = (int) (22 * dp);
+        box.addView(vipPill, pillParams);
+
+        FrameLayout crestFrame = new FrameLayout(this);
+        GradientDrawable halo = new GradientDrawable();
+        halo.setShape(GradientDrawable.OVAL);
+        halo.setColor(Color.parseColor("#1ef5c242"));
+        halo.setStroke((int) (3 * dp), Color.parseColor("#f5c242"));
+        crestFrame.setBackground(halo);
+        int haloSize = (int) (152 * dp);
+        FrameLayout.LayoutParams logoParams = new FrameLayout.LayoutParams((int) (124 * dp), (int) (124 * dp));
+        logoParams.gravity = Gravity.CENTER;
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.mipmap.ic_launcher);
-        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams((int) (112 * dp), (int) (112 * dp));
-        logoParams.bottomMargin = (int) (18 * dp);
-        box.addView(logo, logoParams);
+        crestFrame.addView(logo, logoParams);
+        crestFrame.setScaleX(0.84f);
+        crestFrame.setScaleY(0.84f);
+        crestFrame.animate().scaleX(1.0f).scaleY(1.0f).setDuration(680).start();
+
+        LinearLayout.LayoutParams frameParams = new LinearLayout.LayoutParams(haloSize, haloSize);
+        frameParams.bottomMargin = (int) (20 * dp);
+        box.addView(crestFrame, frameParams);
 
         TextView title = new TextView(this);
         title.setText("AuraParty");
         title.setTextColor(Color.parseColor("#ffe994"));
-        title.setTextSize(30);
+        title.setTextSize(34);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setGravity(Gravity.CENTER);
         box.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("Voice Rooms • 9 Games • Royal Gifts");
+        sub.setText("Live Voice Parties • 9 Games • Royal Gift VFX");
         sub.setTextColor(Color.parseColor("#6ee7b7"));
         sub.setTextSize(13);
+        sub.setTypeface(Typeface.DEFAULT_BOLD);
         sub.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams subParams = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         );
         subParams.topMargin = (int) (6 * dp);
-        subParams.bottomMargin = (int) (24 * dp);
+        subParams.bottomMargin = (int) (26 * dp);
         box.addView(sub, subParams);
 
         ProgressBar spinner = new ProgressBar(this);
         spinner.setIndeterminate(true);
         box.addView(spinner);
+
+        TextView foot = new TextView(this);
+        foot.setText("Syncing encrypted account & wallet...");
+        foot.setTextColor(Color.parseColor("#cbd5e1"));
+        foot.setTextSize(11);
+        foot.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams footParams = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        footParams.topMargin = (int) (12 * dp);
+        box.addView(foot, footParams);
 
         return box;
     }
@@ -153,7 +208,7 @@ public class MainActivity extends Activity {
     private void hideNativeSplash() {
         if (nativeSplash == null || nativeSplash.getVisibility() != View.VISIBLE) return;
         long elapsed = System.currentTimeMillis() - launchTimeMs;
-        long delay = Math.max(0, 900 - elapsed);
+        long delay = Math.max(0, 1500 - elapsed);
         new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
             @Override
             public void run() {

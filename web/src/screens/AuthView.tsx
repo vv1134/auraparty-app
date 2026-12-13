@@ -2,8 +2,12 @@ import { useState } from 'react';
 import {
   apiRequest,
   DEFAULT_CLOUD_SERVER,
+  findSavedAccountVaultEntryByEmail,
   getServerBaseUrl,
   isNativeAndroidApk,
+  listSavedAccountVaultEntries,
+  saveAccountVaultEntry,
+  SavedAccountEntry,
   setRecoveryBlob,
   setServerBaseUrl,
   setStoredToken,
@@ -11,6 +15,7 @@ import {
 import { UserProfile } from '../types';
 import { resizeImageToDataUrl } from '../utils/imageResize';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
+import { AvatarDisplay } from '../components/AvatarDisplay';
 
 interface AuthViewProps {
   onAuthenticated: (user: UserProfile) => void;
@@ -29,6 +34,32 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
   const [error, setError] = useState('');
   const [showServerConfig, setShowServerConfig] = useState(isNativeAndroidApk());
   const [serverUrl, setServerUrlInput] = useState(getServerBaseUrl() || DEFAULT_CLOUD_SERVER);
+  const savedAccounts = listSavedAccountVaultEntries();
+
+  const restoreSavedAccount = async (entry: SavedAccountEntry) => {
+    setError('');
+    setBusy(true);
+    try {
+      if (showServerConfig && serverUrl.trim()) {
+        setServerBaseUrl(serverUrl.trim());
+      }
+      const res = await apiRequest<{ token: string; user: UserProfile; recoveryBlob?: string }>('/api/auth/restore-account', {
+        method: 'POST',
+        body: { recoveryBlob: entry.recoveryBlob },
+        timeoutMs: 30000,
+      });
+      setStoredToken(res.token);
+      if (res.recoveryBlob) {
+        setRecoveryBlob(res.recoveryBlob);
+        saveAccountVaultEntry(res.user, res.recoveryBlob);
+      }
+      onAuthenticated(res.user);
+    } catch (err: any) {
+      setError(err.message || 'Could not restore account');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handlePickPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -50,12 +81,21 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
         setServerBaseUrl(serverUrl.trim());
       }
       if (mode === 'login' || mode === 'admin') {
+        const savedMatch = findSavedAccountVaultEntryByEmail(email.trim());
         const res = await apiRequest<{ token: string; user: UserProfile; recoveryBlob?: string }>('/api/auth/login', {
           method: 'POST',
-          body: { email: email.trim(), password, asAdmin: mode === 'admin' },
+          body: {
+            email: email.trim(),
+            password,
+            asAdmin: mode === 'admin',
+            ...(savedMatch?.recoveryBlob ? { recoveryBlob: savedMatch.recoveryBlob } : {}),
+          },
         });
         setStoredToken(res.token);
-        if (res.recoveryBlob) setRecoveryBlob(res.recoveryBlob);
+        if (res.recoveryBlob) {
+          setRecoveryBlob(res.recoveryBlob);
+          saveAccountVaultEntry(res.user, res.recoveryBlob);
+        }
         onAuthenticated(res.user);
       } else {
         const res = await apiRequest<{ token: string; user: UserProfile; recoveryBlob?: string }>('/api/auth/register', {
@@ -72,7 +112,10 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
           },
         });
         setStoredToken(res.token);
-        if (res.recoveryBlob) setRecoveryBlob(res.recoveryBlob);
+        if (res.recoveryBlob) {
+          setRecoveryBlob(res.recoveryBlob);
+          saveAccountVaultEntry(res.user, res.recoveryBlob);
+        }
         onAuthenticated(res.user);
       }
     } catch (err: any) {
@@ -339,8 +382,47 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
             lineHeight: 1.45,
           }}
         >
-          🔒 Real Accounts • Cashfree UPI/Card Gateway • 70% Transparent Creator Gifting
+          🔒 Encrypted Account Vault • Persists Across APK & Cloud Updates
         </div>
+
+        {savedAccounts.length > 0 && mode === 'login' ? (
+          <div style={{ marginTop: 12 }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--gold-light)', marginBottom: 6, textAlign: 'center' }}>
+              Saved Accounts on This Device (1-Tap Sign In)
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {savedAccounts.map((acc) => (
+                <button
+                  key={acc.email}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => restoreSavedAccount(acc)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    background: 'rgba(245,194,66,0.12)',
+                    border: '1px solid rgba(245,194,66,0.45)',
+                    borderRadius: 14,
+                    padding: '7px 10px',
+                    color: '#fff',
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <AvatarDisplay avatarUrl={acc.avatarUrl} size={34} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 12, fontWeight: 800 }}>{acc.name}</div>
+                    <div style={{ fontSize: 10, color: '#a3d9bf', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      UID: {acc.uid} • {acc.email}
+                    </div>
+                  </div>
+                  <span style={{ fontSize: 11, fontWeight: 900, color: '#fde047' }}>Restore ›</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
 
         <div style={{ marginTop: 10, textAlign: 'center' }}>
           <button

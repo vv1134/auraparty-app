@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { GiftItem, SeatMember } from '../types';
 import { AvatarDisplay } from './AvatarDisplay';
-import { AuraIcon, mapGiftToIconName } from './icons/AuraSvgIcons';
+import { AuraIcon } from './icons/AuraSvgIcons';
+import { LuxuryGiftArt } from './gifts/LuxuryGiftArt';
 
 interface GiftModalProps {
   visible: boolean;
@@ -10,6 +11,7 @@ interface GiftModalProps {
   seats: SeatMember[];
   currentUserId: string;
   coinBalance: number;
+  directRecipient?: { id: string; name: string; avatar_url?: string; user_level?: number } | null;
   onOpenWallet: () => void;
   onSendGift: (payload: { recipientId: string; giftId: string; quantity: number }) => Promise<void>;
 }
@@ -21,10 +23,26 @@ export function GiftModal({
   seats,
   currentUserId,
   coinBalance,
+  directRecipient,
   onOpenWallet,
   onSendGift,
 }: GiftModalProps) {
-  const eligibleRecipients = seats.filter((s) => s.user_id && s.user_id !== currentUserId);
+  const seatRecipients = seats.filter((s) => s.user_id && s.user_id !== currentUserId);
+  const eligibleRecipients: SeatMember[] =
+    directRecipient && directRecipient.id !== currentUserId
+      ? [
+          {
+            seat_number: 1,
+            user_id: directRecipient.id,
+            name: directRecipient.name,
+            avatar_url: directRecipient.avatar_url || '👑',
+            user_level: directRecipient.user_level || 1,
+            is_muted: 0,
+            charm_in_room: 0,
+          },
+          ...seatRecipients.filter((s) => s.user_id !== directRecipient.id),
+        ]
+      : seatRecipients;
   const [selectedRecipientId, setSelectedRecipientId] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedGiftId, setSelectedGiftId] = useState(gifts[0]?.id || 'gift_rose');
@@ -195,7 +213,7 @@ export function GiftModal({
                   ) : null}
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'center', margin: '4px 0' }}>
-                  <AuraIcon name={mapGiftToIconName(g.id, g.category)} size={34} />
+                  <LuxuryGiftArt giftId={g.id} category={g.category} size={52} />
                 </div>
                 <div style={{ fontSize: 11, fontWeight: 700, marginTop: 4 }}>{g.name}</div>
                 <div

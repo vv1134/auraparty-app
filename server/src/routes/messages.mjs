@@ -32,13 +32,29 @@ export function createMessagesRouter({ db, requireAuth, notifyUser }) {
 
     const friends = db
       .prepare(
-        `SELECT u.id, u.uid, u.name, u.avatar_url, u.vip_level, u.user_level,
+        `SELECT u.id, u.uid, u.custom_uid, u.name, u.avatar_url, u.vip_level, u.user_level, u.equipped_frame, u.equipped_badge,
                 EXISTS(SELECT 1 FROM follows f WHERE f.follower_id = ? AND f.following_id = u.id) AS is_following
          FROM users u
          WHERE u.id != ?
-         ORDER BY u.charm_score DESC LIMIT 30`
+         ORDER BY is_following DESC, u.charm_score DESC LIMIT 40`
       )
       .all(req.user.id, req.user.id);
+
+    const conversations = db
+      .prepare(
+        `SELECT peer.id AS peer_id, peer.uid AS peer_uid, peer.name AS peer_name, peer.avatar_url AS peer_avatar,
+                peer.vip_level AS peer_vip, peer.user_level AS peer_level, peer.equipped_badge AS peer_badge,
+                dm.content AS last_message, dm.created_at AS last_at,
+                (SELECT COUNT(*) FROM direct_messages u2 WHERE u2.sender_id = peer.id AND u2.receiver_id = ? AND u2.is_read = 0) AS unread_count
+         FROM users peer
+         JOIN direct_messages dm ON dm.id = (
+           SELECT id FROM direct_messages d3
+           WHERE (d3.sender_id = ? AND d3.receiver_id = peer.id) OR (d3.sender_id = peer.id AND d3.receiver_id = ?)
+           ORDER BY d3.created_at DESC LIMIT 1
+         )
+         ORDER BY dm.created_at DESC LIMIT 30`
+      )
+      .all(req.user.id, req.user.id, req.user.id);
 
     const unreadNotices = notices.filter((n) => !n.is_read).length;
 
@@ -46,6 +62,7 @@ export function createMessagesRouter({ db, requireAuth, notifyUser }) {
       notices,
       rewardRecords,
       friends,
+      conversations,
       unreadCount: unreadNotices,
     });
   });
@@ -111,6 +128,19 @@ export function createMessagesRouter({ db, requireAuth, notifyUser }) {
       JSON.stringify({ peerId: req.user.id }),
       now
     );
+
+    notifyUser?.(receiverId, {
+      type: 'dm_message',
+      message: {
+        id,
+        sender_id: req.user.id,
+        receiver_id: receiverId,
+        sender_name: req.user.name,
+        sender_avatar: req.user.avatar_url,
+        content,
+        created_at: now,
+      },
+    });
 
     notifyUser?.(receiverId, {
       type: 'notification_push',

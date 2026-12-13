@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BarChart2, CheckSquare, Plus, Share2 } from 'lucide-react';
+import { BarChart2, CheckSquare, Plus, Search, Share2, X } from 'lucide-react';
 import { apiRequest } from '../api';
 import { OrnateHeader } from '../components/OrnateHeader';
 import { DailyCheckinModal } from '../components/DailyCheckinModal';
@@ -52,6 +52,7 @@ interface PartyViewProps {
   onOpenStore?: () => void;
   onOpenAgency?: () => void;
   onOpenFreeCoins?: () => void;
+  onOpenProfile?: (userIdOrUid: string) => void;
   onToast: (msg: string) => void;
 }
 
@@ -64,6 +65,7 @@ export function PartyView({
   onOpenStore,
   onOpenAgency,
   onOpenFreeCoins,
+  onOpenProfile,
   onToast,
 }: PartyViewProps) {
   const [headerTab, setHeaderTab] = useState<'mine' | 'party' | 'events'>('party');
@@ -79,6 +81,25 @@ export function PartyView({
   const [lanModalVisible, setLanModalVisible] = useState(false);
   const [lanUrls, setLanUrls] = useState<string[]>([]);
   const [lanHttpsUrls, setLanHttpsUrls] = useState<string[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResult, setSearchResult] = useState<{
+    users: Array<{ id: string; uid: string; custom_uid?: string; name: string; avatar_url: string; user_level: number; vip_level: number }>;
+    rooms: Array<{ id: string; room_code: string; title: string; host_name: string; logo_url?: string; host_avatar?: string; member_count: number }>;
+  }>({ users: [], rooms: [] });
+
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (!q) {
+      setSearchResult({ users: [], rooms: [] });
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      apiRequest<{ users: any[]; rooms: any[] }>(`/api/auth/search?q=${encodeURIComponent(q)}`)
+        .then((res) => setSearchResult({ users: res.users || [], rooms: res.rooms || [] }))
+        .catch(() => setSearchResult({ users: [], rooms: [] }));
+    }, 240);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
 
   const openLanModal = async () => {
     try {
@@ -164,6 +185,118 @@ export function PartyView({
       />
 
       <div className="scroll-area" style={{ position: 'relative', zIndex: 1, padding: '12px 12px 84px' }}>
+        {/* Global Search Bar for User UID/Name or Room Code */}
+        <div style={{ marginBottom: 10, position: 'relative' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              background: 'rgba(255,255,255,0.09)',
+              border: '1px solid rgba(245,194,66,0.38)',
+              borderRadius: 16,
+              padding: '7px 12px',
+            }}
+          >
+            <Search size={15} color="#f5c242" />
+            <input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search UID, user name, or Room ID..."
+              style={{
+                flex: 1,
+                background: 'none',
+                border: 'none',
+                color: '#fff',
+                fontSize: 13,
+                outline: 'none',
+              }}
+            />
+            {searchQuery ? (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 0 }}
+              >
+                <X size={14} />
+              </button>
+            ) : null}
+          </div>
+
+          {searchQuery.trim() && (searchResult.users.length > 0 || searchResult.rooms.length > 0) ? (
+            <div
+              style={{
+                marginTop: 6,
+                background: 'rgba(11,16,36,0.96)',
+                border: '1.5px solid var(--gold-primary)',
+                borderRadius: 16,
+                padding: 10,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+                boxShadow: '0 12px 28px rgba(0,0,0,0.6)',
+              }}
+            >
+              {searchResult.users.map((su) => (
+                <button
+                  key={su.id}
+                  onClick={() => {
+                    setSearchQuery('');
+                    onOpenProfile?.(su.id);
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    background: 'rgba(255,255,255,0.06)',
+                    border: 'none',
+                    borderRadius: 12,
+                    padding: '6px 10px',
+                    color: '#fff',
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <AvatarDisplay avatarUrl={su.avatar_url} size={34} userLevel={su.user_level} />
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 13, fontWeight: 800 }}>{su.name}</div>
+                    <div style={{ fontSize: 10, color: '#a6dec1' }}>User UID: {su.custom_uid || su.uid} • Lv.{su.user_level}</div>
+                  </div>
+                  <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--gold-light)' }}>Profile ›</span>
+                </button>
+              ))}
+              {searchResult.rooms.map((sr) => (
+                <button
+                  key={sr.id}
+                  onClick={() => {
+                    setSearchQuery('');
+                    onOpenRoom(sr.id);
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    background: 'rgba(16,185,129,0.14)',
+                    border: 'none',
+                    borderRadius: 12,
+                    padding: '6px 10px',
+                    color: '#fff',
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {renderRoomLogo(sr.logo_url, sr.host_avatar, 34)}
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 13, fontWeight: 800 }}>{sr.title}</div>
+                    <div style={{ fontSize: 10, color: '#6ee7b7' }}>Room ID: {sr.room_code} • Host: {sr.host_name}</div>
+                  </div>
+                  <span style={{ fontSize: 11, fontWeight: 800, color: '#6ee7b7' }}>Join ›</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+
         {/* Hero Wallet Banner: Fun Coins (1-time Claim) + Real Coins Overview */}
         <button
           onClick={() => onOpenFreeCoins?.()}
@@ -549,7 +682,7 @@ export function PartyView({
                   cursor: 'pointer',
                 }}
               >
-                📷 Upload Logo
+                📷 Upload Room Photo
                 <input
                   type="file"
                   accept="image/*"
@@ -559,7 +692,7 @@ export function PartyView({
                     if (f) {
                       try {
                         setNewLogoUrl(await resizeImageToDataUrl(f));
-                        onToast('Room logo loaded!');
+                        onToast('Room photo loaded!');
                       } catch (err: any) {
                         onToast(err.message || 'Invalid image');
                       }
@@ -567,6 +700,13 @@ export function PartyView({
                   }}
                 />
               </label>
+              {newLogoUrl.startsWith('data:') ? (
+                <img
+                  src={newLogoUrl}
+                  alt="Room cover preview"
+                  style={{ width: 34, height: 34, borderRadius: 10, objectFit: 'cover', border: '1px solid #34d399' }}
+                />
+              ) : null}
             </div>
             <input
               className="input-sand"

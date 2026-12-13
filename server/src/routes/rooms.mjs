@@ -178,7 +178,7 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, uploadsDir
 
     const seats = db
       .prepare(
-        `SELECT rs.seat_number, rs.user_id, rs.charm_in_room, rs.is_muted,
+        `SELECT rs.seat_number, rs.user_id, rs.charm_in_room, rs.is_muted, rs.is_locked,
                 u.name, u.uid, u.avatar_url, u.vip_level, u.user_level,
                 u.equipped_frame, u.equipped_mic_wave, u.equipped_badge
          FROM room_seats rs
@@ -261,6 +261,11 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, uploadsDir
             err.statusCode = 403;
             throw err;
           }
+          if (targetSeat.is_locked && room.host_id !== req.user.id && req.user.role !== 'admin' && req.user.role !== 'super_admin') {
+            const err = new Error('Seat is locked by the Room Owner');
+            err.statusCode = 403;
+            throw err;
+          }
           if (targetSeat.user_id && targetSeat.user_id !== req.user.id) {
             const err = new Error('Seat is already occupied');
             err.statusCode = 409;
@@ -295,9 +300,9 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, uploadsDir
 
         return db
           .prepare(
-            `SELECT rs.seat_number, rs.user_id, rs.charm_in_room, rs.is_muted,
+            `SELECT rs.seat_number, rs.user_id, rs.charm_in_room, rs.is_muted, rs.is_locked,
                     u.name, u.uid, u.avatar_url, u.vip_level, u.user_level,
-                    u.equipped_frame, u.equipped_mic_wave
+                    u.equipped_frame, u.equipped_mic_wave, u.equipped_badge
              FROM room_seats rs
              LEFT JOIN users u ON u.id = rs.user_id
              WHERE rs.room_id = ?
@@ -414,9 +419,9 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, uploadsDir
     );
     const seats = db
       .prepare(
-        `SELECT rs.seat_number, rs.user_id, rs.charm_in_room, rs.is_muted,
+        `SELECT rs.seat_number, rs.user_id, rs.charm_in_room, rs.is_muted, rs.is_locked,
                 u.name, u.uid, u.avatar_url, u.vip_level, u.user_level,
-                u.equipped_frame, u.equipped_mic_wave
+                u.equipped_frame, u.equipped_mic_wave, u.equipped_badge
          FROM room_seats rs LEFT JOIN users u ON u.id = rs.user_id
          WHERE rs.room_id = ? ORDER BY rs.seat_number ASC`
       )
@@ -428,6 +433,49 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, uploadsDir
       seats,
       kickedUserId: prevSeat?.user_id || null,
     });
+    res.json({ seats });
+  });
+
+  // Host / Admin Advanced Mic Stage Control: lock, unlock, mute_all, unmute_all, assign_user
+  router.post('/:roomId/seat-control', requireAuth, (req, res) => {
+    const { roomId } = req.params;
+    const action = String(req.body?.action || '');
+    const seatNumber = Number(req.body?.seatNumber || 0);
+    const targetUserId = String(req.body?.targetUserId || '');
+
+    const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(roomId);
+    if (!room) return res.status(404).json({ error: 'Room not found' });
+    if (room.host_id !== req.user.id && req.user.role !== 'admin' && req.user.role !== 'super_admin') {
+      return res.status(403).json({ error: 'Only Room Owner or Admin can control mic stage' });
+    }
+
+    if (action === 'lock' && seatNumber >= 2 && seatNumber <= 8) {
+      db.prepare('UPDATE room_seats SET is_locked = 1, user_id = NULL, is_muted = 0 WHERE room_id = ? AND seat_number = ?').run(roomId, seatNumber);
+    } else if (action === 'unlock' && seatNumber >= 2 && seatNumber <= 8) {
+      db.prepare('UPDATE room_seats SET is_locked = 0 WHERE room_id = ? AND seat_number = ?').run(roomId, seatNumber);
+    } else if (action === 'mute_all') {
+      db.prepare('UPDATE room_seats SET is_muted = 1 WHERE room_id = ? AND seat_number >= 2 AND user_id IS NOT NULL').run(roomId);
+    } else if (action === 'unmute_all') {
+      db.prepare('UPDATE room_seats SET is_muted = 0 WHERE room_id = ? AND seat_number >= 2').run(roomId);
+    } else if (action === 'assign_user' && targetUserId) {
+      const freeSeat = db.prepare('SELECT seat_number FROM room_seats WHERE room_id = ? AND seat_number >= 2 AND user_id IS NULL AND is_locked = 0 ORDER BY seat_number ASC LIMIT 1').get(roomId);
+      if (!freeSeat) return res.status(400).json({ error: 'No unlocked empty mic seat available' });
+      db.prepare('UPDATE room_seats SET user_id = NULL WHERE room_id = ? AND user_id = ?').run(roomId, targetUserId);
+      db.prepare('UPDATE room_seats SET user_id = ?, is_muted = 0 WHERE room_id = ? AND seat_number = ?').run(targetUserId, roomId, freeSeat.seat_number);
+    } else {
+      return res.status(400).json({ error: 'Invalid seat-control action' });
+    }
+
+    const seats = db
+      .prepare(
+        `SELECT rs.seat_number, rs.user_id, rs.charm_in_room, rs.is_muted, rs.is_locked,
+                u.name, u.uid, u.avatar_url, u.vip_level, u.user_level,
+                u.equipped_frame, u.equipped_mic_wave, u.equipped_badge
+         FROM room_seats rs LEFT JOIN users u ON u.id = rs.user_id
+         WHERE rs.room_id = ? ORDER BY rs.seat_number ASC`
+      )
+      .all(roomId);
+    broadcastToRoom?.(roomId, { type: 'seats_updated', roomId, seats });
     res.json({ seats });
   });
 

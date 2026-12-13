@@ -1,10 +1,13 @@
 import { LiveStageCanvas } from './LiveStageCanvas';
+import { AuraIcon } from './icons/AuraSvgIcons';
 
 interface SplashScreenProps {
   statusText: string;
+  slowNotice?: boolean;
+  onRetryNow?: () => void;
 }
 
-export function SplashScreen({ statusText }: SplashScreenProps) {
+export function SplashScreen({ statusText, slowNotice, onRetryNow }: SplashScreenProps) {
   return (
     <div
       style={{
@@ -20,30 +23,105 @@ export function SplashScreen({ statusText }: SplashScreenProps) {
         padding: 24,
       }}
     >
-      <LiveStageCanvas variant="gold" density={36} />
+      {/* Atmospheric Palace Art Layer */}
+      <img
+        src="/assets/art/theme_emperor.jpg"
+        alt=""
+        style={{
+          position: 'absolute',
+          inset: 0,
+          width: '100%',
+          height: '100%',
+          objectFit: 'cover',
+          opacity: 0.16,
+          pointerEvents: 'none',
+        }}
+      />
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background: 'radial-gradient(circle at center, rgba(11,58,40,0.35) 0%, rgba(7,10,20,0.92) 72%)',
+          pointerEvents: 'none',
+        }}
+      />
 
-      <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
-        {/* Rotating Cosmic Ring + Crown Artwork */}
-        <div style={{ position: 'relative', width: 146, height: 146, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 22 }}>
+      <LiveStageCanvas variant="gold" density={42} />
+
+      <div
+        className="slide-up-enter"
+        style={{
+          position: 'relative',
+          zIndex: 2,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          textAlign: 'center',
+          maxWidth: 320,
+        }}
+      >
+        {/* Top Royal Crest Pill */}
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            padding: '5px 14px',
+            borderRadius: 999,
+            background: 'rgba(245, 194, 66, 0.14)',
+            border: '1px solid rgba(245, 194, 66, 0.48)',
+            color: '#fde047',
+            fontSize: 10,
+            fontWeight: 900,
+            letterSpacing: 1.1,
+            marginBottom: 22,
+          }}
+        >
+          <AuraIcon name="crown" size={14} />
+          AURAPARTY VIP • v7.0
+        </div>
+
+        {/* Triple Orbiting Cosmic Halo + App Icon */}
+        <div
+          style={{
+            position: 'relative',
+            width: 172,
+            height: 172,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginBottom: 22,
+          }}
+        >
           <div
             className="spin-slow"
             style={{
               position: 'absolute',
               inset: 0,
               borderRadius: '50%',
-              border: '3px dashed rgba(245, 194, 66, 0.75)',
-              boxShadow: '0 0 36px rgba(245, 194, 66, 0.35)',
+              border: '2px dashed rgba(245, 194, 66, 0.72)',
+              boxShadow: '0 0 42px rgba(245, 194, 66, 0.3)',
+            }}
+          />
+          <div
+            className="spin-slow"
+            style={{
+              position: 'absolute',
+              inset: 12,
+              borderRadius: '50%',
+              border: '2px solid rgba(52, 211, 153, 0.45)',
+              animationDirection: 'reverse',
             }}
           />
           <img
             src="/assets/art/app_icon.jpg"
             alt="AuraParty"
             style={{
-              width: 118,
-              height: 118,
-              borderRadius: 30,
-              border: '2.5px solid #fde047',
-              boxShadow: '0 0 32px rgba(245, 194, 66, 0.65)',
+              width: 124,
+              height: 124,
+              borderRadius: 32,
+              border: '3px solid #fde047',
+              boxShadow: '0 0 38px rgba(245, 194, 66, 0.72)',
               objectFit: 'cover',
             }}
           />
@@ -51,48 +129,81 @@ export function SplashScreen({ statusText }: SplashScreenProps) {
 
         <div
           style={{
-            fontSize: 34,
+            fontSize: 36,
             fontWeight: 900,
-            letterSpacing: 0.6,
-            background: 'linear-gradient(135deg, #fffbeb 0%, #f5c242 60%, #e39d1c 100%)',
+            letterSpacing: 0.7,
+            background: 'linear-gradient(135deg, #fffbeb 0%, #f5c242 58%, #e39d1c 100%)',
             WebkitBackgroundClip: 'text',
             WebkitTextFillColor: 'transparent',
-            textShadow: '0 4px 20px rgba(245,194,66,0.35)',
           }}
         >
           AuraParty
         </div>
 
-        <div style={{ fontSize: 13, fontWeight: 700, color: '#6ee7b7', marginTop: 6, marginBottom: 26 }}>
-          Live Voice Rooms • 9 Games • Royal Gift VFX
+        <div style={{ fontSize: 13, fontWeight: 700, color: '#6ee7b7', marginTop: 6, marginBottom: 28 }}>
+          Live Voice Parties • 9 Games • Royal Gift VFX
         </div>
 
         {/* Glowing Shimmer Progress Bar */}
         <div
           className="shimmer-card"
           style={{
-            width: 220,
-            height: 8,
+            width: 240,
+            height: 9,
             borderRadius: 999,
             background: 'rgba(255,255,255,0.12)',
-            border: '1px solid rgba(245,194,66,0.4)',
+            border: '1px solid rgba(245,194,66,0.45)',
             overflow: 'hidden',
             marginBottom: 12,
           }}
         >
           <div
             style={{
-              width: '72%',
+              width: '78%',
               height: '100%',
               borderRadius: 999,
-              background: 'linear-gradient(90deg, #34d399, #fde047)',
+              background: 'linear-gradient(90deg, #34d399, #fde047, #f59e0b)',
             }}
           />
         </div>
 
-        <div style={{ fontSize: 12, fontWeight: 700, color: '#cbd5e1' }}>
+        <div style={{ fontSize: 12, fontWeight: 700, color: '#e2e8f0', lineHeight: 1.5 }}>
           {statusText}
         </div>
+
+        {slowNotice ? (
+          <div
+            style={{
+              marginTop: 14,
+              padding: '10px 14px',
+              borderRadius: 14,
+              background: 'rgba(255,255,255,0.06)',
+              border: '1px solid rgba(255,255,255,0.14)',
+              fontSize: 11,
+              color: '#cbd5e1',
+            }}
+          >
+            Cloud server cold-booting (~30-50s on free plan). Your account & coins stay safe.
+            {onRetryNow ? (
+              <div style={{ marginTop: 8 }}>
+                <button
+                  type="button"
+                  onClick={onRetryNow}
+                  style={{
+                    background: 'linear-gradient(135deg, #f5c242, #d97706)',
+                    color: '#1f1600',
+                    borderRadius: 999,
+                    padding: '6px 14px',
+                    fontSize: 11,
+                    fontWeight: 900,
+                  }}
+                >
+                  Retry Connection
+                </button>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </div>
   );

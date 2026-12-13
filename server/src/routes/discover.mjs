@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { Router } from 'express';
 import { z } from 'zod';
 
@@ -6,16 +8,37 @@ const createPostSchema = z.object({
   topic: z.enum(['Party', 'Family', 'CP Life', 'Game']).optional().default('Party'),
   content: z.string().trim().min(2).max(400),
   imageTag: z.string().trim().max(40).optional().default(''),
+  imageDataUrl: z.string().max(3_500_000).optional().default(''),
 });
+
+function savePostImageDataUrl(dataUrl, postId, uploadsDir) {
+  const match = /^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)$/i.exec(dataUrl);
+  if (!match) {
+    const err = new Error('Post photo must be a PNG, JPG, or WEBP image.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const ext = match[1].toLowerCase() === 'jpeg' ? 'jpg' : match[1].toLowerCase();
+  const buffer = Buffer.from(match[2], 'base64');
+  if (buffer.length > 2_500_000) {
+    const err = new Error('Post photo must be under 2.5 MB.');
+    err.statusCode = 400;
+    throw err;
+  }
+  fs.mkdirSync(uploadsDir, { recursive: true });
+  const filename = `post_${postId.replace(/[^a-zA-Z0-9_-]/g, '')}_${Date.now()}.${ext}`;
+  fs.writeFileSync(path.join(uploadsDir, filename), buffer);
+  return `/uploads/${filename}`;
+}
 
 const commentSchema = z.object({
   content: z.string().trim().min(1).max(200),
 });
 
 /**
- * Creates social feed (Discover) posts, topics, likes, and comments routes.
+ * Creates social feed (Discover) posts, photo moments, topics, likes, and comments routes.
  */
-export function createDiscoverRouter({ db, requireAuth }) {
+export function createDiscoverRouter({ db, requireAuth, uploadsDir }) {
   const router = Router();
 
   router.get('/topics', requireAuth, (_req, res) => {
@@ -60,6 +83,7 @@ export function createDiscoverRouter({ db, requireAuth }) {
       .prepare(
         `SELECT p.*, u.name AS author_name, u.uid AS author_uid, u.avatar_url AS author_avatar,
                 u.gender AS author_gender, u.age AS author_age, u.vip_level AS author_vip,
+                u.user_level AS author_level, u.equipped_frame AS author_frame, u.equipped_badge AS author_badge,
                 EXISTS(SELECT 1 FROM post_likes pl WHERE pl.post_id = p.id AND pl.user_id = ?) AS liked_by_me
          FROM posts p
          JOIN users u ON u.id = p.user_id
@@ -79,22 +103,41 @@ export function createDiscoverRouter({ db, requireAuth }) {
       return res.status(400).json({ error: parsed.error.issues[0].message });
     }
     const postId = `post_${crypto.randomUUID()}`;
+    let imageUrl = '';
+    if (parsed.data.imageDataUrl && uploadsDir) {
+      try {
+        imageUrl = savePostImageDataUrl(parsed.data.imageDataUrl, postId, uploadsDir);
+      } catch (err) {
+        return res.status(err.statusCode || 400).json({ error: err.message });
+      }
+    }
     const now = new Date().toISOString();
     db.prepare(
-      `INSERT INTO posts (id, user_id, topic, content, image_tag, likes_count, comments_count, created_at)
-       VALUES (?, ?, ?, ?, ?, 0, 0, ?)`
-    ).run(postId, req.user.id, parsed.data.topic, parsed.data.content, parsed.data.imageTag, now);
+      `INSERT INTO posts (id, user_id, topic, content, image_tag, image_url, likes_count, comments_count, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?)`
+    ).run(postId, req.user.id, parsed.data.topic, parsed.data.content, parsed.data.imageTag, imageUrl, now);
 
     const post = db
       .prepare(
         `SELECT p.*, u.name AS author_name, u.uid AS author_uid, u.avatar_url AS author_avatar,
                 u.gender AS author_gender, u.age AS author_age, u.vip_level AS author_vip,
+                u.user_level AS author_level, u.equipped_frame AS author_frame, u.equipped_badge AS author_badge,
                 0 AS liked_by_me
          FROM posts p JOIN users u ON u.id = p.user_id WHERE p.id = ?`
       )
       .get(postId);
 
     res.status(201).json({ post });
+  });
+
+  router.delete('/posts/:postId', requireAuth, (req, res) => {
+    const post = db.prepare('SELECT id, user_id FROM posts WHERE id = ?').get(req.params.postId);
+    if (!post) return res.status(404).json({ error: 'Post not found' });
+    if (post.user_id !== req.user.id && req.user.role !== 'admin' && req.user.role !== 'super_admin') {
+      return res.status(403).json({ error: 'Cannot delete another user post' });
+    }
+    db.prepare('DELETE FROM posts WHERE id = ?').run(post.id);
+    res.json({ ok: true });
   });
 
   router.post('/posts/:postId/like', requireAuth, (req, res) => {

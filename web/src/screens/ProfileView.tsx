@@ -25,6 +25,7 @@ interface ProfileViewProps {
   onOpenGames: (gameId?: string) => void;
   onOpenHostCenter: (sub?: 'center' | 'data' | 'agency') => void;
   onOpenBadges: () => void;
+  onOpenPublicProfile?: (userIdOrUid: string) => void;
   onLogout: () => void;
   onToast: (msg: string) => void;
 }
@@ -40,6 +41,7 @@ export function ProfileView({
   onOpenGames,
   onOpenHostCenter,
   onOpenBadges,
+  onOpenPublicProfile,
   onLogout,
   onToast,
 }: ProfileViewProps) {
@@ -288,6 +290,26 @@ export function ProfileView({
               <div style={{ fontSize: 11, color: '#a6dec1' }}>Prashansak</div>
             </div>
           </div>
+          {onOpenPublicProfile ? (
+            <button
+              type="button"
+              onClick={() => onOpenPublicProfile(user.id)}
+              style={{
+                width: '100%',
+                marginTop: 10,
+                padding: '7px 12px',
+                borderRadius: 12,
+                background: 'rgba(245,194,66,0.16)',
+                border: '1px solid rgba(245,194,66,0.55)',
+                color: '#fde047',
+                fontSize: 12,
+                fontWeight: 900,
+                cursor: 'pointer',
+              }}
+            >
+              View My Full Public Profile, Gifts Wall & Photos ›
+            </button>
+          ) : null}
         </div>
 
         {/* Triple Wallet Bar: Real Coins, Fun Coins & Withdrawable Diamonds */}

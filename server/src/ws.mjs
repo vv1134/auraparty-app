@@ -63,6 +63,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
           vote: { active: false, question: '', options: [], counts: [], voters: {} },
           lastLuckyNumber: null,
           lastSuperWinner: null,
+          micRequests: [],
         },
       });
     }
@@ -117,6 +118,26 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
     }
   }
 
+  function getRoomVisitors(roomId) {
+    const set = roomSockets.get(roomId);
+    if (!set) return [];
+    const seen = new Map();
+    for (const client of set) {
+      if (client.user?.id && !seen.has(client.user.id)) {
+        seen.set(client.user.id, {
+          id: client.user.id,
+          uid: client.user.uid,
+          name: client.user.name,
+          avatar_url: client.user.avatar_url,
+          vip_level: client.user.vip_level || 0,
+          user_level: client.user.user_level || 1,
+          equipped_badge: client.user.equipped_badge || '',
+        });
+      }
+    }
+    return Array.from(seen.values());
+  }
+
   function leaveCurrentRoom(ws) {
     if (!ws.roomId) return;
     const prevRoomId = ws.roomId;
@@ -130,6 +151,11 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
         type: 'rtc_peer_stopped',
         roomId: prevRoomId,
         fromUserId: ws.user.id,
+      });
+      broadcastToRoom(prevRoomId, {
+        type: 'room_visitors',
+        roomId: prevRoomId,
+        visitors: getRoomVisitors(prevRoomId),
       });
     }
     ws.hasMic = false;
@@ -148,7 +174,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
     const user = db
       .prepare(
         `SELECT id, uid, name, avatar_url, vip_level, user_level, is_banned, can_chat, can_speak,
-                equipped_frame, equipped_enter_effect, equipped_chat_bubble, equipped_mic_wave
+                equipped_frame, equipped_enter_effect, equipped_chat_bubble, equipped_mic_wave, equipped_badge
          FROM users WHERE id = ?`
       )
       .get(payload.sub);
@@ -208,11 +234,17 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
 
         const freshJoinUser = db
           .prepare(
-            `SELECT name, avatar_url, vip_level, user_level, equipped_enter_effect, equipped_chat_bubble, equipped_frame
+            `SELECT name, avatar_url, vip_level, user_level, equipped_enter_effect, equipped_chat_bubble, equipped_frame, equipped_badge
              FROM users WHERE id = ?`
           )
           .get(user.id) || user;
         ws.user = { ...ws.user, ...freshJoinUser };
+
+        broadcastToRoom(room.id, {
+          type: 'room_visitors',
+          roomId: room.id,
+          visitors: getRoomVisitors(room.id),
+        });
 
         const sysMsg = {
           id: `sys_${crypto.randomUUID()}`,
@@ -223,6 +255,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
           sender_vip: ws.user.vip_level,
           sender_level: ws.user.user_level,
           sender_frame: ws.user.equipped_frame || '',
+          sender_badge: ws.user.equipped_badge || '',
           type: 'system',
           content: `${ws.user.name} enters the room`,
           created_at: new Date().toISOString(),
@@ -251,7 +284,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
       if (msg.type === 'chat') {
         const freshPerms = db
           .prepare(
-            'SELECT is_banned, can_chat, vip_level, user_level, equipped_chat_bubble, equipped_frame FROM users WHERE id = ?'
+            'SELECT is_banned, can_chat, vip_level, user_level, equipped_chat_bubble, equipped_frame, equipped_badge FROM users WHERE id = ?'
           )
           .get(user.id);
         if (!freshPerms || freshPerms.is_banned || !freshPerms.can_chat) {
@@ -283,12 +316,32 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
             sender_avatar: ws.user.avatar_url,
             sender_vip: freshPerms.vip_level,
             sender_level: freshPerms.user_level || 1,
+            sender_badge: freshPerms.equipped_badge || '',
             meta_json: meta,
             type: 'chat',
             content: text,
             created_at: now,
           },
         });
+        return;
+      }
+
+      if (msg.type === 'raise_hand') {
+        if (!games.party.micRequests.some((r) => r.userId === user.id)) {
+          games.party.micRequests.push({
+            userId: user.id,
+            uid: user.uid,
+            name: ws.user.name,
+            avatar_url: ws.user.avatar_url,
+          });
+          broadcastToRoom(roomId, { type: 'game_state', roomId, games: sanitizeGameState(games) });
+        }
+        return;
+      }
+
+      if (msg.type === 'clear_hand' && msg.targetUserId) {
+        games.party.micRequests = games.party.micRequests.filter((r) => r.userId !== String(msg.targetUserId));
+        broadcastToRoom(roomId, { type: 'game_state', roomId, games: sanitizeGameState(games) });
         return;
       }
 

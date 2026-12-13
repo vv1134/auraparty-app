@@ -63,6 +63,13 @@ export function GreedyCatGame({
   const [showRankModal, setShowRankModal] = useState(false);
   const [showRulesModal, setShowRulesModal] = useState(false);
   const [showRecordsModal, setShowRecordsModal] = useState(false);
+
+  useEffect(() => {
+    (window as any).__AURAPARTY_ACTIVE_GAME_BUSY__ = spinning;
+    return () => {
+      (window as any).__AURAPARTY_ACTIVE_GAME_BUSY__ = false;
+    };
+  }, [spinning]);
   const [soundOn, setSoundOn] = useState(isSoundEnabled());
   const [roundNum, setRoundNum] = useState(775820);
 

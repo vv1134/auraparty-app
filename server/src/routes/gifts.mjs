@@ -5,7 +5,7 @@ import { ECONOMY, GIFT_CATALOG, getGiftAnimationTier, ROCKET_LEVEL_THRESHOLDS } 
 import { adjustBalance, runInTransaction } from '../db.mjs';
 
 const sendGiftSchema = z.object({
-  roomId: z.string().min(1),
+  roomId: z.string().optional().default('direct'),
   recipientId: z.string().min(1),
   giftId: z.string().min(1),
   quantity: z.number().int().min(1).max(99).optional().default(1),
@@ -46,8 +46,9 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     const gift = GIFT_CATALOG.find((g) => g.id === giftId);
     if (!gift) return res.status(404).json({ error: 'Gift not found' });
 
-    const room = db.prepare('SELECT id, title FROM rooms WHERE id = ?').get(roomId);
-    if (!room) return res.status(404).json({ error: 'Room not found' });
+    const isRoomGift = roomId && roomId !== 'direct';
+    const room = isRoomGift ? db.prepare('SELECT id, title FROM rooms WHERE id = ?').get(roomId) : null;
+    if (isRoomGift && !room) return res.status(404).json({ error: 'Room not found' });
 
     const recipient = db.prepare('SELECT id, name, avatar_url FROM users WHERE id = ?').get(recipientId);
     if (!recipient) return res.status(404).json({ error: 'Recipient not found' });
@@ -96,18 +97,38 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
           now
         );
 
+        // Record gift history for User Profile Gift Walls
+        db.prepare(
+          `INSERT INTO gift_history (id, room_id, sender_id, recipient_id, gift_id, gift_name, gift_icon, quantity, total_coins, creator_diamonds, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).run(
+          refId,
+          isRoomGift ? roomId : 'direct',
+          req.user.id,
+          recipient.id,
+          gift.id,
+          gift.name,
+          gift.icon,
+          quantity,
+          totalCoins,
+          creatorDiamonds,
+          now
+        );
+
         // Update charm, room heat, and sender XP/level
         db.prepare('UPDATE users SET charm_score = charm_score + ? WHERE id = ?').run(
           totalCoins,
           recipient.id
         );
-        db.prepare(
-          'UPDATE room_seats SET charm_in_room = charm_in_room + ? WHERE room_id = ? AND user_id = ?'
-        ).run(totalCoins, roomId, recipient.id);
-        db.prepare('UPDATE rooms SET heat_score = heat_score + ? WHERE id = ?').run(
-          Math.max(5, Math.floor(totalCoins / 10)),
-          roomId
-        );
+        if (isRoomGift) {
+          db.prepare(
+            'UPDATE room_seats SET charm_in_room = charm_in_room + ? WHERE room_id = ? AND user_id = ?'
+          ).run(totalCoins, roomId, recipient.id);
+          db.prepare('UPDATE rooms SET heat_score = heat_score + ? WHERE id = ?').run(
+            Math.max(5, Math.floor(totalCoins / 10)),
+            roomId
+          );
+        }
 
         const nextXp = req.user.xp + totalCoins;
         const nextLevel = Math.max(1, Math.floor(nextXp / 500) + 1);
@@ -123,36 +144,41 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
           recipient.id
         );
 
-        // Advance Room Rocket fuel & level (Screenshot #7)
-        let rocket = db.prepare('SELECT * FROM room_rockets WHERE room_id = ?').get(roomId);
-        if (!rocket) {
-          const resetAt = new Date(Date.now() + 15 * 3600 * 1000).toISOString();
-          db.prepare('INSERT INTO room_rockets (room_id, level, progress_coins, total_launches, reset_at) VALUES (?, 1, 0, 0, ?)').run(roomId, resetAt);
-          rocket = { room_id: roomId, level: 1, progress_coins: 0, total_launches: 0, reset_at: resetAt };
-        }
-        let nextRocketProgress = rocket.progress_coins + totalCoins;
-        let nextRocketLevel = rocket.level;
-        let nextLaunches = rocket.total_launches;
-        const threshold = ROCKET_LEVEL_THRESHOLDS.find((r) => r.level === nextRocketLevel) || ROCKET_LEVEL_THRESHOLDS[4];
-        if (nextRocketProgress >= threshold.targetCoins) {
-          if (nextRocketLevel < 5) {
-            nextRocketLevel += 1;
-          } else {
-            nextRocketProgress = 0;
-            nextRocketLevel = 1;
+        let rocket = null;
+        let nextRocketLevel = 1;
+        let nextRocketProgress = 0;
+        let nextLaunches = 0;
+        if (isRoomGift) {
+          rocket = db.prepare('SELECT * FROM room_rockets WHERE room_id = ?').get(roomId);
+          if (!rocket) {
+            const resetAt = new Date(Date.now() + 15 * 3600 * 1000).toISOString();
+            db.prepare('INSERT INTO room_rockets (room_id, level, progress_coins, total_launches, reset_at) VALUES (?, 1, 0, 0, ?)').run(roomId, resetAt);
+            rocket = { room_id: roomId, level: 1, progress_coins: 0, total_launches: 0, reset_at: resetAt };
           }
-          nextLaunches += 1;
+          nextRocketProgress = rocket.progress_coins + totalCoins;
+          nextRocketLevel = rocket.level;
+          nextLaunches = rocket.total_launches;
+          const threshold = ROCKET_LEVEL_THRESHOLDS.find((r) => r.level === nextRocketLevel) || ROCKET_LEVEL_THRESHOLDS[4];
+          if (nextRocketProgress >= threshold.targetCoins) {
+            if (nextRocketLevel < 5) {
+              nextRocketLevel += 1;
+            } else {
+              nextRocketProgress = 0;
+              nextRocketLevel = 1;
+            }
+            nextLaunches += 1;
+          }
+          db.prepare('UPDATE room_rockets SET level = ?, progress_coins = ?, total_launches = ? WHERE room_id = ?').run(
+            nextRocketLevel,
+            nextRocketProgress,
+            nextLaunches,
+            roomId
+          );
         }
-        db.prepare('UPDATE room_rockets SET level = ?, progress_coins = ?, total_launches = ? WHERE room_id = ?').run(
-          nextRocketLevel,
-          nextRocketProgress,
-          nextLaunches,
-          roomId
-        );
 
         const giftTier = getGiftAnimationTier(gift.coinCost, quantity);
         const msgId = `msg_${crypto.randomUUID()}`;
-        const msgText = `sent ${quantity}x ${gift.icon} ${gift.name} to ${recipient.name} (+${creatorDiamonds} 💎)`;
+        const msgText = `sent ${quantity}x ${gift.name} to ${recipient.name} (+${creatorDiamonds} Diamonds)`;
         const meta = JSON.stringify({
           giftId: gift.id,
           giftName: gift.name,
@@ -167,10 +193,12 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
           recipientName: recipient.name,
         });
 
-        db.prepare(
-          `INSERT INTO room_messages (id, room_id, user_id, type, content, meta_json, created_at)
-           VALUES (?, ?, ?, 'gift', ?, ?, ?)`
-        ).run(msgId, roomId, req.user.id, msgText, meta, now);
+        if (isRoomGift) {
+          db.prepare(
+            `INSERT INTO room_messages (id, room_id, user_id, type, content, meta_json, created_at)
+             VALUES (?, ?, ?, 'gift', ?, ?, ?)`
+          ).run(msgId, roomId, req.user.id, msgText, meta, now);
+        }
 
         db.prepare(
           `INSERT INTO notices (id, user_id, title, body, category, action_route, meta_json, is_read, created_at)
@@ -180,8 +208,8 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
           recipient.id,
           '🎁 Creator Gift Received',
           `${req.user.name} (Lv.${nextLevel}) sent ${quantity}x ${gift.name}. You earned ${creatorDiamonds} Diamonds.`,
-          `room:${roomId}`,
-          JSON.stringify({ giftId: gift.id, giftTier, roomId }),
+          isRoomGift ? `room:${roomId}` : 'message',
+          JSON.stringify({ giftId: gift.id, giftTier, roomId: isRoomGift ? roomId : '' }),
           now
         );
 
@@ -193,12 +221,14 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
           giftTier,
           senderLevel: nextLevel,
           senderVip: Math.max(req.user.vip_level, nextVip),
-          rocket: {
-            level: nextRocketLevel,
-            progress_coins: nextRocketProgress,
-            total_launches: nextLaunches,
-            reset_at: rocket.reset_at,
-          },
+          rocket: rocket
+            ? {
+                level: nextRocketLevel,
+                progress_coins: nextRocketProgress,
+                total_launches: nextLaunches,
+                reset_at: rocket.reset_at,
+              }
+            : null,
           message: {
             id: msgId,
             room_id: roomId,
@@ -207,6 +237,7 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
             sender_avatar: req.user.avatar_url,
             sender_vip: Math.max(req.user.vip_level, nextVip),
             sender_level: nextLevel,
+            sender_badge: req.user.equipped_badge || '',
             type: 'gift',
             content: msgText,
             meta_json: meta,
@@ -218,42 +249,44 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
       return res.status(err.statusCode || 400).json({ error: err.message });
     }
 
-    const updatedSeats = db
-      .prepare(
-        `SELECT rs.seat_number, rs.user_id, rs.charm_in_room, rs.is_muted,
-                u.name, u.uid, u.avatar_url, u.vip_level, u.user_level,
-                u.equipped_frame, u.equipped_mic_wave, u.equipped_badge
-         FROM room_seats rs LEFT JOIN users u ON u.id = rs.user_id
-         WHERE rs.room_id = ? ORDER BY rs.seat_number ASC`
-      )
-      .all(roomId);
+    if (isRoomGift) {
+      const updatedSeats = db
+        .prepare(
+          `SELECT rs.seat_number, rs.user_id, rs.charm_in_room, rs.is_muted, rs.is_locked,
+                  u.name, u.uid, u.avatar_url, u.vip_level, u.user_level,
+                  u.equipped_frame, u.equipped_mic_wave, u.equipped_badge
+           FROM room_seats rs LEFT JOIN users u ON u.id = rs.user_id
+           WHERE rs.room_id = ? ORDER BY rs.seat_number ASC`
+        )
+        .all(roomId);
 
-    broadcastToRoom?.(roomId, {
-      type: 'gift_sent',
-      roomId,
-      message: txResult.message,
-      seats: updatedSeats,
-      rocket: txResult.rocket,
-      gift: {
-        id: gift.id,
-        name: gift.name,
-        icon: gift.icon,
-        tier: txResult.giftTier,
-        coinCost: gift.coinCost,
-        totalCoins: txResult.totalCoins,
-        quantity,
-        senderId: req.user.id,
-        senderName: req.user.name,
-        senderAvatar: req.user.avatar_url,
-        senderLevel: txResult.senderLevel,
-        senderVip: txResult.senderVip,
-        senderFrame: req.user.equipped_frame || '',
-        recipientId: recipient.id,
-        recipientName: recipient.name,
-        recipientAvatar: recipient.avatar_url,
-        creatorDiamonds: txResult.creatorDiamonds,
-      },
-    });
+      broadcastToRoom?.(roomId, {
+        type: 'gift_sent',
+        roomId,
+        message: txResult.message,
+        seats: updatedSeats,
+        rocket: txResult.rocket,
+        gift: {
+          id: gift.id,
+          name: gift.name,
+          icon: gift.icon,
+          tier: txResult.giftTier,
+          coinCost: gift.coinCost,
+          totalCoins: txResult.totalCoins,
+          quantity,
+          senderId: req.user.id,
+          senderName: req.user.name,
+          senderAvatar: req.user.avatar_url,
+          senderLevel: txResult.senderLevel,
+          senderVip: txResult.senderVip,
+          senderFrame: req.user.equipped_frame || '',
+          recipientId: recipient.id,
+          recipientName: recipient.name,
+          recipientAvatar: recipient.avatar_url,
+          creatorDiamonds: txResult.creatorDiamonds,
+        },
+      });
+    }
 
     notifyUser?.(recipient.id, {
       type: 'notification_push',
