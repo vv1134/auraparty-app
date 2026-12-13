@@ -16,6 +16,9 @@ import { createGiftsRouter } from './routes/gifts.mjs';
 import { createDiscoverRouter } from './routes/discover.mjs';
 import { createMessagesRouter } from './routes/messages.mjs';
 import { createRewardsRouter } from './routes/rewards.mjs';
+import { createStoreRouter } from './routes/store.mjs';
+import { createGamesRouter } from './routes/games.mjs';
+import { createAgencyRouter } from './routes/agency.mjs';
 
 /**
  * Builds the Express app, SQLite database, and HTTP + WebSocket server.
@@ -30,11 +33,12 @@ export function createAppServer(configOverrides = {}) {
 
   const app = express();
   const server = http.createServer(app);
-  const { broadcastToRoom, wss, attachUpgradeServer } = attachWebSocketServer({
-    server,
-    db,
-    jwtSecret: config.jwtSecret,
-  });
+  const { broadcastToRoom, notifyUser, broadcastGlobal, wss, attachUpgradeServer } =
+    attachWebSocketServer({
+      server,
+      db,
+      jwtSecret: config.jwtSecret,
+    });
 
   app.use(cors());
   app.use(
@@ -75,10 +79,13 @@ export function createAppServer(configOverrides = {}) {
   app.use('/api/admin', createAdminRouter({ db, config, requireAuth, requireAdmin, requireSuperAdmin }));
   app.use('/api/rooms', createRoomsRouter({ db, requireAuth, broadcastToRoom }));
   app.use('/api/wallet', createWalletRouter({ db, config, requireAuth }));
-  app.use('/api/gifts', createGiftsRouter({ db, requireAuth, broadcastToRoom }));
+  app.use('/api/gifts', createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser, broadcastGlobal }));
   app.use('/api/discover', createDiscoverRouter({ db, requireAuth }));
-  app.use('/api/messages', createMessagesRouter({ db, requireAuth }));
+  app.use('/api/messages', createMessagesRouter({ db, requireAuth, notifyUser }));
   app.use('/api/rewards', createRewardsRouter({ db, requireAuth }));
+  app.use('/api/store', createStoreRouter({ db, requireAuth, notifyUser }));
+  app.use('/api/games', createGamesRouter({ db, requireAuth, broadcastGlobal }));
+  app.use('/api/agency', createAgencyRouter({ db, requireAuth, notifyUser }));
 
   // Serve built Web App if present
   const webDistPath = path.resolve(SERVER_ROOT, '..', 'web', 'dist');

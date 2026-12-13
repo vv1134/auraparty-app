@@ -119,6 +119,16 @@ export function sanitizeUser(user, includePrivate = false) {
     vipLevel: user.vip_level,
     userLevel: user.user_level,
     xp: user.xp,
+    customUid: user.custom_uid || '',
+    equippedFrame: user.equipped_frame || '',
+    equippedEnterEffect: user.equipped_enter_effect || '',
+    equippedChatBubble: user.equipped_chat_bubble || '',
+    equippedMicWave: user.equipped_mic_wave || '',
+    equippedChatCard: user.equipped_chat_card || '',
+    equippedTheme: user.equipped_theme || '',
+    agencyId: user.agency_id || '',
+    hostPoints: user.host_points || 0,
+    nobleTier: user.noble_tier || 0,
   };
   if (!includePrivate) return base;
   return {

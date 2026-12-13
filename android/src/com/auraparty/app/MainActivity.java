@@ -1,0 +1,328 @@
+package com.auraparty.app;
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.res.AssetManager;
+import android.graphics.Color;
+import android.media.AudioManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+public class MainActivity extends Activity {
+    private static final String VIRTUAL_HOST = "app.auraparty.local";
+    private static final String CHANNEL_ID = "auraparty_alerts";
+    private static final int REQ_PERMISSIONS = 1001;
+    private static final int REQ_FILE_CHOOSER = 1002;
+
+    private WebView webView;
+    private ValueCallback<Uri[]> filePathCallback;
+    private PermissionRequest pendingWebPermission;
+    private int notifySeq = 1;
+
+    @SuppressLint("SetJavaScriptEnabled")
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            getWindow().setStatusBarColor(Color.parseColor("#042116"));
+        }
+
+        createNotificationChannel();
+        ensureAudioMode();
+
+        webView = new WebView(this);
+        webView.setBackgroundColor(Color.parseColor("#042116"));
+
+        WebSettings settings = webView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setAllowFileAccess(true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        }
+
+        webView.addJavascriptInterface(new AuraNativeBridge(), "AuraNative");
+        webView.setWebViewClient(new LocalAssetClient(getAssets()));
+        webView.setWebChromeClient(new AuraChromeClient());
+
+        setContentView(webView);
+        webView.loadUrl("https://" + VIRTUAL_HOST + "/index.html");
+        requestRuntimePermissions();
+    }
+
+    private void ensureAudioMode() {
+        try {
+            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (am != null) {
+                am.setMode(AudioManager.MODE_IN_COMMUNICATION);
+                am.setSpeakerphoneOn(true);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                NotificationChannel ch = new NotificationChannel(
+                    CHANNEL_ID,
+                    "AuraParty Alerts & Gifts",
+                    NotificationManager.IMPORTANCE_HIGH
+                );
+                ch.setDescription("Live gifts, lucky bags, messages and big wins");
+                ch.enableVibration(true);
+                nm.createNotificationChannel(ch);
+            }
+        }
+    }
+
+    private void requestRuntimePermissions() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
+        List<String> needed = new ArrayList<>();
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.RECORD_AUDIO);
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                needed.add("android.permission.POST_NOTIFICATIONS");
+            }
+        }
+        if (!needed.isEmpty()) {
+            requestPermissions(needed.toArray(new String[0]), REQ_PERMISSIONS);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_PERMISSIONS && pendingWebPermission != null) {
+            final PermissionRequest req = pendingWebPermission;
+            pendingWebPermission = null;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                req.grant(req.getResources());
+            } else {
+                req.deny();
+            }
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_FILE_CHOOSER && filePathCallback != null) {
+            Uri[] results = null;
+            if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
+                results = new Uri[]{ data.getData() };
+            }
+            filePathCallback.onReceiveValue(results);
+            filePathCallback = null;
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (webView != null && webView.canGoBack()) {
+            webView.goBack();
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (webView != null) {
+            webView.destroy();
+            webView = null;
+        }
+        super.onDestroy();
+    }
+
+    private class AuraNativeBridge {
+        @JavascriptInterface
+        public boolean isNativeApp() {
+            return true;
+        }
+
+        @JavascriptInterface
+        public void requestAppPermissions() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    requestRuntimePermissions();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void vibrate(long ms) {
+            try {
+                Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+                if (v == null || !v.hasVibrator()) return;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    v.vibrate(VibrationEffect.createOneShot(Math.max(15, ms), VibrationEffect.DEFAULT_AMPLITUDE));
+                } else {
+                    v.vibrate(Math.max(15, ms));
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        @JavascriptInterface
+        public void notify(String title, String body, String category) {
+            try {
+                NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm == null) return;
+
+                Intent openIntent = new Intent(MainActivity.this, MainActivity.class);
+                openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    flags |= PendingIntent.FLAG_IMMUTABLE;
+                }
+                PendingIntent pi = PendingIntent.getActivity(MainActivity.this, notifySeq, openIntent, flags);
+
+                Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                    ? new Notification.Builder(MainActivity.this, CHANNEL_ID)
+                    : new Notification.Builder(MainActivity.this);
+
+                Notification notification = builder
+                    .setContentTitle(title != null && !title.isEmpty() ? title : "AuraParty")
+                    .setContentText(body != null ? body : "")
+                    .setSmallIcon(R.mipmap.ic_launcher)
+                    .setAutoCancel(true)
+                    .setContentIntent(pi)
+                    .build();
+
+                nm.notify(notifySeq++, notification);
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    private class AuraChromeClient extends WebChromeClient {
+        @Override
+        public void onPermissionRequest(final PermissionRequest request) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                        && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                        pendingWebPermission = request;
+                        requestRuntimePermissions();
+                        return;
+                    }
+                    request.grant(request.getResources());
+                }
+            });
+        }
+
+        @Override
+        public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+            if (filePathCallback != null) {
+                filePathCallback.onReceiveValue(null);
+            }
+            filePathCallback = callback;
+            try {
+                Intent intent = params.createIntent();
+                startActivityForResult(intent, REQ_FILE_CHOOSER);
+                return true;
+            } catch (Exception e) {
+                filePathCallback = null;
+                return false;
+            }
+        }
+    }
+
+    private static class LocalAssetClient extends WebViewClient {
+        private final AssetManager assets;
+
+        LocalAssetClient(AssetManager assets) {
+            this.assets = assets;
+        }
+
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            Uri uri = request.getUrl();
+            if (uri == null || !VIRTUAL_HOST.equals(uri.getHost())) {
+                return null;
+            }
+            String path = uri.getPath();
+            if (path == null || path.equals("/") || path.isEmpty()) {
+                path = "/index.html";
+            }
+            if (path.startsWith("/")) {
+                path = path.substring(1);
+            }
+            while (path.startsWith("./")) {
+                path = path.substring(2);
+            }
+            String assetPath = "www/" + path;
+            try {
+                InputStream stream = assets.open(assetPath);
+                String mime = guessMime(path);
+                String encoding = isTextMime(mime) ? "UTF-8" : null;
+                Map<String, String> headers = new HashMap<>();
+                headers.put("Access-Control-Allow-Origin", "*");
+                return new WebResourceResponse(mime, encoding, 200, "OK", headers, stream);
+            } catch (IOException e) {
+                // SPA fallback to index.html
+                try {
+                    InputStream indexStream = assets.open("www/index.html");
+                    return new WebResourceResponse("text/html", "UTF-8", 200, "OK", null, indexStream);
+                } catch (IOException ignored) {
+                    return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null, null);
+                }
+            }
+        }
+
+        private static String guessMime(String path) {
+            String p = path.toLowerCase();
+            if (p.endsWith(".html")) return "text/html";
+            if (p.endsWith(".js") || p.endsWith(".mjs")) return "application/javascript";
+            if (p.endsWith(".css")) return "text/css";
+            if (p.endsWith(".json")) return "application/json";
+            if (p.endsWith(".jpg") || p.endsWith(".jpeg")) return "image/jpeg";
+            if (p.endsWith(".png")) return "image/png";
+            if (p.endsWith(".svg")) return "image/svg+xml";
+            if (p.endsWith(".wasm")) return "application/wasm";
+            return "application/octet-stream";
+        }
+
+        private static boolean isTextMime(String mime) {
+            return mime.startsWith("text/")
+                || mime.equals("application/javascript")
+                || mime.equals("application/json")
+                || mime.equals("image/svg+xml");
+        }
+    }
+}

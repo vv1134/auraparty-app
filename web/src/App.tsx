@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { apiRequest, getStoredToken, setStoredToken } from './api';
-import { UserProfile } from './types';
+import {
+  apiRequest,
+  getStoredToken,
+  getWsUrl,
+  nativeNotify,
+  requestNativePermissions,
+  setStoredToken,
+} from './api';
+import { GlobalBanner, LuckyBag, UserProfile } from './types';
 import { AuthView } from './screens/AuthView';
 import { PartyView } from './screens/PartyView';
 import { DiscoverView } from './screens/DiscoverView';
@@ -11,6 +18,11 @@ import { RoomView } from './screens/RoomView';
 import { WalletView } from './screens/WalletView';
 import { RankingsView } from './screens/RankingsView';
 import { AdminView } from './screens/AdminView';
+import { StoreView } from './screens/StoreView';
+import { HostCenterView } from './screens/HostCenterView';
+import { GameCenterView } from './components/games/GameCenterView';
+import { NotificationOverlay } from './components/NotificationOverlay';
+import { getNotifyPrefs, playNotificationChime } from './utils/soundFx';
 
 type MainTab = 'party' | 'discover' | 'rewards' | 'message' | 'my';
 type Route =
@@ -18,7 +30,10 @@ type Route =
   | { name: 'room'; roomId: string }
   | { name: 'wallet' }
   | { name: 'rankings'; initialTab: 'gift' | 'cp' | 'family' }
-  | { name: 'admin' };
+  | { name: 'admin' }
+  | { name: 'games'; gameId?: string }
+  | { name: 'store'; initialStoreTab?: 'store' | 'love'; initialBackpack?: boolean }
+  | { name: 'host_center'; sub?: 'center' | 'data' | 'agency' };
 
 export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -26,6 +41,9 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<MainTab>('party');
   const [route, setRoute] = useState<Route>({ name: 'tabs' });
   const [toast, setToast] = useState('');
+  const [unreadNoticesCount, setUnreadNoticesCount] = useState(0);
+  const [globalBanner, setGlobalBanner] = useState<GlobalBanner | null>(null);
+  const [luckyBagBanner, setLuckyBagBanner] = useState<LuckyBag | null>(null);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -33,8 +51,12 @@ export default function App() {
   }, []);
 
   const refreshUser = useCallback(async () => {
-    const res = await apiRequest<{ user: UserProfile }>('/api/auth/me');
-    setUser(res.user);
+    const [meRes, msgRes] = await Promise.all([
+      apiRequest<{ user: UserProfile }>('/api/auth/me'),
+      apiRequest<{ unreadCount: number }>('/api/messages/summary').catch(() => ({ unreadCount: 0 })),
+    ]);
+    setUser(meRes.user);
+    setUnreadNoticesCount(msgRes.unreadCount || 0);
   }, []);
 
   useEffect(() => {
@@ -48,9 +70,92 @@ export default function App() {
       .finally(() => setLoading(false));
   }, [refreshUser]);
 
+  // Global App-Level WebSocket Listener for Notifications & Big-Win / Gift Broadcasts
+  useEffect(() => {
+    if (!user) return;
+    requestNativePermissions();
+    let ws: WebSocket | null = null;
+    try {
+      ws = new WebSocket(getWsUrl());
+      ws.onmessage = (evt) => {
+        try {
+          const data = JSON.parse(evt.data);
+          const prefs = getNotifyPrefs();
+
+          if (data.type === 'notification_push' && data.notification) {
+            setUnreadNoticesCount((c) => c + 1);
+            if (prefs.sound) playNotificationChime('general');
+            if (prefs.push) {
+              nativeNotify(
+                data.notification.title || 'AuraParty',
+                data.notification.body || '',
+                data.notification.category || 'general'
+              );
+            }
+            if (prefs.banners) {
+              showToast(`${data.notification.title}: ${data.notification.body}`);
+            }
+          } else if (data.type === 'global_banner' && data.banner) {
+            if (prefs.bigWins && prefs.banners) {
+              setGlobalBanner(data.banner);
+              setTimeout(() => setGlobalBanner((cur) => (cur?.id === data.banner.id ? null : cur)), 6500);
+            }
+            if (prefs.sound) {
+              playNotificationChime(data.banner.kind === 'big_win' ? 'big_win' : 'general');
+            }
+            if (prefs.push) {
+              nativeNotify(
+                data.banner.kind === 'big_win' ? '🏆 Big Win!' : '🎁 Royal Gift!',
+                `${data.banner.userName} ${
+                  data.banner.kind === 'big_win'
+                    ? `won ${(data.banner.amount || 0).toLocaleString()} coins!`
+                    : `sent ${data.banner.giftName}!`
+                }`,
+                data.banner.kind
+              );
+            }
+          }
+        } catch {
+          // Ignore malformed frame
+        }
+      };
+    } catch {
+      // Ignore WS connection error on offline start
+    }
+    return () => {
+      ws?.close();
+    };
+  }, [showToast, user]);
+
+  const handleOpenLuckyBag = async (bag: LuckyBag) => {
+    try {
+      const res = await apiRequest<{ coinsWon: number }>(`/api/rooms/${bag.room_id}/lucky-bag/${bag.id}/open`, {
+        method: 'POST',
+      });
+      setLuckyBagBanner(null);
+      refreshUser();
+      playNotificationChime('lucky_bag');
+      showToast(`🧧 Opened Lucky Bag! You won +${res.coinsWon} Coins!`);
+    } catch (err: any) {
+      setLuckyBagBanner(null);
+      showToast(err.message || 'Lucky bag already claimed');
+    }
+  };
+
+  const handleNoticeNavigate = (actionRoute: string) => {
+    if (actionRoute === 'games') setRoute({ name: 'games' });
+    else if (actionRoute === 'wallet') setRoute({ name: 'wallet' });
+    else if (actionRoute === 'backpack') setRoute({ name: 'store', initialBackpack: true });
+    else if (actionRoute === 'agency') setRoute({ name: 'host_center', sub: 'agency' });
+    else if (actionRoute === 'message') setActiveTab('message');
+    else if (actionRoute.startsWith('room:')) setRoute({ name: 'room', roomId: actionRoute.slice(5) });
+  };
+
   const handleLogout = () => {
     setStoredToken('');
     setUser(null);
+    setGlobalBanner(null);
+    setLuckyBagBanner(null);
     setRoute({ name: 'tabs' });
     setActiveTab('party');
   };
@@ -59,6 +164,24 @@ export default function App() {
     <div className="app-viewport">
       <div className="phone-shell">
         {toast ? <div className="toast-banner">{toast}</div> : null}
+
+        {user ? (
+          <NotificationOverlay
+            banner={globalBanner}
+            luckyBagBanner={luckyBagBanner}
+            onDismissBanner={() => setGlobalBanner(null)}
+            onDismissLuckyBag={() => setLuckyBagBanner(null)}
+            onOpenLuckyBag={handleOpenLuckyBag}
+            onPlayGame={(gameId) => {
+              setGlobalBanner(null);
+              setRoute({ name: 'games', gameId });
+            }}
+            onOpenRoom={(roomId) => {
+              setGlobalBanner(null);
+              setRoute({ name: 'room', roomId });
+            }}
+          />
+        ) : null}
 
         {loading ? (
           <div
@@ -93,12 +216,51 @@ export default function App() {
             onRefreshUser={refreshUser}
             onBack={() => setRoute({ name: 'tabs' })}
             onOpenWallet={() => setRoute({ name: 'wallet' })}
+            onOpenStore={(tab) =>
+              setRoute({
+                name: 'store',
+                initialStoreTab: tab === 'love' ? 'love' : 'store',
+                initialBackpack: tab === 'backpack',
+              })
+            }
+            onOpenGameCenter={(gameId) => setRoute({ name: 'games', gameId })}
+            onLuckyBagEvent={(bag) => {
+              setLuckyBagBanner(bag);
+              if (bag) playNotificationChime('lucky_bag');
+            }}
+            onGlobalBannerEvent={(b) => setGlobalBanner(b)}
             onToast={showToast}
           />
         ) : route.name === 'wallet' ? (
           <WalletView
             onBack={() => setRoute({ name: 'tabs' })}
             onRefreshUser={refreshUser}
+            onToast={showToast}
+          />
+        ) : route.name === 'games' ? (
+          <GameCenterView
+            user={user}
+            initialGameId={route.gameId}
+            onRefreshUser={refreshUser}
+            onBack={() => setRoute({ name: 'tabs' })}
+            onOpenWallet={() => setRoute({ name: 'wallet' })}
+            onToast={showToast}
+          />
+        ) : route.name === 'store' ? (
+          <StoreView
+            user={user}
+            initialStoreTab={route.initialStoreTab}
+            initialBackpack={route.initialBackpack}
+            onBack={() => setRoute({ name: 'tabs' })}
+            onRefreshUser={refreshUser}
+            onToast={showToast}
+          />
+        ) : route.name === 'host_center' ? (
+          <HostCenterView
+            user={user}
+            initialSubView={route.sub || 'center'}
+            onBack={() => setRoute({ name: 'tabs' })}
+            onOpenRoom={(roomId) => setRoute({ name: 'room', roomId })}
             onToast={showToast}
           />
         ) : route.name === 'rankings' ? (
@@ -121,6 +283,9 @@ export default function App() {
                   onRefreshUser={refreshUser}
                   onOpenRoom={(roomId) => setRoute({ name: 'room', roomId })}
                   onOpenRankings={(initialTab) => setRoute({ name: 'rankings', initialTab })}
+                  onOpenGames={(gameId) => setRoute({ name: 'games', gameId })}
+                  onOpenStore={() => setRoute({ name: 'store' })}
+                  onOpenAgency={() => setRoute({ name: 'host_center', sub: 'agency' })}
                   onToast={showToast}
                 />
               ) : null}
@@ -142,7 +307,12 @@ export default function App() {
                 />
               ) : null}
 
-              {activeTab === 'message' ? <MessagesView user={user} /> : null}
+              {activeTab === 'message' ? (
+                <MessagesView
+                  user={user}
+                  onNavigate={handleNoticeNavigate}
+                />
+              ) : null}
 
               {activeTab === 'my' ? (
                 <ProfileView
@@ -152,13 +322,22 @@ export default function App() {
                   onOpenAdmin={() => setRoute({ name: 'admin' })}
                   onOpenRankings={(initialTab) => setRoute({ name: 'rankings', initialTab })}
                   onOpenParty={() => setActiveTab('party')}
+                  onOpenStore={(tab) =>
+                    setRoute({
+                      name: 'store',
+                      initialStoreTab: tab === 'love' ? 'love' : 'store',
+                      initialBackpack: tab === 'backpack',
+                    })
+                  }
+                  onOpenGames={(gameId) => setRoute({ name: 'games', gameId })}
+                  onOpenHostCenter={(sub) => setRoute({ name: 'host_center', sub: sub || 'center' })}
                   onLogout={handleLogout}
                   onToast={showToast}
                 />
               ) : null}
             </div>
 
-            {/* Golden 5-Tab Bottom Bar with Elevated "$" Medallion */}
+            {/* Golden 5-Tab Bottom Bar with Elevated "$" Medallion + Notification Badge */}
             <nav className="bottom-nav">
               <button
                 onClick={() => setActiveTab('party')}
@@ -192,6 +371,9 @@ export default function App() {
               >
                 <span style={{ fontSize: 19 }}>✉️</span>
                 <span>Message</span>
+                {unreadNoticesCount > 0 ? (
+                  <span className="nav-badge">{unreadNoticesCount > 99 ? '99+' : unreadNoticesCount}</span>
+                ) : null}
               </button>
 
               <button

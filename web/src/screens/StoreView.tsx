@@ -1,0 +1,471 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Backpack, Play } from 'lucide-react';
+import { apiRequest } from '../api';
+import { StoreItem, UserProfile } from '../types';
+
+interface StoreViewProps {
+  user: UserProfile;
+  initialStoreTab?: 'store' | 'love';
+  initialBackpack?: boolean;
+  onBack: () => void;
+  onRefreshUser: () => void;
+  onToast: (msg: string) => void;
+}
+
+const CATEGORIES = [
+  { id: 'frames', label: 'Frames', icon: '👑' },
+  { id: 'enter_effect', label: 'Enter Effect', icon: '🐴' },
+  { id: 'chat_card', label: 'Chat Information', icon: '🪪' },
+  { id: 'chat_bubble', label: 'Chat Bubble', icon: '💬' },
+  { id: 'mic_voice', label: 'Mic Voice', icon: '🎙️' },
+  { id: 'themes', label: 'Themes', icon: '🎨' },
+  { id: 'custom_id', label: 'ID', icon: '🆔' },
+];
+
+export function StoreView({
+  user,
+  initialStoreTab = 'store',
+  initialBackpack = false,
+  onBack,
+  onRefreshUser,
+  onToast,
+}: StoreViewProps) {
+  const [storeTab, setStoreTab] = useState<'store' | 'love' | 'backpack'>(
+    initialBackpack ? 'backpack' : initialStoreTab
+  );
+  const [category, setCategory] = useState('frames');
+  const [catalog, setCatalog] = useState<StoreItem[]>([]);
+  const [inventory, setInventory] = useState<any[]>([]);
+  const [friends, setFriends] = useState<any[]>([]);
+  const [equipped, setEquipped] = useState<Record<string, string>>({});
+  const [previewItem, setPreviewItem] = useState<StoreItem | null>(null);
+  const [sendTargetItem, setSendTargetItem] = useState<StoreItem | null>(null);
+  const [customUidInput, setCustomUidInput] = useState(user.customUid || '10000001');
+  const [busyId, setBusyId] = useState('');
+
+  const loadStore = useCallback(async () => {
+    const res = await apiRequest<{
+      catalog: StoreItem[];
+      inventory: any[];
+      friends: any[];
+      equipped: Record<string, string>;
+    }>('/api/store');
+    setCatalog(res.catalog);
+    setInventory(res.inventory);
+    setFriends(res.friends);
+    setEquipped(res.equipped);
+  }, []);
+
+  useEffect(() => {
+    loadStore().catch(() => {});
+  }, [loadStore]);
+
+  const handleBuy = async (item: StoreItem, recipientId?: string) => {
+    setBusyId(item.id);
+    try {
+      await apiRequest('/api/store/buy', {
+        method: 'POST',
+        body: { itemId: item.id, recipientId, autoEquip: !recipientId },
+      });
+      await loadStore();
+      onRefreshUser();
+      setSendTargetItem(null);
+      onToast(recipientId ? `🎁 Sent ${item.name} to friend!` : `✅ Purchased & equipped ${item.name}!`);
+    } catch (err: any) {
+      onToast(err.message || 'Purchase failed');
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const handleEquip = async (item: StoreItem, unequip: boolean) => {
+    setBusyId(item.id);
+    try {
+      await apiRequest('/api/store/equip', {
+        method: 'POST',
+        body: { itemId: item.id, unequip },
+      });
+      await loadStore();
+      onRefreshUser();
+      onToast(unequip ? `Unequipped ${item.name}` : `✨ Equipped ${item.name}!`);
+    } catch (err: any) {
+      onToast(err.message);
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const handleCustomId = async (renew: boolean) => {
+    setBusyId('custom_id');
+    try {
+      await apiRequest('/api/store/custom-id', {
+        method: 'POST',
+        body: { customUid: customUidInput.trim(), renew },
+      });
+      await loadStore();
+      onRefreshUser();
+      onToast(`🆔 Custom VIP ID ${customUidInput.trim()} activated!`);
+    } catch (err: any) {
+      onToast(err.message);
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const ownedSet = new Set(inventory.map((i) => i.item_id));
+  const filteredCatalog = catalog.filter((item) => {
+    if (storeTab === 'backpack') {
+      return ownedSet.has(item.id) && (category === 'all' || item.category === category);
+    }
+    const matchesStore = storeTab === 'love' ? item.storeType === 'love' || category === 'custom_id' : true;
+    return matchesStore && item.category === category;
+  });
+
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        height: '100%',
+        background: 'linear-gradient(180deg, #071923 0%, #062c1e 100%)',
+        color: '#fff',
+      }}
+    >
+      {/* Header: Store / Love Store + Backpack Bag Icon (Screenshots #2, #3, #4, #8, #9, #10, #12) */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px 8px' }}>
+        <button onClick={onBack} className="back-btn" style={{ color: '#fff' }}>‹</button>
+        <div style={{ display: 'flex', gap: 18 }}>
+          {[
+            { id: 'store', label: 'Store' },
+            { id: 'love', label: 'Love Store' },
+            { id: 'backpack', label: 'Backpack' },
+          ].map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setStoreTab(t.id as any)}
+              style={{
+                background: 'none',
+                border: 'none',
+                borderBottom: storeTab === t.id ? '2.5px solid #4eff9f' : '2.5px solid transparent',
+                color: storeTab === t.id ? '#fff' : 'rgba(255,255,255,0.5)',
+                fontSize: 15,
+                fontWeight: 900,
+                paddingBottom: 4,
+                cursor: 'pointer',
+              }}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <button
+          onClick={() => setStoreTab(storeTab === 'backpack' ? 'store' : 'backpack')}
+          style={{
+            background: 'rgba(255,255,255,0.12)',
+            border: '1px solid rgba(255,255,255,0.2)',
+            borderRadius: 999,
+            padding: 6,
+            color: '#fff',
+            cursor: 'pointer',
+          }}
+          title="Prop Warehouse"
+        >
+          <Backpack size={16} />
+        </button>
+      </div>
+
+      {/* Category Carousel Tabs */}
+      <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '6px 12px 10px' }}>
+        {CATEGORIES.map((c) => {
+          const active = category === c.id;
+          return (
+            <button
+              key={c.id}
+              onClick={() => setCategory(c.id)}
+              style={{
+                flexShrink: 0,
+                width: 72,
+                padding: '8px 6px',
+                borderRadius: 12,
+                background: active ? 'rgba(245,194,66,0.22)' : 'rgba(255,255,255,0.06)',
+                border: `1.5px solid ${active ? 'var(--gold-primary)' : 'rgba(255,255,255,0.12)'}`,
+                color: '#fff',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 4,
+                cursor: 'pointer',
+              }}
+            >
+              <span style={{ fontSize: 22 }}>{c.icon}</span>
+              <span style={{ fontSize: 10, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', maxWidth: 64, textOverflow: 'ellipsis' }}>
+                {c.label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Coin Balance Bar */}
+      <div style={{ padding: '0 14px 8px', display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--gold-light)', fontWeight: 800 }}>
+        <span>🪙 Coins: {user.coinBalance.toLocaleString()}</span>
+        <span>🎒 Owned Props: {inventory.length}</span>
+      </div>
+
+      <div className="scroll-area" style={{ padding: '4px 12px 24px' }}>
+        {/* Custom VIP ID Tab (Screenshot #9) */}
+        {category === 'custom_id' && storeTab !== 'backpack' ? (
+          <div
+            style={{
+              background: 'linear-gradient(135deg, #1f2937 0%, #0f172a 100%)',
+              borderRadius: 18,
+              border: '1.5px solid var(--gold-primary)',
+              padding: 18,
+              textAlign: 'center',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--gold-primary)', marginBottom: 14 }}>
+              <span>Your custom ID</span>
+              <span>{user.customUid ? '30 days active' : 'Not claimed yet'}</span>
+            </div>
+            <div style={{ fontSize: 26, fontWeight: 900, color: '#fde047', letterSpacing: 1, marginBottom: 14 }}>
+              👑 ID {user.customUid || user.uid}
+            </div>
+            <input
+              className="input-dark"
+              value={customUidInput}
+              onChange={(e) => setCustomUidInput(e.target.value)}
+              placeholder="Enter 6-10 digits (e.g. 10000001)"
+              style={{ textAlign: 'center', marginBottom: 12, fontWeight: 800 }}
+            />
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <button
+                disabled={busyId === 'custom_id'}
+                onClick={() => handleCustomId(false)}
+                style={{
+                  background: '#fff',
+                  color: '#111',
+                  border: 'none',
+                  borderRadius: 999,
+                  padding: '10px',
+                  fontWeight: 900,
+                  cursor: 'pointer',
+                }}
+              >
+                Change (🪙 350)
+              </button>
+              <button
+                disabled={busyId === 'custom_id'}
+                onClick={() => handleCustomId(true)}
+                className="emerald-btn"
+              >
+                Renew (🪙 200)
+              </button>
+            </div>
+          </div>
+        ) : filteredCatalog.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: 36, color: '#9ca3af', fontSize: 13 }}>
+            {storeTab === 'backpack'
+              ? 'No owned props in this category yet. Buy from the Store to equip!'
+              : 'No items in this Love Store category — switch to Store tab for full catalog.'}
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            {filteredCatalog.map((item) => {
+              const isOwned = ownedSet.has(item.id);
+              const isEquipped = equipped[item.category] === item.id;
+              return (
+                <div
+                  key={item.id}
+                  style={{
+                    background: 'rgba(255,255,255,0.06)',
+                    borderRadius: 16,
+                    border: `1.5px solid ${isEquipped ? '#34d399' : 'rgba(255,255,255,0.12)'}`,
+                    padding: 10,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span
+                      style={{
+                        background: item.tier === 'SS' ? '#9333ea' : item.tier === 'S' ? '#ec4899' : '#0284c7',
+                        fontSize: 10,
+                        fontWeight: 900,
+                        padding: '2px 7px',
+                        borderRadius: 8,
+                      }}
+                    >
+                      {item.tier}
+                    </span>
+                    <button
+                      onClick={() => setPreviewItem(item)}
+                      style={{
+                        width: 24,
+                        height: 24,
+                        borderRadius: '50%',
+                        border: 'none',
+                        background: 'rgba(255,255,255,0.16)',
+                        color: '#fff',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Play size={11} />
+                    </button>
+                  </div>
+
+                  {/* Artwork Preview */}
+                  <div
+                    onClick={() => setPreviewItem(item)}
+                    style={{
+                      height: 82,
+                      margin: '8px 0',
+                      borderRadius: 12,
+                      background: `radial-gradient(circle, ${item.primaryColor}44, ${item.secondaryColor}18)`,
+                      border: `1.5px solid ${item.primaryColor}`,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <span style={{ fontSize: 34 }}>{item.previewEmoji}</span>
+                    {item.category === 'chat_bubble' ? (
+                      <span
+                        style={{
+                          marginTop: 4,
+                          fontSize: 10,
+                          fontWeight: 800,
+                          padding: '2px 8px',
+                          borderRadius: 999,
+                          background: item.primaryColor,
+                        }}
+                      >
+                        AuraParty
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div style={{ fontSize: 12, fontWeight: 800, textAlign: 'center', marginBottom: 4 }}>
+                    {item.name}
+                  </div>
+                  <div style={{ fontSize: 11, color: '#fde047', fontWeight: 800, textAlign: 'center', marginBottom: 8 }}>
+                    🪙 {item.coinCost} / {item.days}d
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                    <button
+                      onClick={() => setSendTargetItem(item)}
+                      style={{
+                        background: 'rgba(255,255,255,0.12)',
+                        border: 'none',
+                        borderRadius: 999,
+                        padding: '7px 4px',
+                        color: '#fff',
+                        fontSize: 11,
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Send
+                    </button>
+                    {isOwned ? (
+                      <button
+                        disabled={busyId === item.id}
+                        onClick={() => handleEquip(item, isEquipped)}
+                        style={{
+                          background: isEquipped ? '#dc2626' : '#2ec96b',
+                          border: 'none',
+                          borderRadius: 999,
+                          padding: '7px 4px',
+                          color: '#fff',
+                          fontSize: 11,
+                          fontWeight: 900,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {isEquipped ? 'Equipped ✓' : 'Equip'}
+                      </button>
+                    ) : (
+                      <button
+                        disabled={busyId === item.id}
+                        onClick={() => handleBuy(item)}
+                        style={{
+                          background: 'linear-gradient(135deg, #fde047, #2ec96b)',
+                          border: 'none',
+                          borderRadius: 999,
+                          padding: '7px 4px',
+                          color: '#042116',
+                          fontSize: 11,
+                          fontWeight: 900,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {busyId === item.id ? '...' : 'Buy'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Preview Animation Modal */}
+      {previewItem ? (
+        <div className="modal-backdrop" onClick={() => setPreviewItem(null)}>
+          <div
+            className="modal-card"
+            style={{
+              background: `linear-gradient(135deg, ${previewItem.primaryColor}, #042116)`,
+              color: '#fff',
+              textAlign: 'center',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ fontSize: 64, animation: 'giftPopIn 1.4s infinite' }}>{previewItem.previewEmoji}</div>
+            <h3 style={{ margin: '8px 0 4px' }}>{previewItem.name}</h3>
+            <p style={{ fontSize: 12, color: '#fde047' }}>
+              Tier {previewItem.tier} • {previewItem.days} Days • 🪙 {previewItem.coinCost}
+            </p>
+            <button onClick={() => setPreviewItem(null)} className="gold-btn" style={{ width: '100%' }}>
+              Close Preview
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Send Prop to Friend Modal */}
+      {sendTargetItem ? (
+        <div className="modal-backdrop bottom" onClick={() => setSendTargetItem(null)}>
+          <div className="modal-sheet" style={{ background: '#072f21', color: '#fff' }} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ margin: '0 0 10px' }}>🎁 Send {sendTargetItem.name} (🪙 {sendTargetItem.coinCost})</h3>
+            {friends.map((f) => (
+              <div
+                key={f.id}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '8px 0',
+                  borderBottom: '1px solid rgba(255,255,255,0.1)',
+                }}
+              >
+                <span style={{ fontSize: 13, fontWeight: 700 }}>{f.name} (UID: {f.uid})</span>
+                <button onClick={() => handleBuy(sendTargetItem, f.id)} className="gold-btn" style={{ padding: '6px 12px', fontSize: 11 }}>
+                  Send
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
-import { ECONOMY, GIFT_CATALOG } from '../config.mjs';
+import { ECONOMY, GIFT_CATALOG, getGiftAnimationTier, ROCKET_LEVEL_THRESHOLDS } from '../config.mjs';
 import { adjustBalance, runInTransaction } from '../db.mjs';
 
 const sendGiftSchema = z.object({
@@ -14,12 +14,16 @@ const sendGiftSchema = z.object({
 /**
  * Creates gift catalog and atomic Coins -> Creator Diamonds gifting routes.
  */
-export function createGiftsRouter({ db, requireAuth, broadcastToRoom }) {
+export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser, broadcastGlobal }) {
   const router = Router();
 
   router.get('/', requireAuth, (_req, res) => {
+    const giftsWithTiers = GIFT_CATALOG.map((g) => ({
+      ...g,
+      tier: getGiftAnimationTier(g.coinCost, 1),
+    }));
     res.json({
-      gifts: GIFT_CATALOG,
+      gifts: giftsWithTiers,
       creatorShareRatio: ECONOMY.CREATOR_SHARE_RATIO,
       diamondsPerInr: ECONOMY.DIAMONDS_PER_INR,
     });
@@ -107,21 +111,58 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom }) {
 
         const nextXp = req.user.xp + totalCoins;
         const nextLevel = Math.max(1, Math.floor(nextXp / 500) + 1);
-        db.prepare('UPDATE users SET xp = ?, user_level = ? WHERE id = ?').run(
+        const nextVip = nextXp >= 20000 ? 5 : nextXp >= 10000 ? 4 : nextXp >= 5000 ? 3 : nextXp >= 2000 ? 2 : nextXp >= 500 ? 1 : req.user.vip_level;
+        db.prepare('UPDATE users SET xp = ?, user_level = ?, vip_level = MAX(vip_level, ?) WHERE id = ?').run(
           nextXp,
           nextLevel,
+          nextVip,
           req.user.id
         );
+        db.prepare('UPDATE users SET host_points = host_points + ? WHERE id = ?').run(
+          creatorDiamonds,
+          recipient.id
+        );
 
+        // Advance Room Rocket fuel & level (Screenshot #7)
+        let rocket = db.prepare('SELECT * FROM room_rockets WHERE room_id = ?').get(roomId);
+        if (!rocket) {
+          const resetAt = new Date(Date.now() + 15 * 3600 * 1000).toISOString();
+          db.prepare('INSERT INTO room_rockets (room_id, level, progress_coins, total_launches, reset_at) VALUES (?, 1, 0, 0, ?)').run(roomId, resetAt);
+          rocket = { room_id: roomId, level: 1, progress_coins: 0, total_launches: 0, reset_at: resetAt };
+        }
+        let nextRocketProgress = rocket.progress_coins + totalCoins;
+        let nextRocketLevel = rocket.level;
+        let nextLaunches = rocket.total_launches;
+        const threshold = ROCKET_LEVEL_THRESHOLDS.find((r) => r.level === nextRocketLevel) || ROCKET_LEVEL_THRESHOLDS[4];
+        if (nextRocketProgress >= threshold.targetCoins) {
+          if (nextRocketLevel < 5) {
+            nextRocketLevel += 1;
+          } else {
+            nextRocketProgress = 0;
+            nextRocketLevel = 1;
+          }
+          nextLaunches += 1;
+        }
+        db.prepare('UPDATE room_rockets SET level = ?, progress_coins = ?, total_launches = ? WHERE room_id = ?').run(
+          nextRocketLevel,
+          nextRocketProgress,
+          nextLaunches,
+          roomId
+        );
+
+        const giftTier = getGiftAnimationTier(gift.coinCost, quantity);
         const msgId = `msg_${crypto.randomUUID()}`;
         const msgText = `sent ${quantity}x ${gift.icon} ${gift.name} to ${recipient.name} (+${creatorDiamonds} 💎)`;
         const meta = JSON.stringify({
           giftId: gift.id,
           giftName: gift.name,
           giftIcon: gift.icon,
+          giftTier,
           quantity,
           totalCoins,
           creatorDiamonds,
+          senderLevel: nextLevel,
+          senderVip: Math.max(req.user.vip_level, nextVip),
           recipientId: recipient.id,
           recipientName: recipient.name,
         });
@@ -132,13 +173,15 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom }) {
         ).run(msgId, roomId, req.user.id, msgText, meta, now);
 
         db.prepare(
-          `INSERT INTO notices (id, user_id, title, body, category, is_read, created_at)
-           VALUES (?, ?, ?, ?, 'reward', 0, ?)`
+          `INSERT INTO notices (id, user_id, title, body, category, action_route, meta_json, is_read, created_at)
+           VALUES (?, ?, ?, ?, 'gift_received', ?, ?, 0, ?)`
         ).run(
           `ntc_${crypto.randomUUID()}`,
           recipient.id,
-          'Creator Gift Received',
-          `${req.user.name} sent ${quantity}x ${gift.name}. You earned ${creatorDiamonds} Diamonds.`,
+          '🎁 Creator Gift Received',
+          `${req.user.name} (Lv.${nextLevel}) sent ${quantity}x ${gift.name}. You earned ${creatorDiamonds} Diamonds.`,
+          `room:${roomId}`,
+          JSON.stringify({ giftId: gift.id, giftTier, roomId }),
           now
         );
 
@@ -147,13 +190,23 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom }) {
           recipientDiamondBalance,
           totalCoins,
           creatorDiamonds,
+          giftTier,
+          senderLevel: nextLevel,
+          senderVip: Math.max(req.user.vip_level, nextVip),
+          rocket: {
+            level: nextRocketLevel,
+            progress_coins: nextRocketProgress,
+            total_launches: nextLaunches,
+            reset_at: rocket.reset_at,
+          },
           message: {
             id: msgId,
             room_id: roomId,
             user_id: req.user.id,
             sender_name: req.user.name,
             sender_avatar: req.user.avatar_url,
-            sender_vip: req.user.vip_level,
+            sender_vip: Math.max(req.user.vip_level, nextVip),
+            sender_level: nextLevel,
             type: 'gift',
             content: msgText,
             meta_json: meta,
@@ -168,7 +221,8 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom }) {
     const updatedSeats = db
       .prepare(
         `SELECT rs.seat_number, rs.user_id, rs.charm_in_room, rs.is_muted,
-                u.name, u.uid, u.avatar_url, u.vip_level
+                u.name, u.uid, u.avatar_url, u.vip_level, u.user_level,
+                u.equipped_frame, u.equipped_mic_wave
          FROM room_seats rs LEFT JOIN users u ON u.id = rs.user_id
          WHERE rs.room_id = ? ORDER BY rs.seat_number ASC`
       )
@@ -179,16 +233,58 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom }) {
       roomId,
       message: txResult.message,
       seats: updatedSeats,
+      rocket: txResult.rocket,
       gift: {
         id: gift.id,
         name: gift.name,
         icon: gift.icon,
+        tier: txResult.giftTier,
+        coinCost: gift.coinCost,
+        totalCoins: txResult.totalCoins,
         quantity,
+        senderId: req.user.id,
         senderName: req.user.name,
+        senderAvatar: req.user.avatar_url,
+        senderLevel: txResult.senderLevel,
+        senderVip: txResult.senderVip,
+        senderFrame: req.user.equipped_frame || '',
+        recipientId: recipient.id,
         recipientName: recipient.name,
+        recipientAvatar: recipient.avatar_url,
         creatorDiamonds: txResult.creatorDiamonds,
       },
     });
+
+    notifyUser?.(recipient.id, {
+      type: 'notification_push',
+      notification: {
+        title: `🎁 ${req.user.name} sent ${quantity}x ${gift.name}`,
+        body: `You received +${txResult.creatorDiamonds} Creator Diamonds!`,
+        category: 'gift_received',
+        actionRoute: `room:${roomId}`,
+        createdAt: now,
+      },
+    });
+
+    if (txResult.giftTier === 'S' || txResult.giftTier === 'SS' || txResult.totalCoins >= 1000) {
+      broadcastGlobal?.({
+        type: 'global_banner',
+        banner: {
+          id: refId,
+          kind: 'luxury_gift',
+          roomId,
+          userName: req.user.name,
+          userAvatar: req.user.avatar_url,
+          vipLevel: txResult.senderVip,
+          senderLevel: txResult.senderLevel,
+          giftName: `${quantity}x ${gift.icon} ${gift.name}`,
+          recipientName: recipient.name,
+          amount: txResult.totalCoins,
+          currency: 'COIN',
+          createdAt: now,
+        },
+      });
+    }
 
     res.status(201).json(txResult);
   });

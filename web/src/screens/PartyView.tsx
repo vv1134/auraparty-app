@@ -11,6 +11,9 @@ interface PartyViewProps {
   onRefreshUser: () => void;
   onOpenRoom: (roomId: string) => void;
   onOpenRankings: (tab: 'gift' | 'cp' | 'family') => void;
+  onOpenGames?: (gameId?: string) => void;
+  onOpenStore?: () => void;
+  onOpenAgency?: () => void;
   onToast: (msg: string) => void;
 }
 
@@ -19,6 +22,9 @@ export function PartyView({
   onRefreshUser,
   onOpenRoom,
   onOpenRankings,
+  onOpenGames,
+  onOpenStore,
+  onOpenAgency,
   onToast,
 }: PartyViewProps) {
   const [headerTab, setHeaderTab] = useState<'mine' | 'party' | 'events'>('party');
@@ -131,7 +137,7 @@ export function PartyView({
         </div>
 
         {/* 3 Ranking Cards */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 10 }}>
           {[
             { key: 'gift', title: 'Gift Ranking', icon: '👑', sub: 'Top Creators', bg: 'linear-gradient(135deg,#f2593f,#a61c14)' },
             { key: 'cp', title: 'CP Ranking', icon: '💜', sub: 'Level Leaders', bg: 'linear-gradient(135deg,#bd36e8,#5b158f)' },
@@ -154,6 +160,55 @@ export function PartyView({
               <div style={{ fontSize: 10, color: 'var(--gold-light)', fontWeight: 700 }}>{c.sub}</div>
             </button>
           ))}
+        </div>
+
+        {/* Quick Hub Row: 9 Games, Store & Pariwar Agency */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12 }}>
+          <button
+            onClick={() => onOpenGames?.()}
+            style={{
+              background: 'linear-gradient(135deg, #0284c7, #1e3a8a)',
+              borderRadius: 12,
+              border: '1px solid #38bdf8',
+              padding: '8px 6px',
+              color: '#fff',
+              fontSize: 11,
+              fontWeight: 900,
+              cursor: 'pointer',
+            }}
+          >
+            🎮 9 Games
+          </button>
+          <button
+            onClick={() => onOpenStore?.()}
+            style={{
+              background: 'linear-gradient(135deg, #0e583c, #042116)',
+              borderRadius: 12,
+              border: '1px solid var(--gold-primary)',
+              padding: '8px 6px',
+              color: 'var(--gold-light)',
+              fontSize: 11,
+              fontWeight: 900,
+              cursor: 'pointer',
+            }}
+          >
+            🏪 Props Store
+          </button>
+          <button
+            onClick={() => onOpenAgency?.()}
+            style={{
+              background: 'linear-gradient(135deg, #6d28d9, #3b0764)',
+              borderRadius: 12,
+              border: '1px solid #c084fc',
+              padding: '8px 6px',
+              color: '#fff',
+              fontSize: 11,
+              fontWeight: 900,
+              cursor: 'pointer',
+            }}
+          >
+            🦁 Pariwar 7150
+          </button>
         </div>
 
         {/* Popular / New Filter Pills */}

@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
-import { MessageCircle } from 'lucide-react';
+import { Bell, CheckCheck, MessageCircle, Settings } from 'lucide-react';
 import { apiRequest } from '../api';
 import { OrnateHeader } from '../components/OrnateHeader';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { UserProfile } from '../types';
+import { getNotifyPrefs, NotifyPrefs, saveNotifyPrefs } from '../utils/soundFx';
 
 interface NoticeRow {
   id: string;
   title: string;
   body: string;
+  category: string;
+  action_route?: string;
+  is_read: number;
+  created_at: string;
 }
 
 interface LedgerRow {
@@ -34,15 +39,31 @@ interface DmRow {
   content: string;
 }
 
-export function MessagesView({ user }: { user: UserProfile }) {
+interface MessagesViewProps {
+  user: UserProfile;
+  onNavigate?: (route: string) => void;
+}
+
+const NOTICE_FILTERS = [
+  { id: 'all', label: 'All' },
+  { id: 'gift_received', label: '🎁 Gifts' },
+  { id: 'game_reward', label: '🎮 Games' },
+  { id: 'agency', label: '🦁 Agency' },
+  { id: 'notice', label: '🔔 System' },
+];
+
+export function MessagesView({ user, onNavigate }: MessagesViewProps) {
   const [tab, setTab] = useState<'message' | 'friends'>('message');
   const [notices, setNotices] = useState<NoticeRow[]>([]);
   const [records, setRecords] = useState<LedgerRow[]>([]);
   const [friends, setFriends] = useState<FriendRow[]>([]);
+  const [filterCat, setFilterCat] = useState('all');
   const [expanded, setExpanded] = useState<'notice' | 'records' | null>('notice');
   const [activePeer, setActivePeer] = useState<FriendRow | null>(null);
   const [dmMessages, setDmMessages] = useState<DmRow[]>([]);
   const [dmText, setDmText] = useState('');
+  const [showPrefs, setShowPrefs] = useState(false);
+  const [prefs, setPrefs] = useState<NotifyPrefs>(getNotifyPrefs());
 
   const loadSummary = useCallback(async () => {
     const res = await apiRequest<{
@@ -58,6 +79,27 @@ export function MessagesView({ user }: { user: UserProfile }) {
   useEffect(() => {
     loadSummary().catch(() => {});
   }, [loadSummary]);
+
+  const markNoticeRead = async (notice: NoticeRow) => {
+    if (!notice.is_read) {
+      await apiRequest(`/api/messages/notices/${notice.id}/read`, { method: 'PATCH' }).catch(() => {});
+      setNotices((prev) => prev.map((n) => (n.id === notice.id ? { ...n, is_read: 1 } : n)));
+    }
+    if (notice.action_route && onNavigate) {
+      onNavigate(notice.action_route);
+    }
+  };
+
+  const markAllRead = async () => {
+    await apiRequest('/api/messages/notices/read-all', { method: 'POST' }).catch(() => {});
+    setNotices((prev) => prev.map((n) => ({ ...n, is_read: 1 })));
+  };
+
+  const updatePref = (key: keyof NotifyPrefs) => {
+    const next = { ...prefs, [key]: !prefs[key] };
+    setPrefs(next);
+    saveNotifyPrefs(next);
+  };
 
   const openChatWithPeer = async (peer: FriendRow) => {
     setActivePeer(peer);
@@ -76,19 +118,28 @@ export function MessagesView({ user }: { user: UserProfile }) {
     setDmText('');
   };
 
+  const unreadNotices = notices.filter((n) => !n.is_read);
+  const visibleNotices =
+    filterCat === 'all' ? notices : notices.filter((n) => (n.category || 'notice') === filterCat);
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#fff' }}>
       <OrnateHeader
         tabs={[
-          { key: 'message', label: 'Message' },
+          { key: 'message', label: 'Message', badgeDot: unreadNotices.length > 0 },
           { key: 'friends', label: 'Friends' },
         ]}
         activeTab={tab}
         onTabChange={(k) => setTab(k as any)}
         rightElement={
-          <button className="icon-btn-circle" onClick={loadSummary}>
-            <MessageCircle size={15} />
-          </button>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button className="icon-btn-circle" onClick={() => setShowPrefs(true)} title="Notification Settings">
+              <Settings size={14} />
+            </button>
+            <button className="icon-btn-circle" onClick={loadSummary} title="Refresh">
+              <MessageCircle size={15} />
+            </button>
+          </div>
         }
       />
 
@@ -104,27 +155,73 @@ export function MessagesView({ user }: { user: UserProfile }) {
           }}
         >
           <div style={{ color: 'var(--gold-light)', fontWeight: 900, fontSize: 16 }}>
-            🏆 वार्षिक प्रायोजक • Creator Celebration 🏆
+            🔔 Notifications & Inbox Center 🔔
           </div>
           <div style={{ color: '#ffe3b3', fontSize: 11, marginTop: 3 }}>
-            Transparent Rewards & Verified Ledger Records
+            Real-time Gift Alerts, Lucky Bags, Game Wins & Direct Messages
           </div>
         </div>
 
         {tab === 'message' ? (
           <>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 4 }}>
+                {NOTICE_FILTERS.map((f) => (
+                  <button
+                    key={f.id}
+                    onClick={() => {
+                      setFilterCat(f.id);
+                      setExpanded('notice');
+                    }}
+                    style={{
+                      flexShrink: 0,
+                      padding: '4px 10px',
+                      borderRadius: 14,
+                      border: `1px solid ${filterCat === f.id ? 'var(--emerald-mid)' : 'var(--divider)'}`,
+                      background: filterCat === f.id ? 'var(--emerald-mid)' : 'var(--sandstone)',
+                      color: filterCat === f.id ? '#fff' : 'var(--text-dark)',
+                      fontSize: 11,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+              {unreadNotices.length > 0 ? (
+                <button
+                  onClick={markAllRead}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: 'var(--emerald-mid)',
+                    fontSize: 11,
+                    fontWeight: 800,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    cursor: 'pointer',
+                    flexShrink: 0,
+                  }}
+                >
+                  <CheckCheck size={14} /> Read all
+                </button>
+              ) : null}
+            </div>
+
             <button
               onClick={() => setExpanded(expanded === 'notice' ? null : 'notice')}
               style={rowBtnStyle}
             >
               <div style={greenIconStyle}>
-                <span>🔔</span>
-                {notices.length > 0 ? <span style={badgeStyle}>{notices.length}</span> : null}
+                <Bell size={22} color="#fff" />
+                {unreadNotices.length > 0 ? <span style={badgeStyle}>{unreadNotices.length}</span> : null}
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 16, fontWeight: 800 }}>Notice</div>
+                <div style={{ fontSize: 16, fontWeight: 800 }}>Notifications</div>
                 <div style={{ fontSize: 12, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {notices[0]?.title || 'System notifications & safety updates'}
+                  {notices[0]?.title || 'System notifications, Lucky Bags & Gift Alerts'}
                 </div>
               </div>
               <span style={{ fontSize: 20, color: 'var(--text-muted)' }}>
@@ -134,20 +231,41 @@ export function MessagesView({ user }: { user: UserProfile }) {
 
             {expanded === 'notice' ? (
               <div style={{ padding: '8px 0', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {notices.map((n) => (
-                  <div
-                    key={n.id}
-                    style={{
-                      background: 'var(--sandstone)',
-                      borderRadius: 12,
-                      padding: 10,
-                      border: '1px solid var(--divider)',
-                    }}
-                  >
-                    <div style={{ fontSize: 13, fontWeight: 800 }}>{n.title}</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>{n.body}</div>
+                {visibleNotices.length === 0 ? (
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)', textAlign: 'center', padding: 14 }}>
+                    No notifications in this category yet.
                   </div>
-                ))}
+                ) : (
+                  visibleNotices.map((n) => (
+                    <button
+                      key={n.id}
+                      onClick={() => markNoticeRead(n)}
+                      style={{
+                        background: n.is_read ? '#fafafa' : 'var(--sandstone)',
+                        borderRadius: 12,
+                        padding: 10,
+                        border: `1px solid ${n.is_read ? 'var(--divider)' : 'var(--gold-primary)'}`,
+                        textAlign: 'left',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                        alignItems: 'center',
+                      }}
+                    >
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-dark)' }}>
+                          {!n.is_read ? '🟢 ' : ''}
+                          {n.title}
+                        </div>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>{n.body}</div>
+                      </div>
+                      {n.action_route ? (
+                        <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--emerald-mid)' }}>Open ›</span>
+                      ) : null}
+                    </button>
+                  ))
+                )}
               </div>
             ) : null}
 
@@ -160,7 +278,7 @@ export function MessagesView({ user }: { user: UserProfile }) {
                 {records.length > 0 ? <span style={badgeStyle}>{records.length}</span> : null}
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 16, fontWeight: 800 }}>Reward Records</div>
+                <div style={{ fontSize: 16, fontWeight: 800 }}>Reward & Ledger Records</div>
                 <div style={{ fontSize: 12, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {records[0]?.note || 'Your verified Coin, Diamond & Gem ledger'}
                 </div>
@@ -236,6 +354,45 @@ export function MessagesView({ user }: { user: UserProfile }) {
         )}
       </div>
 
+      {/* Notification Preferences Modal */}
+      {showPrefs ? (
+        <div className="modal-backdrop" onClick={() => setShowPrefs(false)}>
+          <div className="modal-card" style={{ color: 'var(--text-dark)' }} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ margin: '0 0 12px' }}>🔔 Notification Preferences</h3>
+            {[
+              { key: 'banners', label: 'Floating Top Banners (Lucky Bag & Gifts)' },
+              { key: 'bigWins', label: 'Global Game Jackpot Announcements' },
+              { key: 'push', label: 'Android System Notification Bar Alerts' },
+              { key: 'sound', label: 'Notification & Gift Fanfare Sounds' },
+            ].map((item) => (
+              <label
+                key={item.key}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  padding: '10px 0',
+                  borderBottom: '1px solid var(--divider)',
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                <span>{item.label}</span>
+                <input
+                  type="checkbox"
+                  checked={prefs[item.key as keyof NotifyPrefs]}
+                  onChange={() => updatePref(item.key as keyof NotifyPrefs)}
+                />
+              </label>
+            ))}
+            <button onClick={() => setShowPrefs(false)} className="emerald-btn" style={{ width: '100%', marginTop: 14 }}>
+              Save Preferences
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       {activePeer ? (
         <div className="modal-backdrop bottom" onClick={() => setActivePeer(null)}>
           <div
@@ -253,7 +410,7 @@ export function MessagesView({ user }: { user: UserProfile }) {
               }}
             >
               <strong style={{ fontSize: 17 }}>
-                {activePeer.avatar_url} {activePeer.name}
+                {activePeer.name}
               </strong>
               <button
                 onClick={() => setActivePeer(null)}

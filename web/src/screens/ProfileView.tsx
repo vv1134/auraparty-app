@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { apiRequest } from '../api';
+import {
+  apiRequest,
+  DEFAULT_CLOUD_SERVER,
+  getServerBaseUrl,
+  requestNativePermissions,
+  setServerBaseUrl,
+} from '../api';
 import { OrnateHeader } from '../components/OrnateHeader';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { UserProfile } from '../types';
@@ -12,6 +18,9 @@ interface ProfileViewProps {
   onOpenAdmin: () => void;
   onOpenRankings: (tab: 'gift' | 'cp' | 'family') => void;
   onOpenParty: () => void;
+  onOpenStore: (tab?: 'store' | 'love' | 'backpack') => void;
+  onOpenGames: (gameId?: string) => void;
+  onOpenHostCenter: (sub?: 'center' | 'data' | 'agency') => void;
   onLogout: () => void;
   onToast: (msg: string) => void;
 }
@@ -23,6 +32,9 @@ export function ProfileView({
   onOpenAdmin,
   onOpenRankings,
   onOpenParty,
+  onOpenStore,
+  onOpenGames,
+  onOpenHostCenter,
   onLogout,
   onToast,
 }: ProfileViewProps) {
@@ -37,6 +49,8 @@ export function ProfileView({
   const [editProfileVisible, setEditProfileVisible] = useState(false);
   const [editName, setEditName] = useState(user.name);
   const [editBio, setEditBio] = useState(user.bio || '');
+  const [infoModal, setInfoModal] = useState<'vip' | 'noble' | 'level' | 'server' | null>(null);
+  const [serverUrlInput, setServerUrlInput] = useState(getServerBaseUrl() || DEFAULT_CLOUD_SERVER);
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -96,6 +110,25 @@ export function ProfileView({
     }
   };
 
+  const copyId = () => {
+    const idVal = user.customUid || user.uid;
+    navigator.clipboard?.writeText(idVal).catch(() => {});
+    onToast(`Copied ID: ${idVal}`);
+  };
+
+  // Screenshot #13: 9 Feature Hub Icons
+  const featureHub = [
+    { icon: '🟡', label: 'VIP Kendra', sub: `VIP ${user.vipLevel}`, onClick: () => setInfoModal('vip') },
+    { icon: '🪲', label: 'Noble', sub: `Tier ${user.nobleTier || 0}`, onClick: () => setInfoModal('noble') },
+    { icon: '🛡️', label: 'Level', sub: `Lv.${user.userLevel}`, onClick: () => setInfoModal('level') },
+    { icon: '👥', label: 'Group / Agency', sub: user.agencyId ? 'Joined' : 'Join 7150', onClick: () => onOpenHostCenter('agency') },
+    { icon: '💗', label: 'Relationship', sub: 'CP Rank', onClick: () => onOpenRankings('cp') },
+    { icon: '🏪', label: 'Store', sub: 'Frames/FX', onClick: () => onOpenStore('store') },
+    { icon: '🎒', label: 'Backpack', sub: 'Equip', onClick: () => onOpenStore('backpack') },
+    { icon: '🎮', label: 'Game Center', sub: '9 Games', onClick: () => onOpenGames() },
+    { icon: '🎲', label: 'LUDO', sub: 'Play Now', onClick: () => onOpenGames('ludo') },
+  ];
+
   const menuItems = [
     {
       icon: '🪪',
@@ -104,26 +137,9 @@ export function ProfileView({
       onPress: () => setKycModalVisible(true),
     },
     {
-      icon: '🏅',
-      label: 'Medal of Honor',
-      badge: `Lv.${user.userLevel}`,
-      onPress: () => onToast(`Current XP: ${user.xp} • Level ${user.userLevel}`),
-    },
-    {
-      icon: '🎨',
-      label: 'Customization Center',
+      icon: '🎙️',
+      label: 'Mera Kamra (My Rooms)',
       onPress: onOpenParty,
-    },
-    {
-      icon: '🛍️',
-      label: 'Shop (Gifts & Coins)',
-      onPress: onOpenWallet,
-    },
-    {
-      icon: '⭐',
-      label: 'Props (Gems Inventory)',
-      badge: `💎 ${user.gemBalance}`,
-      onPress: onOpenWallet,
     },
     {
       icon: '🏠',
@@ -131,130 +147,213 @@ export function ProfileView({
       onPress: () => onOpenRankings('family'),
     },
     {
-      icon: '💛',
-      label: 'CP & BestFriend Rankings',
-      onPress: () => onOpenRankings('cp'),
+      icon: '⚙️',
+      label: 'Server URL & Native Permissions',
+      onPress: () => setInfoModal('server'),
     },
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#fff' }}>
-      <OrnateHeader title="My Profile" />
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--bg-light)' }}>
+      <OrnateHeader title="Me • Profile Hub" />
 
-      <div className="scroll-area" style={{ padding: '14px 14px 86px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 16 }}>
-          <label style={{ cursor: 'pointer', position: 'relative', flexShrink: 0 }}>
-            <div
-              style={{
-                width: 72,
-                height: 72,
-                borderRadius: '50%',
-                background: 'var(--sandstone)',
-                border: '2px solid var(--gold-primary)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                overflow: 'hidden',
-              }}
-            >
-              <AvatarDisplay avatarUrl={user.avatarUrl} size={72} />
-            </div>
-            <span
-              style={{
-                position: 'absolute',
-                bottom: -2,
-                right: -2,
-                background: 'var(--emerald-bright)',
-                color: '#fff',
-                borderRadius: '50%',
-                width: 24,
-                height: 24,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: 12,
-                border: '1.5px solid #fff',
-              }}
-            >
-              {uploadingPhoto ? '⏳' : '📷'}
-            </span>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={handlePhotoUpload}
-              disabled={uploadingPhoto}
-              style={{ display: 'none' }}
-            />
-          </label>
-          <div style={{ flex: 1 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <span style={{ fontSize: 20, fontWeight: 900 }}>{user.name} 🇮🇳</span>
-              <button
-                onClick={() => {
-                  setEditName(user.name);
-                  setEditBio(user.bio || '');
-                  setEditProfileVisible(true);
-                }}
+      <div className="scroll-area" style={{ padding: '12px 14px 86px' }}>
+        {/* Golden-Dragon Profile Header Card (Screenshot #13) */}
+        <div
+          style={{
+            background: 'linear-gradient(135deg, #062c1e 0%, #0e583c 60%, #1d4e38 100%)',
+            borderRadius: 18,
+            border: '1.5px solid var(--gold-primary)',
+            padding: 14,
+            color: '#fff',
+            marginBottom: 12,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <label style={{ cursor: 'pointer', position: 'relative', flexShrink: 0 }}>
+              <AvatarDisplay
+                avatarUrl={user.avatarUrl}
+                size={68}
+                frameId={user.equippedFrame || 'frame_golden_laurel'}
+                micWaveId={user.equippedMicWave}
+              />
+              <span
                 style={{
-                  background: 'var(--sandstone)',
-                  border: '1px solid var(--gold-border)',
-                  borderRadius: 12,
-                  padding: '4px 9px',
+                  position: 'absolute',
+                  bottom: -2,
+                  right: -2,
+                  background: 'var(--emerald-bright)',
+                  color: '#fff',
+                  borderRadius: '50%',
+                  width: 22,
+                  height: 22,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
                   fontSize: 11,
+                  border: '1.5px solid #fff',
+                }}
+              >
+                {uploadingPhoto ? '⏳' : '📷'}
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handlePhotoUpload}
+                disabled={uploadingPhoto}
+                style={{ display: 'none' }}
+              />
+            </label>
+
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                <span style={{ fontSize: 19, fontWeight: 900, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {user.name} 🇮🇳
+                </span>
+                <button
+                  onClick={() => {
+                    setEditName(user.name);
+                    setEditBio(user.bio || '');
+                    setEditProfileVisible(true);
+                  }}
+                  style={{
+                    background: 'rgba(255,255,255,0.16)',
+                    border: '1px solid var(--gold-primary)',
+                    color: 'var(--gold-light)',
+                    borderRadius: 10,
+                    padding: '3px 8px',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  ✏️ Edit
+                </button>
+              </div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
+                <span style={{ background: '#0284c7', borderRadius: 10, padding: '1px 7px', fontSize: 10, fontWeight: 800 }}>
+                  {user.gender === 'female' ? '♀' : '♂'} {user.age}
+                </span>
+                <span style={{ background: '#22c55e', borderRadius: 10, padding: '1px 7px', fontSize: 10, fontWeight: 800 }}>
+                  ★ Lv.{user.userLevel}
+                </span>
+                <span style={{ background: '#ea580c', borderRadius: 10, padding: '1px 7px', fontSize: 10, fontWeight: 800 }}>
+                  ♥ VIP {user.vipLevel}
+                </span>
+              </div>
+              <button
+                onClick={copyId}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#a6dec1',
+                  fontSize: 12,
                   fontWeight: 700,
+                  padding: 0,
+                  marginTop: 5,
                   cursor: 'pointer',
                 }}
               >
-                ✏️ Edit
+                ID: {user.customUid || user.uid} 📋
               </button>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
-              <span style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 600 }}>
-                UID: {user.uid}
-              </span>
-              <span
-                style={{
-                  background: '#3a342c',
-                  color: '#fff',
-                  fontSize: 11,
-                  fontWeight: 700,
-                  padding: '2px 8px',
-                  borderRadius: 10,
-                }}
-              >
-                ▲ Lv.{user.userLevel}
-              </span>
+          </div>
+
+          {/* Stats Row (Screenshot #13: Mitr / Anusaran / Prashansak) */}
+          <div style={{ display: 'flex', justifyContent: 'space-around', marginTop: 14, paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.12)', textAlign: 'center' }}>
+            <div>
+              <div style={{ fontSize: 17, fontWeight: 900 }}>{user.charmScore.toLocaleString()}</div>
+              <div style={{ fontSize: 11, color: '#a6dec1' }}>Charm</div>
             </div>
-            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
-              Tap photo to upload from gallery
+            <div>
+              <div style={{ fontSize: 17, fontWeight: 900 }}>{user.followCount ?? 0}</div>
+              <div style={{ fontSize: 11, color: '#a6dec1' }}>Following</div>
+            </div>
+            <div>
+              <div style={{ fontSize: 17, fontWeight: 900 }}>{user.fansCount ?? 0}</div>
+              <div style={{ fontSize: 11, color: '#a6dec1' }}>Prashansak</div>
             </div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-around', marginBottom: 16, textAlign: 'center' }}>
-          <div>
-            <div style={{ fontSize: 19, fontWeight: 900 }}>{user.followCount ?? 0}</div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Follow</div>
-          </div>
-          <div>
-            <div style={{ fontSize: 19, fontWeight: 900 }}>{user.fansCount ?? 0}</div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Fans</div>
-          </div>
-          <div>
-            <div style={{ fontSize: 19, fontWeight: 900 }}>{user.charmScore.toLocaleString()}</div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Charm</div>
-          </div>
+        {/* Dual Balance Cards: Xcoins/Coins & Diamonds (Screenshot #13) */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
+          <button
+            onClick={onOpenWallet}
+            style={{
+              background: '#fff',
+              borderRadius: 14,
+              border: '1.5px solid var(--gold-border)',
+              padding: 12,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              cursor: 'pointer',
+              textAlign: 'left',
+            }}
+          >
+            <span style={{ fontSize: 26 }}>🪙</span>
+            <div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 700 }}>Xcoins / Coins</div>
+              <div style={{ fontSize: 17, fontWeight: 900, color: 'var(--text-dark)' }}>{user.coinBalance.toLocaleString()}</div>
+            </div>
+          </button>
+          <button
+            onClick={onOpenWallet}
+            style={{
+              background: '#fff',
+              borderRadius: 14,
+              border: '1.5px solid #93c5fd',
+              padding: 12,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              cursor: 'pointer',
+              textAlign: 'left',
+            }}
+          >
+            <span style={{ fontSize: 26 }}>💎</span>
+            <div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 700 }}>Diamonds</div>
+              <div style={{ fontSize: 17, fontWeight: 900, color: '#0369a1' }}>{user.diamondBalance.toLocaleString()}</div>
+            </div>
+          </button>
         </div>
 
-        {/* Admin Control Panel Card (visible only to Admin / Super Admin accounts) */}
+        {/* Host Kendra Banner Card (Screenshot #13 -> opens #11) */}
+        <button
+          onClick={() => onOpenHostCenter('center')}
+          style={{
+            width: '100%',
+            borderRadius: 16,
+            padding: '12px 14px',
+            marginBottom: 10,
+            display: 'flex',
+            alignItems: 'center',
+            background: 'linear-gradient(135deg, #4c1d95 0%, #6d28d9 100%)',
+            border: '1.5px solid var(--gold-primary)',
+            color: '#fff',
+            textAlign: 'left',
+            cursor: 'pointer',
+          }}
+        >
+          <span style={{ fontSize: 26 }}>🎙️</span>
+          <div style={{ flex: 1, marginLeft: 10 }}>
+            <div style={{ fontSize: 15, fontWeight: 900, color: 'var(--gold-light)' }}>Host Kendra</div>
+            <div style={{ fontSize: 11, color: '#e9d5ff' }}>Live data, Host aay & Agency Pariwar ›</div>
+          </div>
+          <span style={{ fontSize: 22 }}>›</span>
+        </button>
+
+        {/* Admin Control Panel Card */}
         {user.role === 'admin' || user.role === 'super_admin' ? (
           <button
             onClick={onOpenAdmin}
             style={{
               width: '100%',
               borderRadius: 16,
-              padding: 14,
-              marginBottom: 12,
+              padding: '12px 14px',
+              marginBottom: 10,
               display: 'flex',
               alignItems: 'center',
               background: 'linear-gradient(135deg, #27b85c 0%, #12853e 100%)',
@@ -264,99 +363,78 @@ export function ProfileView({
               cursor: 'pointer',
             }}
           >
-            <span style={{ fontSize: 28 }}>🛡️</span>
-            <div style={{ flex: 1, marginLeft: 12 }}>
-              <div style={{ fontSize: 17, fontWeight: 900, color: 'var(--gold-light)' }}>
-                Admin Control Panel
-              </div>
-              <div style={{ fontSize: 11, color: '#d8f9e6', fontWeight: 700, marginTop: 2 }}>
-                Review KYC, Payouts, Cashfree Orders & Rooms
-              </div>
+            <span style={{ fontSize: 26 }}>🛡️</span>
+            <div style={{ flex: 1, marginLeft: 10 }}>
+              <div style={{ fontSize: 15, fontWeight: 900, color: 'var(--gold-light)' }}>Admin Control Panel</div>
+              <div style={{ fontSize: 11, color: '#d8f9e6' }}>Review KYC, Payouts, Orders & Rooms</div>
             </div>
-            <span style={{ fontSize: 24, fontWeight: 800 }}>›</span>
+            <span style={{ fontSize: 22 }}>›</span>
           </button>
         ) : null}
 
-        {/* Big Golden Wallet Banner Card */}
-        <button
-          onClick={onOpenWallet}
+        {/* 9-Icon Feature Hub Grid (Screenshot #13) */}
+        <div
           style={{
-            width: '100%',
+            background: '#fff',
             borderRadius: 16,
-            padding: 14,
+            border: '1px solid var(--divider)',
+            padding: '12px 8px',
             marginBottom: 12,
-            border: '1.5px solid var(--gold-dark)',
-            background: 'linear-gradient(135deg, #ffdf6d 0%, #f5b82e 55%, #de9310 100%)',
-            textAlign: 'left',
-            cursor: 'pointer',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(4, 1fr)',
+            gap: 10,
+            textAlign: 'center',
           }}
         >
-          <div style={{ textAlign: 'center', marginBottom: 8 }}>
-            <span
+          {featureHub.map((item) => (
+            <button
+              key={item.label}
+              onClick={item.onClick}
               style={{
-                background: '#ffe994',
-                color: 'var(--text-dark)',
-                fontSize: 11,
-                fontWeight: 800,
-                padding: '3px 14px',
-                borderRadius: 12,
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 3,
+                padding: '4px 2px',
               }}
             >
-              First recharge package
-            </span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center' }}>
-            <span style={{ fontSize: 38 }}>💰</span>
-            <div style={{ flex: 1, marginLeft: 12 }}>
-              <div style={{ fontSize: 22, fontWeight: 900, color: '#fff' }}>Wallet</div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-dark)' }}>
-                🪙 {user.coinBalance.toLocaleString()} Coins • 💎 {user.diamondBalance.toLocaleString()} Diamonds
-              </div>
-            </div>
-            <span style={{ fontSize: 26, color: '#fff', fontWeight: 800 }}>›</span>
-          </div>
-        </button>
-
-        {/* VIP & User Level Cards */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
-          <div
-            style={{
-              background: 'linear-gradient(135deg,#25c961,#0e853a)',
-              borderRadius: 14,
-              padding: 12,
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              color: '#fff',
-            }}
-          >
-            <div>
-              <div style={{ fontSize: 12, fontWeight: 700 }}>VIP</div>
-              <div style={{ fontSize: 20, fontWeight: 900 }}>VIP{user.vipLevel}</div>
-            </div>
-            <span style={{ fontSize: 30 }}>🛡️</span>
-          </div>
-          <div
-            style={{
-              background: 'linear-gradient(135deg,#b833ff,#7214bd)',
-              borderRadius: 14,
-              padding: 12,
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              color: '#fff',
-            }}
-          >
-            <div>
-              <div style={{ fontSize: 12, fontWeight: 700 }}>User Level</div>
-              <div style={{ fontSize: 20, fontWeight: 900 }}>LV.{user.userLevel}</div>
-            </div>
-            <span style={{ fontSize: 30 }}>🔺</span>
-          </div>
+              <span style={{ fontSize: 24 }}>{item.icon}</span>
+              <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-dark)' }}>{item.label}</span>
+              <span style={{ fontSize: 9, color: 'var(--text-muted)', fontWeight: 700 }}>{item.sub}</span>
+            </button>
+          ))}
         </div>
 
-        {/* Menu List */}
-        <div style={{ borderTop: '1px solid var(--divider)' }}>
+        {/* Promo Live Event Banner */}
+        <button
+          onClick={() => onOpenGames('greedy_cat')}
+          style={{
+            width: '100%',
+            borderRadius: 14,
+            padding: '10px 14px',
+            marginBottom: 12,
+            background: 'linear-gradient(90deg, #7e22ce, #db2777)',
+            border: '1.5px solid var(--gold-primary)',
+            color: '#fff',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            cursor: 'pointer',
+            textAlign: 'left',
+          }}
+        >
+          <div>
+            <div style={{ fontSize: 13, fontWeight: 900 }}>🌟 LIVE Event: Greedy Cat 45x + Lucky Star!</div>
+            <div style={{ fontSize: 10, color: '#fce7f3' }}>Tap to enter Game Center (Coins or Free Practice)</div>
+          </div>
+          <span style={{ fontSize: 20 }}>🎮</span>
+        </button>
+
+        {/* Bottom Menu Links */}
+        <div style={{ background: '#fff', borderRadius: 16, border: '1px solid var(--divider)', padding: '0 12px' }}>
           {menuItems.map((item) => (
             <button
               key={item.label}
@@ -376,8 +454,8 @@ export function ProfileView({
             >
               <span
                 style={{
-                  width: 32,
-                  height: 32,
+                  width: 30,
+                  height: 30,
                   borderRadius: '50%',
                   background: 'var(--sandstone)',
                   display: 'flex',
@@ -387,7 +465,7 @@ export function ProfileView({
               >
                 {item.icon}
               </span>
-              <span style={{ flex: 1, fontSize: 15, fontWeight: 700 }}>{item.label}</span>
+              <span style={{ flex: 1, fontSize: 14, fontWeight: 700 }}>{item.label}</span>
               {item.badge ? (
                 <span
                   style={{
@@ -396,14 +474,14 @@ export function ProfileView({
                     color: 'var(--emerald-mid)',
                     fontSize: 11,
                     fontWeight: 800,
-                    padding: '3px 8px',
+                    padding: '2px 8px',
                     borderRadius: 10,
                   }}
                 >
                   {item.badge}
                 </span>
               ) : null}
-              <span style={{ fontSize: 20, color: 'var(--text-muted)' }}>›</span>
+              <span style={{ fontSize: 18, color: 'var(--text-muted)' }}>›</span>
             </button>
           ))}
         </div>
@@ -412,7 +490,7 @@ export function ProfileView({
           onClick={onLogout}
           style={{
             width: '100%',
-            marginTop: 20,
+            marginTop: 16,
             padding: '12px',
             borderRadius: 20,
             border: '1px solid var(--danger)',
@@ -426,43 +504,85 @@ export function ProfileView({
         </button>
       </div>
 
+      {/* Info Modals for VIP Kendra, Noble, Level Gift VFX Guide & Server Settings */}
+      {infoModal ? (
+        <div className="modal-backdrop" onClick={() => setInfoModal(null)}>
+          <div className="modal-card" style={{ color: 'var(--text-dark)' }} onClick={(e) => e.stopPropagation()}>
+            {infoModal === 'level' ? (
+              <>
+                <h3 style={{ margin: '0 0 8px' }}>🛡️ User Level & Gift Animation Guide</h3>
+                <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '0 0 10px' }}>
+                  Current Level: <strong>Lv.{user.userLevel}</strong> • XP: <strong>{user.xp}</strong> (Send gifts or play games to level up!)
+                </p>
+                <div style={{ fontSize: 12, lineHeight: 1.55 }}>
+                  <div>🟢 <strong>Lv.1–4 (Emerald Star):</strong> Sparkle pop gift effects</div>
+                  <div>💚 <strong>Lv.5–9 / VIP1 (Royal Knight):</strong> Extended particle burst + Emerald halo</div>
+                  <div>🟡 <strong>Lv.10–19 / VIP2+ (Imperial Baron):</strong> Golden wing banner + full-screen spotlight</div>
+                  <div>👑 <strong>Lv.20+ / VIP4+ (Cosmic Emperor):</strong> Cosmic aura + Meteor shower + Room Alert</div>
+                </div>
+              </>
+            ) : infoModal === 'vip' || infoModal === 'noble' ? (
+              <>
+                <h3 style={{ margin: '0 0 8px' }}>{infoModal === 'vip' ? '🟡 VIP Kendra' : '🪲 Noble Privilege'}</h3>
+                <p style={{ fontSize: 13, lineHeight: 1.5, margin: 0 }}>
+                  Your status: <strong>VIP {user.vipLevel}</strong>. Sending room gifts automatically unlocks VIP 1 to VIP 5 badges, special room entrance banners, and cosmic gift VFX overlays!
+                </p>
+              </>
+            ) : (
+              <>
+                <h3 style={{ margin: '0 0 8px' }}>⚙️ Server URL & App Permissions</h3>
+                <input
+                  className="input-sand"
+                  value={serverUrlInput}
+                  onChange={(e) => setServerUrlInput(e.target.value)}
+                  placeholder={DEFAULT_CLOUD_SERVER}
+                  style={{ marginBottom: 10 }}
+                />
+                <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+                  <button
+                    className="emerald-btn"
+                    style={{ flex: 1 }}
+                    onClick={() => {
+                      setServerBaseUrl(serverUrlInput);
+                      onToast('Server URL saved!');
+                      setInfoModal(null);
+                    }}
+                  >
+                    Save URL
+                  </button>
+                  <button
+                    className="gold-btn"
+                    onClick={() => {
+                      requestNativePermissions();
+                      onToast('Requested Mic & Notification permissions!');
+                    }}
+                  >
+                    🔔 Permissions
+                  </button>
+                </div>
+              </>
+            )}
+            <button onClick={() => setInfoModal(null)} className="gold-btn" style={{ width: '100%', marginTop: 10 }}>
+              Close
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Edit Profile & KYC Modals (Preserved cleanly) */}
       {editProfileVisible ? (
         <div className="modal-backdrop" onClick={() => setEditProfileVisible(false)}>
           <form className="modal-card" onSubmit={handleSaveProfile} onClick={(e) => e.stopPropagation()}>
             <h3 style={{ margin: '0 0 12px' }}>✏️ Edit Profile</h3>
             <label style={{ fontSize: 12, fontWeight: 700 }}>Display Name</label>
-            <input
-              className="input-sand"
-              value={editName}
-              onChange={(e) => setEditName(e.target.value)}
-              style={{ margin: '4px 0 10px' }}
-              required
-            />
+            <input className="input-sand" value={editName} onChange={(e) => setEditName(e.target.value)} style={{ margin: '4px 0 10px' }} required />
             <label style={{ fontSize: 12, fontWeight: 700 }}>Bio</label>
-            <input
-              className="input-sand"
-              value={editBio}
-              onChange={(e) => setEditBio(e.target.value)}
-              style={{ margin: '4px 0 12px' }}
-            />
+            <input className="input-sand" value={editBio} onChange={(e) => setEditBio(e.target.value)} style={{ margin: '4px 0 12px' }} />
             <div style={{ display: 'flex', gap: 10 }}>
-              <button
-                type="button"
-                onClick={() => setEditProfileVisible(false)}
-                style={{
-                  padding: '10px 18px',
-                  borderRadius: 18,
-                  border: 'none',
-                  background: 'var(--sandstone-muted)',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
+              <button type="button" onClick={() => setEditProfileVisible(false)} style={{ padding: '10px 18px', borderRadius: 18, border: 'none', background: 'var(--sandstone-muted)', fontWeight: 700, cursor: 'pointer' }}>
                 Cancel
               </button>
-              <button type="submit" className="emerald-btn" style={{ flex: 1 }}>
-                Save Changes
-              </button>
+              <button type="submit" className="emerald-btn" style={{ flex: 1 }}>Save Changes</button>
             </div>
           </form>
         </div>
@@ -475,54 +595,13 @@ export function ProfileView({
             <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '0 0 12px' }}>
               Required before withdrawing Creator Diamonds to your UPI via Cashfree Payouts.
             </p>
-            <input
-              className="input-sand"
-              value={panInput}
-              onChange={(e) => setPanInput(e.target.value)}
-              placeholder="PAN Number (e.g. ABCDE1234F)"
-              style={{ marginBottom: 8 }}
-              required
-            />
-            <input
-              className="input-sand"
-              value={upiInput}
-              onChange={(e) => setUpiInput(e.target.value)}
-              placeholder="Payout UPI ID (e.g. name@okicici)"
-              style={{ marginBottom: 8 }}
-              required
-            />
-            <input
-              className="input-sand"
-              value={bankInput}
-              onChange={(e) => setBankInput(e.target.value)}
-              placeholder="Bank Account (Optional)"
-              style={{ marginBottom: 8 }}
-            />
-            <input
-              className="input-sand"
-              value={ifscInput}
-              onChange={(e) => setIfscInput(e.target.value)}
-              placeholder="IFSC Code (Optional)"
-              style={{ marginBottom: 8 }}
-            />
-            {kycError ? (
-              <div style={{ color: 'var(--danger)', fontSize: 12, textAlign: 'center', marginBottom: 8 }}>
-                {kycError}
-              </div>
-            ) : null}
+            <input className="input-sand" value={panInput} onChange={(e) => setPanInput(e.target.value)} placeholder="PAN Number (e.g. ABCDE1234F)" style={{ marginBottom: 8 }} required />
+            <input className="input-sand" value={upiInput} onChange={(e) => setUpiInput(e.target.value)} placeholder="Payout UPI ID (e.g. name@okicici)" style={{ marginBottom: 8 }} required />
+            <input className="input-sand" value={bankInput} onChange={(e) => setBankInput(e.target.value)} placeholder="Bank Account (Optional)" style={{ marginBottom: 8 }} />
+            <input className="input-sand" value={ifscInput} onChange={(e) => setIfscInput(e.target.value)} placeholder="IFSC Code (Optional)" style={{ marginBottom: 8 }} />
+            {kycError ? <div style={{ color: 'var(--danger)', fontSize: 12, textAlign: 'center', marginBottom: 8 }}>{kycError}</div> : null}
             <div style={{ display: 'flex', gap: 10 }}>
-              <button
-                type="button"
-                onClick={() => setKycModalVisible(false)}
-                style={{
-                  padding: '10px 18px',
-                  borderRadius: 18,
-                  border: 'none',
-                  background: 'var(--sandstone-muted)',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
+              <button type="button" onClick={() => setKycModalVisible(false)} style={{ padding: '10px 18px', borderRadius: 18, border: 'none', background: 'var(--sandstone-muted)', fontWeight: 700, cursor: 'pointer' }}>
                 Cancel
               </button>
               <button type="submit" disabled={kycBusy} className="emerald-btn" style={{ flex: 1 }}>

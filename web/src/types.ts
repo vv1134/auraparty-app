@@ -30,6 +30,16 @@ export interface UserProfile {
   lastCheckinDate: string;
   followCount?: number;
   fansCount?: number;
+  customUid?: string;
+  equippedFrame?: string;
+  equippedEnterEffect?: string;
+  equippedChatBubble?: string;
+  equippedMicWave?: string;
+  equippedChatCard?: string;
+  equippedTheme?: string;
+  agencyId?: string;
+  hostPoints?: number;
+  nobleTier?: number;
 }
 
 export interface RoomRow {
@@ -54,6 +64,9 @@ export interface SeatMember {
   uid?: string;
   avatar_url?: string;
   vip_level?: number;
+  user_level?: number;
+  equipped_frame?: string;
+  equipped_mic_wave?: string;
   charm_in_room: number;
   is_muted: number;
 }
@@ -64,6 +77,9 @@ export interface RoomMessage {
   sender_name: string;
   sender_avatar?: string;
   sender_vip?: number;
+  sender_level?: number;
+  sender_frame?: string;
+  meta_json?: string;
   type: 'chat' | 'gift' | 'system' | 'game';
   content: string;
   created_at: string;
@@ -77,12 +93,95 @@ export interface RoomTheme {
   accent: string;
 }
 
+export type GiftTier = 'standard' | 'B' | 'A' | 'S' | 'SS';
+
 export interface GiftItem {
   id: string;
   name: string;
   icon: string;
   coinCost: number;
   category: string;
+  tier?: GiftTier;
+}
+
+export interface StoreItem {
+  id: string;
+  name: string;
+  category: string;
+  storeType: 'store' | 'love';
+  tier: string;
+  coinCost: number;
+  days: number;
+  previewEmoji: string;
+  primaryColor: string;
+  secondaryColor: string;
+}
+
+export interface RoomRocket {
+  room_id: string;
+  level: number;
+  progress_coins: number;
+  total_launches: number;
+  reset_at: string;
+}
+
+export interface LuckyBag {
+  id: string;
+  room_id: string;
+  sender_id: string;
+  sender_name: string;
+  sender_avatar?: string;
+  total_coins: number;
+  total_slots: number;
+  remaining_coins: number;
+  remaining_slots: number;
+  claimed_by_me?: number;
+  message: string;
+  created_at: string;
+}
+
+export interface GlobalBanner {
+  id: string;
+  kind: 'big_win' | 'luxury_gift' | 'lucky_bag' | 'level_up';
+  gameId?: string;
+  gameName?: string;
+  roomId?: string;
+  userName: string;
+  userAvatar?: string;
+  vipLevel?: number;
+  senderLevel?: number;
+  giftName?: string;
+  recipientName?: string;
+  amount?: number;
+  currency?: string;
+  multiplier?: number;
+  bag?: LuckyBag;
+}
+
+export interface GiftAnimEvent {
+  id: string;
+  giftId: string;
+  giftName: string;
+  giftIcon: string;
+  tier: GiftTier;
+  quantity: number;
+  totalCoins: number;
+  senderName: string;
+  senderAvatar?: string;
+  senderLevel: number;
+  senderVip: number;
+  recipientName: string;
+  recipientAvatar?: string;
+  creatorDiamonds: number;
+}
+
+export interface EntranceEvent {
+  id: string;
+  userName: string;
+  userAvatar?: string;
+  vipLevel: number;
+  userLevel: number;
+  enterEffectId: string;
 }
 
 export interface RoomGamesState {
@@ -112,5 +211,22 @@ export interface RoomGamesState {
     length?: number;
     winnerName?: string | null;
     revealedWord?: string | null;
+  };
+  party?: {
+    teamPk: {
+      active: boolean;
+      title: string;
+      endsAt: number;
+      redScore: number;
+      blueScore: number;
+    };
+    vote: {
+      active: boolean;
+      question: string;
+      options: string[];
+      counts: number[];
+    };
+    lastLuckyNumber: { userName: string; number: number } | null;
+    lastSuperWinner: { winnerName: string } | null;
   };
 }

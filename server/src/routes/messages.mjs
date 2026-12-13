@@ -10,7 +10,7 @@ const dmSchema = z.object({
 /**
  * Creates system notices, verified ledger reward records, friends list, and direct messages routes.
  */
-export function createMessagesRouter({ db, requireAuth }) {
+export function createMessagesRouter({ db, requireAuth, notifyUser }) {
   const router = Router();
 
   router.get('/summary', requireAuth, (req, res) => {
@@ -50,6 +50,20 @@ export function createMessagesRouter({ db, requireAuth }) {
     });
   });
 
+  router.patch('/notices/:noticeId/read', requireAuth, (req, res) => {
+    db.prepare(
+      'UPDATE notices SET is_read = 1 WHERE id = ? AND (user_id IS NULL OR user_id = ?)'
+    ).run(req.params.noticeId, req.user.id);
+    res.json({ ok: true });
+  });
+
+  router.post('/notices/read-all', requireAuth, (req, res) => {
+    db.prepare(
+      'UPDATE notices SET is_read = 1 WHERE user_id IS NULL OR user_id = ?'
+    ).run(req.user.id);
+    res.json({ ok: true });
+  });
+
   router.get('/dm/:peerId', requireAuth, (req, res) => {
     const { peerId } = req.params;
     const messages = db
@@ -85,6 +99,29 @@ export function createMessagesRouter({ db, requireAuth }) {
       `INSERT INTO direct_messages (id, sender_id, receiver_id, content, is_read, created_at)
        VALUES (?, ?, ?, ?, 0, ?)`
     ).run(id, req.user.id, receiverId, content, now);
+
+    db.prepare(
+      `INSERT INTO notices (id, user_id, title, body, category, action_route, meta_json, is_read, created_at)
+       VALUES (?, ?, ?, ?, 'dm', 'message', ?, 0, ?)`
+    ).run(
+      `ntc_${crypto.randomUUID()}`,
+      receiverId,
+      `✉️ Message from ${req.user.name}`,
+      content.slice(0, 100),
+      JSON.stringify({ peerId: req.user.id }),
+      now
+    );
+
+    notifyUser?.(receiverId, {
+      type: 'notification_push',
+      notification: {
+        title: `✉️ ${req.user.name}`,
+        body: content.slice(0, 100),
+        category: 'dm',
+        actionRoute: 'message',
+        createdAt: now,
+      },
+    });
 
     res.status(201).json({
       message: {

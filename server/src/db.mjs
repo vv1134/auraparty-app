@@ -197,8 +197,100 @@ export function initDatabase(dbPath, config = {}) {
       title TEXT NOT NULL,
       body TEXT NOT NULL,
       category TEXT NOT NULL DEFAULT 'notice',
+      action_route TEXT DEFAULT '',
+      meta_json TEXT DEFAULT '{}',
       is_read INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS user_inventory (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      item_id TEXT NOT NULL,
+      category TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS agencies (
+      id TEXT PRIMARY KEY,
+      agency_code TEXT UNIQUE NOT NULL,
+      name TEXT NOT NULL,
+      owner_id TEXT NOT NULL,
+      bio TEXT NOT NULL DEFAULT '',
+      logo_icon TEXT NOT NULL DEFAULT '🦁',
+      member_count INTEGER NOT NULL DEFAULT 1,
+      total_points INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS agency_members (
+      agency_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'host',
+      joined_at TEXT NOT NULL,
+      PRIMARY KEY (agency_id, user_id),
+      FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS game_rounds (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      game_id TEXT NOT NULL,
+      currency TEXT NOT NULL DEFAULT 'COIN',
+      bet_amount INTEGER NOT NULL,
+      payout_amount INTEGER NOT NULL,
+      multiplier REAL NOT NULL DEFAULT 0,
+      result_json TEXT DEFAULT '{}',
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS lucky_bags (
+      id TEXT PRIMARY KEY,
+      room_id TEXT NOT NULL,
+      sender_id TEXT NOT NULL,
+      total_coins INTEGER NOT NULL,
+      total_slots INTEGER NOT NULL,
+      remaining_coins INTEGER NOT NULL,
+      remaining_slots INTEGER NOT NULL,
+      message TEXT NOT NULL DEFAULT 'Lucky Bag Gift!',
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE,
+      FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS lucky_bag_claims (
+      bag_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      coins_won INTEGER NOT NULL,
+      claimed_at TEXT NOT NULL,
+      PRIMARY KEY (bag_id, user_id),
+      FOREIGN KEY (bag_id) REFERENCES lucky_bags(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS room_rockets (
+      room_id TEXT PRIMARY KEY,
+      level INTEGER NOT NULL DEFAULT 1,
+      progress_coins INTEGER NOT NULL DEFAULT 0,
+      total_launches INTEGER NOT NULL DEFAULT 0,
+      reset_at TEXT NOT NULL,
+      FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS host_sessions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      room_id TEXT DEFAULT '',
+      room_type TEXT NOT NULL DEFAULT 'Party Room',
+      duration_mins INTEGER NOT NULL DEFAULT 1,
+      xcoins_earned INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
 
     CREATE TABLE IF NOT EXISTS room_tasks (
@@ -255,6 +347,33 @@ function ensureRoleColumnAndAdmin(db, config) {
       db.exec(`ALTER TABLE users ADD COLUMN ${permCol} INTEGER NOT NULL DEFAULT 1;`);
     }
   }
+  const cosmeticCols = [
+    ["custom_uid", "TEXT DEFAULT ''"],
+    ["equipped_frame", "TEXT DEFAULT ''"],
+    ["equipped_enter_effect", "TEXT DEFAULT ''"],
+    ["equipped_chat_bubble", "TEXT DEFAULT ''"],
+    ["equipped_mic_wave", "TEXT DEFAULT ''"],
+    ["equipped_chat_card", "TEXT DEFAULT ''"],
+    ["equipped_theme", "TEXT DEFAULT ''"],
+    ["agency_id", "TEXT DEFAULT ''"],
+    ["host_points", "INTEGER NOT NULL DEFAULT 0"],
+    ["noble_tier", "INTEGER NOT NULL DEFAULT 0"],
+  ];
+  for (const [colName, colDef] of cosmeticCols) {
+    if (!cols.some((c) => c.name === colName)) {
+      db.exec(`ALTER TABLE users ADD COLUMN ${colName} ${colDef};`);
+    }
+  }
+
+  const noticeCols = db.prepare('PRAGMA table_info(notices)').all();
+  if (!noticeCols.some((c) => c.name === 'action_route')) {
+    db.exec("ALTER TABLE notices ADD COLUMN action_route TEXT DEFAULT '';");
+  }
+  if (!noticeCols.some((c) => c.name === 'meta_json')) {
+    db.exec("ALTER TABLE notices ADD COLUMN meta_json TEXT DEFAULT '{}';");
+  }
+
+  ensureAgencyAndRocketSeed(db);
 
   const adminEmail = config?.admin?.email;
   const adminPassword = config?.admin?.password;
@@ -535,12 +654,57 @@ function seedInitialData(db) {
   ).run('cmt_seed_1', now);
 
   db.prepare(
-    `INSERT INTO notices (id, user_id, title, body, category, is_read, created_at)
-     VALUES (?, NULL, ?, ?, 'notice', 0, ?)`
+    `INSERT INTO notices (id, user_id, title, body, category, action_route, meta_json, is_read, created_at)
+     VALUES (?, NULL, ?, ?, 'notice', 'wallet', '{}', 0, ?)`
   ).run(
     'ntc_safety_1',
     'Community Safety & Transparent Payout Policy',
     'All Coin recharges run via Cashfree UPI/Cards. Gifts credit 70% Creator Diamonds (₹0.10/Diamond), withdrawable after KYC verification.',
     now
   );
+  db.prepare(
+    `INSERT INTO notices (id, user_id, title, body, category, action_route, meta_json, is_read, created_at)
+     VALUES (?, NULL, ?, ?, 'game_reward', 'games', '{}', 0, ?)`
+  ).run(
+    'ntc_games_launch',
+    '🎮 Game Center Open: 9 Arcade & Social Games!',
+    'Try Greedy Cat (45x), Lucky Olympus, Crash, Teen Patti, Lion or Tiger, Fishing, Slot Frenzy, Chicken Cross & Ludo in Coins or Free Practice Mode!',
+    now
+  );
+}
+
+function ensureAgencyAndRocketSeed(db) {
+  const now = new Date().toISOString();
+  const agencyExists = db.prepare('SELECT COUNT(*) AS cnt FROM agencies').get().cnt;
+  if (agencyExists === 0) {
+    const firstHost = db.prepare("SELECT id FROM users WHERE role = 'user' ORDER BY charm_score DESC LIMIT 1").get();
+    if (firstHost) {
+      db.prepare(
+        `INSERT INTO agencies (id, agency_code, name, owner_id, bio, logo_icon, member_count, total_points, created_at)
+         VALUES ('agency_7150', '7150', 'Aapka Apna Pariwar', ?, 'Welcome hai aapka dil se ❤️ Kisi ko bhi Host aur Agency chahiye to DM kar sakte hai. Agency Code: 7150', '🦁', 3, 64390, ?)`
+      ).run(firstHost.id, now);
+      const sampleHosts = db.prepare("SELECT id FROM users WHERE role = 'user' LIMIT 3").all();
+      for (let i = 0; i < sampleHosts.length; i++) {
+        db.prepare(
+          `INSERT OR IGNORE INTO agency_members (agency_id, user_id, role, joined_at) VALUES ('agency_7150', ?, ?, ?)`
+        ).run(sampleHosts[i].id, i === 0 ? 'owner' : 'host', now);
+        db.prepare("UPDATE users SET agency_id = 'agency_7150' WHERE id = ? AND (agency_id IS NULL OR agency_id = '')").run(
+          sampleHosts[i].id
+        );
+      }
+      db.prepare(
+        `INSERT OR IGNORE INTO host_sessions (id, user_id, room_id, room_type, duration_mins, xcoins_earned, created_at)
+         VALUES ('hs_seed_1', ?, 'room_1', 'Party Room', 18, 600, ?)`
+      ).run(firstHost.id, now);
+    }
+  }
+
+  const rooms = db.prepare('SELECT id FROM rooms').all();
+  const resetAt = new Date(Date.now() + 15 * 3600 * 1000).toISOString();
+  for (const r of rooms) {
+    db.prepare(
+      `INSERT OR IGNORE INTO room_rockets (room_id, level, progress_coins, total_launches, reset_at)
+       VALUES (?, 1, 240, 0, ?)`
+    ).run(r.id, resetAt);
+  }
 }

@@ -28,7 +28,8 @@ function checkTttWinner(board) {
 export function attachWebSocketServer({ server, db, jwtSecret }) {
   const wss = new WebSocketServer({ noServer: true });
   const roomSockets = new Map(); // roomId -> Set<WebSocket>
-  const roomGames = new Map(); // roomId -> { quiz, ttt, word }
+  const userSockets = new Map(); // userId -> Set<WebSocket>
+  const roomGames = new Map(); // roomId -> { quiz, ttt, word, party }
 
   function attachUpgradeServer(httpOrHttpsServer) {
     httpOrHttpsServer.on('upgrade', (req, socket, head) => {
@@ -57,9 +58,21 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
           winner: null,
         },
         word: { active: false, index: 0, puzzle: null, winnerName: null },
+        party: {
+          teamPk: { active: false, title: 'Team PK Battle', endsAt: 0, redScore: 0, blueScore: 0 },
+          vote: { active: false, question: '', options: [], counts: [], voters: {} },
+          lastLuckyNumber: null,
+          lastSuperWinner: null,
+        },
       });
     }
     return roomGames.get(roomId);
+  }
+
+  function sendJson(ws, payload) {
+    if (ws && ws.readyState === 1) {
+      ws.send(JSON.stringify(payload));
+    }
   }
 
   function broadcastToRoom(roomId, payload, excludeWs = null) {
@@ -68,6 +81,26 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
     const raw = JSON.stringify(payload);
     for (const client of set) {
       if (client !== excludeWs && client.readyState === 1) {
+        client.send(raw);
+      }
+    }
+  }
+
+  function notifyUser(userId, payload) {
+    const set = userSockets.get(userId);
+    if (!set) return;
+    const raw = JSON.stringify(payload);
+    for (const client of set) {
+      if (client.readyState === 1) {
+        client.send(raw);
+      }
+    }
+  }
+
+  function broadcastGlobal(payload) {
+    const raw = JSON.stringify(payload);
+    for (const client of wss.clients) {
+      if (client.readyState === 1) {
         client.send(raw);
       }
     }
@@ -112,7 +145,13 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
       ws.close(4001, 'Unauthorized');
       return;
     }
-    const user = db.prepare('SELECT id, uid, name, avatar_url, vip_level, is_banned, can_chat, can_speak FROM users WHERE id = ?').get(payload.sub);
+    const user = db
+      .prepare(
+        `SELECT id, uid, name, avatar_url, vip_level, user_level, is_banned, can_chat, can_speak,
+                equipped_frame, equipped_enter_effect, equipped_chat_bubble, equipped_mic_wave
+         FROM users WHERE id = ?`
+      )
+      .get(payload.sub);
     if (!user || user.is_banned) {
       ws.close(4001, 'Unauthorized or suspended');
       return;
@@ -121,6 +160,8 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
     ws.user = user;
     ws.roomId = null;
     ws.hasMic = false;
+    if (!userSockets.has(user.id)) userSockets.set(user.id, new Set());
+    userSockets.get(user.id).add(ws);
 
     ws.on('message', (buf) => {
       let msg;
@@ -165,18 +206,41 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
           ws
         );
 
+        const freshJoinUser = db
+          .prepare(
+            `SELECT name, avatar_url, vip_level, user_level, equipped_enter_effect, equipped_chat_bubble, equipped_frame
+             FROM users WHERE id = ?`
+          )
+          .get(user.id) || user;
+        ws.user = { ...ws.user, ...freshJoinUser };
+
         const sysMsg = {
           id: `sys_${crypto.randomUUID()}`,
           room_id: room.id,
           user_id: user.id,
-          sender_name: user.name,
-          sender_avatar: user.avatar_url,
-          sender_vip: user.vip_level,
+          sender_name: ws.user.name,
+          sender_avatar: ws.user.avatar_url,
+          sender_vip: ws.user.vip_level,
+          sender_level: ws.user.user_level,
+          sender_frame: ws.user.equipped_frame || '',
           type: 'system',
-          content: `${user.name} enters the room`,
+          content: `${ws.user.name} enters the room`,
           created_at: new Date().toISOString(),
         };
         broadcastToRoom(room.id, { type: 'chat_message', roomId: room.id, message: sysMsg });
+
+        if (ws.user.equipped_enter_effect || ws.user.vip_level > 0) {
+          broadcastToRoom(room.id, {
+            type: 'room_entrance',
+            roomId: room.id,
+            userId: user.id,
+            userName: ws.user.name,
+            userAvatar: ws.user.avatar_url,
+            vipLevel: ws.user.vip_level || 0,
+            userLevel: ws.user.user_level || 1,
+            enterEffectId: ws.user.equipped_enter_effect || 'enter_fire_bike',
+          });
+        }
         return;
       }
 
@@ -185,19 +249,28 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
       const games = getOrInitGameState(roomId);
 
       if (msg.type === 'chat') {
-        const freshPerms = db.prepare('SELECT is_banned, can_chat FROM users WHERE id = ?').get(user.id);
+        const freshPerms = db
+          .prepare(
+            'SELECT is_banned, can_chat, vip_level, user_level, equipped_chat_bubble, equipped_frame FROM users WHERE id = ?'
+          )
+          .get(user.id);
         if (!freshPerms || freshPerms.is_banned || !freshPerms.can_chat) {
-          ws.send(JSON.stringify({ type: 'error_notice', error: 'Chat permission restricted by Admin' }));
+          sendJson(ws, { type: 'error_notice', error: 'Chat permission restricted by Admin' });
           return;
         }
         const text = String(msg.content || '').trim().slice(0, 240);
         if (!text) return;
         const msgId = `msg_${crypto.randomUUID()}`;
         const now = new Date().toISOString();
+        const meta = JSON.stringify({
+          chatBubble: freshPerms.equipped_chat_bubble || '',
+          frame: freshPerms.equipped_frame || '',
+          userLevel: freshPerms.user_level || 1,
+        });
         db.prepare(
           `INSERT INTO room_messages (id, room_id, user_id, type, content, meta_json, created_at)
-           VALUES (?, ?, ?, 'chat', ?, '{}', ?)`
-        ).run(msgId, roomId, user.id, text, now);
+           VALUES (?, ?, ?, 'chat', ?, ?, ?)`
+        ).run(msgId, roomId, user.id, text, meta, now);
 
         broadcastToRoom(roomId, {
           type: 'chat_message',
@@ -206,9 +279,11 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
             id: msgId,
             room_id: roomId,
             user_id: user.id,
-            sender_name: user.name,
-            sender_avatar: user.avatar_url,
-            sender_vip: user.vip_level,
+            sender_name: ws.user.name,
+            sender_avatar: ws.user.avatar_url,
+            sender_vip: freshPerms.vip_level,
+            sender_level: freshPerms.user_level || 1,
+            meta_json: meta,
             type: 'chat',
             content: text,
             created_at: now,
@@ -317,6 +392,104 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
         return;
       }
 
+      // Room Party Feature: Team PK / Mic PK
+      if (msg.type === 'team_pk_start') {
+        const mode = msg.mode === 'mic_pk' ? 'Mic PK Battle' : 'Team PK (Seats 1-4 vs 5-8)';
+        games.party.teamPk = {
+          active: true,
+          title: mode,
+          endsAt: Date.now() + 180000,
+          redScore: 0,
+          blueScore: 0,
+        };
+        broadcastToRoom(roomId, { type: 'game_state', roomId, games: sanitizeGameState(games) });
+        return;
+      }
+
+      if (msg.type === 'team_pk_cheer' && games.party.teamPk.active) {
+        const side = msg.side === 'blue' ? 'blueScore' : 'redScore';
+        games.party.teamPk[side] += Math.min(100, Math.max(10, Number(msg.points || 10)));
+        broadcastToRoom(roomId, { type: 'game_state', roomId, games: sanitizeGameState(games) });
+        return;
+      }
+
+      // Room Party Feature: Lucky Number (1..100)
+      if (msg.type === 'lucky_number_draw') {
+        const luckyNum = crypto.randomInt(1, 101);
+        games.party.lastLuckyNumber = { userName: ws.user.name, number: luckyNum, at: new Date().toISOString() };
+        const msgId = `sys_ln_${crypto.randomUUID()}`;
+        const now = new Date().toISOString();
+        broadcastToRoom(roomId, {
+          type: 'chat_message',
+          roomId,
+          message: {
+            id: msgId,
+            room_id: roomId,
+            user_id: user.id,
+            sender_name: ws.user.name,
+            type: 'game',
+            content: `🍀 rolled Lucky Number: ${luckyNum}!`,
+            created_at: now,
+          },
+        });
+        broadcastToRoom(roomId, { type: 'game_state', roomId, games: sanitizeGameState(games) });
+        return;
+      }
+
+      // Room Party Feature: Super Winner Wheel
+      if (msg.type === 'super_winner_spin') {
+        const seated = db
+          .prepare('SELECT u.id, u.name FROM room_seats rs JOIN users u ON u.id = rs.user_id WHERE rs.room_id = ?')
+          .all(roomId);
+        const winner = seated.length > 0 ? seated[crypto.randomInt(seated.length)] : { id: user.id, name: ws.user.name };
+        games.party.lastSuperWinner = { winnerName: winner.name, at: new Date().toISOString() };
+        broadcastToRoom(roomId, {
+          type: 'chat_message',
+          roomId,
+          message: {
+            id: `sys_sw_${crypto.randomUUID()}`,
+            room_id: roomId,
+            user_id: user.id,
+            sender_name: '🎡 Super Winner',
+            type: 'game',
+            content: `🎡 Super Winner selected: 👑 ${winner.name}!`,
+            created_at: new Date().toISOString(),
+          },
+        });
+        broadcastToRoom(roomId, { type: 'game_state', roomId, games: sanitizeGameState(games) });
+        return;
+      }
+
+      // Room Party Feature: Room Vote
+      if (msg.type === 'vote_start') {
+        const question = String(msg.question || 'Next room song / topic?').trim().slice(0, 80);
+        const options = Array.isArray(msg.options) && msg.options.length >= 2
+          ? msg.options.slice(0, 4).map((o) => String(o).trim().slice(0, 32)).filter(Boolean)
+          : ['Bollywood Hits 🎶', 'Shayari Night 🌙', 'Trivia Battle 🧠'];
+        games.party.vote = {
+          active: true,
+          question,
+          options,
+          counts: options.map(() => 0),
+          voters: {},
+        };
+        broadcastToRoom(roomId, { type: 'game_state', roomId, games: sanitizeGameState(games) });
+        return;
+      }
+
+      if (msg.type === 'vote_cast' && games.party.vote.active) {
+        const idx = Number(msg.optionIndex);
+        if (!Number.isInteger(idx) || idx < 0 || idx >= games.party.vote.options.length) return;
+        const prev = games.party.vote.voters[user.id];
+        if (prev !== undefined && games.party.vote.counts[prev] > 0) {
+          games.party.vote.counts[prev] -= 1;
+        }
+        games.party.vote.voters[user.id] = idx;
+        games.party.vote.counts[idx] += 1;
+        broadcastToRoom(roomId, { type: 'game_state', roomId, games: sanitizeGameState(games) });
+        return;
+      }
+
       // Live Reaction emoji pulse
       if (msg.type === 'reaction' && msg.emoji) {
         const allowed = ['👏', '❤️', '🔥', '😂', '👑', '🎉'];
@@ -395,10 +568,15 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
 
     ws.on('close', () => {
       leaveCurrentRoom(ws);
+      const uSet = userSockets.get(user.id);
+      if (uSet) {
+        uSet.delete(ws);
+        if (uSet.size === 0) userSockets.delete(user.id);
+      }
     });
   });
 
-  return { wss, broadcastToRoom, attachUpgradeServer };
+  return { wss, broadcastToRoom, notifyUser, broadcastGlobal, attachUpgradeServer };
 }
 
 function sanitizeGameState(games) {
@@ -427,5 +605,6 @@ function sanitizeGameState(games) {
           revealedWord: games.word.winnerName ? games.word.puzzle.word : null,
         }
       : { active: false },
+    party: games.party,
   };
 }

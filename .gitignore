@@ -18,5 +18,7 @@ server/data/
 web/dist/
 mobile/.expo/
 mobile/dist/
+android/build/
+android/debug.keystore
 .DS_Store
 *.log

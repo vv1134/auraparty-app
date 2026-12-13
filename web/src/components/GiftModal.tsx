@@ -175,6 +175,24 @@ export function GiftModal({
                   cursor: 'pointer',
                 }}
               >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
+                  <span style={{ fontSize: 10, opacity: 0.7 }}>{g.category}</span>
+                  {g.tier && g.tier !== 'standard' ? (
+                    <span
+                      style={{
+                        fontSize: 9,
+                        fontWeight: 900,
+                        padding: '1px 5px',
+                        borderRadius: 6,
+                        background:
+                          g.tier === 'SS' ? '#9333ea' : g.tier === 'S' ? '#ec4899' : g.tier === 'A' ? '#f59e0b' : '#2563eb',
+                        color: '#fff',
+                      }}
+                    >
+                      {g.tier} VFX
+                    </span>
+                  ) : null}
+                </div>
                 <div style={{ fontSize: 26 }}>{g.icon}</div>
                 <div style={{ fontSize: 11, fontWeight: 700, marginTop: 4 }}>{g.name}</div>
                 <div style={{ fontSize: 11, color: 'var(--gold-primary)', fontWeight: 800 }}>

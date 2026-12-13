@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { RoomGamesState } from '../types';
+import { isEffectsEnabled, isSoundEnabled, setEffectsEnabled, setSoundEnabled } from '../utils/soundFx';
 
 interface MiniGamesDrawerProps {
   visible: boolean;
@@ -7,10 +8,13 @@ interface MiniGamesDrawerProps {
   games: RoomGamesState | null;
   currentUserId: string;
   onSendWs: (msg: Record<string, unknown>) => void;
+  onDropLuckyBag: (totalCoins: number, totalSlots: number) => Promise<void>;
   onOpenCheckin: () => void;
+  onOpenStore: (tab: 'store' | 'love' | 'backpack') => void;
+  onOpenGameCenter: (gameId?: string) => void;
 }
 
-type GameTab = 'quiz' | 'ttt' | 'word';
+type DrawerTab = 'party' | 'quiz' | 'ttt' | 'word';
 
 export function MiniGamesDrawer({
   visible,
@@ -18,77 +22,73 @@ export function MiniGamesDrawer({
   games,
   currentUserId,
   onSendWs,
+  onDropLuckyBag,
   onOpenCheckin,
+  onOpenStore,
+  onOpenGameCenter,
 }: MiniGamesDrawerProps) {
-  const [tab, setTab] = useState<GameTab>('quiz');
+  const [tab, setTab] = useState<DrawerTab>('party');
   const [wordGuessInput, setWordGuessInput] = useState('');
+  const [luckyBagModal, setLuckyBagModal] = useState(false);
+  const [bagCoins, setBagCoins] = useState(100);
+  const [bagSlots, setBagSlots] = useState(5);
+  const [voteQuestion, setVoteQuestion] = useState('Next room vibe?');
+  const [voteModal, setVoteModal] = useState(false);
+  const [effectsOn, setEffectsOn] = useState(isEffectsEnabled());
+  const [musicOn, setMusicOn] = useState(isSoundEnabled());
 
   if (!visible) return null;
 
   const quiz = games?.quiz;
   const ttt = games?.ttt;
   const word = games?.word;
+  const party = games?.party;
 
   return (
     <div className="modal-backdrop bottom" onClick={onClose}>
       <div
         className="modal-sheet"
         style={{
-          background: 'linear-gradient(180deg, #0a6882 0%, #063d52 55%, #042736 100%)',
+          background: 'linear-gradient(180deg, #161622 0%, #09181f 100%)',
           color: '#fff',
           borderTop: '2px solid var(--gold-primary)',
-          minHeight: '62vh',
+          minHeight: '64vh',
         }}
         onClick={(e) => e.stopPropagation()}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+          <button onClick={onClose} style={backPill}>‹ Back</button>
+          <strong style={{ color: 'var(--gold-light)', fontSize: 15 }}>🎉 Room Party & Props</strong>
           <button
-            onClick={onClose}
-            style={{
-              background: 'rgba(255,255,255,0.16)',
-              border: 'none',
-              color: '#fff',
-              padding: '5px 10px',
-              borderRadius: 14,
-              fontWeight: 700,
-              fontSize: 12,
-              cursor: 'pointer',
+            onClick={() => {
+              onClose();
+              onOpenGameCenter();
             }}
+            className="gold-btn"
+            style={{ padding: '4px 10px', fontSize: 11 }}
           >
-            ‹ Back
+            🎮 9 Games
           </button>
-          <strong style={{ color: 'var(--gold-light)', fontSize: 15 }}>🎮 Social Party Games</strong>
-          <span
-            style={{
-              background: 'rgba(46,201,107,0.25)',
-              border: '1px solid #2ec96b',
-              color: '#b4ffd0',
-              fontSize: 11,
-              fontWeight: 700,
-              padding: '3px 8px',
-              borderRadius: 10,
-            }}
-          >
-            Safe • Free
-          </span>
         </div>
 
+        {/* Navigation Tabs */}
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
           {[
-            { id: 'quiz', label: '🧠 Live Quiz' },
-            { id: 'ttt', label: '⭕ Tic-Tac-Toe' },
-            { id: 'word', label: '🔤 Word Puzzle' },
+            { id: 'party', label: '🏮 Party & Store' },
+            { id: 'quiz', label: '🧠 Trivia' },
+            { id: 'ttt', label: '⭕ TTT' },
+            { id: 'word', label: '🔤 Word' },
           ].map((item) => (
             <button
               key={item.id}
-              onClick={() => setTab(item.id as GameTab)}
+              onClick={() => setTab(item.id as DrawerTab)}
               style={{
-                padding: '7px 10px',
-                borderRadius: 16,
+                padding: '6px 10px',
+                borderRadius: 14,
                 border: 'none',
-                background: tab === item.id ? 'var(--gold-primary)' : 'rgba(255,255,255,0.12)',
-                color: tab === item.id ? 'var(--text-dark)' : '#e6f6fc',
-                fontSize: 12,
+                background: tab === item.id ? 'var(--gold-primary)' : 'rgba(255,255,255,0.1)',
+                color: tab === item.id ? '#111' : '#e6f6fc',
+                fontSize: 11,
                 fontWeight: 800,
                 cursor: 'pointer',
               }}
@@ -102,12 +102,12 @@ export function MiniGamesDrawer({
               onOpenCheckin();
             }}
             style={{
-              padding: '7px 10px',
-              borderRadius: 16,
+              padding: '6px 10px',
+              borderRadius: 14,
               border: 'none',
-              background: 'rgba(255,255,255,0.12)',
+              background: 'rgba(255,255,255,0.1)',
               color: '#e6f6fc',
-              fontSize: 12,
+              fontSize: 11,
               fontWeight: 800,
               cursor: 'pointer',
             }}
@@ -116,205 +116,377 @@ export function MiniGamesDrawer({
           </button>
         </div>
 
-        <div
-          style={{
-            background: 'rgba(0,0,0,0.25)',
-            borderRadius: 16,
-            padding: 14,
-            border: '1px solid rgba(255,255,255,0.15)',
-          }}
-        >
-          {tab === 'quiz' ? (
-            <>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <strong style={{ color: 'var(--gold-light)' }}>Live Room Trivia</strong>
-                <button
-                  onClick={() => onSendWs({ type: 'quiz_start' })}
-                  className="emerald-btn"
-                  style={{ padding: '6px 12px', fontSize: 12 }}
-                >
-                  {quiz?.active ? 'Next Question' : 'Start Quiz'}
-                </button>
+        {tab === 'party' ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {/* Props Store Row (Screenshot #5) */}
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 8 }}>Props Store</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                {[
+                  { icon: '🏪', label: 'Store', action: () => { onClose(); onOpenStore('store'); } },
+                  { icon: '🏩', label: 'Love Store', action: () => { onClose(); onOpenStore('love'); } },
+                  { icon: '🎒', label: 'Prop Warehouse', action: () => { onClose(); onOpenStore('backpack'); } },
+                ].map((item) => (
+                  <button key={item.label} onClick={item.action} style={tileBtn}>
+                    <span style={{ fontSize: 28 }}>{item.icon}</span>
+                    <span style={{ fontSize: 11, fontWeight: 700, marginTop: 4 }}>{item.label}</span>
+                  </button>
+                ))}
               </div>
-              {quiz?.active && quiz.question ? (
-                <>
-                  <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 10 }}>
-                    {quiz.question.question}
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    {quiz.question.options.map((opt, idx) => (
-                      <button
-                        key={idx}
-                        onClick={() => onSendWs({ type: 'quiz_answer', optionIndex: idx })}
-                        style={{
-                          textAlign: 'left',
-                          background: 'rgba(255,255,255,0.12)',
-                          border: '1px solid rgba(245,194,66,0.35)',
-                          color: '#fff',
-                          borderRadius: 12,
-                          padding: 10,
-                          fontSize: 13,
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {String.fromCharCode(65 + idx)}. {opt}
-                      </button>
-                    ))}
-                  </div>
-                  <div style={{ fontSize: 12, color: '#b5e3f2', marginTop: 8, textAlign: 'center' }}>
-                    Answered in room: {quiz.answeredCount} • +10 XP per correct answer
-                  </div>
-                  {Object.keys(quiz.scores || {}).length > 0 ? (
-                    <div
-                      style={{
-                        marginTop: 10,
-                        background: 'rgba(255,255,255,0.08)',
-                        borderRadius: 10,
-                        padding: 8,
-                        fontSize: 12,
-                      }}
-                    >
-                      <div style={{ color: 'var(--gold-primary)', fontWeight: 700, marginBottom: 4 }}>
-                        Room Leaderboard:
-                      </div>
-                      {Object.entries(quiz.scores).map(([name, pts]) => (
-                        <div key={name}>🏆 {name}: {pts} pts</div>
-                      ))}
-                    </div>
-                  ) : null}
-                </>
-              ) : (
-                <p style={{ fontSize: 13, color: '#c4e6f2', margin: 0 }}>
-                  Tap “Start Quiz” to launch a live trivia question for everyone in the chatroom!
-                </p>
-              )}
-            </>
-          ) : null}
+            </div>
 
-          {tab === 'ttt' ? (
-            <>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <strong style={{ color: 'var(--gold-light)' }}>1v1 Tic-Tac-Toe</strong>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  {ttt?.active && !ttt.playerO && ttt.playerX?.id !== currentUserId ? (
-                    <button
-                      onClick={() => onSendWs({ type: 'ttt_join' })}
-                      className="gold-btn"
-                      style={{ padding: '6px 10px', fontSize: 12 }}
-                    >
-                      Join as O
-                    </button>
-                  ) : null}
-                  <button
-                    onClick={() => onSendWs({ type: 'ttt_start' })}
-                    className="emerald-btn"
-                    style={{ padding: '6px 12px', fontSize: 12 }}
-                  >
-                    New Match
+            {/* Party Activities Grid (Screenshot #5) */}
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 8 }}>Party</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+                {[
+                  { icon: '🆚', label: 'Team PK', action: () => onSendWs({ type: 'team_pk_start', mode: 'team_pk' }) },
+                  { icon: '🧧', label: 'Lucky bag', action: () => setLuckyBagModal(true) },
+                  { icon: '🎤', label: 'Mic pk', action: () => onSendWs({ type: 'team_pk_start', mode: 'mic_pk' }) },
+                  { icon: '🍀', label: 'Lucky number', action: () => onSendWs({ type: 'lucky_number_draw' }) },
+                  { icon: '🎡', label: 'Super winner', action: () => onSendWs({ type: 'super_winner_spin' }) },
+                  { icon: '🗳️', label: 'Vote', action: () => setVoteModal(true) },
+                  { icon: '🐱', label: 'Greedy Cat', action: () => { onClose(); onOpenGameCenter('greedy_cat'); } },
+                  { icon: '🎲', label: 'All 9 Games', action: () => { onClose(); onOpenGameCenter(); } },
+                ].map((item) => (
+                  <button key={item.label} onClick={item.action} style={tileBtn}>
+                    <span style={{ fontSize: 26 }}>{item.icon}</span>
+                    <span style={{ fontSize: 10, fontWeight: 700, marginTop: 4 }}>{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Active Team PK / Vote Status inside Drawer */}
+            {party?.teamPk?.active ? (
+              <div style={{ background: 'rgba(255,255,255,0.08)', borderRadius: 14, padding: 10 }}>
+                <div style={{ fontSize: 12, fontWeight: 900, color: 'var(--gold-light)', marginBottom: 6 }}>
+                  ⚡ {party.teamPk.title}
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 6 }}>
+                  <span style={{ color: '#f87171', fontWeight: 800 }}>Red Team: {party.teamPk.redScore}</span>
+                  <span style={{ color: '#60a5fa', fontWeight: 800 }}>Blue Team: {party.teamPk.blueScore}</span>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  <button onClick={() => onSendWs({ type: 'team_pk_cheer', side: 'red', points: 25 })} style={{ ...miniCheer('#dc2626') }}>
+                    +25 Cheer Red
+                  </button>
+                  <button onClick={() => onSendWs({ type: 'team_pk_cheer', side: 'blue', points: 25 })} style={{ ...miniCheer('#2563eb') }}>
+                    +25 Cheer Blue
                   </button>
                 </div>
               </div>
-              {ttt?.active ? (
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                  <div style={{ fontSize: 12, color: '#b5e3f2' }}>
-                    X: {ttt.playerX?.name || '—'} vs O: {ttt.playerO?.name || 'Waiting...'}
-                  </div>
-                  <div style={{ color: 'var(--gold-light)', fontWeight: 800, margin: '8px 0' }}>
-                    {ttt.winner
-                      ? ttt.winner === 'DRAW'
-                        ? 'Match Draw!'
-                        : `Winner: ${ttt.winner === 'X' ? ttt.playerX?.name : ttt.playerO?.name} (${ttt.winner})`
-                      : `Turn: ${ttt.turn}`}
-                  </div>
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(3, 66px)',
-                      gap: 6,
-                    }}
-                  >
-                    {ttt.board.map((cell, idx) => (
-                      <button
-                        key={idx}
-                        onClick={() => onSendWs({ type: 'ttt_move', cellIndex: idx })}
-                        style={{
-                          width: 66,
-                          height: 66,
-                          borderRadius: 12,
-                          background: 'rgba(255,255,255,0.14)',
-                          border: '1px solid rgba(245,194,66,0.35)',
-                          color: cell === 'X' ? 'var(--gold-primary)' : '#7ef5b1',
-                          fontSize: 28,
-                          fontWeight: 900,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {cell || ''}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <p style={{ fontSize: 13, color: '#c4e6f2', margin: 0 }}>
-                  Tap “New Match” to challenge someone in this room to 1v1 Tic-Tac-Toe!
-                </p>
-              )}
-            </>
-          ) : null}
+            ) : null}
 
-          {tab === 'word' ? (
-            <>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <strong style={{ color: 'var(--gold-light)' }}>Emoji Word Guess</strong>
-                <button
-                  onClick={() => onSendWs({ type: 'word_start' })}
-                  className="emerald-btn"
-                  style={{ padding: '6px 12px', fontSize: 12 }}
-                >
-                  {word?.active ? 'Next Puzzle' : 'Start Puzzle'}
-                </button>
-              </div>
-              {word?.active ? (
-                <div>
-                  <div style={{ fontSize: 36, textAlign: 'center', margin: '8px 0' }}>{word.emojis}</div>
-                  <div style={{ fontSize: 12, color: '#b5e3f2', textAlign: 'center' }}>
-                    Hint: {word.hint} ({word.length} letters)
-                  </div>
-                  {word.winnerName ? (
-                    <div style={{ color: '#9ef5be', fontWeight: 800, textAlign: 'center', marginTop: 10 }}>
-                      🎉 {word.winnerName} solved it! Word: {word.revealedWord}
-                    </div>
-                  ) : (
-                    <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-                      <input
-                        className="input-dark"
-                        value={wordGuessInput}
-                        onChange={(e) => setWordGuessInput(e.target.value)}
-                        placeholder="Type your guess..."
-                      />
-                      <button
-                        className="gold-btn"
-                        onClick={() => {
-                          if (!wordGuessInput.trim()) return;
-                          onSendWs({ type: 'word_guess', guess: wordGuessInput.trim() });
-                          setWordGuessInput('');
-                        }}
-                      >
-                        Guess
-                      </button>
-                    </div>
-                  )}
+            {party?.vote?.active ? (
+              <div style={{ background: 'rgba(255,255,255,0.08)', borderRadius: 14, padding: 10 }}>
+                <div style={{ fontSize: 12, fontWeight: 900, marginBottom: 6 }}>🗳️ {party.vote.question}</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {party.vote.options.map((opt, idx) => (
+                    <button
+                      key={idx}
+                      onClick={() => onSendWs({ type: 'vote_cast', optionIndex: idx })}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        background: 'rgba(255,255,255,0.1)',
+                        border: '1px solid rgba(245,194,66,0.3)',
+                        borderRadius: 10,
+                        padding: '6px 10px',
+                        color: '#fff',
+                        fontSize: 12,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <span>{opt}</span>
+                      <strong>{party.vote.counts[idx] || 0} votes</strong>
+                    </button>
+                  ))}
                 </div>
-              ) : (
-                <p style={{ fontSize: 13, color: '#c4e6f2', margin: 0 }}>
-                  Tap “Start Puzzle” to challenge the room with an emoji word clue!
-                </p>
-              )}
-            </>
-          ) : null}
-        </div>
+              </div>
+            ) : null}
+
+            {/* Effect Settings & Music Row (Screenshot #5 bottom) */}
+            <div style={{ display: 'flex', gap: 14, paddingTop: 4, borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+              <button
+                onClick={() => {
+                  const next = !effectsOn;
+                  setEffectsEnabled(next);
+                  setEffectsOn(next);
+                }}
+                style={settingToggleBtn}
+              >
+                <span style={{ fontSize: 20 }}>📣</span>
+                <span>Effect settings: {effectsOn ? 'ON' : 'OFF'}</span>
+              </button>
+              <button
+                onClick={() => {
+                  const next = !musicOn;
+                  setSoundEnabled(next);
+                  setMusicOn(next);
+                }}
+                style={settingToggleBtn}
+              >
+                <span style={{ fontSize: 20 }}>🎵</span>
+                <span>Sound/SFX: {musicOn ? 'ON' : 'OFF'}</span>
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {/* Safe Social Games: Trivia / TTT / Word */}
+        {tab !== 'party' ? (
+          <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 16, padding: 14, border: '1px solid rgba(255,255,255,0.15)' }}>
+            {tab === 'quiz' ? (
+              <>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <strong style={{ color: 'var(--gold-light)' }}>Live Room Trivia</strong>
+                  <button onClick={() => onSendWs({ type: 'quiz_start' })} className="emerald-btn" style={{ padding: '6px 12px', fontSize: 12 }}>
+                    {quiz?.active ? 'Next Question' : 'Start Quiz'}
+                  </button>
+                </div>
+                {quiz?.active && quiz.question ? (
+                  <>
+                    <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 10 }}>{quiz.question.question}</div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {quiz.question.options.map((opt, idx) => (
+                        <button
+                          key={idx}
+                          onClick={() => onSendWs({ type: 'quiz_answer', optionIndex: idx })}
+                          style={{
+                            textAlign: 'left',
+                            background: 'rgba(255,255,255,0.12)',
+                            border: '1px solid rgba(245,194,66,0.35)',
+                            color: '#fff',
+                            borderRadius: 12,
+                            padding: 10,
+                            fontSize: 13,
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {String.fromCharCode(65 + idx)}. {opt}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <p style={{ fontSize: 13, color: '#c4e6f2', margin: 0 }}>Tap “Start Quiz” to challenge the room!</p>
+                )}
+              </>
+            ) : null}
+
+            {tab === 'ttt' ? (
+              <>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <strong style={{ color: 'var(--gold-light)' }}>1v1 Tic-Tac-Toe</strong>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    {ttt?.active && !ttt.playerO && ttt.playerX?.id !== currentUserId ? (
+                      <button onClick={() => onSendWs({ type: 'ttt_join' })} className="gold-btn" style={{ padding: '6px 10px', fontSize: 12 }}>
+                        Join O
+                      </button>
+                    ) : null}
+                    <button onClick={() => onSendWs({ type: 'ttt_start' })} className="emerald-btn" style={{ padding: '6px 12px', fontSize: 12 }}>
+                      New Match
+                    </button>
+                  </div>
+                </div>
+                {ttt?.active ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                    <div style={{ color: 'var(--gold-light)', fontWeight: 800, margin: '6px 0' }}>
+                      {ttt.winner ? (ttt.winner === 'DRAW' ? 'Draw!' : `Winner: ${ttt.winner}`) : `Turn: ${ttt.turn}`}
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 64px)', gap: 6 }}>
+                      {ttt.board.map((cell, idx) => (
+                        <button
+                          key={idx}
+                          onClick={() => onSendWs({ type: 'ttt_move', cellIndex: idx })}
+                          style={{
+                            width: 64,
+                            height: 64,
+                            borderRadius: 12,
+                            background: 'rgba(255,255,255,0.14)',
+                            border: '1px solid rgba(245,194,66,0.35)',
+                            color: cell === 'X' ? 'var(--gold-primary)' : '#7ef5b1',
+                            fontSize: 26,
+                            fontWeight: 900,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {cell || ''}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p style={{ fontSize: 13, color: '#c4e6f2', margin: 0 }}>Tap “New Match” to start 1v1 Tic-Tac-Toe.</p>
+                )}
+              </>
+            ) : null}
+
+            {tab === 'word' ? (
+              <>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <strong style={{ color: 'var(--gold-light)' }}>Emoji Word Guess</strong>
+                  <button onClick={() => onSendWs({ type: 'word_start' })} className="emerald-btn" style={{ padding: '6px 12px', fontSize: 12 }}>
+                    {word?.active ? 'Next Puzzle' : 'Start Puzzle'}
+                  </button>
+                </div>
+                {word?.active ? (
+                  <div>
+                    <div style={{ fontSize: 34, textAlign: 'center', margin: '8px 0' }}>{word.emojis}</div>
+                    <div style={{ fontSize: 12, color: '#b5e3f2', textAlign: 'center' }}>
+                      Hint: {word.hint} ({word.length} letters)
+                    </div>
+                    {word.winnerName ? (
+                      <div style={{ color: '#9ef5be', fontWeight: 800, textAlign: 'center', marginTop: 10 }}>
+                        🎉 {word.winnerName} solved it! ({word.revealedWord})
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+                        <input
+                          className="input-dark"
+                          value={wordGuessInput}
+                          onChange={(e) => setWordGuessInput(e.target.value)}
+                          placeholder="Type your guess..."
+                        />
+                        <button
+                          className="gold-btn"
+                          onClick={() => {
+                            if (!wordGuessInput.trim()) return;
+                            onSendWs({ type: 'word_guess', guess: wordGuessInput.trim() });
+                            setWordGuessInput('');
+                          }}
+                        >
+                          Guess
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <p style={{ fontSize: 13, color: '#c4e6f2', margin: 0 }}>Tap “Start Puzzle” for an emoji word clue.</p>
+                )}
+              </>
+            ) : null}
+          </div>
+        ) : null}
       </div>
+
+      {/* Drop Lucky Bag Sub-Modal */}
+      {luckyBagModal ? (
+        <div className="modal-backdrop" onClick={() => setLuckyBagModal(false)}>
+          <div className="modal-card" style={{ color: 'var(--text-dark)' }} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ margin: '0 0 8px' }}>🧧 Drop Room Lucky Bag</h3>
+            <label style={{ fontSize: 12, fontWeight: 700 }}>Total Coins Pool</label>
+            <input
+              type="number"
+              className="input-sand"
+              value={bagCoins}
+              onChange={(e) => setBagCoins(Number(e.target.value))}
+              min={10}
+              max={50000}
+              style={{ margin: '4px 0 10px' }}
+            />
+            <label style={{ fontSize: 12, fontWeight: 700 }}>Number of Lucky Envelopes</label>
+            <input
+              type="number"
+              className="input-sand"
+              value={bagSlots}
+              onChange={(e) => setBagSlots(Number(e.target.value))}
+              min={2}
+              max={20}
+              style={{ margin: '4px 0 12px' }}
+            />
+            <button
+              className="emerald-btn"
+              style={{ width: '100%' }}
+              onClick={async () => {
+                await onDropLuckyBag(bagCoins, bagSlots);
+                setLuckyBagModal(false);
+              }}
+            >
+              Send Lucky Bag ({bagCoins} 🪙)
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Create Room Vote Sub-Modal */}
+      {voteModal ? (
+        <div className="modal-backdrop" onClick={() => setVoteModal(false)}>
+          <div className="modal-card" style={{ color: 'var(--text-dark)' }} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ margin: '0 0 8px' }}>🗳️ Launch Room Vote</h3>
+            <input
+              className="input-sand"
+              value={voteQuestion}
+              onChange={(e) => setVoteQuestion(e.target.value)}
+              placeholder="Vote question..."
+              style={{ marginBottom: 12 }}
+            />
+            <button
+              className="emerald-btn"
+              style={{ width: '100%' }}
+              onClick={() => {
+                onSendWs({ type: 'vote_start', question: voteQuestion, options: ['Songs 🎶', 'Shayari 🌙', 'Games 🎮'] });
+                setVoteModal(false);
+              }}
+            >
+              Start Vote
+            </button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
+
+const backPill: React.CSSProperties = {
+  background: 'rgba(255,255,255,0.14)',
+  border: 'none',
+  color: '#fff',
+  padding: '5px 10px',
+  borderRadius: 14,
+  fontWeight: 700,
+  fontSize: 12,
+  cursor: 'pointer',
+};
+
+const tileBtn: React.CSSProperties = {
+  background: 'rgba(255,255,255,0.06)',
+  border: '1px solid rgba(255,255,255,0.1)',
+  borderRadius: 14,
+  padding: '10px 4px',
+  color: '#fff',
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  justifyContent: 'center',
+  cursor: 'pointer',
+};
+
+const settingToggleBtn: React.CSSProperties = {
+  flex: 1,
+  background: 'rgba(255,255,255,0.06)',
+  border: '1px solid rgba(255,255,255,0.12)',
+  borderRadius: 12,
+  padding: '8px 10px',
+  color: '#fff',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: 8,
+  fontSize: 11,
+  fontWeight: 700,
+  cursor: 'pointer',
+};
+
+const miniCheer = (bg: string): React.CSSProperties => ({
+  background: bg,
+  border: 'none',
+  borderRadius: 10,
+  padding: '6px 8px',
+  color: '#fff',
+  fontSize: 11,
+  fontWeight: 800,
+  cursor: 'pointer',
+});

@@ -7,7 +7,8 @@
     "install:all": "(command -v pnpm >/dev/null || npm install -g pnpm) && pnpm --dir server install --prod && pnpm --dir web install --prod=false",
     "build": "(command -v pnpm >/dev/null || npm install -g pnpm) && pnpm --dir server install --prod && pnpm --dir web install --prod=false && pnpm --dir web build",
     "start": "node server/src/index.mjs",
-    "test": "pnpm --dir server test"
+    "test": "pnpm --dir server test",
+    "build:apk": "pnpm --dir web build && python3 android/build_apk.py"
   },
   "engines": {
     "node": ">=22.13.0"

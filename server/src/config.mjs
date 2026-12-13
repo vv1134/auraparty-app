@@ -204,6 +204,12 @@ export const ROOM_THEMES = [
   { id: 'royal_gold', name: 'Royal Gold Gala', bgTop: '#332104', bgBottom: '#5a3a08', accent: '#ffd56a' },
   { id: 'midnight_sky', name: 'Midnight Star', bgTop: '#0d1536', bgBottom: '#1c2a63', accent: '#7cd4ff' },
   { id: 'crimson_velvet', name: 'Ruby Durbar', bgTop: '#360a14', bgBottom: '#621326', accent: '#ffba52' },
+  { id: 'theme_royal_empress', name: 'Golden Empress Throne', bgTop: '#3b1507', bgBottom: '#7c2d12', accent: '#fbbf24' },
+  { id: 'theme_royal_emperor', name: 'Golden Emperor Throne', bgTop: '#240f02', bgBottom: '#5c2a06', accent: '#f59e0b' },
+  { id: 'theme_sunset_highway', name: 'Forest Horizon Route', bgTop: '#0c1f3f', bgBottom: '#0d4a3c', accent: '#34d399' },
+  { id: 'theme_blossom_beach', name: 'Blossom Ocean Bay', bgTop: '#0c3b61', bgBottom: '#6b1d4f', accent: '#f472b6' },
+  { id: 'theme_treasure_crimson', name: 'Ruby Treasure Vault', bgTop: '#450a0a', bgBottom: '#7f1d1d', accent: '#facc15' },
+  { id: 'theme_treasure_violet', name: 'Mystic Violet Vault', bgTop: '#230b4d', bgBottom: '#4c1d95', accent: '#fbbf24' },
 ];
 
 export const QUIZ_BANK = [
@@ -245,4 +251,94 @@ export const WORD_PUZZLES = [
   { id: 'w3', emojis: '🏏 🏆 🇮🇳', hint: 'Most popular bat-and-ball sport in India', word: 'CRICKET' },
   { id: 'w4', emojis: '💎 💍 🌟', hint: 'Precious sparkling stone', word: 'DIAMOND' },
   { id: 'w5', emojis: '🌙 ⭐ 🏮', hint: 'Night light carried in festivals', word: 'LANTERN' },
+];
+
+/**
+ * Resolves animation tier ('standard' | 'B' | 'A' | 'S' | 'SS') for a gift spend.
+ */
+export function getGiftAnimationTier(coinCost, quantity = 1) {
+  const total = Number(coinCost || 0) * Math.max(1, Number(quantity || 1));
+  if (total >= 4000 || Number(coinCost) >= 4000) return 'SS';
+  if (total >= 1500 || Number(coinCost) >= 1500) return 'S';
+  if (total >= 450 || Number(coinCost) >= 450) return 'A';
+  if (total >= 100 || Number(coinCost) >= 100) return 'B';
+  return 'standard';
+}
+
+export const STORE_CATALOG = [
+  // Avatar Frames (Screenshot #10)
+  { id: 'frame_royal_wings', name: 'Imperial Wings Halo', category: 'frames', storeType: 'store', tier: 'SS', coinCost: 1600, days: 7, previewEmoji: '🦅', primaryColor: '#a855f7', secondaryColor: '#f5c242' },
+  { id: 'frame_frost_crown', name: 'Cryo Sapphire Crown', category: 'frames', storeType: 'store', tier: 'S', coinCost: 800, days: 7, previewEmoji: '❄️', primaryColor: '#38bdf8', secondaryColor: '#fef08a' },
+  { id: 'frame_speed_racer', name: 'Speed Hypercar Crest', category: 'frames', storeType: 'store', tier: 'A', coinCost: 250, days: 7, previewEmoji: '🏎️', primaryColor: '#f97316', secondaryColor: '#60a5fa' },
+  { id: 'frame_crescent_eid', name: 'Crescent Night Frame', category: 'frames', storeType: 'store', tier: 'A', coinCost: 300, days: 7, previewEmoji: '🌙', primaryColor: '#2563eb', secondaryColor: '#2ec96b' },
+  { id: 'frame_golden_laurel', name: 'Maharaja Flame Halo', category: 'frames', storeType: 'store', tier: 'B', coinCost: 90, days: 7, previewEmoji: '👑', primaryColor: '#f5c242', secondaryColor: '#ef4444' },
+  { id: 'frame_cyber_matrix', name: 'Emerald Cyber Tech', category: 'frames', storeType: 'store', tier: 'A', coinCost: 180, days: 7, previewEmoji: '💠', primaryColor: '#10b981', secondaryColor: '#22d3ee' },
+  { id: 'frame_love_rose', name: 'Soulmate Rose Ring', category: 'frames', storeType: 'love', tier: 'A', coinCost: 150, days: 7, previewEmoji: '💖', primaryColor: '#ec4899', secondaryColor: '#fde047' },
+
+  // Enter Effects (Screenshot #8)
+  { id: 'enter_golden_knight', name: 'Golden Lion Knight', category: 'enter_effect', storeType: 'store', tier: 'SS', coinCost: 1800, days: 7, previewEmoji: '🛡️', primaryColor: '#f59e0b', secondaryColor: '#fef08a' },
+  { id: 'enter_hypercar', name: 'Carbon Hypercar Arrival', category: 'enter_effect', storeType: 'store', tier: 'A', coinCost: 450, days: 7, previewEmoji: '🏎️', primaryColor: '#ef4444', secondaryColor: '#fbbf24' },
+  { id: 'enter_balloon_car', name: 'Love Balloon Roadster', category: 'enter_effect', storeType: 'love', tier: 'A', coinCost: 350, days: 7, previewEmoji: '🎈', primaryColor: '#ec4899', secondaryColor: '#60a5fa' },
+  { id: 'enter_fire_bike', name: 'Inferno Superbike', category: 'enter_effect', storeType: 'store', tier: 'B', coinCost: 200, days: 7, previewEmoji: '🏍️', primaryColor: '#f97316', secondaryColor: '#38bdf8' },
+  { id: 'enter_ice_wolf', name: 'Frost Spirit Wolf', category: 'enter_effect', storeType: 'store', tier: 'B', coinCost: 180, days: 7, previewEmoji: '🐺', primaryColor: '#38bdf8', secondaryColor: '#e0f2fe' },
+
+  // Chat Information Cards (Screenshot #4)
+  { id: 'card_phantom_ss', name: 'Imperial Phantom Card', category: 'chat_card', storeType: 'store', tier: 'SS', coinCost: 1200, days: 7, previewEmoji: '🎴', primaryColor: '#6d28d9', secondaryColor: '#f5c242' },
+  { id: 'card_abyss_blue', name: 'Deep Emerald Crest Card', category: 'chat_card', storeType: 'store', tier: 'A', coinCost: 320, days: 7, previewEmoji: '🪪', primaryColor: '#0f766e', secondaryColor: '#38bdf8' },
+  { id: 'card_velvet_cp', name: 'Velvet Rose Couple Card', category: 'chat_card', storeType: 'love', tier: 'A', coinCost: 260, days: 7, previewEmoji: '💌', primaryColor: '#be185d', secondaryColor: '#fda4af' },
+
+  // Chat Bubbles (Screenshot #2)
+  { id: 'bubble_hayi_cyan', name: 'Aura Tech Prism Bubble', category: 'chat_bubble', storeType: 'store', tier: 'B', coinCost: 80, days: 7, previewEmoji: '💬', primaryColor: '#0284c7', secondaryColor: '#67e8f9' },
+  { id: 'bubble_royal_gold', name: 'Maharaja Gold Scroll', category: 'chat_bubble', storeType: 'store', tier: 'A', coinCost: 160, days: 7, previewEmoji: '📜', primaryColor: '#b45309', secondaryColor: '#fde047' },
+  { id: 'bubble_emerald_vip', name: 'Emerald Flame Bubble', category: 'chat_bubble', storeType: 'store', tier: 'A', coinCost: 140, days: 7, previewEmoji: '💚', primaryColor: '#047857', secondaryColor: '#6ee7b7' },
+  { id: 'bubble_love_heart', name: 'Sweetheart Wing Bubble', category: 'chat_bubble', storeType: 'love', tier: 'B', coinCost: 90, days: 7, previewEmoji: '💕', primaryColor: '#db2777', secondaryColor: '#fbcfe8' },
+
+  // Mic Voice Waves (Screenshot #12)
+  { id: 'mic_ss_violet', name: 'SS Cosmic Eq Wave', category: 'mic_voice', storeType: 'store', tier: 'SS', coinCost: 1400, days: 7, previewEmoji: '🟣', primaryColor: '#9333ea', secondaryColor: '#f472b6' },
+  { id: 'mic_hex_neon', name: 'A Hexagon Sonic Ring', category: 'mic_voice', storeType: 'store', tier: 'A', coinCost: 300, days: 7, previewEmoji: '🔷', primaryColor: '#2563eb', secondaryColor: '#67e8f9' },
+  { id: 'mic_cyan_arc', name: 'A Hydro Pulse Ring', category: 'mic_voice', storeType: 'store', tier: 'A', coinCost: 240, days: 7, previewEmoji: '🌀', primaryColor: '#0ea5e9', secondaryColor: '#bae6fd' },
+  { id: 'mic_solar_fire', name: 'B Eclipse Flame Wave', category: 'mic_voice', storeType: 'store', tier: 'B', coinCost: 120, days: 7, previewEmoji: '🔥', primaryColor: '#ea580c', secondaryColor: '#fde047' },
+  { id: 'mic_gold_orbit', name: 'B Royal Gold Radar', category: 'mic_voice', storeType: 'store', tier: 'B', coinCost: 60, days: 7, previewEmoji: '✨', primaryColor: '#eab308', secondaryColor: '#fef9c3' },
+
+  // Room Themes (Screenshot #3)
+  { id: 'theme_royal_empress', name: 'Golden Empress Throne', category: 'themes', storeType: 'store', tier: 'S', coinCost: 500, days: 7, previewEmoji: '👸', primaryColor: '#7c2d12', secondaryColor: '#fbbf24' },
+  { id: 'theme_royal_emperor', name: 'Golden Emperor Throne', category: 'themes', storeType: 'store', tier: 'S', coinCost: 500, days: 7, previewEmoji: '🤴', primaryColor: '#451a03', secondaryColor: '#f59e0b' },
+  { id: 'theme_sunset_highway', name: 'Forest Horizon Route', category: 'themes', storeType: 'store', tier: 'A', coinCost: 220, days: 7, previewEmoji: '🛣️', primaryColor: '#1e3a8a', secondaryColor: '#34d399' },
+  { id: 'theme_blossom_beach', name: 'Blossom Ocean Bay', category: 'themes', storeType: 'love', tier: 'A', coinCost: 220, days: 7, previewEmoji: '🏖️', primaryColor: '#0369a1', secondaryColor: '#f472b6' },
+  { id: 'theme_treasure_crimson', name: 'Ruby Treasure Vault', category: 'themes', storeType: 'store', tier: 'B', coinCost: 150, days: 7, previewEmoji: '🪙', primaryColor: '#7f1d1d', secondaryColor: '#facc15' },
+  { id: 'theme_treasure_violet', name: 'Mystic Violet Vault', category: 'themes', storeType: 'store', tier: 'B', coinCost: 150, days: 7, previewEmoji: '🔮', primaryColor: '#4c1d95', secondaryColor: '#fbbf24' },
+
+  // Custom VIP ID (Screenshot #9)
+  { id: 'id_vip_gold_8', name: 'VIP Golden 8-Digit ID', category: 'custom_id', storeType: 'store', tier: 'S', coinCost: 350, days: 30, previewEmoji: '🆔', primaryColor: '#d97706', secondaryColor: '#fef08a' },
+];
+
+export const GREEDY_CAT_ITEMS = [
+  { id: 'chicken', name: 'Chicken', emoji: '🍗', multiplier: 45, group: 'pizza', angle: 0 },
+  { id: 'tomato', name: 'Tomato', emoji: '🍅', multiplier: 5, group: 'salad', angle: 45 },
+  { id: 'meat', name: 'Lamb', emoji: '🍖', multiplier: 15, group: 'pizza', angle: 90 },
+  { id: 'pepper', name: 'Pepper', emoji: '🫑', multiplier: 5, group: 'salad', angle: 135 },
+  { id: 'fish', name: 'Fish', emoji: '🐟', multiplier: 25, group: 'pizza', angle: 180 },
+  { id: 'carrot', name: 'Carrot', emoji: '🥕', multiplier: 5, group: 'salad', angle: 225 },
+  { id: 'shrimp', name: 'Shrimp', emoji: '🍤', multiplier: 10, group: 'pizza', angle: 270 },
+  { id: 'corn', name: 'Corn', emoji: '🌽', multiplier: 5, group: 'salad', angle: 315 },
+];
+
+export const GAMES_CATALOG = [
+  { id: 'lucky_olympus', name: 'LUCKY OLYMPUS', badge: 'New', icon: '⚡', accent: '#f59e0b', bg: 'linear-gradient(135deg,#1d4ed8,#0f172a)' },
+  { id: 'greedy_cat', name: 'GREEDY CAT', badge: 'Hot', icon: '🐱', accent: '#38bdf8', bg: 'linear-gradient(135deg,#0284c7,#1e3a8a)' },
+  { id: 'lion_tiger', name: 'LION OR TIGER', badge: 'Hot', icon: '🦁', accent: '#ef4444', bg: 'linear-gradient(135deg,#7c2d12,#31102f)' },
+  { id: 'crash', name: 'CRASH', badge: 'Hot', icon: '🚀', accent: '#818cf8', bg: 'linear-gradient(135deg,#312e81,#0f172a)' },
+  { id: 'fishing', name: 'FISHING', badge: '', icon: '🦈', accent: '#22d3ee', bg: 'linear-gradient(135deg,#0e7490,#082f49)' },
+  { id: 'slot_frenzy', name: 'SLOT FRENZY', badge: '', icon: '🎰', accent: '#22c55e', bg: 'linear-gradient(135deg,#166534,#052e16)' },
+  { id: 'chicken_cross', name: 'CHICKEN CROSS', badge: '', icon: '🐔', accent: '#fb923c', bg: 'linear-gradient(135deg,#1e3a8a,#172554)' },
+  { id: 'teen_patti', name: 'TEEN PATTI', badge: 'New', icon: '🃏', accent: '#facc15', bg: 'linear-gradient(135deg,#991b1b,#450a0a)' },
+  { id: 'ludo', name: 'LUDO', badge: 'Classic', icon: '🎲', accent: '#10b981', bg: 'linear-gradient(135deg,#065f46,#022c22)' },
+];
+
+export const ROCKET_LEVEL_THRESHOLDS = [
+  { level: 1, targetCoins: 1000, rewardCoins: 150, rewardXp: 250, label: 'LV.1 Silver Rocket' },
+  { level: 2, targetCoins: 3000, rewardCoins: 450, rewardXp: 600, label: 'LV.2 Azure Rocket' },
+  { level: 3, targetCoins: 7500, rewardCoins: 1200, rewardXp: 1500, label: 'LV.3 Plasma Rocket' },
+  { level: 4, targetCoins: 15000, rewardCoins: 3000, rewardXp: 3500, label: 'LV.4 Inferno Rocket' },
+  { level: 5, targetCoins: 30000, rewardCoins: 8000, rewardXp: 10000, label: 'LV.5 Sovereign Gold Rocket' },
 ];

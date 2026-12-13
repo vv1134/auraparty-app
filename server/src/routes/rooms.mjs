@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
-import { ROOM_THEMES } from '../config.mjs';
-import { runInTransaction } from '../db.mjs';
+import { ROCKET_LEVEL_THRESHOLDS, ROOM_THEMES } from '../config.mjs';
+import { adjustBalance, runInTransaction } from '../db.mjs';
 
 const createRoomSchema = z.object({
   title: z.string().trim().min(3).max(50),
@@ -139,7 +139,8 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom }) {
     const seats = db
       .prepare(
         `SELECT rs.seat_number, rs.user_id, rs.charm_in_room, rs.is_muted,
-                u.name, u.uid, u.avatar_url, u.vip_level
+                u.name, u.uid, u.avatar_url, u.vip_level, u.user_level,
+                u.equipped_frame, u.equipped_mic_wave
          FROM room_seats rs
          LEFT JOIN users u ON u.id = rs.user_id
          WHERE rs.room_id = ?
@@ -149,7 +150,8 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom }) {
 
     const messages = db
       .prepare(
-        `SELECT m.*, u.name AS sender_name, u.avatar_url AS sender_avatar, u.vip_level AS sender_vip
+        `SELECT m.*, u.name AS sender_name, u.avatar_url AS sender_avatar, u.vip_level AS sender_vip,
+                u.user_level AS sender_level, u.equipped_frame AS sender_frame
          FROM room_messages m
          JOIN users u ON u.id = m.user_id
          WHERE m.room_id = ?
@@ -159,7 +161,35 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom }) {
       .all(roomId)
       .reverse();
 
-    res.json({ room, seats, messages, themes: ROOM_THEMES });
+    let rocket = db.prepare('SELECT * FROM room_rockets WHERE room_id = ?').get(roomId);
+    if (!rocket) {
+      const resetAt = new Date(Date.now() + 15 * 3600 * 1000).toISOString();
+      db.prepare(
+        'INSERT OR IGNORE INTO room_rockets (room_id, level, progress_coins, total_launches, reset_at) VALUES (?, 1, 0, 0, ?)'
+      ).run(roomId, resetAt);
+      rocket = { room_id: roomId, level: 1, progress_coins: 0, total_launches: 0, reset_at: resetAt };
+    }
+
+    const activeLuckyBag = db
+      .prepare(
+        `SELECT lb.*, u.name AS sender_name, u.avatar_url AS sender_avatar,
+                EXISTS(SELECT 1 FROM lucky_bag_claims lbc WHERE lbc.bag_id = lb.id AND lbc.user_id = ?) AS claimed_by_me
+         FROM lucky_bags lb
+         JOIN users u ON u.id = lb.sender_id
+         WHERE lb.room_id = ? AND lb.remaining_slots > 0
+         ORDER BY lb.created_at DESC LIMIT 1`
+      )
+      .get(req.user.id, roomId);
+
+    res.json({
+      room,
+      seats,
+      messages,
+      themes: ROOM_THEMES,
+      rocket,
+      rocketLevels: ROCKET_LEVEL_THRESHOLDS,
+      activeLuckyBag: activeLuckyBag || null,
+    });
   });
 
   router.post('/:roomId/seats', requireAuth, (req, res) => {
@@ -225,7 +255,8 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom }) {
         return db
           .prepare(
             `SELECT rs.seat_number, rs.user_id, rs.charm_in_room, rs.is_muted,
-                    u.name, u.uid, u.avatar_url, u.vip_level
+                    u.name, u.uid, u.avatar_url, u.vip_level, u.user_level,
+                    u.equipped_frame, u.equipped_mic_wave
              FROM room_seats rs
              LEFT JOIN users u ON u.id = rs.user_id
              WHERE rs.room_id = ?
@@ -300,7 +331,8 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom }) {
     const seats = db
       .prepare(
         `SELECT rs.seat_number, rs.user_id, rs.charm_in_room, rs.is_muted,
-                u.name, u.uid, u.avatar_url, u.vip_level
+                u.name, u.uid, u.avatar_url, u.vip_level, u.user_level,
+                u.equipped_frame, u.equipped_mic_wave
          FROM room_seats rs LEFT JOIN users u ON u.id = rs.user_id
          WHERE rs.room_id = ? ORDER BY rs.seat_number ASC`
       )
@@ -313,6 +345,161 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom }) {
       kickedUserId: prevSeat?.user_id || null,
     });
     res.json({ seats });
+  });
+
+  // Drop a Lucky Bag in Room (Screenshot #5)
+  router.post('/:roomId/lucky-bag', requireAuth, (req, res) => {
+    const { roomId } = req.params;
+    const totalCoins = Math.max(10, Math.min(50000, Math.floor(Number(req.body?.totalCoins || 100))));
+    const totalSlots = Math.max(2, Math.min(20, Math.floor(Number(req.body?.totalSlots || 5))));
+    const message = String(req.body?.message || 'sent you a lucky bag').trim().slice(0, 80);
+
+    const room = db.prepare('SELECT id, title FROM rooms WHERE id = ?').get(roomId);
+    if (!room) return res.status(404).json({ error: 'Room not found' });
+
+    const bagId = `bag_${crypto.randomUUID()}`;
+    const now = new Date().toISOString();
+
+    let bag;
+    let coinBalance;
+    try {
+      const tx = runInTransaction(db, () => {
+        coinBalance = adjustBalance(db, {
+          userId: req.user.id,
+          currency: 'COIN',
+          delta: -totalCoins,
+          txType: 'LUCKY_BAG_DROP',
+          referenceId: bagId,
+          note: `Dropped Lucky Bag (${totalCoins} Coins / ${totalSlots} slots) in ${room.title}`,
+        });
+        db.prepare(
+          `INSERT INTO lucky_bags (id, room_id, sender_id, total_coins, total_slots, remaining_coins, remaining_slots, message, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).run(bagId, roomId, req.user.id, totalCoins, totalSlots, totalCoins, totalSlots, message, now);
+        db.prepare(
+          `INSERT INTO room_messages (id, room_id, user_id, type, content, meta_json, created_at)
+           VALUES (?, ?, ?, 'system', ?, ?, ?)`
+        ).run(`msg_${crypto.randomUUID()}`, roomId, req.user.id, `🧧 dropped a Lucky Bag (${totalCoins} Coins for ${totalSlots} people)!`, JSON.stringify({ bagId }), now);
+
+        bag = db
+          .prepare(
+            `SELECT lb.*, u.name AS sender_name, u.avatar_url AS sender_avatar
+             FROM lucky_bags lb JOIN users u ON u.id = lb.sender_id WHERE lb.id = ?`
+          )
+          .get(bagId);
+        return { bag, coinBalance };
+      });
+      bag = tx.bag;
+      coinBalance = tx.coinBalance;
+    } catch (err) {
+      return res.status(err.statusCode || 400).json({ error: err.message });
+    }
+
+    broadcastToRoom?.(roomId, {
+      type: 'lucky_bag_banner',
+      roomId,
+      bag: { ...bag, claimed_by_me: 0 },
+    });
+
+    res.status(201).json({ bag, coinBalance });
+  });
+
+  // Claim / Open an active Lucky Bag (Screenshot #5 Banner "[open]")
+  router.post('/:roomId/lucky-bag/:bagId/open', requireAuth, (req, res) => {
+    const { roomId, bagId } = req.params;
+    const now = new Date().toISOString();
+
+    let claimResult;
+    try {
+      claimResult = runInTransaction(db, () => {
+        const bag = db.prepare('SELECT * FROM lucky_bags WHERE id = ? AND room_id = ?').get(bagId, roomId);
+        if (!bag) {
+          const err = new Error('Lucky bag not found');
+          err.statusCode = 404;
+          throw err;
+        }
+        const already = db
+          .prepare('SELECT coins_won FROM lucky_bag_claims WHERE bag_id = ? AND user_id = ?')
+          .get(bagId, req.user.id);
+        if (already) {
+          const err = new Error(`You already opened this lucky bag (+${already.coins_won} Coins)`);
+          err.statusCode = 409;
+          throw err;
+        }
+        if (bag.remaining_slots <= 0 || bag.remaining_coins <= 0) {
+          const err = new Error('All lucky bag rewards were already claimed!');
+          err.statusCode = 410;
+          throw err;
+        }
+
+        const won =
+          bag.remaining_slots === 1
+            ? bag.remaining_coins
+            : Math.max(1, crypto.randomInt(1, Math.max(2, Math.floor((bag.remaining_coins / bag.remaining_slots) * 1.8))));
+        const cappedWon = Math.min(bag.remaining_coins - (bag.remaining_slots - 1), won);
+
+        db.prepare('UPDATE lucky_bags SET remaining_coins = remaining_coins - ?, remaining_slots = remaining_slots - 1 WHERE id = ?').run(
+          cappedWon,
+          bagId
+        );
+        db.prepare('INSERT INTO lucky_bag_claims (bag_id, user_id, coins_won, claimed_at) VALUES (?, ?, ?, ?)').run(
+          bagId,
+          req.user.id,
+          cappedWon,
+          now
+        );
+
+        const coinBalance = adjustBalance(db, {
+          userId: req.user.id,
+          currency: 'COIN',
+          delta: cappedWon,
+          txType: 'LUCKY_BAG_CLAIM',
+          referenceId: bagId,
+          note: `Opened Lucky Bag (+${cappedWon} Coins)`,
+        });
+
+        const updatedBag = db
+          .prepare(
+            `SELECT lb.*, u.name AS sender_name, u.avatar_url AS sender_avatar
+             FROM lucky_bags lb JOIN users u ON u.id = lb.sender_id WHERE lb.id = ?`
+          )
+          .get(bagId);
+
+        return { coinsWon: cappedWon, coinBalance, bag: { ...updatedBag, claimed_by_me: 1 } };
+      });
+    } catch (err) {
+      return res.status(err.statusCode || 400).json({ error: err.message });
+    }
+
+    broadcastToRoom?.(roomId, {
+      type: 'chat_message',
+      roomId,
+      message: {
+        id: `msg_lb_${crypto.randomUUID()}`,
+        room_id: roomId,
+        user_id: req.user.id,
+        sender_name: req.user.name,
+        type: 'system',
+        content: `🧧 opened the Lucky Bag and won +${claimResult.coinsWon} Coins!`,
+        created_at: now,
+      },
+    });
+
+    res.json(claimResult);
+  });
+
+  // Room Rocket summary + Top contributors
+  router.get('/:roomId/rocket', requireAuth, (req, res) => {
+    const { roomId } = req.params;
+    const rocket = db.prepare('SELECT * FROM room_rockets WHERE room_id = ?').get(roomId);
+    const kings = db
+      .prepare(
+        `SELECT rs.user_id, rs.charm_in_room, u.name, u.avatar_url, u.vip_level
+         FROM room_seats rs JOIN users u ON u.id = rs.user_id
+         WHERE rs.room_id = ? ORDER BY rs.charm_in_room DESC LIMIT 5`
+      )
+      .all(roomId);
+    res.json({ rocket, rocketLevels: ROCKET_LEVEL_THRESHOLDS, kings });
   });
 
   return router;

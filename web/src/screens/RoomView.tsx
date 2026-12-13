@@ -1,18 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Mic, MicOff, Power, RefreshCw, Send, Volume2 } from 'lucide-react';
-import { apiRequest, getWsUrl } from '../api';
+import { Mic, MicOff, Power, RefreshCw, Rocket, Send, Volume2 } from 'lucide-react';
+import { apiRequest, getWsUrl, nativeVibrate } from '../api';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { GiftModal } from '../components/GiftModal';
 import { MiniGamesDrawer } from '../components/MiniGamesDrawer';
 import { DailyCheckinModal } from '../components/DailyCheckinModal';
+import { GiftAnimationOverlay } from '../components/GiftAnimationOverlay';
 import {
+  EntranceEvent,
+  GiftAnimEvent,
   GiftItem,
+  GlobalBanner,
+  LuckyBag,
   RoomGamesState,
   RoomMessage,
+  RoomRocket,
   RoomTheme,
   SeatMember,
   UserProfile,
 } from '../types';
+import { isEffectsEnabled, playGiftFanfare } from '../utils/soundFx';
 
 interface RoomDetail {
   id: string;
@@ -32,6 +39,10 @@ interface RoomViewProps {
   onRefreshUser: () => void;
   onBack: () => void;
   onOpenWallet: () => void;
+  onOpenStore: (tab: 'store' | 'love' | 'backpack') => void;
+  onOpenGameCenter: (gameId?: string) => void;
+  onLuckyBagEvent: (bag: LuckyBag | null) => void;
+  onGlobalBannerEvent: (banner: GlobalBanner) => void;
   onToast: (msg: string) => void;
 }
 
@@ -47,6 +58,10 @@ export function RoomView({
   onRefreshUser,
   onBack,
   onOpenWallet,
+  onOpenStore,
+  onOpenGameCenter,
+  onLuckyBagEvent,
+  onGlobalBannerEvent,
   onToast,
 }: RoomViewProps) {
   const [room, setRoom] = useState<RoomDetail | null>(null);
@@ -54,6 +69,12 @@ export function RoomView({
   const [messages, setMessages] = useState<RoomMessage[]>([]);
   const [themes, setThemes] = useState<RoomTheme[]>([]);
   const [gifts, setGifts] = useState<GiftItem[]>([]);
+  const [rocket, setRocket] = useState<RoomRocket | null>(null);
+  const [rocketLevels, setRocketLevels] = useState<any[]>([]);
+  const [rocketModalVisible, setRocketModalVisible] = useState(false);
+  const [rocketAwardTab, setRocketAwardTab] = useState<'Top1' | 'Top2' | 'Top3' | 'In Room'>('Top1');
+  const [giftAnim, setGiftAnim] = useState<GiftAnimEvent | null>(null);
+  const [entranceAnim, setEntranceAnim] = useState<EntranceEvent | null>(null);
   const [chatFilter, setChatFilter] = useState<'all' | 'chat'>('all');
   const [chatText, setChatText] = useState('');
   const [giftModalVisible, setGiftModalVisible] = useState(false);
@@ -319,6 +340,9 @@ export function RoomView({
         seats: SeatMember[];
         messages: RoomMessage[];
         themes: RoomTheme[];
+        rocket?: RoomRocket;
+        rocketLevels?: any[];
+        activeLuckyBag?: LuckyBag | null;
       }>(`/api/rooms/${roomId}`),
       apiRequest<{ gifts: GiftItem[] }>('/api/gifts'),
     ]);
@@ -326,8 +350,13 @@ export function RoomView({
     setSeats(roomRes.seats);
     setMessages(roomRes.messages);
     setThemes(roomRes.themes);
+    if (roomRes.rocket) setRocket(roomRes.rocket);
+    if (roomRes.rocketLevels) setRocketLevels(roomRes.rocketLevels);
+    if (roomRes.activeLuckyBag && !roomRes.activeLuckyBag.claimed_by_me) {
+      onLuckyBagEvent(roomRes.activeLuckyBag);
+    }
     setGifts(giftsRes.gifts);
-  }, [roomId]);
+  }, [onLuckyBagEvent, roomId]);
 
   useEffect(() => {
     loadRoom().catch((err) => onToast(err.message));
@@ -366,13 +395,55 @@ export function RoomView({
         } else if (data.type === 'gift_sent') {
           if (data.message) setMessages((prev) => [...prev.slice(-79), data.message]);
           if (data.seats) setSeats(data.seats);
+          if (data.rocket) setRocket(data.rocket);
           if (data.gift) {
             setGiftBanner(
               `${data.gift.senderName} sent ${data.gift.quantity}x ${data.gift.icon} ${data.gift.name} to ${data.gift.recipientName}!`
             );
             setTimeout(() => setGiftBanner(''), 3500);
+
+            if (isEffectsEnabled()) {
+              const tier = data.gift.tier || 'standard';
+              const sLevel = Number(data.gift.senderLevel || 1);
+              const sVip = Number(data.gift.senderVip || 0);
+              playGiftFanfare(tier, sVip);
+              nativeVibrate(tier === 'SS' || tier === 'S' ? 120 : 45);
+              setGiftAnim({
+                id: `${Date.now()}_${Math.random()}`,
+                giftId: data.gift.id,
+                giftName: data.gift.name,
+                giftIcon: data.gift.icon,
+                tier,
+                quantity: Number(data.gift.quantity || 1),
+                totalCoins: Number(data.gift.totalCoins || 0),
+                senderName: data.gift.senderName,
+                senderAvatar: data.gift.senderAvatar,
+                senderLevel: sLevel,
+                senderVip: sVip,
+                recipientName: data.gift.recipientName,
+                recipientAvatar: data.gift.recipientAvatar,
+                creatorDiamonds: Number(data.gift.creatorDiamonds || 0),
+              });
+              setTimeout(() => setGiftAnim(null), tier === 'SS' ? 4500 : tier === 'S' ? 3900 : 2800);
+            }
           }
           onRefreshUser();
+        } else if (data.type === 'room_entrance') {
+          if (isEffectsEnabled()) {
+            setEntranceAnim({
+              id: `${Date.now()}_${data.userId}`,
+              userName: data.userName,
+              userAvatar: data.userAvatar,
+              vipLevel: Number(data.vipLevel || 0),
+              userLevel: Number(data.userLevel || 1),
+              enterEffectId: data.enterEffectId || 'enter_fire_bike',
+            });
+            setTimeout(() => setEntranceAnim(null), 3300);
+          }
+        } else if (data.type === 'lucky_bag_banner' && data.bag) {
+          onLuckyBagEvent(data.bag);
+        } else if (data.type === 'global_banner' && data.banner) {
+          onGlobalBannerEvent(data.banner);
         } else if (data.type === 'game_state' && data.games) {
           setGamesState(data.games);
         } else if (data.type === 'theme_updated') {
@@ -458,6 +529,8 @@ export function RoomView({
     closePeer,
     createPeerConnection,
     initiateOfferTo,
+    onGlobalBannerEvent,
+    onLuckyBagEvent,
     onRefreshUser,
     roomId,
     sendWs,
@@ -621,7 +694,18 @@ export function RoomView({
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <button
+            onClick={() => setRocketModalVisible(true)}
+            style={{
+              ...ctrlBtnStyle,
+              background: 'linear-gradient(135deg, #4f46e5, #9333ea)',
+              border: '1px solid #facc15',
+            }}
+            title="Room Rocket"
+          >
+            <Rocket size={15} />
+          </button>
           <button onClick={() => loadRoom()} style={ctrlBtnStyle} title="Refresh">
             <RefreshCw size={15} />
           </button>
@@ -785,12 +869,19 @@ export function RoomView({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  overflow: 'hidden',
+                  overflow: 'visible',
                   position: 'relative',
                 }}
               >
                 {occupied ? (
-                  <AvatarDisplay avatarUrl={seat.avatar_url} size={52} fallback="🎤" />
+                  <AvatarDisplay
+                    avatarUrl={seat.avatar_url}
+                    size={50}
+                    fallback="🎤"
+                    frameId={seat.equipped_frame}
+                    micWaveId={seat.equipped_mic_wave}
+                    isSpeaking={isSpeaking}
+                  />
                 ) : (
                   <span style={{ fontSize: 22 }}>{isHostSeat ? '🎙️' : '🪑'}</span>
                 )}
@@ -942,33 +1033,59 @@ export function RoomView({
         </div>
 
         <div className="scroll-area" style={{ paddingRight: 64, paddingBottom: 10 }}>
-          {displayedMessages.map((m) => (
-            <div
-              key={m.id}
-              style={{
-                background:
-                  m.type === 'gift'
-                    ? 'rgba(245,194,66,0.25)'
-                    : m.type === 'system'
-                    ? 'rgba(255,255,255,0.09)'
-                    : 'rgba(0,0,0,0.32)',
-                border: m.type === 'gift' ? '1px solid var(--gold-primary)' : 'none',
-                borderRadius: 12,
-                padding: '6px 10px',
-                marginBottom: 6,
-                fontSize: 12,
-                lineHeight: 1.4,
-                maxWidth: '94%',
-              }}
-            >
-              <strong style={{ color: 'var(--gold-light)' }}>{m.sender_name}: </strong>
-              {m.content}
-            </div>
-          ))}
+          {displayedMessages.map((m) => {
+            let meta: any = {};
+            try {
+              meta = m.meta_json ? JSON.parse(m.meta_json) : {};
+            } catch {
+              meta = {};
+            }
+            const bubbleBg =
+              meta.chatBubble === 'bubble_hayi_cyan'
+                ? 'linear-gradient(135deg, #0284c7cc, #0e7490cc)'
+                : meta.chatBubble === 'bubble_royal_gold'
+                ? 'linear-gradient(135deg, #b45309cc, #78350fcc)'
+                : meta.chatBubble === 'bubble_love_heart'
+                ? 'linear-gradient(135deg, #be185dcc, #831843cc)'
+                : meta.chatBubble === 'bubble_emerald_vip'
+                ? 'linear-gradient(135deg, #047857cc, #064e3bcc)'
+                : m.type === 'gift'
+                ? 'rgba(245,194,66,0.25)'
+                : m.type === 'system'
+                ? 'rgba(255,255,255,0.09)'
+                : m.type === 'game'
+                ? 'rgba(147,51,234,0.28)'
+                : 'rgba(0,0,0,0.34)';
+
+            return (
+              <div
+                key={m.id}
+                style={{
+                  background: bubbleBg,
+                  border:
+                    m.type === 'gift' || meta.chatBubble
+                      ? '1px solid rgba(245,194,66,0.65)'
+                      : 'none',
+                  borderRadius: 12,
+                  padding: '6px 10px',
+                  marginBottom: 6,
+                  fontSize: 12,
+                  lineHeight: 1.4,
+                  maxWidth: '94%',
+                }}
+              >
+                <strong style={{ color: 'var(--gold-light)' }}>
+                  {meta.userLevel ? `[Lv.${meta.userLevel}] ` : ''}
+                  {m.sender_name}:{' '}
+                </strong>
+                {m.content}
+              </div>
+            );
+          })}
           <div ref={chatEndRef} />
         </div>
 
-        {/* Right Floating Shortcuts */}
+        {/* Right Floating Shortcuts (Screenshot #6: Daily Recharge, Rocket, Games) */}
         <div
           style={{
             position: 'absolute',
@@ -979,13 +1096,17 @@ export function RoomView({
             gap: 8,
           }}
         >
-          <button onClick={() => setCheckinVisible(true)} style={floatShortcutStyle}>
-            <span style={{ fontSize: 20 }}>🎁</span>
-            <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--gold-light)' }}>receive</span>
+          <button onClick={() => setRocketModalVisible(true)} style={floatShortcutStyle}>
+            <span style={{ fontSize: 19 }}>🚀</span>
+            <span style={{ fontSize: 9, fontWeight: 800, color: '#fde047' }}>LV.{rocket?.level || 1}</span>
           </button>
-          <button onClick={() => setGamesVisible(true)} style={floatShortcutStyle}>
-            <span style={{ fontSize: 20 }}>🎮</span>
-            <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--gold-light)' }}>Games</span>
+          <button onClick={() => setCheckinVisible(true)} style={floatShortcutStyle}>
+            <span style={{ fontSize: 19 }}>🎁</span>
+            <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--gold-light)' }}>Daily</span>
+          </button>
+          <button onClick={() => onOpenGameCenter('greedy_cat')} style={floatShortcutStyle}>
+            <span style={{ fontSize: 19 }}>🐱</span>
+            <span style={{ fontSize: 9, fontWeight: 700, color: '#67e8f9' }}>Greedy</span>
           </button>
         </div>
       </div>
@@ -1090,8 +1211,102 @@ export function RoomView({
         games={gamesState}
         currentUserId={user.id}
         onSendWs={sendWs}
+        onDropLuckyBag={async (totalCoins, totalSlots) => {
+          await apiRequest(`/api/rooms/${roomId}/lucky-bag`, {
+            method: 'POST',
+            body: { totalCoins, totalSlots },
+          });
+          onRefreshUser();
+          onToast(`🧧 Lucky Bag (${totalCoins} Coins) sent to room!`);
+        }}
         onOpenCheckin={() => setCheckinVisible(true)}
+        onOpenStore={onOpenStore}
+        onOpenGameCenter={onOpenGameCenter}
       />
+
+      {/* Full-Screen Level & Tier Gift Animations + Room Entrance VFX */}
+      <GiftAnimationOverlay giftEvent={giftAnim} entranceEvent={entranceAnim} />
+
+      {/* Screenshot #7: Room Rocket Progression Modal */}
+      {rocketModalVisible ? (
+        (() => {
+          const curLv = rocket?.level || 1;
+          const tierObj = rocketLevels.find((r) => r.level === curLv) || { targetCoins: 1000, rewardCoins: 150, rewardXp: 250 };
+          const pct = Math.min(100, Math.round(((rocket?.progress_coins || 0) / tierObj.targetCoins) * 100));
+          return (
+            <div className="modal-backdrop bottom" onClick={() => setRocketModalVisible(false)}>
+              <div
+                className="modal-sheet"
+                style={{ background: 'linear-gradient(180deg, #1e1b4b 0%, #090d16 100%)', color: '#fff', borderTop: '2px solid #facc15' }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: '#fde047' }}>
+                    🚀 Room Rocket LV.{curLv} (Launches: {rocket?.total_launches || 0})
+                  </span>
+                  <button onClick={() => setRocketModalVisible(false)} style={{ background: 'none', border: 'none', color: '#fff', fontSize: 18 }}>✕</button>
+                </div>
+
+                <div style={{ textAlign: 'center', marginBottom: 12 }}>
+                  <div style={{ fontSize: 64, filter: 'drop-shadow(0 0 18px #38bdf8)' }}>🚀</div>
+                  <div style={{ height: 12, borderRadius: 999, background: 'rgba(255,255,255,0.14)', overflow: 'hidden', margin: '10px 0 4px' }}>
+                    <div style={{ width: `${pct}%`, height: '100%', background: 'linear-gradient(90deg, #818cf8, #fde047)' }} />
+                  </div>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: '#bae6fd' }}>
+                    ⚡ {pct}% ({(rocket?.progress_coins || 0).toLocaleString()} / {tierObj.targetCoins.toLocaleString()} Coins)
+                  </div>
+                </div>
+
+                <div style={{ textAlign: 'center', fontSize: 13, fontWeight: 900, color: '#fde047', marginBottom: 8 }}>AWARD</div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 10 }}>
+                  {(['Top1', 'Top2', 'Top3', 'In Room'] as const).map((t) => (
+                    <button
+                      key={t}
+                      onClick={() => setRocketAwardTab(t)}
+                      style={{
+                        background: rocketAwardTab === t ? '#4f46e5' : 'rgba(255,255,255,0.08)',
+                        border: 'none',
+                        borderRadius: 10,
+                        padding: '6px 4px',
+                        color: '#fff',
+                        fontSize: 11,
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12 }}>
+                  <div style={{ background: 'rgba(255,255,255,0.08)', borderRadius: 12, padding: 10, textAlign: 'center' }}>
+                    <div style={{ fontSize: 26 }}>🪐</div>
+                    <div style={{ fontSize: 10, marginTop: 4 }}>Rocket Frame</div>
+                  </div>
+                  <div style={{ background: 'rgba(255,255,255,0.08)', borderRadius: 12, padding: 10, textAlign: 'center' }}>
+                    <div style={{ fontSize: 26 }}>🎫</div>
+                    <div style={{ fontSize: 10, marginTop: 4 }}>+{tierObj.rewardXp} XP</div>
+                  </div>
+                  <div style={{ background: 'rgba(255,255,255,0.08)', borderRadius: 12, padding: 10, textAlign: 'center' }}>
+                    <div style={{ fontSize: 26 }}>🪙</div>
+                    <div style={{ fontSize: 10, marginTop: 4 }}>{tierObj.rewardCoins} Coins</div>
+                  </div>
+                </div>
+                <button
+                  onClick={() => {
+                    setRocketModalVisible(false);
+                    setGiftModalVisible(true);
+                  }}
+                  className="gold-btn"
+                  style={{ width: '100%' }}
+                >
+                  🎁 Send Gift to Fuel Rocket!
+                </button>
+              </div>
+            </div>
+          );
+        })()
+      ) : null}
 
       {/* Own Seat Control Modal */}
       {selectedOwnSeat ? (

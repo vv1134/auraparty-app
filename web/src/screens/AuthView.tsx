@@ -1,5 +1,12 @@
 import { useState } from 'react';
-import { apiRequest, setStoredToken } from '../api';
+import {
+  apiRequest,
+  DEFAULT_CLOUD_SERVER,
+  getServerBaseUrl,
+  isNativeAndroidApk,
+  setServerBaseUrl,
+  setStoredToken,
+} from '../api';
 import { UserProfile } from '../types';
 import { resizeImageToDataUrl } from '../utils/imageResize';
 
@@ -18,6 +25,8 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
   const [avatarDataUrl, setAvatarDataUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [showServerConfig, setShowServerConfig] = useState(isNativeAndroidApk());
+  const [serverUrl, setServerUrlInput] = useState(getServerBaseUrl() || DEFAULT_CLOUD_SERVER);
 
   const handlePickPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -35,6 +44,9 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
     setError('');
     setBusy(true);
     try {
+      if (showServerConfig && serverUrl.trim()) {
+        setServerBaseUrl(serverUrl.trim());
+      }
       if (mode === 'login' || mode === 'admin') {
         const res = await apiRequest<{ token: string; user: UserProfile }>('/api/auth/login', {
           method: 'POST',
@@ -324,7 +336,80 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
             lineHeight: 1.45,
           }}
         >
-          🔒 Real Accounts • Cashfree UPI/Card Gateway • 70% Transparent Creator Gifting • Zero Gambling
+          🔒 Real Accounts • Cashfree UPI/Card Gateway • 70% Transparent Creator Gifting
+        </div>
+
+        <div style={{ marginTop: 10, textAlign: 'center' }}>
+          <button
+            type="button"
+            onClick={() => setShowServerConfig((v) => !v)}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: 'var(--gold-light)',
+              fontSize: 11,
+              fontWeight: 700,
+              cursor: 'pointer',
+              textDecoration: 'underline',
+            }}
+          >
+            ⚙️ {showServerConfig ? 'Hide Backend Server URL' : 'Configure Backend Server URL'}
+          </button>
+          {showServerConfig ? (
+            <div style={{ marginTop: 8, textAlign: 'left' }}>
+              <input
+                className="input-dark"
+                value={serverUrl}
+                onChange={(e) => {
+                  setServerUrlInput(e.target.value);
+                  setServerBaseUrl(e.target.value);
+                }}
+                placeholder={DEFAULT_CLOUD_SERVER}
+                style={{ fontSize: 12, padding: '8px 10px' }}
+              />
+              <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setServerUrlInput(DEFAULT_CLOUD_SERVER);
+                    setServerBaseUrl(DEFAULT_CLOUD_SERVER);
+                  }}
+                  style={{
+                    flex: 1,
+                    background: 'rgba(255,255,255,0.1)',
+                    border: '1px solid rgba(245,194,66,0.35)',
+                    borderRadius: 10,
+                    padding: '4px 6px',
+                    color: '#fff',
+                    fontSize: 10,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Render Cloud
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const localUrl = 'http://localhost:4000';
+                    setServerUrlInput(localUrl);
+                    setServerBaseUrl(localUrl);
+                  }}
+                  style={{
+                    flex: 1,
+                    background: 'rgba(255,255,255,0.1)',
+                    border: '1px solid rgba(245,194,66,0.35)',
+                    borderRadius: 10,
+                    padding: '4px 6px',
+                    color: '#fff',
+                    fontSize: 10,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Localhost:4000
+                </button>
+              </div>
+            </div>
+          ) : null}
         </div>
       </form>
     </div>
