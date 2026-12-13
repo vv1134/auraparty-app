@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '../../api';
 import { UserProfile } from '../../types';
 import { AvatarDisplay } from '../AvatarDisplay';
+import { LiveStageCanvas } from '../LiveStageCanvas';
 import { GreedyCatGame } from './GreedyCatGame';
 import { ArcadeGameShell } from './ArcadeGames';
 
@@ -20,6 +21,68 @@ interface GameSummaryResponse {
   greedyKings: Array<{ id: string; name: string; avatar_url: string; total_won: number }>;
   aajKiJeet: number;
   myRecords: any[];
+}
+
+const GAME_ART_MAP: Record<string, string> = {
+  lucky_olympus: '/assets/art/game_olympus.jpg',
+  greedy_cat: '/assets/art/game_greedy_cat.jpg',
+  lion_tiger: '/assets/art/game_lion_tiger.jpg',
+  crash: '/assets/art/game_crash.jpg',
+  chicken_cross: '/assets/art/game_chicken.jpg',
+  teen_patti: '/assets/art/game_teen_patti.jpg',
+};
+
+function renderCustomSvgArt(gameId: string) {
+  if (gameId === 'fishing') {
+    return (
+      <svg viewBox="0 0 120 120" style={{ width: '100%', height: '100%' }}>
+        <defs>
+          <radialGradient id="oceanGlow" cx="50%" cy="40%" r="65%">
+            <stop offset="0%" stopColor="#22d3ee" />
+            <stop offset="100%" stopColor="#082f49" />
+          </radialGradient>
+        </defs>
+        <rect width="120" height="120" fill="url(#oceanGlow)" />
+        <circle cx="88" cy="28" r="18" fill="#38bdf8" opacity="0.3" />
+        <text x="60" y="72" textAnchor="middle" fontSize="54">🦈</text>
+        <text x="28" y="42" textAnchor="middle" fontSize="24">💣</text>
+      </svg>
+    );
+  }
+  if (gameId === 'slot_frenzy') {
+    return (
+      <svg viewBox="0 0 120 120" style={{ width: '100%', height: '100%' }}>
+        <defs>
+          <linearGradient id="slotGlow" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#7c2d12" />
+            <stop offset="50%" stopColor="#166534" />
+            <stop offset="100%" stopColor="#052e16" />
+          </linearGradient>
+        </defs>
+        <rect width="120" height="120" fill="url(#slotGlow)" />
+        <circle cx="60" cy="56" r="42" fill="#facc15" opacity="0.2" />
+        <text x="60" y="70" textAnchor="middle" fontSize="48" fontWeight="900" fill="#fde047">777</text>
+        <text x="26" y="34" fontSize="22">💎</text>
+        <text x="82" y="96" fontSize="22">🪙</text>
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 120 120" style={{ width: '100%', height: '100%' }}>
+      <defs>
+        <linearGradient id="ludoGlow" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#065f46" />
+          <stop offset="100%" stopColor="#022c22" />
+        </linearGradient>
+      </defs>
+      <rect width="120" height="120" fill="url(#ludoGlow)" />
+      <rect x="20" y="20" width="36" height="36" rx="8" fill="#ef4444" opacity="0.85" />
+      <rect x="64" y="20" width="36" height="36" rx="8" fill="#22c55e" opacity="0.85" />
+      <rect x="20" y="64" width="36" height="36" rx="8" fill="#3b82f6" opacity="0.85" />
+      <rect x="64" y="64" width="36" height="36" rx="8" fill="#eab308" opacity="0.85" />
+      <text x="60" y="72" textAnchor="middle" fontSize="44">🎲</text>
+    </svg>
+  );
 }
 
 export function GameCenterView({
@@ -79,34 +142,29 @@ export function GameCenterView({
         display: 'flex',
         flexDirection: 'column',
         height: '100%',
-        background: 'linear-gradient(180deg, #0b7380 0%, #074c76 45%, #062c5c 100%)',
+        background: 'linear-gradient(180deg, #0b2239 0%, #091229 55%, #060914 100%)',
         color: '#fff',
+        position: 'relative',
       }}
     >
+      <LiveStageCanvas variant="cosmic" density={28} />
+
       {/* Top Bar */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px' }}>
+      <div style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px' }}>
         <button onClick={onBack} className="back-btn" style={{ color: '#fff' }}>‹</button>
         <strong style={{ fontSize: 18, color: 'var(--gold-light)' }}>Game Center</strong>
         <button
           onClick={onOpenWallet}
-          style={{
-            background: 'rgba(255,255,255,0.16)',
-            border: '1px solid var(--gold-primary)',
-            borderRadius: 16,
-            padding: '4px 10px',
-            color: 'var(--gold-light)',
-            fontSize: 11,
-            fontWeight: 800,
-            cursor: 'pointer',
-          }}
+          className="gold-btn"
+          style={{ padding: '5px 11px', fontSize: 11 }}
         >
-          + Coins
+          + Free Coins
         </button>
       </div>
 
       {/* Player Balance Row */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 14px 10px' }}>
-        <AvatarDisplay avatarUrl={user.avatarUrl} size={42} frameId={user.equippedFrame} />
+      <div style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', gap: 10, padding: '0 14px 10px' }}>
+        <AvatarDisplay avatarUrl={user.avatarUrl} size={44} frameId={user.equippedFrame} />
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <strong style={{ fontSize: 15 }}>{user.name}</strong>
@@ -121,24 +179,26 @@ export function GameCenterView({
         </div>
       </div>
 
-      <div className="scroll-area" style={{ padding: '4px 12px 24px' }}>
+      <div className="scroll-area" style={{ position: 'relative', zIndex: 1, padding: '4px 12px 24px' }}>
         {/* LUCKY STAR Top-3 Banner (Screenshot #16) */}
         <div
+          className="shimmer-card"
           style={{
-            background: 'linear-gradient(135deg, #6d28d9 0%, #9333ea 55%, #6366f1 100%)',
+            background: 'linear-gradient(135deg, #5b21b6 0%, #9333ea 55%, #4f46e5 100%)',
             borderRadius: 16,
-            border: '1.5px solid #e9d5ff',
+            border: '1.5px solid #fde047',
             padding: '10px 12px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             marginBottom: 14,
             gap: 8,
+            boxShadow: '0 8px 24px rgba(124, 58, 237, 0.38)',
           }}
         >
           <div>
             <div style={{ fontSize: 17, fontWeight: 900, letterSpacing: 0.4, color: '#fff' }}>LUCKY STAR</div>
-            <div style={{ fontSize: 10, color: '#e9d5ff', fontWeight: 700 }}>Top 3 Winners • Coins + Practice</div>
+            <div style={{ fontSize: 10, color: '#e9d5ff', fontWeight: 700 }}>Top 3 Winners • Coins + Free Practice</div>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             {[0, 1, 2].map((idx) => {
@@ -157,62 +217,76 @@ export function GameCenterView({
           </div>
         </div>
 
-        {/* 9 Game Cards Grid (Screenshot #16 + Ludo) */}
+        {/* 9 Illustrated Game Cover Cards Grid (Screenshot #16 + Ludo) */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
-          {games.map((g) => (
-            <button
-              key={g.id}
-              onClick={() => setActiveGameId(g.id)}
-              style={{
-                position: 'relative',
-                background: g.bg,
-                borderRadius: 16,
-                border: `1.5px solid ${g.accent}`,
-                padding: '18px 6px 10px',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                minHeight: 118,
-                cursor: 'pointer',
-                color: '#fff',
-                boxShadow: '0 6px 16px rgba(0,0,0,0.35)',
-              }}
-            >
-              {g.badge ? (
-                <span
-                  style={{
-                    position: 'absolute',
-                    top: 6,
-                    right: 6,
-                    background: g.badge === 'Hot' ? '#ef4444' : '#ec4899',
-                    color: '#fff',
-                    fontSize: 9,
-                    fontWeight: 900,
-                    padding: '2px 7px',
-                    borderRadius: 999,
-                  }}
-                >
-                  {g.badge}
-                </span>
-              ) : null}
-              <div style={{ fontSize: 40, lineHeight: 1, marginTop: 4 }}>{g.icon}</div>
-              <div
+          {games.map((g) => {
+            const imgSrc = GAME_ART_MAP[g.id];
+            return (
+              <button
+                key={g.id}
+                onClick={() => setActiveGameId(g.id)}
+                className="shimmer-card"
                 style={{
-                  marginTop: 10,
-                  width: '100%',
-                  background: 'rgba(0,0,0,0.36)',
-                  borderRadius: 8,
-                  padding: '4px 4px',
-                  fontSize: 10,
-                  fontWeight: 900,
-                  letterSpacing: 0.2,
+                  position: 'relative',
+                  borderRadius: 16,
+                  border: `1.5px solid ${g.accent}`,
+                  padding: 0,
+                  overflow: 'hidden',
+                  height: 126,
+                  cursor: 'pointer',
+                  color: '#fff',
+                  boxShadow: '0 8px 20px rgba(0,0,0,0.5)',
+                  background: '#090d1e',
                 }}
               >
-                {g.name}
-              </div>
-            </button>
-          ))}
+                {imgSrc ? (
+                  <img
+                    src={imgSrc}
+                    alt={g.name}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                  />
+                ) : (
+                  renderCustomSvgArt(g.id)
+                )}
+
+                {g.badge ? (
+                  <span
+                    style={{
+                      position: 'absolute',
+                      top: 6,
+                      right: 6,
+                      background: g.badge === 'Hot' ? '#ef4444' : '#ec4899',
+                      color: '#fff',
+                      fontSize: 9,
+                      fontWeight: 900,
+                      padding: '2px 7px',
+                      borderRadius: 999,
+                      boxShadow: '0 2px 8px rgba(0,0,0,0.45)',
+                    }}
+                  >
+                    {g.badge}
+                  </span>
+                ) : null}
+
+                <div
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    background: 'linear-gradient(180deg, transparent, rgba(5,7,18,0.94) 55%)',
+                    padding: '16px 4px 6px',
+                    fontSize: 10,
+                    fontWeight: 900,
+                    letterSpacing: 0.3,
+                    textShadow: '0 1px 4px #000',
+                  }}
+                >
+                  {g.name}
+                </div>
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>

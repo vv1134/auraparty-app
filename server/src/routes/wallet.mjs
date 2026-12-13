@@ -373,5 +373,33 @@ export function createWalletRouter({ db, config, requireAuth }) {
     }
   });
 
+  // Free Fun Coins claim while live payment integration completes
+  router.post('/claim-fun-coins', requireAuth, (req, res) => {
+    const grantCoins = 50000;
+    const now = new Date().toISOString();
+    const coinBalance = runInTransaction(db, () => {
+      const bal = adjustBalance(db, {
+        userId: req.user.id,
+        currency: 'COIN',
+        delta: grantCoins,
+        txType: 'FREE_FUN_BONUS',
+        referenceId: `fun_${Date.now()}`,
+        note: 'Free Fun Coins (Wallet integration beta bonus +50,000 Coins)',
+      });
+      db.prepare(
+        `INSERT INTO notices (id, user_id, title, body, category, action_route, meta_json, is_read, created_at)
+         VALUES (?, ?, ?, ?, 'reward', 'games', '{}', 0, ?)`
+      ).run(
+        `ntc_${crypto.randomUUID()}`,
+        req.user.id,
+        '🪙 +50,000 Free Fun Coins Added!',
+        'Wallet payment gateway is currently under integration. Enjoy 50,000 Free Coins across all 9 Games, Gifts & Store!',
+        now
+      );
+      return bal;
+    });
+    res.status(201).json({ granted: grantCoins, coinBalance });
+  });
+
   return router;
 }

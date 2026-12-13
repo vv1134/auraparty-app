@@ -8,6 +8,7 @@ import {
 } from '../api';
 import { OrnateHeader } from '../components/OrnateHeader';
 import { AvatarDisplay } from '../components/AvatarDisplay';
+import { LiveStageCanvas } from '../components/LiveStageCanvas';
 import { UserProfile } from '../types';
 import { resizeImageToDataUrl } from '../utils/imageResize';
 
@@ -154,16 +155,21 @@ export function ProfileView({
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--bg-light)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--bg-light)', position: 'relative' }}>
+      <LiveStageCanvas variant="gold" density={22} />
       <OrnateHeader title="Me • Profile Hub" />
 
-      <div className="scroll-area" style={{ padding: '12px 14px 86px' }}>
+      <div className="scroll-area" style={{ position: 'relative', zIndex: 1, padding: '12px 14px 86px' }}>
         {/* Golden-Dragon Profile Header Card (Screenshot #13) */}
         <div
+          className="shimmer-card"
           style={{
-            background: 'linear-gradient(135deg, #062c1e 0%, #0e583c 60%, #1d4e38 100%)',
+            backgroundImage: "linear-gradient(135deg, rgba(10,14,32,0.72) 0%, rgba(16,12,38,0.88) 100%), url('/assets/art/banner_dragon.jpg')",
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
             borderRadius: 18,
             border: '1.5px solid var(--gold-primary)',
+            boxShadow: '0 10px 28px rgba(0, 0, 0, 0.55)',
             padding: 14,
             color: '#fff',
             marginBottom: 12,
@@ -280,10 +286,9 @@ export function ProfileView({
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
           <button
             onClick={onOpenWallet}
+            className="card-white"
             style={{
-              background: '#fff',
-              borderRadius: 14,
-              border: '1.5px solid var(--gold-border)',
+              border: '1.5px solid rgba(245, 194, 66, 0.55)',
               padding: 12,
               display: 'flex',
               alignItems: 'center',
@@ -294,16 +299,15 @@ export function ProfileView({
           >
             <span style={{ fontSize: 26 }}>🪙</span>
             <div>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 700 }}>Xcoins / Coins</div>
-              <div style={{ fontSize: 17, fontWeight: 900, color: 'var(--text-dark)' }}>{user.coinBalance.toLocaleString()}</div>
+              <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 700 }}>Xcoins / Coins</div>
+              <div style={{ fontSize: 17, fontWeight: 900, color: '#fde047' }}>{user.coinBalance.toLocaleString()}</div>
             </div>
           </button>
           <button
             onClick={onOpenWallet}
+            className="card-white"
             style={{
-              background: '#fff',
-              borderRadius: 14,
-              border: '1.5px solid #93c5fd',
+              border: '1.5px solid rgba(56, 189, 248, 0.55)',
               padding: 12,
               display: 'flex',
               alignItems: 'center',
@@ -314,8 +318,8 @@ export function ProfileView({
           >
             <span style={{ fontSize: 26 }}>💎</span>
             <div>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 700 }}>Diamonds</div>
-              <div style={{ fontSize: 17, fontWeight: 900, color: '#0369a1' }}>{user.diamondBalance.toLocaleString()}</div>
+              <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 700 }}>Diamonds</div>
+              <div style={{ fontSize: 17, fontWeight: 900, color: '#38bdf8' }}>{user.diamondBalance.toLocaleString()}</div>
             </div>
           </button>
         </div>
@@ -374,10 +378,8 @@ export function ProfileView({
 
         {/* 9-Icon Feature Hub Grid (Screenshot #13) */}
         <div
+          className="card-white"
           style={{
-            background: '#fff',
-            borderRadius: 16,
-            border: '1px solid var(--divider)',
             padding: '12px 8px',
             marginBottom: 12,
             display: 'grid',
@@ -402,8 +404,8 @@ export function ProfileView({
               }}
             >
               <span style={{ fontSize: 24 }}>{item.icon}</span>
-              <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-dark)' }}>{item.label}</span>
-              <span style={{ fontSize: 9, color: 'var(--text-muted)', fontWeight: 700 }}>{item.sub}</span>
+              <span style={{ fontSize: 11, fontWeight: 800, color: '#f8fafc' }}>{item.label}</span>
+              <span style={{ fontSize: 9, color: '#fde047', fontWeight: 700 }}>{item.sub}</span>
             </button>
           ))}
         </div>
@@ -434,7 +436,7 @@ export function ProfileView({
         </button>
 
         {/* Bottom Menu Links */}
-        <div style={{ background: '#fff', borderRadius: 16, border: '1px solid var(--divider)', padding: '0 12px' }}>
+        <div className="card-white" style={{ padding: '0 12px' }}>
           {menuItems.map((item) => (
             <button
               key={item.label}
@@ -450,6 +452,7 @@ export function ProfileView({
                 borderBottom: '1px solid var(--divider)',
                 cursor: 'pointer',
                 textAlign: 'left',
+                color: '#f8fafc',
               }}
             >
               <span
@@ -494,8 +497,8 @@ export function ProfileView({
             padding: '12px',
             borderRadius: 20,
             border: '1px solid var(--danger)',
-            background: '#fff',
-            color: 'var(--danger)',
+            background: 'rgba(220,38,38,0.16)',
+            color: '#fca5a5',
             fontWeight: 800,
             cursor: 'pointer',
           }}
@@ -507,7 +510,7 @@ export function ProfileView({
       {/* Info Modals for VIP Kendra, Noble, Level Gift VFX Guide & Server Settings */}
       {infoModal ? (
         <div className="modal-backdrop" onClick={() => setInfoModal(null)}>
-          <div className="modal-card" style={{ color: 'var(--text-dark)' }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             {infoModal === 'level' ? (
               <>
                 <h3 style={{ margin: '0 0 8px' }}>🛡️ User Level & Gift Animation Guide</h3>

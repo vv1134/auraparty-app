@@ -6,6 +6,7 @@ import { GiftModal } from '../components/GiftModal';
 import { MiniGamesDrawer } from '../components/MiniGamesDrawer';
 import { DailyCheckinModal } from '../components/DailyCheckinModal';
 import { GiftAnimationOverlay } from '../components/GiftAnimationOverlay';
+import { LiveStageCanvas } from '../components/LiveStageCanvas';
 import {
   EntranceEvent,
   GiftAnimEvent,
@@ -19,7 +20,7 @@ import {
   SeatMember,
   UserProfile,
 } from '../types';
-import { isEffectsEnabled, playGiftFanfare } from '../utils/soundFx';
+import { isAmbientMusicPlaying, isEffectsEnabled, playGiftFanfare, toggleAmbientMusic } from '../utils/soundFx';
 
 interface RoomDetail {
   id: string;
@@ -73,6 +74,7 @@ export function RoomView({
   const [rocketLevels, setRocketLevels] = useState<any[]>([]);
   const [rocketModalVisible, setRocketModalVisible] = useState(false);
   const [rocketAwardTab, setRocketAwardTab] = useState<'Top1' | 'Top2' | 'Top3' | 'In Room'>('Top1');
+  const [musicOn, setMusicOn] = useState(isAmbientMusicPlaying());
   const [giftAnim, setGiftAnim] = useState<GiftAnimEvent | null>(null);
   const [entranceAnim, setEntranceAnim] = useState<EntranceEvent | null>(null);
   const [chatFilter, setChatFilter] = useState<'all' | 'chat'>('all');
@@ -652,6 +654,11 @@ export function RoomView({
       accent: '#f3c14b',
     };
 
+  const wallpaperUrl =
+    activeTheme.id.includes('emperor') || activeTheme.id.includes('empress') || activeTheme.id.includes('royal_gold')
+      ? '/assets/art/theme_emperor.jpg'
+      : '/assets/art/theme_campfire.jpg';
+
   const displayedMessages =
     chatFilter === 'chat' ? messages.filter((m) => m.type === 'chat') : messages;
 
@@ -661,11 +668,14 @@ export function RoomView({
         display: 'flex',
         flexDirection: 'column',
         height: '100%',
-        background: `linear-gradient(180deg, ${activeTheme.bgTop} 0%, ${activeTheme.bgBottom} 55%, ${activeTheme.bgTop} 100%)`,
+        backgroundImage: `linear-gradient(180deg, ${activeTheme.bgTop}d8 0%, ${activeTheme.bgBottom}b8 55%, ${activeTheme.bgTop}ee 100%), url('${wallpaperUrl}')`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
         color: '#fff',
         position: 'relative',
       }}
     >
+      <LiveStageCanvas variant="room" density={26} />
       {/* Top Room Header */}
       <div
         style={{
@@ -694,7 +704,18 @@ export function RoomView({
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: 6 }}>
+        <div style={{ display: 'flex', gap: 6, position: 'relative', zIndex: 2 }}>
+          <button
+            onClick={() => setMusicOn(toggleAmbientMusic())}
+            style={{
+              ...ctrlBtnStyle,
+              background: musicOn ? 'rgba(52, 211, 153, 0.35)' : 'rgba(255,255,255,0.14)',
+              border: musicOn ? '1px solid #34d399' : 'none',
+            }}
+            title="Toggle Ambient Party Music"
+          >
+            {musicOn ? '🎵' : '🔇'}
+          </button>
           <button
             onClick={() => setRocketModalVisible(true)}
             style={{
@@ -1311,7 +1332,7 @@ export function RoomView({
       {/* Own Seat Control Modal */}
       {selectedOwnSeat ? (
         <div className="modal-backdrop" onClick={() => setSelectedOwnSeat(null)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()} style={{ color: 'var(--text-dark)' }}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <h3 style={{ margin: '0 0 10px' }}>Seat #{selectedOwnSeat.seat_number} Controls</h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <button
@@ -1344,7 +1365,7 @@ export function RoomView({
       {/* Host / Admin Moderation Modal for Other Seated Speakers */}
       {selectedSpeakerSeat ? (
         <div className="modal-backdrop" onClick={() => setSelectedSpeakerSeat(null)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()} style={{ color: 'var(--text-dark)' }}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <h3 style={{ margin: '0 0 10px' }}>
               Seat #{selectedSpeakerSeat.seat_number}: {selectedSpeakerSeat.name}
             </h3>
@@ -1380,7 +1401,7 @@ export function RoomView({
       {/* Room Announcement Modal */}
       {announcementModalVisible ? (
         <div className="modal-backdrop" onClick={() => setAnnouncementModalVisible(false)}>
-          <form className="modal-card" onSubmit={handleSaveAnnouncement} onClick={(e) => e.stopPropagation()} style={{ color: 'var(--text-dark)' }}>
+          <form className="modal-card" onSubmit={handleSaveAnnouncement} onClick={(e) => e.stopPropagation()}>
             <h3 style={{ margin: '0 0 10px' }}>📢 Update Room Announcement</h3>
             <textarea
               className="input-sand"
@@ -1416,7 +1437,7 @@ export function RoomView({
       {/* Host Theme Modal */}
       {themeModalVisible ? (
         <div className="modal-backdrop" onClick={() => setThemeModalVisible(false)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()} style={{ color: 'var(--text-dark)' }}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <h3 style={{ margin: '0 0 12px' }}>Select Room Theme</h3>
             {themes.map((t) => (
               <button

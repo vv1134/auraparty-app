@@ -3,6 +3,8 @@ const EFFECTS_KEY = 'auraparty_effects_enabled';
 const NOTIFY_PREF_KEY = 'auraparty_notify_prefs';
 
 let sharedAudioCtx: AudioContext | null = null;
+let ambientAudio: HTMLAudioElement | null = null;
+let musicPlaying = false;
 
 function getCtx(): AudioContext | null {
   const Ctx = window.AudioContext || (window as any).webkitAudioContext;
@@ -22,6 +24,10 @@ export function isSoundEnabled(): boolean {
 
 export function setSoundEnabled(enabled: boolean) {
   localStorage.setItem(SOUND_KEY, enabled ? 'true' : 'false');
+  if (!enabled && ambientAudio) {
+    ambientAudio.pause();
+    musicPlaying = false;
+  }
 }
 
 export function isEffectsEnabled(): boolean {
@@ -30,6 +36,38 @@ export function isEffectsEnabled(): boolean {
 
 export function setEffectsEnabled(enabled: boolean) {
   localStorage.setItem(EFFECTS_KEY, enabled ? 'true' : 'false');
+}
+
+export function isAmbientMusicPlaying(): boolean {
+  return musicPlaying;
+}
+
+export function toggleAmbientMusic(): boolean {
+  if (!ambientAudio) {
+    ambientAudio = new Audio('/assets/audio/ambient_party.wav');
+    ambientAudio.loop = true;
+    ambientAudio.volume = 0.25;
+  }
+  if (musicPlaying) {
+    ambientAudio.pause();
+    musicPlaying = false;
+  } else {
+    ambientAudio.play().catch(() => {});
+    musicPlaying = true;
+  }
+  return musicPlaying;
+}
+
+function playBundledWav(src: string, volume = 0.65): boolean {
+  if (!isSoundEnabled()) return false;
+  try {
+    const audio = new Audio(src);
+    audio.volume = volume;
+    audio.play().catch(() => {});
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export interface NotifyPrefs {
@@ -73,6 +111,9 @@ function playTone(freq: number, delaySec: number, durationSec: number, type: Osc
 
 export function playGiftFanfare(tier: string, vipLevel = 0) {
   if (!isSoundEnabled()) return;
+  if (tier === 'S' || tier === 'SS' || tier === 'A') {
+    playBundledWav('/assets/audio/sfx_gift_royal.wav', tier === 'SS' ? 0.85 : 0.65);
+  }
   const notes =
     tier === 'SS'
       ? [523, 659, 784, 1046, 1318, 1567]
@@ -91,10 +132,9 @@ export function playGiftFanfare(tier: string, vipLevel = 0) {
 export function playNotificationChime(kind: 'lucky_bag' | 'big_win' | 'general' = 'general') {
   if (!isSoundEnabled()) return;
   if (kind === 'lucky_bag') {
-    playTone(587, 0, 0.14, 'triangle', 0.09);
-    playTone(880, 0.09, 0.22, 'triangle', 0.1);
+    playBundledWav('/assets/audio/sfx_lucky_bag.wav', 0.7);
   } else if (kind === 'big_win') {
-    [523, 659, 784, 1046].forEach((f, i) => playTone(f, i * 0.07, 0.2, 'triangle', 0.1));
+    playBundledWav('/assets/audio/sfx_jackpot.wav', 0.75);
   } else {
     playTone(660, 0, 0.12, 'sine', 0.07);
     playTone(880, 0.08, 0.16, 'sine', 0.07);
@@ -104,7 +144,7 @@ export function playNotificationChime(kind: 'lucky_bag' | 'big_win' | 'general' 
 export function playGameFx(kind: 'spin' | 'win' | 'lose' | 'dice') {
   if (!isSoundEnabled()) return;
   if (kind === 'win') {
-    [523, 659, 784, 1046].forEach((f, i) => playTone(f, i * 0.06, 0.22, 'triangle', 0.1));
+    playBundledWav('/assets/audio/sfx_jackpot.wav', 0.7);
   } else if (kind === 'lose') {
     playTone(300, 0, 0.16, 'sawtooth', 0.05);
     playTone(210, 0.12, 0.2, 'sawtooth', 0.04);

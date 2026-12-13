@@ -42,9 +42,9 @@ export function RankingsView({ initialTab, onBack }: RankingsViewProps) {
                 flex: 1,
                 padding: '8px 4px',
                 borderRadius: 16,
-                border: 'none',
-                background: active ? 'var(--gold-primary)' : 'var(--sandstone-muted)',
-                color: active ? 'var(--text-dark)' : 'var(--text-muted)',
+                border: '1px solid rgba(245,194,66,0.35)',
+                background: active ? 'var(--gold-primary)' : 'rgba(255,255,255,0.08)',
+                color: active ? 'var(--text-dark)' : '#cbd5e1',
                 fontSize: 12,
                 fontWeight: 800,
                 cursor: 'pointer',
@@ -71,7 +71,8 @@ export function RankingsView({ initialTab, onBack }: RankingsViewProps) {
               background:
                 idx === 0
                   ? 'linear-gradient(135deg, #ffdf6d 0%, #f5b82e 100%)'
-                  : 'linear-gradient(135deg, #ffffff 0%, #fffaf0 100%)',
+                  : 'linear-gradient(135deg, rgba(24,30,62,0.92), rgba(13,17,36,0.95))',
+              color: idx === 0 ? '#2b1b06' : '#f8fafc',
             }}
           >
             <strong style={{ width: 32, fontSize: 16 }}>#{idx + 1}</strong>
@@ -84,13 +85,13 @@ export function RankingsView({ initialTab, onBack }: RankingsViewProps) {
               <div style={{ fontSize: 15, fontWeight: 800 }}>
                 {tab === 'family' ? item.title : item.name}
               </div>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+              <div style={{ fontSize: 11, color: idx === 0 ? '#5c3c09' : '#94a3b8' }}>
                 {tab === 'family'
                   ? `Host: ${item.host_name}`
                   : `UID: ${item.uid} • Lv.${item.user_level}`}
               </div>
             </div>
-            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--emerald-mid)' }}>
+            <span style={{ fontSize: 12, fontWeight: 900, color: idx === 0 ? '#064e3b' : '#34d399' }}>
               {tab === 'gift'
                 ? `${Number(item.charm_score || 0).toLocaleString()} Charm`
                 : tab === 'cp'

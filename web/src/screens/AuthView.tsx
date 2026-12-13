@@ -9,6 +9,7 @@ import {
 } from '../api';
 import { UserProfile } from '../types';
 import { resizeImageToDataUrl } from '../utils/imageResize';
+import { LiveStageCanvas } from '../components/LiveStageCanvas';
 
 interface AuthViewProps {
   onAuthenticated: (user: UserProfile) => void;
@@ -82,31 +83,30 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
     <div
       className="scroll-area"
       style={{
-        background: 'linear-gradient(160deg, #042116 0%, #0a3d2a 55%, #062c1e 100%)',
+        background: 'linear-gradient(160deg, #070a14 0%, #111634 55%, #071e1a 100%)',
         padding: '28px 18px 40px',
         color: '#fff',
+        position: 'relative',
       }}
     >
-      <div style={{ textAlign: 'center', marginBottom: 20 }}>
-        <div
+      <LiveStageCanvas variant="gold" density={26} />
+      <div style={{ textAlign: 'center', marginBottom: 20, position: 'relative', zIndex: 1 }}>
+        <img
+          src="/assets/art/app_icon.jpg"
+          alt="AuraParty"
           style={{
-            width: 68,
-            height: 68,
-            borderRadius: '50%',
-            background: 'linear-gradient(135deg, #ffdf6d 0%, #f5b82e 100%)',
-            border: '2px solid #fff5cf',
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: 34,
+            width: 82,
+            height: 82,
+            borderRadius: 22,
+            border: '2px solid #f5c242',
+            boxShadow: '0 0 28px rgba(245, 194, 66, 0.45)',
+            objectFit: 'cover',
             marginBottom: 10,
           }}
-        >
-          👑
-        </div>
+        />
         <div style={{ fontSize: 28, fontWeight: 900, color: 'var(--gold-light)' }}>AuraParty</div>
         <div style={{ fontSize: 12, color: 'var(--text-emerald)', marginTop: 4 }}>
-          Live Chatrooms • Creator Gifting • Safe Social Games
+          Live Voice Parties • 9 Games • Luxury Gift VFX
         </div>
       </div>
 

@@ -481,7 +481,7 @@ export function GreedyCatGame({
 
       {showRulesModal ? (
         <div className="modal-backdrop" onClick={() => setShowRulesModal(false)}>
-          <div className="modal-card" style={{ color: 'var(--text-dark)' }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <h3 style={{ margin: '0 0 8px' }}>🐱 Greedy Cat Rules</h3>
             <p style={{ fontSize: 13, lineHeight: 1.5, margin: 0 }}>
               1. Pick a food item on the wheel OR choose <strong>Salad (2x)</strong> (Tomato/Pepper/Carrot/Corn) or <strong>Pizza (3.5x)</strong> (Chicken/Lamb/Fish/Shrimp).<br />
@@ -497,7 +497,7 @@ export function GreedyCatGame({
 
       {showRecordsModal ? (
         <div className="modal-backdrop" onClick={() => setShowRecordsModal(false)}>
-          <div className="modal-card" style={{ color: 'var(--text-dark)' }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <h3 style={{ margin: '0 0 10px' }}>📜 Mere Game Records</h3>
             {records.length === 0 ? (
               <p style={{ fontSize: 13, color: 'var(--text-muted)' }}>No Coin rounds played yet. Switch to Coins Mode or spin above!</p>

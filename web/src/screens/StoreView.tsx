@@ -2,6 +2,21 @@ import { useCallback, useEffect, useState } from 'react';
 import { Backpack, Play } from 'lucide-react';
 import { apiRequest } from '../api';
 import { StoreItem, UserProfile } from '../types';
+import { LiveStageCanvas } from '../components/LiveStageCanvas';
+
+const STORE_ART_MAP: Record<string, string> = {
+  enter_golden_knight: '/assets/art/crest_lion.jpg',
+  enter_hypercar: '/assets/art/prop_balloon_car.jpg',
+  enter_balloon_car: '/assets/art/prop_balloon_car.jpg',
+  theme_royal_empress: '/assets/art/theme_emperor.jpg',
+  theme_royal_emperor: '/assets/art/theme_emperor.jpg',
+  theme_sunset_highway: '/assets/art/theme_campfire.jpg',
+  theme_blossom_beach: '/assets/art/prop_balloon_car.jpg',
+  theme_treasure_crimson: '/assets/art/banner_treasure.jpg',
+  theme_treasure_violet: '/assets/art/banner_dragon.jpg',
+  frame_royal_wings: '/assets/art/app_icon.jpg',
+  frame_golden_laurel: '/assets/art/crest_lion.jpg',
+};
 
 interface StoreViewProps {
   user: UserProfile;
@@ -127,10 +142,12 @@ export function StoreView({
         display: 'flex',
         flexDirection: 'column',
         height: '100%',
-        background: 'linear-gradient(180deg, #071923 0%, #062c1e 100%)',
+        background: 'linear-gradient(180deg, #070b1a 0%, #091323 100%)',
         color: '#fff',
+        position: 'relative',
       }}
     >
+      <LiveStageCanvas variant="cosmic" density={24} />
       {/* Header: Store / Love Store + Backpack Bag Icon (Screenshots #2, #3, #4, #8, #9, #10, #12) */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px 8px' }}>
         <button onClick={onBack} className="back-btn" style={{ color: '#fff' }}>‹</button>
@@ -321,8 +338,9 @@ export function StoreView({
                   {/* Artwork Preview */}
                   <div
                     onClick={() => setPreviewItem(item)}
+                    className="shimmer-card"
                     style={{
-                      height: 82,
+                      height: 86,
                       margin: '8px 0',
                       borderRadius: 12,
                       background: `radial-gradient(circle, ${item.primaryColor}44, ${item.secondaryColor}18)`,
@@ -332,9 +350,20 @@ export function StoreView({
                       alignItems: 'center',
                       justifyContent: 'center',
                       cursor: 'pointer',
+                      overflow: 'hidden',
+                      position: 'relative',
                     }}
                   >
-                    <span style={{ fontSize: 34 }}>{item.previewEmoji}</span>
+                    {STORE_ART_MAP[item.id] ? (
+                      <img
+                        src={STORE_ART_MAP[item.id]}
+                        alt={item.name}
+                        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: 0.9 }}
+                      />
+                    ) : null}
+                    <span style={{ fontSize: 34, position: 'relative', zIndex: 1, filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.85))' }}>
+                      {item.previewEmoji}
+                    </span>
                     {item.category === 'chat_bubble' ? (
                       <span
                         style={{
@@ -344,6 +373,8 @@ export function StoreView({
                           padding: '2px 8px',
                           borderRadius: 999,
                           background: item.primaryColor,
+                          position: 'relative',
+                          zIndex: 1,
                         }}
                       >
                         AuraParty

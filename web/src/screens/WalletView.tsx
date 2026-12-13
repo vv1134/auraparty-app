@@ -43,10 +43,11 @@ interface WalletSummary {
 interface WalletViewProps {
   onBack: () => void;
   onRefreshUser: () => void;
+  onOpenIntegrationModal?: () => void;
   onToast: (msg: string) => void;
 }
 
-export function WalletView({ onBack, onRefreshUser, onToast }: WalletViewProps) {
+export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onToast }: WalletViewProps) {
   const [tab, setTab] = useState<'coin' | 'diamond' | 'gem'>('coin');
   const [wallet, setWallet] = useState<WalletSummary | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<'UPI' | 'GPAY' | 'PAYTM' | 'CARD'>('UPI');
@@ -143,7 +144,8 @@ export function WalletView({ onBack, onRefreshUser, onToast }: WalletViewProps) 
         style={{
           display: 'flex',
           justifyContent: 'space-around',
-          background: 'var(--gold-light)',
+          background: '#111631',
+          borderBottom: '1px solid rgba(245,194,66,0.3)',
           paddingTop: 8,
           flexShrink: 0,
         }}
@@ -165,8 +167,8 @@ export function WalletView({ onBack, onRefreshUser, onToast }: WalletViewProps) 
                 minWidth: 70,
                 fontSize: 15,
                 fontWeight: active ? 900 : 700,
-                color: active ? 'var(--text-dark)' : 'var(--text-muted)',
-                borderBottom: active ? '3px solid var(--text-dark)' : '3px solid transparent',
+                color: active ? 'var(--gold-light)' : '#94a3b8',
+                borderBottom: active ? '3px solid var(--gold-primary)' : '3px solid transparent',
                 cursor: 'pointer',
               }}
             >
@@ -176,7 +178,39 @@ export function WalletView({ onBack, onRefreshUser, onToast }: WalletViewProps) 
         })}
       </div>
 
-      <div className="scroll-area" style={{ padding: 14 }}>
+      <div className="scroll-area" style={{ padding: 14, background: 'var(--bg-light)', color: '#fff' }}>
+        {/* Wallet Under Integration Banner */}
+        <div
+          className="shimmer-card"
+          style={{
+            background: 'linear-gradient(135deg, #3b1d68 0%, #1e1b4b 100%)',
+            border: '1.5px solid #f5c242',
+            borderRadius: 14,
+            padding: 12,
+            marginBottom: 12,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+          }}
+        >
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 12, fontWeight: 900, color: '#fde047' }}>
+              🚧 Wallet Under Integration
+            </div>
+            <div style={{ fontSize: 11, color: '#e2e8f0', marginTop: 2 }}>
+              Live UPI/Card billing is integrating. Use Free Fun Coins to play & enjoy!
+            </div>
+          </div>
+          <button
+            onClick={() => onOpenIntegrationModal?.()}
+            className="gold-btn"
+            style={{ padding: '7px 12px', fontSize: 11, whiteSpace: 'nowrap' }}
+          >
+            +50K Free 🪙
+          </button>
+        </div>
+
         {tab === 'coin' ? (
           <>
             <div
@@ -262,9 +296,9 @@ export function WalletView({ onBack, onRefreshUser, onToast }: WalletViewProps) 
                     flex: 1,
                     padding: '8px 4px',
                     borderRadius: 12,
-                    border: `1px solid ${paymentMethod === m ? 'var(--gold-dark)' : 'var(--divider)'}`,
-                    background: paymentMethod === m ? 'var(--gold-primary)' : '#fff',
-                    color: paymentMethod === m ? 'var(--text-dark)' : 'var(--text-muted)',
+                    border: `1px solid ${paymentMethod === m ? 'var(--gold-primary)' : 'rgba(255,255,255,0.16)'}`,
+                    background: paymentMethod === m ? 'var(--gold-primary)' : 'rgba(255,255,255,0.08)',
+                    color: paymentMethod === m ? 'var(--text-dark)' : '#cbd5e1',
                     fontSize: 12,
                     fontWeight: 800,
                     cursor: 'pointer',
@@ -447,7 +481,7 @@ export function WalletView({ onBack, onRefreshUser, onToast }: WalletViewProps) 
 
       {recordsVisible ? (
         <div className="modal-backdrop bottom" onClick={() => setRecordsVisible(false)}>
-          <div className="modal-sheet" style={{ background: '#fff' }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
               <strong style={{ fontSize: 17 }}>Recharge & Order Records</strong>
               <button

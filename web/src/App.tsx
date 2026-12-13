@@ -22,6 +22,7 @@ import { StoreView } from './screens/StoreView';
 import { HostCenterView } from './screens/HostCenterView';
 import { GameCenterView } from './components/games/GameCenterView';
 import { NotificationOverlay } from './components/NotificationOverlay';
+import { WalletIntegrationModal } from './components/WalletIntegrationModal';
 import { getNotifyPrefs, playNotificationChime } from './utils/soundFx';
 
 type MainTab = 'party' | 'discover' | 'rewards' | 'message' | 'my';
@@ -44,6 +45,7 @@ export default function App() {
   const [unreadNoticesCount, setUnreadNoticesCount] = useState(0);
   const [globalBanner, setGlobalBanner] = useState<GlobalBanner | null>(null);
   const [luckyBagBanner, setLuckyBagBanner] = useState<LuckyBag | null>(null);
+  const [walletNoticeOpen, setWalletNoticeOpen] = useState(false);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -73,6 +75,10 @@ export default function App() {
   // Global App-Level WebSocket Listener for Notifications & Big-Win / Gift Broadcasts
   useEffect(() => {
     if (!user) return;
+    if (!sessionStorage.getItem('auraparty_wallet_notice_seen')) {
+      sessionStorage.setItem('auraparty_wallet_notice_seen', '1');
+      setWalletNoticeOpen(true);
+    }
     requestNativePermissions();
     let ws: WebSocket | null = null;
     try {
@@ -183,6 +189,16 @@ export default function App() {
           />
         ) : null}
 
+        {user ? (
+          <WalletIntegrationModal
+            visible={walletNoticeOpen}
+            onClose={() => setWalletNoticeOpen(false)}
+            onRefreshUser={refreshUser}
+            onToast={showToast}
+            currentCoins={user.coinBalance}
+          />
+        ) : null}
+
         {loading ? (
           <div
             style={{
@@ -235,6 +251,7 @@ export default function App() {
           <WalletView
             onBack={() => setRoute({ name: 'tabs' })}
             onRefreshUser={refreshUser}
+            onOpenIntegrationModal={() => setWalletNoticeOpen(true)}
             onToast={showToast}
           />
         ) : route.name === 'games' ? (
@@ -243,7 +260,7 @@ export default function App() {
             initialGameId={route.gameId}
             onRefreshUser={refreshUser}
             onBack={() => setRoute({ name: 'tabs' })}
-            onOpenWallet={() => setRoute({ name: 'wallet' })}
+            onOpenWallet={() => setWalletNoticeOpen(true)}
             onToast={showToast}
           />
         ) : route.name === 'store' ? (
@@ -286,6 +303,7 @@ export default function App() {
                   onOpenGames={(gameId) => setRoute({ name: 'games', gameId })}
                   onOpenStore={() => setRoute({ name: 'store' })}
                   onOpenAgency={() => setRoute({ name: 'host_center', sub: 'agency' })}
+                  onOpenFreeCoins={() => setWalletNoticeOpen(true)}
                   onToast={showToast}
                 />
               ) : null}

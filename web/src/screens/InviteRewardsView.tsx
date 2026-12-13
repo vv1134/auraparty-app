@@ -208,14 +208,17 @@ export function InviteRewardsView({
           : '👑 All rewards and creator gifts are logged on your verified ledger.'}
       </div>
 
-      {/* Sandstone Reward Summary Card */}
+      {/* Cosmic Glass Reward Summary Card */}
       <div
+        className="shimmer-card"
         style={{
-          background: 'var(--sandstone)',
+          backgroundImage: "linear-gradient(160deg, rgba(16,20,44,0.88), rgba(10,13,30,0.94)), url('/assets/art/banner_treasure.jpg')",
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
           borderRadius: 20,
           padding: 16,
           border: '2px solid var(--gold-primary)',
-          color: 'var(--text-dark)',
+          color: '#fff',
           position: 'relative',
         }}
       >
@@ -226,11 +229,12 @@ export function InviteRewardsView({
             right: 12,
             top: -12,
             background: 'var(--gold-light)',
+            color: '#2b1b06',
             padding: '4px 10px',
             borderRadius: 12,
             border: '1.5px solid var(--gold-rich)',
             fontSize: 11,
-            fontWeight: 800,
+            fontWeight: 900,
             cursor: 'pointer',
           }}
         >
@@ -258,7 +262,7 @@ export function InviteRewardsView({
             <div style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 700 }}>
               Verified Creator Earnings (10 💎 = ₹1)
             </div>
-            <div style={{ fontSize: 26, fontWeight: 900, color: '#d4492b', margin: '2px 0' }}>
+            <div style={{ fontSize: 26, fontWeight: 900, color: '#fde047', margin: '2px 0' }}>
               ₹{(summary?.withdrawableInr ?? 0).toFixed(2)}
             </div>
             <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--emerald-mid)' }}>

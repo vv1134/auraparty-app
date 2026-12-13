@@ -140,9 +140,14 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.equal(hc.status, 200);
   assert.ok(hc.data.hostCenter.hostPoints >= 350);
 
-  // 5. Notifications mark-all-read
+  // 5. Notifications mark-all-read & Free Fun Coins integration claim
   const msgSummary = await api(srv.baseUrl, '/api/messages/summary', { token: hostToken });
   assert.ok(msgSummary.data.notices.length >= 1);
   const readAll = await api(srv.baseUrl, '/api/messages/notices/read-all', { method: 'POST', token: hostToken });
   assert.equal(readAll.status, 200);
+
+  const funClaim = await api(srv.baseUrl, '/api/wallet/claim-fun-coins', { method: 'POST', token: fanToken });
+  assert.equal(funClaim.status, 201);
+  assert.equal(funClaim.data.granted, 50000);
+  assert.ok(funClaim.data.coinBalance >= 50000);
 });

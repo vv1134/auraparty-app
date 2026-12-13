@@ -375,7 +375,7 @@ export function MiniGamesDrawer({
       {/* Drop Lucky Bag Sub-Modal */}
       {luckyBagModal ? (
         <div className="modal-backdrop" onClick={() => setLuckyBagModal(false)}>
-          <div className="modal-card" style={{ color: 'var(--text-dark)' }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <h3 style={{ margin: '0 0 8px' }}>🧧 Drop Room Lucky Bag</h3>
             <label style={{ fontSize: 12, fontWeight: 700 }}>Total Coins Pool</label>
             <input
@@ -414,7 +414,7 @@ export function MiniGamesDrawer({
       {/* Create Room Vote Sub-Modal */}
       {voteModal ? (
         <div className="modal-backdrop" onClick={() => setVoteModal(false)}>
-          <div className="modal-card" style={{ color: 'var(--text-dark)' }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <h3 style={{ margin: '0 0 8px' }}>🗳️ Launch Room Vote</h3>
             <input
               className="input-sand"

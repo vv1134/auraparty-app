@@ -210,6 +210,7 @@ def main():
     os.makedirs(obj_dir, exist_ok=True)
     os.makedirs(dex_dir, exist_ok=True)
 
+    icon_src = os.path.join(ROOT, "web", "public", "assets", "art", "app_icon.jpg")
     for folder, px in [
         ("mipmap-mdpi", 48),
         ("mipmap-hdpi", 72),
@@ -217,7 +218,12 @@ def main():
         ("mipmap-xxhdpi", 144),
         ("mipmap-xxxhdpi", 192),
     ]:
-        write_png(os.path.join(res_dir, folder, "ic_launcher.png"), px)
+        out_icon = os.path.join(res_dir, folder, "ic_launcher.png")
+        os.makedirs(os.path.dirname(out_icon), exist_ok=True)
+        if os.path.isfile(icon_src) and shutil.which("ffmpeg"):
+            run(["ffmpeg", "-y", "-loglevel", "error", "-i", icon_src, "-vf", f"scale={px}:{px}", out_icon])
+        else:
+            write_png(out_icon, px)
 
     run(["aapt2", "compile", "--dir", res_dir, "-o", compiled_res])
 

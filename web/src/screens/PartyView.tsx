@@ -4,6 +4,7 @@ import { apiRequest } from '../api';
 import { OrnateHeader } from '../components/OrnateHeader';
 import { DailyCheckinModal } from '../components/DailyCheckinModal';
 import { AvatarDisplay } from '../components/AvatarDisplay';
+import { LiveStageCanvas } from '../components/LiveStageCanvas';
 import { RoomRow, UserProfile } from '../types';
 
 interface PartyViewProps {
@@ -14,6 +15,7 @@ interface PartyViewProps {
   onOpenGames?: (gameId?: string) => void;
   onOpenStore?: () => void;
   onOpenAgency?: () => void;
+  onOpenFreeCoins?: () => void;
   onToast: (msg: string) => void;
 }
 
@@ -25,6 +27,7 @@ export function PartyView({
   onOpenGames,
   onOpenStore,
   onOpenAgency,
+  onOpenFreeCoins,
   onToast,
 }: PartyViewProps) {
   const [headerTab, setHeaderTab] = useState<'mine' | 'party' | 'events'>('party');
@@ -92,7 +95,8 @@ export function PartyView({
   const listRooms = rooms.filter((r) => !featuredRooms.some((f) => f.id === r.id));
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', position: 'relative' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', position: 'relative', background: 'var(--bg-light)' }}>
+      <LiveStageCanvas variant="cosmic" density={26} />
       <OrnateHeader
         tabs={[
           { key: 'mine', label: 'Mine' },
@@ -119,22 +123,44 @@ export function PartyView({
         }
       />
 
-      <div className="scroll-area" style={{ padding: '12px 12px 84px' }}>
-        <div
+      <div className="scroll-area" style={{ position: 'relative', zIndex: 1, padding: '12px 12px 84px' }}>
+        {/* Hero Treasure Chest Banner + Wallet Under Integration Free Coins CTA */}
+        <button
+          onClick={() => onOpenFreeCoins?.()}
+          className="shimmer-card"
           style={{
-            background: 'linear-gradient(90deg, #2c1406 0%, #5c260a 50%, #2c1406 100%)',
-            borderRadius: 12,
-            padding: '9px 12px',
-            textAlign: 'center',
-            border: '1px solid var(--gold-primary)',
-            color: 'var(--gold-light)',
-            fontWeight: 800,
-            fontSize: 13,
+            width: '100%',
+            backgroundImage: "linear-gradient(90deg, rgba(10,12,28,0.88) 0%, rgba(16,24,48,0.45) 60%, rgba(10,12,28,0.75) 100%), url('/assets/art/banner_treasure.jpg')",
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+            borderRadius: 16,
+            padding: '12px 14px',
+            border: '1.5px solid var(--gold-primary)',
+            color: '#fff',
+            textAlign: 'left',
             marginBottom: 12,
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
           }}
         >
-          🏆 पुरस्कार जीतने के लिए क्रिएटर्स को उपहार दें 🏆
-        </div>
+          <div>
+            <div style={{ fontSize: 10, fontWeight: 900, color: '#34d399', letterSpacing: 0.4 }}>
+              🚧 WALLET UNDER INTEGRATION
+            </div>
+            <div style={{ fontSize: 15, fontWeight: 900, color: 'var(--gold-light)', marginTop: 2 }}>
+              Use Free Fun Coins to Play & Gift!
+            </div>
+            <div style={{ fontSize: 11, color: '#cbd5e1', marginTop: 2 }}>
+              Tap to Claim +50,000 Free Coins • Balance: 🪙 {user.coinBalance.toLocaleString()}
+            </div>
+          </div>
+          <span className="gold-btn" style={{ padding: '6px 12px', fontSize: 11 }}>
+            Claim 🎁
+          </span>
+        </button>
 
         {/* 3 Ranking Cards */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 10 }}>
@@ -228,8 +254,8 @@ export function PartyView({
                   border: `1px solid ${active ? '#2ec96b' : 'var(--gold-border)'}`,
                   background: active
                     ? 'linear-gradient(135deg, #27b85c 0%, #12853e 100%)'
-                    : 'linear-gradient(135deg, #f7ecd1 0%, #ebd9af 100%)',
-                  color: active ? '#fff' : 'var(--text-dark)',
+                    : 'rgba(255,255,255,0.08)',
+                  color: active ? '#fff' : '#cbd5e1',
                   fontWeight: active ? 800 : 700,
                   fontSize: 13,
                   cursor: 'pointer',

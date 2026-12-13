@@ -123,7 +123,7 @@ export function MessagesView({ user, onNavigate }: MessagesViewProps) {
     filterCat === 'all' ? notices : notices.filter((n) => (n.category || 'notice') === filterCat);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#fff' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--bg-light)', color: '#fff' }}>
       <OrnateHeader
         tabs={[
           { key: 'message', label: 'Message', badgeDot: unreadNotices.length > 0 },
@@ -178,8 +178,8 @@ export function MessagesView({ user, onNavigate }: MessagesViewProps) {
                       padding: '4px 10px',
                       borderRadius: 14,
                       border: `1px solid ${filterCat === f.id ? 'var(--emerald-mid)' : 'var(--divider)'}`,
-                      background: filterCat === f.id ? 'var(--emerald-mid)' : 'var(--sandstone)',
-                      color: filterCat === f.id ? '#fff' : 'var(--text-dark)',
+                      background: filterCat === f.id ? 'var(--emerald-mid)' : 'rgba(255,255,255,0.08)',
+                      color: filterCat === f.id ? '#fff' : '#cbd5e1',
                       fontSize: 11,
                       fontWeight: 800,
                       cursor: 'pointer',
@@ -241,10 +241,10 @@ export function MessagesView({ user, onNavigate }: MessagesViewProps) {
                       key={n.id}
                       onClick={() => markNoticeRead(n)}
                       style={{
-                        background: n.is_read ? '#fafafa' : 'var(--sandstone)',
+                        background: n.is_read ? 'rgba(255,255,255,0.05)' : 'rgba(245,194,66,0.12)',
                         borderRadius: 12,
                         padding: 10,
-                        border: `1px solid ${n.is_read ? 'var(--divider)' : 'var(--gold-primary)'}`,
+                        border: `1px solid ${n.is_read ? 'rgba(255,255,255,0.1)' : 'var(--gold-primary)'}`,
                         textAlign: 'left',
                         cursor: 'pointer',
                         display: 'flex',
@@ -254,7 +254,7 @@ export function MessagesView({ user, onNavigate }: MessagesViewProps) {
                       }}
                     >
                       <div style={{ flex: 1 }}>
-                        <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-dark)' }}>
+                        <div style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>
                           {!n.is_read ? '🟢 ' : ''}
                           {n.title}
                         </div>
@@ -337,18 +337,19 @@ export function MessagesView({ user, onNavigate }: MessagesViewProps) {
                   UID: {f.uid} • Lv.{f.user_level} • VIP {f.vip_level}
                 </div>
               </div>
-              <span
-                style={{
-                  background: 'var(--gold-light)',
-                  border: '1px solid var(--gold-rich)',
-                  borderRadius: 16,
-                  padding: '5px 12px',
-                  fontSize: 12,
-                  fontWeight: 800,
-                }}
-              >
-                Chat
-              </span>
+                <span
+                  style={{
+                    background: 'var(--gold-primary)',
+                    border: '1px solid #fff',
+                    borderRadius: 16,
+                    padding: '5px 12px',
+                    fontSize: 12,
+                    fontWeight: 900,
+                    color: '#2b1b06',
+                  }}
+                >
+                  Chat
+                </span>
             </button>
           ))
         )}
@@ -357,7 +358,7 @@ export function MessagesView({ user, onNavigate }: MessagesViewProps) {
       {/* Notification Preferences Modal */}
       {showPrefs ? (
         <div className="modal-backdrop" onClick={() => setShowPrefs(false)}>
-          <div className="modal-card" style={{ color: 'var(--text-dark)' }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <h3 style={{ margin: '0 0 12px' }}>🔔 Notification Preferences</h3>
             {[
               { key: 'banners', label: 'Floating Top Banners (Lucky Bag & Gifts)' },
@@ -397,7 +398,7 @@ export function MessagesView({ user, onNavigate }: MessagesViewProps) {
         <div className="modal-backdrop bottom" onClick={() => setActivePeer(null)}>
           <div
             className="modal-sheet"
-            style={{ background: '#fff', height: '72vh', display: 'flex', flexDirection: 'column' }}
+            style={{ background: '#0b0f22', color: '#fff', height: '72vh', display: 'flex', flexDirection: 'column' }}
             onClick={(e) => e.stopPropagation()}
           >
             <div
@@ -442,8 +443,8 @@ export function MessagesView({ user, onNavigate }: MessagesViewProps) {
                           padding: '8px 12px',
                           borderRadius: 14,
                           maxWidth: '80%',
-                          background: mine ? 'var(--emerald-mid)' : 'var(--sandstone)',
-                          color: mine ? '#fff' : 'var(--text-dark)',
+                          background: mine ? 'var(--emerald-mid)' : 'rgba(255,255,255,0.1)',
+                          color: '#fff',
                           fontSize: 13,
                         }}
                       >

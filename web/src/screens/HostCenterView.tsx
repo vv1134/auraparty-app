@@ -120,8 +120,9 @@ export function HostCenterView({
             </form>
           ) : null}
 
-          {/* Majestic Lion Crown Banner */}
+          {/* Majestic Lion Crown Banner (Screenshot #1) */}
           <div
+            className="shimmer-card"
             style={{
               background: 'radial-gradient(circle at top, #3b1d0a 0%, #14121d 70%)',
               borderRadius: 18,
@@ -131,8 +132,19 @@ export function HostCenterView({
               marginBottom: 14,
             }}
           >
-            <div style={{ fontSize: 48 }}>{agency?.logo_icon || '🦁'}</div>
-            <div style={{ fontSize: 22, fontWeight: 900, marginTop: 4 }}>{agency?.name || 'Aapka Apna Pariwar'}</div>
+            <img
+              src="/assets/art/crest_lion.jpg"
+              alt="Agency Crest"
+              style={{
+                width: 84,
+                height: 84,
+                borderRadius: 20,
+                objectFit: 'cover',
+                border: '2px solid #f5c242',
+                boxShadow: '0 0 24px rgba(245, 194, 66, 0.45)',
+              }}
+            />
+            <div style={{ fontSize: 22, fontWeight: 900, marginTop: 8 }}>{agency?.name || 'Aapka Apna Pariwar'}</div>
             <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 2 }}>
               🇮🇳 | Agency ID: {agency?.agency_code || '7150'}
             </div>
@@ -443,7 +455,7 @@ export function HostCenterView({
 
       {policyVisible ? (
         <div className="modal-backdrop" onClick={() => setPolicyVisible(false)}>
-          <div className="modal-card" style={{ color: 'var(--text-dark)' }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <h3 style={{ margin: '0 0 8px' }}>📣 Host Policy & Earnings</h3>
             <p style={{ fontSize: 13, lineHeight: 1.5, margin: 0 }}>
               • Hosts receive 70% Creator Diamonds on every room gift.<br />
@@ -457,7 +469,7 @@ export function HostCenterView({
 
       {academyVisible ? (
         <div className="modal-backdrop" onClick={() => setAcademyVisible(false)}>
-          <div className="modal-card" style={{ color: 'var(--text-dark)' }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <h3 style={{ margin: '0 0 8px' }}>📖 Host Academy</h3>
             <p style={{ fontSize: 13, lineHeight: 1.5, margin: 0 }}>
               1. Welcome guests by name and launch Team PK, Lucky Bag, or Live Quiz.<br />
