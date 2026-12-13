@@ -123,6 +123,9 @@ export function RoomView({
   const [chatText, setChatText] = useState('');
   const [giftModalVisible, setGiftModalVisible] = useState(false);
   const [gamesVisible, setGamesVisible] = useState(false);
+  const [drawerInitialTab, setDrawerInitialTab] = useState<'arena' | 'party'>('arena');
+  const [drawerTableId, setDrawerTableId] = useState('');
+  const [roomMpTable, setRoomMpTable] = useState<any | null>(null);
   const [themeModalVisible, setThemeModalVisible] = useState(false);
   const [checkinVisible, setCheckinVisible] = useState(false);
   const [selectedOwnSeat, setSelectedOwnSeat] = useState<SeatMember | null>(null);
@@ -389,6 +392,68 @@ export function RoomView({
     }
   }, [initiateOfferTo, onToast, sendWs, startVoiceMeter, user.id]);
 
+  const refreshRoomMpBanner = useCallback(async () => {
+    try {
+      const res = await apiRequest<{ tables: any[] }>(`/api/multiplayer/tables?roomId=${encodeURIComponent(roomId)}`);
+      const active = (res.tables || []).find((t) => t.status === 'waiting' || t.status === 'playing') || null;
+      setRoomMpTable(active);
+    } catch {
+      // ignore
+    }
+  }, [roomId]);
+
+  const joinAndOpenRoomTable = useCallback(
+    async (tableId: string) => {
+      try {
+        const tableRes = await apiRequest<{ table: any }>(`/api/multiplayer/tables/${encodeURIComponent(tableId)}`);
+        const tbl = tableRes?.table;
+        const alreadyIn = (tbl?.players || []).some((p: any) => p.id === user.id);
+        if (tbl && !alreadyIn && tbl.status === 'waiting') {
+          await apiRequest(`/api/multiplayer/tables/${tbl.id}/join`, { method: 'POST' });
+          onRefreshUser();
+        }
+      } catch (err: any) {
+        onToast(err.message || 'Table no longer available');
+      }
+      setDrawerInitialTab('arena');
+      setDrawerTableId(tableId);
+      setGamesVisible(true);
+    },
+    [onRefreshUser, onToast, user.id]
+  );
+
+  useEffect(() => {
+    (window as any).__AURAPARTY_ROOM_BACK__ = () => {
+      if ((window as any).__AURAPARTY_MP_BACK__ && gamesVisible && (window as any).__AURAPARTY_MP_BACK__()) {
+        return true;
+      }
+      if (gamesVisible) {
+        setGamesVisible(false);
+        return true;
+      }
+      if (giftModalVisible) {
+        setGiftModalVisible(false);
+        return true;
+      }
+      if (themeModalVisible) {
+        setThemeModalVisible(false);
+        return true;
+      }
+      if (visitorsModalVisible) {
+        setVisitorsModalVisible(false);
+        return true;
+      }
+      if (settingsModalVisible) {
+        setSettingsModalVisible(false);
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      delete (window as any).__AURAPARTY_ROOM_BACK__;
+    };
+  }, [gamesVisible, giftModalVisible, settingsModalVisible, themeModalVisible, visitorsModalVisible]);
+
   const loadRoom = useCallback(async () => {
     const [roomRes, giftsRes] = await Promise.all([
       apiRequest<{
@@ -414,7 +479,8 @@ export function RoomView({
       onLuckyBagEvent(roomRes.activeLuckyBag);
     }
     setGifts(giftsRes.gifts);
-  }, [onLuckyBagEvent, roomId]);
+    refreshRoomMpBanner();
+  }, [onLuckyBagEvent, refreshRoomMpBanner, roomId]);
 
   useEffect(() => {
     loadRoom().catch((err) => onToast(err.message));
@@ -454,8 +520,13 @@ export function RoomView({
         } else if (data.type === 'reaction' && data.emoji) {
           setFloatingReaction(`${data.userName}: ${data.emoji}`);
           setTimeout(() => setFloatingReaction(''), 2200);
+        } else if (data.type === 'multiplayer_invite' && data.table) {
+          setRoomMpTable(data.table);
+          window.dispatchEvent(new CustomEvent('auraparty_mp_event', { detail: data }));
+          onToast(`🎮 Room Invite: ${String(data.table.gameType || 'Game').toUpperCase()} ready to join!`);
         } else if (data.type === 'multiplayer_refresh' || data.type === 'multiplayer_table') {
           window.dispatchEvent(new CustomEvent('auraparty_mp_event', { detail: data }));
+          refreshRoomMpBanner();
         } else if (data.type === 'error_notice' && data.error) {
           onToast(data.error);
         } else if (data.type === 'gift_sent') {
@@ -1459,6 +1530,38 @@ export function RoomView({
           ))}
         </div>
 
+        {/* Live Room Multiplayer Game Invite Banner */}
+        {roomMpTable ? (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+              background: 'linear-gradient(135deg, rgba(6,78,59,0.92), rgba(30,27,75,0.94))',
+              border: '1.5px solid #fde047',
+              borderRadius: 12,
+              padding: '7px 10px',
+              marginBottom: 6,
+            }}
+          >
+            <div style={{ fontSize: 11, fontWeight: 800, color: '#fef08a', minWidth: 0 }}>
+              🎮 {String(roomMpTable.gameType).toUpperCase()} ({roomMpTable.players?.length || 1}/{roomMpTable.maxPlayers || 2}) •{' '}
+              <span style={{ color: '#6ee7b7' }}>
+                {roomMpTable.mode === 'coins' ? `🪙 ${roomMpTable.stakeCoins}` : 'FREE'}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => joinAndOpenRoomTable(roomMpTable.id)}
+              className="gold-btn"
+              style={{ padding: '4px 10px', fontSize: 11, flexShrink: 0 }}
+            >
+              {(roomMpTable.players || []).some((p: any) => p.id === user.id) ? 'Open Game ›' : 'Join & Play ›'}
+            </button>
+          </div>
+        ) : null}
+
         <div className="scroll-area" style={{ paddingRight: 64, paddingBottom: 10 }}>
           {displayedMessages.map((m) => {
             let meta: any = {};
@@ -1524,6 +1627,25 @@ export function RoomView({
                   <span>{m.sender_name}:</span>
                 </button>
                 {m.content}
+                {meta.tableId ? (
+                  <button
+                    type="button"
+                    onClick={() => joinAndOpenRoomTable(String(meta.tableId))}
+                    style={{
+                      marginLeft: 8,
+                      padding: '2px 9px',
+                      borderRadius: 999,
+                      border: '1px solid #fde047',
+                      background: 'rgba(250,204,21,0.22)',
+                      color: '#fde047',
+                      fontSize: 10,
+                      fontWeight: 900,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Tap to Join ›
+                  </button>
+                ) : null}
               </div>
             );
           })}
@@ -1673,8 +1795,13 @@ export function RoomView({
         </button>
         <button
           type="button"
-          onClick={() => setGamesVisible(true)}
+          onClick={() => {
+            setDrawerInitialTab('arena');
+            setDrawerTableId('');
+            setGamesVisible(true);
+          }}
           style={actionCircleStyle}
+          title="Multiplayer Arena & Party Games"
         >
           <AuraIcon name="gamepad" size={22} />
         </button>
@@ -1714,11 +1841,17 @@ export function RoomView({
 
       <MiniGamesDrawer
         visible={gamesVisible}
-        onClose={() => setGamesVisible(false)}
+        onClose={() => {
+          setGamesVisible(false);
+          setDrawerTableId('');
+          refreshRoomMpBanner();
+        }}
         games={gamesState}
         roomId={roomId}
         user={user}
         currentUserId={user.id}
+        initialTab={drawerInitialTab}
+        initialTableId={drawerTableId}
         onSendWs={sendWs}
         onRefreshUser={onRefreshUser}
         onToast={onToast}

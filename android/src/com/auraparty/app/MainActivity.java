@@ -127,7 +127,7 @@ public class MainActivity extends Activity {
         float dp = getResources().getDisplayMetrics().density;
 
         TextView vipPill = new TextView(this);
-        vipPill.setText("AURAPARTY VIP • v9.0");
+        vipPill.setText("AURAPARTY VIP • v9.1");
         vipPill.setTextColor(Color.parseColor("#fde047"));
         vipPill.setTextSize(10);
         vipPill.setTypeface(Typeface.DEFAULT_BOLD);
@@ -303,11 +303,27 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) {
-            webView.goBack();
-        } else {
-            super.onBackPressed();
+        if (webView != null) {
+            webView.evaluateJavascript(
+                "(function(){ return window.__AURAPARTY_HANDLE_BACK__ ? Boolean(window.__AURAPARTY_HANDLE_BACK__()) : false; })()",
+                new ValueCallback<String>() {
+                    @Override
+                    public void onReceiveValue(String value) {
+                        if ("true".equals(value)) {
+                            return;
+                        }
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                moveTaskToBack(true);
+                            }
+                        });
+                    }
+                }
+            );
+            return;
         }
+        super.onBackPressed();
     }
 
     @Override

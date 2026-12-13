@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { RoomGamesState, UserProfile } from '../types';
 import { isEffectsEnabled, isSoundEnabled, setEffectsEnabled, setSoundEnabled } from '../utils/soundFx';
 import { AuraIcon, AuraIconName } from './icons/AuraSvgIcons';
@@ -11,6 +11,8 @@ interface MiniGamesDrawerProps {
   roomId: string;
   user: UserProfile;
   currentUserId: string;
+  initialTab?: DrawerTab;
+  initialTableId?: string;
   onSendWs: (msg: Record<string, unknown>) => void;
   onRefreshUser: () => void;
   onToast: (msg: string) => void;
@@ -29,6 +31,8 @@ export function MiniGamesDrawer({
   roomId,
   user,
   currentUserId,
+  initialTab = 'arena',
+  initialTableId = '',
   onSendWs,
   onRefreshUser,
   onToast,
@@ -37,8 +41,14 @@ export function MiniGamesDrawer({
   onOpenStore,
   onOpenGameCenter,
 }: MiniGamesDrawerProps) {
-  const [tab, setTab] = useState<DrawerTab>('party');
+  const [tab, setTab] = useState<DrawerTab>(initialTab);
   const [wordGuessInput, setWordGuessInput] = useState('');
+
+  useEffect(() => {
+    if (visible) {
+      setTab(initialTab);
+    }
+  }, [initialTab, visible]);
   const [luckyBagModal, setLuckyBagModal] = useState(false);
   const [bagCoins, setBagCoins] = useState(100);
   const [bagSlots, setBagSlots] = useState(5);
@@ -131,10 +141,11 @@ export function MiniGamesDrawer({
         </div>
 
         {tab === 'arena' ? (
-          <div style={{ maxHeight: '58vh', overflowY: 'auto', paddingBottom: 8 }}>
+          <div style={{ maxHeight: '60vh', overflowY: 'auto', paddingBottom: 8 }}>
             <MultiplayerLobby
               user={user}
               roomId={roomId}
+              initialTableId={initialTableId}
               compact
               onRefreshUser={onRefreshUser}
               onToast={onToast}

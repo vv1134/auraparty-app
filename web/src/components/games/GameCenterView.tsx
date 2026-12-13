@@ -107,6 +107,30 @@ export function GameCenterView({
     loadSummary().catch(() => {});
   }, [loadSummary]);
 
+  useEffect(() => {
+    if (!multiplayerGame && !activeGameId) {
+      delete (window as any).__AURAPARTY_VIEW_BACK__;
+      return;
+    }
+    (window as any).__AURAPARTY_VIEW_BACK__ = () => {
+      if ((window as any).__AURAPARTY_MP_BACK__ && (window as any).__AURAPARTY_MP_BACK__()) {
+        return true;
+      }
+      if (multiplayerGame) {
+        setMultiplayerGame(null);
+        return true;
+      }
+      if (activeGameId) {
+        setActiveGameId('');
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      delete (window as any).__AURAPARTY_VIEW_BACK__;
+    };
+  }, [activeGameId, multiplayerGame]);
+
   if (multiplayerGame) {
     return (
       <div

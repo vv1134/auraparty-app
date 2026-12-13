@@ -12,6 +12,7 @@ const createTableSchema = z.object({
   roomId: z.string().trim().max(80).optional().default(''),
   invitedUserId: z.string().trim().max(80).optional().default(''),
   withBot: z.boolean().optional().default(false),
+  autoMatch: z.boolean().optional().default(true),
 });
 
 const actionSchema = z.object({
@@ -562,25 +563,65 @@ export function createMultiplayerRouter({ db, requireAuth, broadcastToRoom, noti
     }
   }
 
+  function joinTableAtomic(row, joiningUser) {
+    const players = JSON.parse(row.players_json || '[]');
+    if (players.some((p) => p.id === joiningUser.id)) {
+      return { row, alreadySeated: true };
+    }
+    if (players.length >= row.max_players) {
+      throw Object.assign(new Error('Table is already full'), { statusCode: 409 });
+    }
+    players.push({
+      id: joiningUser.id,
+      name: joiningUser.name,
+      avatarUrl: joiningUser.avatar_url,
+      userLevel: joiningUser.user_level || 1,
+      isBot: false,
+    });
+    const nextStatus = players.length >= row.max_players ? 'playing' : 'waiting';
+    const nextState = nextStatus === 'playing' ? createInitialGameState(row.game_type, players) : {};
+    const now = new Date().toISOString();
+
+    runInTransaction(db, () => {
+      if (row.stake_coins > 0) {
+        adjustBalance(db, {
+          userId: joiningUser.id,
+          currency: 'COIN',
+          delta: -row.stake_coins,
+          txType: 'GAME_TABLE_STAKE',
+          referenceId: row.id,
+          note: `Joined ${row.game_type.toUpperCase()} match (${row.stake_coins} Coins)`,
+        });
+      }
+      db.prepare(
+        'UPDATE multiplayer_tables SET status = ?, players_json = ?, state_json = ?, updated_at = ? WHERE id = ?'
+      ).run(nextStatus, JSON.stringify(players), JSON.stringify(nextState), now, row.id);
+    });
+
+    const updated = db.prepare('SELECT * FROM multiplayer_tables WHERE id = ?').get(row.id);
+    return { row: updated, alreadySeated: false };
+  }
+
   router.get('/tables', requireAuth, (req, res) => {
     const roomId = String(req.query.roomId || '').trim();
+    const cutoffIso = new Date(Date.now() - 2 * 3600 * 1000).toISOString();
     const rows = roomId
       ? db
           .prepare(
             `SELECT * FROM multiplayer_tables
-             WHERE room_id = ? AND status IN ('waiting', 'playing', 'finished')
+             WHERE room_id = ? AND status IN ('waiting', 'playing', 'finished') AND updated_at >= ?
              ORDER BY updated_at DESC LIMIT 20`
           )
-          .all(roomId)
+          .all(roomId, cutoffIso)
       : db
           .prepare(
             `SELECT * FROM multiplayer_tables
-             WHERE (status = 'waiting' AND room_id = '')
+             WHERE ((status = 'waiting' AND room_id = '' AND updated_at >= ?)
                 OR players_json LIKE ?
-                OR invited_user_id = ?
+                OR invited_user_id = ?)
              ORDER BY updated_at DESC LIMIT 25`
           )
-          .all(`%${req.user.id}%`, req.user.id);
+          .all(cutoffIso, `%${req.user.id}%`, req.user.id);
 
     const friends = db
       .prepare(
@@ -613,6 +654,34 @@ export function createMultiplayerRouter({ db, requireAuth, broadcastToRoom, noti
     const stakeCoins = data.mode === 'coins' ? Math.max(10, data.stakeCoins) : 0;
     if (data.mode === 'coins' && data.withBot) {
       return res.status(400).json({ error: 'Practice bots are only available in Free Play mode' });
+    }
+
+    // Auto-Matchmaking: if an identical open waiting table exists (within last 2h), match immediately instead of leaving two 1/2 orphan tables!
+    if (!data.withBot && !data.invitedUserId && data.autoMatch) {
+      const cutoffIso = new Date(Date.now() - 2 * 3600 * 1000).toISOString();
+      const candidates = db
+        .prepare(
+          `SELECT * FROM multiplayer_tables
+           WHERE status = 'waiting' AND game_type = ? AND mode = ? AND stake_coins = ? AND max_players = ? AND room_id = ? AND invited_user_id = '' AND updated_at >= ?
+           ORDER BY created_at ASC LIMIT 10`
+        )
+        .all(data.gameType, data.mode, stakeCoins, maxPlayers, data.roomId || '', cutoffIso);
+
+      for (const cand of candidates) {
+        const candPlayers = JSON.parse(cand.players_json || '[]');
+        if (candPlayers.length < cand.max_players && !candPlayers.some((p) => p.id === req.user.id)) {
+          try {
+            const { row: matchedRow } = joinTableAtomic(cand, req.user);
+            emitTableUpdate(matchedRow);
+            return res.status(200).json({
+              table: sanitizeTableForViewer(matchedRow, req.user.id),
+              matchedExisting: true,
+            });
+          } catch (err) {
+            return res.status(err.statusCode || 400).json({ error: err.message });
+          }
+        }
+      }
     }
 
     const tableId = `mpt_${crypto.randomUUID().slice(0, 12)}`;
@@ -691,7 +760,41 @@ export function createMultiplayerRouter({ db, requireAuth, broadcastToRoom, noti
 
     const row = db.prepare('SELECT * FROM multiplayer_tables WHERE id = ?').get(tableId);
     emitTableUpdate(row);
-    res.status(201).json({ table: sanitizeTableForViewer(row, req.user.id) });
+
+    // If started inside a Live Room, notify ALL room participants via live chat + floating invite bar!
+    if (data.roomId && status === 'waiting') {
+      const msgId = `msg_mp_${crypto.randomUUID()}`;
+      const label = data.gameType.toUpperCase();
+      const stakeLabel = stakeCoins > 0 ? `${stakeCoins} Real Coins` : 'Free Friendly Match';
+      const inviteText = `🎮 ${req.user.name} started a ${label} table (${stakeLabel})! Tap Games → Arena or the top banner to join!`;
+      const meta = JSON.stringify({ tableId, gameType: data.gameType, mode: data.mode, stakeCoins });
+      db.prepare(
+        `INSERT INTO room_messages (id, room_id, user_id, type, content, meta_json, created_at)
+         VALUES (?, ?, ?, 'game', ?, ?, ?)`
+      ).run(msgId, data.roomId, req.user.id, inviteText, meta, now);
+      broadcastToRoom?.(data.roomId, {
+        type: 'chat_message',
+        roomId: data.roomId,
+        message: {
+          id: msgId,
+          room_id: data.roomId,
+          user_id: req.user.id,
+          sender_name: req.user.name,
+          sender_avatar: req.user.avatar_url,
+          type: 'game',
+          content: inviteText,
+          meta_json: meta,
+          created_at: now,
+        },
+      });
+      broadcastToRoom?.(data.roomId, {
+        type: 'multiplayer_invite',
+        roomId: data.roomId,
+        table: sanitizeTableForViewer(row, ''),
+      });
+    }
+
+    res.status(201).json({ table: sanitizeTableForViewer(row, req.user.id), matchedExisting: false });
   });
 
   router.post('/tables/:id/join', requireAuth, (req, res) => {
@@ -699,48 +802,13 @@ export function createMultiplayerRouter({ db, requireAuth, broadcastToRoom, noti
     if (!row) return res.status(404).json({ error: 'Match table not found' });
     if (row.status !== 'waiting') return res.status(400).json({ error: 'Match has already started or ended' });
 
-    const players = JSON.parse(row.players_json || '[]');
-    if (players.some((p) => p.id === req.user.id)) {
-      return res.json({ table: sanitizeTableForViewer(row, req.user.id) });
-    }
-    if (players.length >= row.max_players) {
-      return res.status(409).json({ error: 'Table is already full' });
-    }
-
-    players.push({
-      id: req.user.id,
-      name: req.user.name,
-      avatarUrl: req.user.avatar_url,
-      userLevel: req.user.user_level || 1,
-      isBot: false,
-    });
-    const nextStatus = players.length >= row.max_players ? 'playing' : 'waiting';
-    const nextState = nextStatus === 'playing' ? createInitialGameState(row.game_type, players) : {};
-    const now = new Date().toISOString();
-
     try {
-      runInTransaction(db, () => {
-        if (row.stake_coins > 0) {
-          adjustBalance(db, {
-            userId: req.user.id,
-            currency: 'COIN',
-            delta: -row.stake_coins,
-            txType: 'GAME_TABLE_STAKE',
-            referenceId: row.id,
-            note: `Joined ${row.game_type.toUpperCase()} match (${row.stake_coins} Coins)`,
-          });
-        }
-        db.prepare(
-          'UPDATE multiplayer_tables SET status = ?, players_json = ?, state_json = ?, updated_at = ? WHERE id = ?'
-        ).run(nextStatus, JSON.stringify(players), JSON.stringify(nextState), now, row.id);
-      });
+      const { row: updated } = joinTableAtomic(row, req.user);
+      emitTableUpdate(updated);
+      res.json({ table: sanitizeTableForViewer(updated, req.user.id) });
     } catch (err) {
-      return res.status(err.statusCode || 400).json({ error: err.message });
+      res.status(err.statusCode || 400).json({ error: err.message });
     }
-
-    const updated = db.prepare('SELECT * FROM multiplayer_tables WHERE id = ?').get(row.id);
-    emitTableUpdate(updated);
-    res.json({ table: sanitizeTableForViewer(updated, req.user.id) });
   });
 
   router.post('/tables/:id/start', requireAuth, (req, res) => {

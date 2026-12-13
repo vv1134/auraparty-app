@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiRequest } from '../../../api';
 import { UserProfile } from '../../../types';
 import { AvatarDisplay } from '../../AvatarDisplay';
@@ -48,6 +48,7 @@ interface MultiplayerLobbyProps {
   user: UserProfile;
   roomId?: string;
   initialGameType?: MultiplayerGameType;
+  initialTableId?: string;
   compact?: boolean;
   onRefreshUser: () => void;
   onToast: (msg: string) => void;
@@ -58,6 +59,7 @@ export function MultiplayerLobby({
   user,
   roomId = '',
   initialGameType = 'ludo',
+  initialTableId = '',
   compact = false,
   onRefreshUser,
   onToast,
@@ -74,42 +76,74 @@ export function MultiplayerLobby({
   const [invitedFriendId, setInvitedFriendId] = useState<string>('');
   const [busy, setBusy] = useState(false);
 
+  const activeTableIdRef = useRef<string>('');
+  const invitedFriendRef = useRef<string>('');
+  activeTableIdRef.current = activeTable?.id || '';
+  invitedFriendRef.current = invitedFriendId;
+
+  useEffect(() => {
+    (window as any).__AURAPARTY_MP_BACK__ = () => {
+      if (activeTableIdRef.current) {
+        setActiveTable(null);
+        return true;
+      }
+      if (onBack) {
+        onBack();
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      delete (window as any).__AURAPARTY_MP_BACK__;
+    };
+  }, [onBack]);
+
+  useEffect(() => {
+    if (!initialTableId) return;
+    apiRequest<{ table: MultiplayerTable }>(`/api/multiplayer/tables/${encodeURIComponent(initialTableId)}`)
+      .then((res) => {
+        if (res?.table) setActiveTable(res.table);
+      })
+      .catch(() => {});
+  }, [initialTableId]);
+
   const loadLobby = useCallback(async () => {
     const query = roomId ? `?roomId=${encodeURIComponent(roomId)}` : '';
     const res = await apiRequest<{ tables: MultiplayerTable[]; friends: FriendCandidate[] }>(`/api/multiplayer/tables${query}`);
     setTables(res.tables || []);
     setFriends(res.friends || []);
-    if (!invitedFriendId && res.friends?.[0]?.id) {
+    if (!invitedFriendRef.current && res.friends?.[0]?.id) {
       setInvitedFriendId(res.friends[0].id);
     }
-    if (activeTable) {
-      const updated = (res.tables || []).find((t) => t.id === activeTable.id);
+    const openId = activeTableIdRef.current;
+    if (openId) {
+      const updated = (res.tables || []).find((t) => t.id === openId);
       if (updated) {
         setActiveTable(updated);
       } else {
         try {
-          const single = await apiRequest<{ table: MultiplayerTable }>(`/api/multiplayer/tables/${activeTable.id}`);
+          const single = await apiRequest<{ table: MultiplayerTable }>(`/api/multiplayer/tables/${openId}`);
           setActiveTable(single.table);
         } catch {
-          // ignore
+          // ignore transient fetch failure
         }
       }
     }
-  }, [activeTable, invitedFriendId, roomId]);
+  }, [roomId]);
 
   useEffect(() => {
     loadLobby().catch(() => {});
   }, [loadLobby]);
 
-  // Real-time refresh via polling + instant WS event listener
+  // Fast 1.4s live sync interval + instant WS event updates (never recreated on state change!)
   useEffect(() => {
     const iv = window.setInterval(() => {
       loadLobby().catch(() => {});
-    }, 2400);
+    }, 1400);
 
     const onWsMp = (ev: Event) => {
       const detail = (ev as CustomEvent).detail;
-      if (detail?.table && activeTable && detail.table.id === activeTable.id) {
+      if (detail?.table && activeTableIdRef.current && detail.table.id === activeTableIdRef.current) {
         setActiveTable(detail.table);
       }
       loadLobby().catch(() => {});
@@ -119,7 +153,7 @@ export function MultiplayerLobby({
       window.clearInterval(iv);
       window.removeEventListener('auraparty_mp_event', onWsMp);
     };
-  }, [activeTable, loadLobby]);
+  }, [loadLobby]);
 
   const handleCreate = async () => {
     if (busy) return;
@@ -133,7 +167,7 @@ export function MultiplayerLobby({
     }
     setBusy(true);
     try {
-      const res = await apiRequest<{ table: MultiplayerTable }>('/api/multiplayer/tables', {
+      const res = await apiRequest<{ table: MultiplayerTable; matchedExisting?: boolean }>('/api/multiplayer/tables', {
         method: 'POST',
         body: {
           gameType,
@@ -143,12 +177,21 @@ export function MultiplayerLobby({
           roomId,
           invitedUserId: opponentMode === 'friend' ? invitedFriendId : '',
           withBot: opponentMode === 'bot' && mode === 'free',
+          autoMatch: opponentMode === 'open',
         },
       });
       setActiveTable(res.table);
       onRefreshUser();
       await loadLobby();
-      onToast(res.table.status === 'playing' ? 'Match started!' : 'Table opened! Waiting for challenger...');
+      onToast(
+        res.table.status === 'playing'
+          ? res.matchedExisting
+            ? '⚡ Matched with waiting player — Game Started!'
+            : 'Match started!'
+          : roomId
+          ? '📣 Room Invite sent! Waiting for challenger...'
+          : 'Table open! Ask friend to tap Play or Join...'
+      );
     } catch (err: any) {
       onToast(err.message || 'Could not create match');
     } finally {
@@ -286,17 +329,38 @@ export function MultiplayerLobby({
             </div>
             <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
               {!isSeated ? (
-                <button disabled={busy} onClick={() => handleJoin(activeTable.id)} className="gold-btn">
+                <button type="button" disabled={busy} onClick={() => handleJoin(activeTable.id)} className="gold-btn">
                   {activeTable.mode === 'coins' ? `Join (${activeTable.stakeCoins} Coins)` : 'Join Free Match'}
                 </button>
               ) : null}
               {activeTable.hostId === user.id && activeTable.players.length >= 2 ? (
-                <button disabled={busy} onClick={handleStartEarly} className="emerald-btn">
+                <button type="button" disabled={busy} onClick={handleStartEarly} className="emerald-btn">
                   Start Now
+                </button>
+              ) : null}
+              {activeTable.hostId === user.id && activeTable.mode === 'free' && activeTable.players.length === 1 ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    const gt = activeTable.gameType;
+                    await apiRequest(`/api/multiplayer/tables/${activeTable.id}/cancel`, { method: 'POST' }).catch(() => {});
+                    const botRes = await apiRequest<{ table: MultiplayerTable }>('/api/multiplayer/tables', {
+                      method: 'POST',
+                      body: { gameType: gt, mode: 'free', stakeCoins: 0, maxPlayers: 2, roomId, withBot: true },
+                    });
+                    setActiveTable(botRes.table);
+                    await loadLobby();
+                  }}
+                  className="emerald-btn"
+                  style={{ padding: '9px 14px', fontSize: 12 }}
+                >
+                  🤖 Play vs Bot Now
                 </button>
               ) : null}
               {activeTable.hostId === user.id ? (
                 <button
+                  type="button"
                   disabled={busy}
                   onClick={handleCancel}
                   style={{
@@ -413,7 +477,7 @@ export function MultiplayerLobby({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {onBack ? (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <button onClick={onBack} className="back-btn" style={{ color: '#fff' }}>‹</button>
+          <button type="button" onClick={onBack} className="back-btn" style={{ color: '#fff', cursor: 'pointer' }}>‹</button>
           <strong style={{ color: '#fde047', fontSize: 16 }}>🎮 Multiplayer Arena (Room & Friends)</strong>
           <span style={{ fontSize: 12, fontWeight: 800, color: '#fde047' }}>🪙 {user.coinBalance.toLocaleString()}</span>
         </div>
@@ -587,14 +651,14 @@ export function MultiplayerLobby({
           </select>
         ) : null}
 
-        <button disabled={busy} onClick={handleCreate} className="gold-btn" style={{ width: '100%', padding: 10 }}>
+        <button type="button" disabled={busy} onClick={handleCreate} className="gold-btn" style={{ width: '100%', padding: 10 }}>
           {busy
-            ? 'Starting...'
+            ? 'Matching...'
             : opponentMode === 'bot'
-            ? `Play ${GAME_META[gameType].title} vs Bot (Free)`
+            ? `🤖 Play ${GAME_META[gameType].title} vs Bot (Free)`
             : mode === 'coins'
-            ? `Open ${GAME_META[gameType].title} (${stakeCoins} Coins Stake)`
-            : `Open Free ${GAME_META[gameType].title} Table`}
+            ? `⚡ Quick Match ${GAME_META[gameType].title} (${stakeCoins} Coins)`
+            : `⚡ Quick Match / Play ${GAME_META[gameType].title} (Free)`}
         </button>
       </div>
 

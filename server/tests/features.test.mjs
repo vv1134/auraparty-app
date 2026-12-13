@@ -474,4 +474,30 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
       assert.ok(shotRes.data.table.state.scores[0] >= 15);
     }
   }
+
+  // Two-phone Auto-Matchmaking & Live Room Game Invite verification
+  const roomHostCreate = await api(srv.baseUrl, '/api/multiplayer/tables', {
+    method: 'POST',
+    token: hostToken,
+    body: { gameType: 'ludo', mode: 'free', maxPlayers: 2, roomId },
+  });
+  assert.equal(roomHostCreate.status, 201);
+  assert.equal(roomHostCreate.data.table.status, 'waiting');
+  assert.equal(roomHostCreate.data.matchedExisting, false);
+
+  const roomFanAutoMatch = await api(srv.baseUrl, '/api/multiplayer/tables', {
+    method: 'POST',
+    token: fanToken,
+    body: { gameType: 'ludo', mode: 'free', maxPlayers: 2, roomId },
+  });
+  assert.equal(roomFanAutoMatch.status, 200);
+  assert.equal(roomFanAutoMatch.data.matchedExisting, true);
+  assert.equal(roomFanAutoMatch.data.table.id, roomHostCreate.data.table.id);
+  assert.equal(roomFanAutoMatch.data.table.status, 'playing');
+  assert.equal(roomFanAutoMatch.data.table.players.length, 2);
+
+  const roomMsgs = srv.db
+    .prepare("SELECT content FROM room_messages WHERE room_id = ? AND type = 'game' ORDER BY created_at DESC LIMIT 5")
+    .all(roomId);
+  assert.ok(roomMsgs.some((m) => m.content.includes('LUDO')));
 });

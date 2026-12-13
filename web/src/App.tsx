@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ApiError,
   apiRequest,
@@ -240,8 +240,11 @@ export default function App() {
   }, [bootSeq, refreshUser, showToast]);
 
   // Global App-Level WebSocket Listener + Active Time Heartbeat for Milestone Badges
+  const userIdRef = useRef<string>('');
+  userIdRef.current = user?.id || '';
+
   useEffect(() => {
-    if (!user) return;
+    if (!user?.id) return;
     if (!user.funCoinsClaimed && !sessionStorage.getItem('auraparty_wallet_notice_seen')) {
       sessionStorage.setItem('auraparty_wallet_notice_seen', '1');
       setWalletNoticeOpen(true);
@@ -303,13 +306,13 @@ export default function App() {
           } else if (data.type === 'dm_message' && data.message) {
             window.dispatchEvent(new CustomEvent('auraparty-dm', { detail: data.message }));
             if (prefs.sound) playNotificationChime('general');
-            if (prefs.push && data.message.sender_id !== user.id) {
+            if (prefs.push && data.message.sender_id !== userIdRef.current) {
               nativeNotify('New Direct Message', data.message.content || 'You received a message', 'dm');
             }
-            if (prefs.banners && data.message.sender_id !== user.id) {
+            if (prefs.banners && data.message.sender_id !== userIdRef.current) {
               showToast(`DM: ${data.message.content}`);
             }
-          } else if (data.type === 'multiplayer_table' || data.type === 'multiplayer_refresh') {
+          } else if (data.type === 'multiplayer_table' || data.type === 'multiplayer_refresh' || data.type === 'multiplayer_invite') {
             window.dispatchEvent(new CustomEvent('auraparty_mp_event', { detail: data }));
           }
         } catch {
@@ -323,7 +326,51 @@ export default function App() {
       window.clearInterval(hbTimer);
       ws?.close();
     };
-  }, [refreshUser, showToast, user]);
+  }, [refreshUser, showToast, user?.funCoinsClaimed, user?.id]);
+
+  // Android Hardware / Gesture Back Handler (prevents WebView reload or blank screens)
+  useEffect(() => {
+    (window as any).__AURAPARTY_HANDLE_BACK__ = () => {
+      if (directGiftRecipient) {
+        setDirectGiftRecipient(null);
+        return true;
+      }
+      if (chatPeer) {
+        setChatPeer(null);
+        return true;
+      }
+      if (profileTargetId) {
+        setProfileTargetId(null);
+        return true;
+      }
+      if (walletNoticeOpen) {
+        setWalletNoticeOpen(false);
+        return true;
+      }
+      if (activeRoom && !roomMinimized) {
+        if ((window as any).__AURAPARTY_ROOM_BACK__ && (window as any).__AURAPARTY_ROOM_BACK__()) {
+          return true;
+        }
+        setRoomMinimized(true);
+        return true;
+      }
+      if ((window as any).__AURAPARTY_VIEW_BACK__ && (window as any).__AURAPARTY_VIEW_BACK__()) {
+        return true;
+      }
+      if (route.name !== 'tabs') {
+        setRoute({ name: 'tabs' });
+        return true;
+      }
+      if (activeTab !== 'party') {
+        setActiveTab('party');
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      delete (window as any).__AURAPARTY_HANDLE_BACK__;
+    };
+  }, [activeRoom, activeTab, chatPeer, directGiftRecipient, profileTargetId, roomMinimized, route.name, walletNoticeOpen]);
 
   const handleOpenLuckyBag = async (bag: LuckyBag) => {
     try {
