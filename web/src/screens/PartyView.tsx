@@ -5,8 +5,43 @@ import { OrnateHeader } from '../components/OrnateHeader';
 import { DailyCheckinModal } from '../components/DailyCheckinModal';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
+import { BadgeChip } from '../components/badges/BadgeChip';
 import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
+import { resizeImageToDataUrl } from '../utils/imageResize';
 import { RoomRow, UserProfile } from '../types';
+
+const ROOM_LOGO_PRESETS: Array<{ id: string; label: string; icon: AuraIconName }> = [
+  { id: 'crown_emerald', label: 'Crown', icon: 'crown' },
+  { id: 'lion_gold', label: 'Lion', icon: 'lion' },
+  { id: 'tiger_flame', label: 'Tiger', icon: 'tiger' },
+  { id: 'music_party', label: 'Stage', icon: 'party' },
+  { id: 'game_arena', label: 'Games', icon: 'gamepad' },
+  { id: 'palace_royal', label: 'Palace', icon: 'palace' },
+];
+
+export function renderRoomLogo(logoUrl: string | undefined, fallbackAvatar: string | undefined, size = 44) {
+  const preset = ROOM_LOGO_PRESETS.find((p) => p.id === logoUrl);
+  if (preset) {
+    return (
+      <div
+        style={{
+          width: size,
+          height: size,
+          borderRadius: '50%',
+          background: 'linear-gradient(135deg, rgba(16,185,129,0.28), rgba(245,194,66,0.28))',
+          border: '1.5px solid var(--gold-primary)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexShrink: 0,
+        }}
+      >
+        <AuraIcon name={preset.icon} size={Math.round(size * 0.68)} />
+      </div>
+    );
+  }
+  return <AvatarDisplay avatarUrl={logoUrl || fallbackAvatar} size={size} fallback="🎙️" />;
+}
 
 interface PartyViewProps {
   user: UserProfile;
@@ -37,6 +72,8 @@ export function PartyView({
   const [createVisible, setCreateVisible] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newAnnouncement, setNewAnnouncement] = useState('');
+  const [newRules, setNewRules] = useState('1. Respect all guests. 2. Clean audio & chat. 3. Have fun!');
+  const [newLogoUrl, setNewLogoUrl] = useState('crown_emerald');
   const [checkinVisible, setCheckinVisible] = useState(false);
   const [checkedInToday, setCheckedInToday] = useState(false);
   const [lanModalVisible, setLanModalVisible] = useState(false);
@@ -80,6 +117,8 @@ export function PartyView({
           announcement:
             newAnnouncement.trim() ||
             'Welcome! Respect everyone, enjoy safe mini-games & creator gifting.',
+          rules: newRules.trim() || '1. Respect all guests. 2. Clean audio & chat. 3. Have fun!',
+          logoUrl: newLogoUrl,
         },
       });
       setCreateVisible(false);
@@ -125,7 +164,7 @@ export function PartyView({
       />
 
       <div className="scroll-area" style={{ position: 'relative', zIndex: 1, padding: '12px 12px 84px' }}>
-        {/* Hero Treasure Chest Banner + Wallet Under Integration Free Coins CTA */}
+        {/* Hero Wallet Banner: Fun Coins (1-time Claim) + Real Coins Overview */}
         <button
           onClick={() => onOpenFreeCoins?.()}
           className="shimmer-card"
@@ -148,18 +187,18 @@ export function PartyView({
           }}
         >
           <div>
-            <div style={{ fontSize: 10, fontWeight: 900, color: '#34d399', letterSpacing: 0.4 }}>
-              🚧 WALLET UNDER INTEGRATION
+            <div style={{ fontSize: 10, fontWeight: 900, color: '#38bdf8', letterSpacing: 0.4 }}>
+              {user.funCoinsClaimed ? 'OFFICIAL MERCHANTS + FUN PLAY WALLET' : '1-TIME WELCOME BONUS AVAILABLE'}
             </div>
             <div style={{ fontSize: 15, fontWeight: 900, color: 'var(--gold-light)', marginTop: 2 }}>
-              Use Free Fun Coins to Play & Gift!
+              {user.funCoinsClaimed ? 'Real & Fun Wallets Ready!' : 'Claim 1-Time +50,000 Fun Coins!'}
             </div>
             <div style={{ fontSize: 11, color: '#cbd5e1', marginTop: 2 }}>
-              Tap to Claim +50,000 Free Coins • Balance: 🪙 {user.coinBalance.toLocaleString()}
+              Real: {user.coinBalance.toLocaleString()} • Fun: {(user.funCoins || 0).toLocaleString()}
             </div>
           </div>
           <span className="gold-btn" style={{ padding: '6px 12px', fontSize: 11 }}>
-            Claim 🎁
+            {user.funCoinsClaimed ? 'Wallet ›' : 'Claim 50K'}
           </span>
         </button>
 
@@ -351,7 +390,22 @@ export function PartyView({
           </div>
         ) : null}
 
-        {/* Room Rows */}
+        {/* Room Rows (Live DB Rooms Only — Zero Dummy Rooms) */}
+        {rooms.length === 0 ? (
+          <div className="card-white" style={{ textAlign: 'center', padding: 24, marginBottom: 12 }}>
+            <AuraIcon name="party" size={44} />
+            <div style={{ fontSize: 15, fontWeight: 900, color: 'var(--gold-light)', marginTop: 8 }}>
+              No Live Rooms Open Yet
+            </div>
+            <div style={{ fontSize: 12, color: '#94a3b8', margin: '4px 0 12px' }}>
+              Tap Create Room above to launch your own chatroom with custom Room Logo & Rules!
+            </div>
+            <button onClick={() => setCreateVisible(true)} className="emerald-btn">
+              + Create First Live Room
+            </button>
+          </div>
+        ) : null}
+
         {listRooms.map((room) => (
           <button
             key={room.id}
@@ -372,7 +426,7 @@ export function PartyView({
                 width: 66,
                 height: 66,
                 borderRadius: 12,
-                background: 'var(--sandstone)',
+                background: 'rgba(15,23,42,0.85)',
                 border: '1.5px solid var(--gold-border)',
                 display: 'flex',
                 alignItems: 'center',
@@ -381,14 +435,15 @@ export function PartyView({
                 flexShrink: 0,
               }}
             >
-              <AvatarDisplay avatarUrl={room.host_avatar} size={56} fallback="🎧" />
+              {renderRoomLogo(room.logo_url, room.host_avatar, 54)}
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 15, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 🇮🇳 {room.title}
               </div>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 3 }}>
-                Host: {room.host_name}
+              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 3, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span>Host: {room.host_name}</span>
+                <BadgeChip badgeId={room.host_badge} compact />
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
                 <span
@@ -447,20 +502,85 @@ export function PartyView({
       {createVisible ? (
         <div className="modal-backdrop" onClick={() => setCreateVisible(false)}>
           <form className="modal-card" onSubmit={handleCreateRoom} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ margin: '0 0 12px', fontSize: 17 }}>🎙 Create Live Chatroom</h3>
+            <h3 style={{ margin: '0 0 10px', fontSize: 17 }}>🎙 Create Live Chatroom</h3>
             <input
               className="input-sand"
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               placeholder="Room Title (e.g. Evening Music & Quiz)"
-              style={{ marginBottom: 10 }}
+              style={{ marginBottom: 8 }}
               required
             />
+            <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--gold-light)', marginBottom: 5 }}>
+              Select Room Logo (or upload custom):
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+              {ROOM_LOGO_PRESETS.map((preset) => (
+                <button
+                  type="button"
+                  key={preset.id}
+                  onClick={() => setNewLogoUrl(preset.id)}
+                  style={{
+                    padding: '5px 8px',
+                    borderRadius: 12,
+                    border: `1.5px solid ${newLogoUrl === preset.id ? '#34d399' : 'rgba(255,255,255,0.2)'}`,
+                    background: newLogoUrl === preset.id ? 'rgba(16,185,129,0.25)' : 'rgba(255,255,255,0.06)',
+                    color: '#fff',
+                    fontSize: 10,
+                    fontWeight: 800,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <AuraIcon name={preset.icon} size={16} />
+                  {preset.label}
+                </button>
+              ))}
+              <label
+                style={{
+                  padding: '5px 8px',
+                  borderRadius: 12,
+                  border: '1px dashed var(--gold-primary)',
+                  fontSize: 10,
+                  fontWeight: 800,
+                  color: '#fde047',
+                  cursor: 'pointer',
+                }}
+              >
+                📷 Upload Logo
+                <input
+                  type="file"
+                  accept="image/*"
+                  style={{ display: 'none' }}
+                  onChange={async (ev) => {
+                    const f = ev.target.files?.[0];
+                    if (f) {
+                      try {
+                        setNewLogoUrl(await resizeImageToDataUrl(f));
+                        onToast('Room logo loaded!');
+                      } catch (err: any) {
+                        onToast(err.message || 'Invalid image');
+                      }
+                    }
+                  }}
+                />
+              </label>
+            </div>
             <input
               className="input-sand"
               value={newAnnouncement}
               onChange={(e) => setNewAnnouncement(e.target.value)}
               placeholder="Room Announcement (optional)"
+              style={{ marginBottom: 8 }}
+            />
+            <textarea
+              className="input-sand"
+              rows={2}
+              value={newRules}
+              onChange={(e) => setNewRules(e.target.value)}
+              placeholder="Set your Room Rules (visible to all guests)"
               style={{ marginBottom: 12 }}
             />
             <div style={{ display: 'flex', gap: 10 }}>

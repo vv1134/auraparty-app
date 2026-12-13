@@ -11,15 +11,16 @@ import {
   sealAccountBackup,
   unsealAccountBackup,
 } from '../auth.mjs';
-import { generateUid, runInTransaction, adjustBalance } from '../db.mjs';
+import { generateUid, getUserBadges, runInTransaction, adjustBalance } from '../db.mjs';
 
 function buildRecoveryBlob(db, user, jwtSecret) {
   const inventory = db
     .prepare('SELECT id, item_id, category, expires_at, created_at FROM user_inventory WHERE user_id = ?')
     .all(user.id);
+  const badges = getUserBadges(db, user.id);
   return sealAccountBackup(
     {
-      v: 1,
+      v: 2,
       id: user.id,
       uid: user.uid,
       role: user.role || 'user',
@@ -33,6 +34,9 @@ function buildRecoveryBlob(db, user, jwtSecret) {
       age: user.age,
       bio: user.bio,
       coinBalance: user.coin_balance,
+      funCoins: user.fun_coins || 0,
+      funCoinsClaimed: Boolean(user.fun_coins_claimed),
+      activeMinutes: user.active_minutes || 0,
       diamondBalance: user.diamond_balance,
       gemBalance: user.gem_balance,
       charmScore: user.charm_score,
@@ -51,11 +55,13 @@ function buildRecoveryBlob(db, user, jwtSecret) {
       equippedMicWave: user.equipped_mic_wave || '',
       equippedChatCard: user.equipped_chat_card || '',
       equippedTheme: user.equipped_theme || '',
+      equippedBadge: user.equipped_badge || '',
       agencyId: user.agency_id || '',
       hostPoints: user.host_points || 0,
       nobleTier: user.noble_tier || 0,
       createdAt: user.created_at,
       inventory,
+      badges,
     },
     jwtSecret
   );
@@ -214,7 +220,8 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir }) {
 
     const token = signToken(user, config.jwtSecret);
     const recoveryBlob = buildRecoveryBlob(db, user, config.jwtSecret);
-    res.status(201).json({ token, user: sanitizeUser(user, true), recoveryBlob });
+    const badges = getUserBadges(db, user.id);
+    res.status(201).json({ token, user: sanitizeUser(user, true, badges), recoveryBlob });
   });
 
   router.post('/login', (req, res) => {
@@ -238,7 +245,8 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir }) {
 
     const token = signToken(user, config.jwtSecret);
     const recoveryBlob = buildRecoveryBlob(db, user, config.jwtSecret);
-    res.json({ token, user: sanitizeUser(user, true), recoveryBlob });
+    const badges = getUserBadges(db, user.id);
+    res.json({ token, user: sanitizeUser(user, true, badges), recoveryBlob });
   });
 
   // Seamless Encrypted Account Restore across ephemeral Render deploys / APK updates
@@ -266,12 +274,13 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir }) {
         db.prepare(
           `INSERT INTO users (
             id, uid, role, name, email, phone, password_hash, avatar_url, country_code,
-            gender, age, bio, coin_balance, diamond_balance, gem_balance,
-            charm_score, vip_level, user_level, xp, kyc_status, kyc_upi_id,
-            invite_code, last_checkin_date, checkin_streak,
+            gender, age, bio, coin_balance, fun_coins, fun_coins_claimed, active_minutes,
+            diamond_balance, gem_balance, charm_score, vip_level, user_level, xp,
+            kyc_status, kyc_upi_id, invite_code, last_checkin_date, checkin_streak,
             custom_uid, equipped_frame, equipped_enter_effect, equipped_chat_bubble,
-            equipped_mic_wave, equipped_chat_card, equipped_theme, agency_id, host_points, noble_tier, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            equipped_mic_wave, equipped_chat_card, equipped_theme, equipped_badge,
+            agency_id, host_points, noble_tier, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         ).run(
           snap.id,
           uidCandidate,
@@ -286,6 +295,9 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir }) {
           Number(snap.age || 22),
           snap.bio || '',
           Number(snap.coinBalance || 0),
+          Number(snap.funCoins || 0),
+          snap.funCoinsClaimed ? 1 : 0,
+          Number(snap.activeMinutes || 0),
           Number(snap.diamondBalance || 0),
           Number(snap.gemBalance || 0),
           Number(snap.charmScore || 0),
@@ -304,6 +316,7 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir }) {
           snap.equippedMicWave || '',
           snap.equippedChatCard || '',
           snap.equippedTheme || '',
+          snap.equippedBadge || '',
           snap.agencyId || '',
           Number(snap.hostPoints || 0),
           Number(snap.nobleTier || 0),
@@ -320,6 +333,16 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir }) {
             }
           }
         }
+        if (Array.isArray(snap.badges)) {
+          const insBadge = db.prepare(
+            'INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, granted_by, note, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+          );
+          for (const b of snap.badges) {
+            if (b?.badge_id) {
+              insBadge.run(`ub_${crypto.randomUUID().slice(0, 8)}`, snap.id, b.badge_id, b.granted_by || 'restore', b.note || '', b.created_at || now);
+            }
+          }
+        }
         return db.prepare('SELECT * FROM users WHERE id = ?').get(snap.id);
       });
     }
@@ -329,7 +352,8 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir }) {
     }
     const token = signToken(user, config.jwtSecret);
     const recoveryBlob = buildRecoveryBlob(db, user, config.jwtSecret);
-    res.json({ token, user: sanitizeUser(user, true), recoveryBlob, restored: true });
+    const badges = getUserBadges(db, user.id);
+    res.json({ token, user: sanitizeUser(user, true, badges), recoveryBlob, restored: true });
   });
 
   router.get('/me', requireAuth, (req, res) => {
@@ -340,10 +364,11 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir }) {
       .prepare('SELECT COUNT(*) AS cnt FROM follows WHERE following_id = ?')
       .get(req.user.id).cnt;
     const recoveryBlob = buildRecoveryBlob(db, req.user, config.jwtSecret);
+    const badges = getUserBadges(db, req.user.id);
 
     res.json({
       user: {
-        ...sanitizeUser(req.user, true),
+        ...sanitizeUser(req.user, true, badges),
         followCount,
         fansCount,
       },
@@ -367,7 +392,7 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir }) {
         req.user.id
       );
       const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
-      res.json({ user: sanitizeUser(updated, true), avatarUrl: avatarPath });
+      res.json({ user: sanitizeUser(updated, true, getUserBadges(db, req.user.id)), avatarUrl: avatarPath });
     } catch (err) {
       res.status(err.statusCode || 400).json({ error: err.message });
     }
@@ -386,7 +411,7 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir }) {
       req.user.id
     );
     const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
-    res.json({ user: sanitizeUser(updated, true) });
+    res.json({ user: sanitizeUser(updated, true, getUserBadges(db, req.user.id)) });
   });
 
   router.post('/kyc', requireAuth, (req, res) => {
@@ -409,7 +434,7 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir }) {
         nextStatus === 'verified'
           ? 'KYC verified for sandbox payouts.'
           : 'KYC submitted for compliance review.',
-      user: sanitizeUser(updated, true),
+      user: sanitizeUser(updated, true, getUserBadges(db, req.user.id)),
     });
   });
 

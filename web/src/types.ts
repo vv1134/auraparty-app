@@ -1,3 +1,22 @@
+export interface UserBadge {
+  badge_id: string;
+  granted_by?: string;
+  note?: string;
+  created_at: string;
+}
+
+export interface BadgeDefinition {
+  id: string;
+  name: string;
+  category: string;
+  coinFee: number;
+  minMinutes: number;
+  autoUnlock: boolean;
+  adminOnly: boolean;
+  desc: string;
+  color: string;
+}
+
 export interface UserProfile {
   id: string;
   uid: string;
@@ -17,6 +36,9 @@ export interface UserProfile {
   age: number;
   bio: string;
   coinBalance: number;
+  funCoins?: number;
+  funCoinsClaimed?: boolean;
+  activeMinutes?: number;
   diamondBalance: number;
   gemBalance: number;
   charmScore: number;
@@ -37,6 +59,8 @@ export interface UserProfile {
   equippedMicWave?: string;
   equippedChatCard?: string;
   equippedTheme?: string;
+  equippedBadge?: string;
+  badges?: UserBadge[];
   agencyId?: string;
   hostPoints?: number;
   nobleTier?: number;
@@ -50,7 +74,10 @@ export interface RoomRow {
   host_name: string;
   host_avatar: string;
   host_vip: number;
+  host_badge?: string;
   theme_id: string;
+  logo_url?: string;
+  rules?: string;
   announcement: string;
   member_count: number;
   heat_score: number;
@@ -67,6 +94,7 @@ export interface SeatMember {
   user_level?: number;
   equipped_frame?: string;
   equipped_mic_wave?: string;
+  equipped_badge?: string;
   charm_in_room: number;
   is_muted: number;
 }
@@ -79,6 +107,7 @@ export interface RoomMessage {
   sender_vip?: number;
   sender_level?: number;
   sender_frame?: string;
+  sender_badge?: string;
   meta_json?: string;
   type: 'chat' | 'gift' | 'system' | 'game';
   content: string;

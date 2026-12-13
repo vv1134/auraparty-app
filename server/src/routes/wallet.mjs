@@ -100,9 +100,20 @@ export function createWalletRouter({ db, config, requireAuth }) {
     const payouts = db
       .prepare('SELECT * FROM payout_requests WHERE user_id = ? ORDER BY created_at DESC LIMIT 20')
       .all(req.user.id);
+    const merchants = db
+      .prepare(
+        `SELECT u.id, u.uid, u.custom_uid, u.name, u.avatar_url, u.vip_level, u.user_level
+         FROM user_badges ub
+         JOIN users u ON u.id = ub.user_id
+         WHERE ub.badge_id = 'merchant' AND u.is_banned = 0
+         ORDER BY ub.created_at ASC LIMIT 25`
+      )
+      .all();
 
     res.json({
       coinBalance: req.user.coin_balance,
+      funCoins: req.user.fun_coins || 0,
+      funCoinsClaimed: Boolean(req.user.fun_coins_claimed),
       diamondBalance: req.user.diamond_balance,
       gemBalance: req.user.gem_balance,
       kycStatus: req.user.kyc_status,
@@ -110,6 +121,7 @@ export function createWalletRouter({ db, config, requireAuth }) {
       packages: COIN_PACKAGES,
       economy: ECONOMY,
       cashfreeMode: config.cashfree.clientId ? config.cashfree.env : 'sandbox_local',
+      merchants,
       orders,
       payouts,
     });
@@ -373,32 +385,55 @@ export function createWalletRouter({ db, config, requireAuth }) {
     }
   });
 
-  // Free Fun Coins claim while live payment integration completes
+  // One-time +50,000 Free Fun Coins into dedicated FUN wallet (strictly separated from Real Coins & Diamonds)
   router.post('/claim-fun-coins', requireAuth, (req, res) => {
-    const grantCoins = 50000;
+    const grantCoins = ECONOMY.FUN_BONUS_COINS || 50000;
     const now = new Date().toISOString();
-    const coinBalance = runInTransaction(db, () => {
-      const bal = adjustBalance(db, {
-        userId: req.user.id,
-        currency: 'COIN',
-        delta: grantCoins,
-        txType: 'FREE_FUN_BONUS',
-        referenceId: `fun_${Date.now()}`,
-        note: 'Free Fun Coins (Wallet integration beta bonus +50,000 Coins)',
+
+    try {
+      const funCoins = runInTransaction(db, () => {
+        const fresh = db
+          .prepare('SELECT fun_coins_claimed FROM users WHERE id = ?')
+          .get(req.user.id);
+        const alreadyInLedger = db
+          .prepare("SELECT 1 FROM ledger_entries WHERE user_id = ? AND tx_type = 'FREE_FUN_BONUS'")
+          .get(req.user.id);
+        if (fresh?.fun_coins_claimed || alreadyInLedger) {
+          const err = new Error('Free 50,000 Fun Coins bonus has already been claimed on this account');
+          err.statusCode = 409;
+          throw err;
+        }
+
+        db.prepare('UPDATE users SET fun_coins_claimed = 1 WHERE id = ?').run(req.user.id);
+        const bal = adjustBalance(db, {
+          userId: req.user.id,
+          currency: 'FUN',
+          delta: grantCoins,
+          txType: 'FREE_FUN_BONUS',
+          referenceId: `fun_once_${req.user.id}`,
+          note: 'One-time Welcome Fun Play Bonus (+50,000 Fun Coins — practice games only)',
+        });
+        db.prepare(
+          `INSERT INTO notices (id, user_id, title, body, category, action_route, meta_json, is_read, created_at)
+           VALUES (?, ?, ?, ?, 'reward', 'games', '{}', 0, ?)`
+        ).run(
+          `ntc_${crypto.randomUUID()}`,
+          req.user.id,
+          '🪙 +50,000 Fun Coins Added!',
+          'Your 1-time 50,000 Fun Coins bonus is ready in your Fun Play Wallet. For Real Coins & Withdrawals, recharge via Official Merchants!',
+          now
+        );
+        return bal;
       });
-      db.prepare(
-        `INSERT INTO notices (id, user_id, title, body, category, action_route, meta_json, is_read, created_at)
-         VALUES (?, ?, ?, ?, 'reward', 'games', '{}', 0, ?)`
-      ).run(
-        `ntc_${crypto.randomUUID()}`,
-        req.user.id,
-        '🪙 +50,000 Free Fun Coins Added!',
-        'Wallet payment gateway is currently under integration. Enjoy 50,000 Free Coins across all 9 Games, Gifts & Store!',
-        now
-      );
-      return bal;
-    });
-    res.status(201).json({ granted: grantCoins, coinBalance });
+      res.status(201).json({
+        granted: grantCoins,
+        funCoins,
+        coinBalance: req.user.coin_balance,
+        funCoinsClaimed: true,
+      });
+    } catch (err) {
+      res.status(err.statusCode || 400).json({ error: err.message });
+    }
   });
 
   return router;

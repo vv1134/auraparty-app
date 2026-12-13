@@ -27,7 +27,9 @@ const ITEMS: GreedyItem[] = [
   { id: 'corn', name: 'Corn', iconName: 'corn', multiplier: 5, group: 'salad', angle: 315 },
 ];
 
-const WAGERS = [100, 1000, 10000, 50000, 100000];
+const WAGERS = [10, 100, 1000, 10000, 50000];
+const VEG_IDS = ['tomato', 'pepper', 'carrot', 'corn'];
+const NONVEG_IDS = ['shrimp', 'meat', 'fish', 'chicken'];
 
 interface GreedyCatGameProps {
   user: UserProfile;
@@ -50,10 +52,9 @@ export function GreedyCatGame({
   onToast,
   onBack,
 }: GreedyCatGameProps) {
-  const [practice, setPractice] = useState(user.coinBalance < 100);
-  const [practiceChips, setPracticeChips] = useState(25000);
-  const [selectedId, setSelectedId] = useState<string>('tomato');
-  const [wager, setWager] = useState<number>(100);
+  const [useFunWallet, setUseFunWallet] = useState(user.coinBalance < 10);
+  const [stakes, setStakes] = useState<Record<string, number>>({ tomato: 100 });
+  const [chip, setChip] = useState<number>(100);
   const [spinning, setSpinning] = useState(false);
   const [highlightIdx, setHighlightIdx] = useState<number>(0);
   const [countdown, setCountdown] = useState(18);
@@ -64,6 +65,9 @@ export function GreedyCatGame({
   const [showRecordsModal, setShowRecordsModal] = useState(false);
   const [soundOn, setSoundOn] = useState(isSoundEnabled());
   const [roundNum, setRoundNum] = useState(775820);
+
+  const totalWager = Object.values(stakes).reduce((acc, v) => acc + Number(v || 0), 0);
+  const availableBalance = useFunWallet ? Number(user.funCoins || 0) : user.coinBalance;
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -78,11 +82,33 @@ export function GreedyCatGame({
     setSoundOn(next);
   };
 
+  const applyPlateBet = (id: string) => {
+    if (spinning) return;
+    setStakes((prev) => ({ ...prev, [id]: (prev[id] || 0) + chip }));
+  };
+
+  const applyGroupMultiBet = (ids: string[], label: string) => {
+    if (spinning) return;
+    setStakes((prev) => {
+      const next = { ...prev };
+      for (const id of ids) next[id] = (next[id] || 0) + chip;
+      return next;
+    });
+    onToast(`${label}: +${chip} applied to all 4 plates!`);
+  };
+
   const handleSpin = async () => {
     if (spinning) return;
-    if (practice && practiceChips < wager) {
-      setPracticeChips(25000);
-      onToast('Practice chips refilled to 25,000!');
+    if (totalWager < 10) {
+      onToast('Select at least one plate, Salad (5x), or Non-Veg (10x–45x)!');
+      return;
+    }
+    if (availableBalance < totalWager) {
+      onToast(
+        useFunWallet
+          ? 'Not enough Fun Coins! Switch to Real Coins or contact an Official Merchant.'
+          : 'Not enough Real Coins! Buy from an Official Merchant or switch to Fun Coins.'
+      );
       return;
     }
 
@@ -95,10 +121,10 @@ export function GreedyCatGame({
         method: 'POST',
         body: {
           gameId: 'greedy_cat',
-          betAmount: wager,
-          currency: 'COIN',
-          practice,
-          choice: { selectedId },
+          betAmount: totalWager,
+          currency: useFunWallet ? 'FUN' : 'COIN',
+          practice: false,
+          choice: { stakes },
         },
       });
 
@@ -120,22 +146,18 @@ export function GreedyCatGame({
           const payout = Number(res.payoutAmount || 0);
           setLastResult({ winner: winItem, payout });
           setShowWinnerSpotlight(true);
-          window.setTimeout(() => setShowWinnerSpotlight(false), 2300);
+          window.setTimeout(() => setShowWinnerSpotlight(false), 2600);
 
-          if (practice) {
-            setPracticeChips((c) => c - wager + payout);
-          } else {
-            onRefreshUser();
-            onRefreshSummary();
-          }
+          onRefreshUser();
+          onRefreshSummary();
           if (payout > 0) {
             playGameFx('win');
-            onToast(`🎉 ${winItem.name} (${winItem.multiplier}x)! Won +${payout.toLocaleString()}!`);
+            onToast(`🎉 ${winItem.name} (${winItem.multiplier}x)! Won +${payout.toLocaleString()} ${useFunWallet ? 'Fun' : 'Real'} Coins!`);
           } else {
             playGameFx('lose');
           }
         }
-      }, 85);
+      }, 95);
     } catch (err: any) {
       setSpinning(false);
       onToast(err.message || 'Could not spin wheel');
@@ -179,26 +201,26 @@ export function GreedyCatGame({
           <AuraIcon name="crown" size={14} /> Raja Rank
         </button>
 
-        <div style={{ display: 'flex', background: 'rgba(0,0,0,0.4)', borderRadius: 999, padding: 3, gap: 4 }}>
+        <div style={{ display: 'flex', background: 'rgba(0,0,0,0.45)', borderRadius: 999, padding: 3, gap: 4 }}>
           <button
-            onClick={() => setPractice(false)}
+            onClick={() => setUseFunWallet(false)}
             style={{
               ...modeChipStyle,
-              background: !practice ? 'var(--gold-primary)' : 'transparent',
-              color: !practice ? '#2b1b06' : '#fff',
+              background: !useFunWallet ? 'var(--gold-primary)' : 'transparent',
+              color: !useFunWallet ? '#2b1b06' : '#fff',
             }}
           >
-            Coins Mode
+            Real Coins
           </button>
           <button
-            onClick={() => setPractice(true)}
+            onClick={() => setUseFunWallet(true)}
             style={{
               ...modeChipStyle,
-              background: practice ? '#34d399' : 'transparent',
-              color: practice ? '#042116' : '#fff',
+              background: useFunWallet ? '#38bdf8' : 'transparent',
+              color: useFunWallet ? '#042116' : '#fff',
             }}
           >
-            Practice
+            Fun Coins
           </button>
         </div>
       </div>
@@ -226,19 +248,20 @@ export function GreedyCatGame({
             }}
           />
 
-          {/* 8 Radial Vector Food Medallions */}
+          {/* 8 Radial Vector Food Medallions with Stacked Bet Chips */}
           {ITEMS.map((item, idx) => {
             const rad = ((item.angle - 90) * Math.PI) / 180;
             const cx = 149 + Math.cos(rad) * 108;
             const cy = 149 + Math.sin(rad) * 108;
-            const isSelected = selectedId === item.id;
+            const plateBet = stakes[item.id] || 0;
+            const isSelected = plateBet > 0;
             const isLit = highlightIdx === idx;
             const isWin = lastResult?.winner.id === item.id;
 
             return (
               <button
                 key={item.id}
-                onClick={() => !spinning && setSelectedId(item.id)}
+                onClick={() => applyPlateBet(item.id)}
                 style={{
                   position: 'absolute',
                   left: cx - 35,
@@ -251,21 +274,23 @@ export function GreedyCatGame({
                     : isLit
                     ? '#fde047'
                     : isSelected
-                    ? '#065f46'
+                    ? item.group === 'salad'
+                      ? '#065f46'
+                      : '#7f1d1d'
                     : '#131b38',
                   border: `3px solid ${isSelected ? '#34d399' : isLit ? '#ef4444' : '#f5c242'}`,
-                  boxShadow: isLit ? '0 0 20px #facc15' : '0 4px 12px rgba(0,0,0,0.45)',
+                  boxShadow: isLit ? '0 0 22px #facc15' : '0 4px 12px rgba(0,0,0,0.45)',
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
                   cursor: 'pointer',
                   transition: 'transform 0.1s',
-                  transform: isLit ? 'scale(1.14)' : 'scale(1)',
+                  transform: isLit ? 'scale(1.15)' : 'scale(1)',
                   padding: 2,
                 }}
               >
-                <AuraIcon name={item.iconName} size={32} />
+                <AuraIcon name={item.iconName} size={31} />
                 <span
                   style={{
                     fontSize: 9,
@@ -276,6 +301,24 @@ export function GreedyCatGame({
                 >
                   {item.multiplier}x
                 </span>
+                {plateBet > 0 ? (
+                  <span
+                    style={{
+                      position: 'absolute',
+                      top: -5,
+                      right: -4,
+                      background: '#38bdf8',
+                      color: '#0f172a',
+                      fontSize: 8,
+                      fontWeight: 900,
+                      padding: '1px 5px',
+                      borderRadius: 999,
+                      border: '1px solid #fff',
+                    }}
+                  >
+                    {plateBet >= 1000 ? `${(plateBet / 1000).toFixed(plateBet % 1000 === 0 ? 0 : 1)}K` : plateBet}
+                  </span>
+                ) : null}
               </button>
             );
           })}
@@ -337,49 +380,55 @@ export function GreedyCatGame({
           ) : null}
         </div>
 
-        {/* Salad & Pizza Combo Pots */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', gap: 10, marginTop: -4, marginBottom: 8 }}>
+        {/* Salad 5x & Non-Veg 10x–45x Multi-Apply Basket Buttons */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', gap: 8, marginTop: -2, marginBottom: 8 }}>
           <button
-            onClick={() => !spinning && setSelectedId('salad')}
+            onClick={() => applyGroupMultiBet(VEG_IDS, '🥗 Salad 5x')}
             style={{
               flex: 1,
-              background: selectedId === 'salad' ? 'linear-gradient(135deg,#16a34a,#065f46)' : 'rgba(20,26,52,0.85)',
+              background: 'linear-gradient(135deg,#16a34a,#065f46)',
               color: '#fff',
-              border: `2px solid ${selectedId === 'salad' ? '#34d399' : '#f59e0b'}`,
+              border: '2px solid #34d399',
               borderRadius: 16,
-              padding: '7px 10px',
+              padding: '7px 8px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               gap: 6,
               fontWeight: 900,
-              fontSize: 13,
+              fontSize: 12,
               cursor: 'pointer',
             }}
           >
             <AuraIcon name="salad" size={24} />
-            <span>Salad (2x)</span>
+            <div style={{ textAlign: 'left', lineHeight: 1.15 }}>
+              <div>SALAD (5x All 4)</div>
+              <div style={{ fontSize: 9, opacity: 0.9 }}>Multi-Apply +{chip}</div>
+            </div>
           </button>
           <button
-            onClick={() => !spinning && setSelectedId('pizza')}
+            onClick={() => applyGroupMultiBet(NONVEG_IDS, '🍖 Non-Veg 10x–45x')}
             style={{
               flex: 1,
-              background: selectedId === 'pizza' ? 'linear-gradient(135deg,#dc2626,#7f1d1d)' : 'rgba(20,26,52,0.85)',
+              background: 'linear-gradient(135deg,#dc2626,#7f1d1d)',
               color: '#fff',
-              border: `2px solid ${selectedId === 'pizza' ? '#fca5a5' : '#f59e0b'}`,
+              border: '2px solid #fbbf24',
               borderRadius: 16,
-              padding: '7px 10px',
+              padding: '7px 8px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               gap: 6,
               fontWeight: 900,
-              fontSize: 13,
+              fontSize: 12,
               cursor: 'pointer',
             }}
           >
             <AuraIcon name="pizza" size={24} />
-            <span>Pizza (3.5x)</span>
+            <div style={{ textAlign: 'left', lineHeight: 1.15 }}>
+              <div>NON-VEG (10–45x)</div>
+              <div style={{ fontSize: 9, opacity: 0.9 }}>Multi-Apply +{chip}</div>
+            </div>
           </button>
         </div>
 
@@ -394,16 +443,33 @@ export function GreedyCatGame({
             marginBottom: 8,
           }}
         >
-          <div style={{ fontSize: 11, fontWeight: 800, color: '#fef3c7', textAlign: 'center', marginBottom: 6 }}>
-            Selected: <strong style={{ color: '#fff' }}>{selectedId.toUpperCase()}</strong> • Wager ki rashi chunen
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, fontWeight: 800, color: '#fef3c7', marginBottom: 6 }}>
+            <span>
+              Total Stake: <strong style={{ color: '#fff' }}>{totalWager.toLocaleString()}</strong> ({Object.keys(stakes).length} plates)
+            </span>
+            <button
+              onClick={() => !spinning && setStakes({})}
+              style={{
+                background: 'rgba(0,0,0,0.4)',
+                border: '1px solid #fde047',
+                borderRadius: 999,
+                padding: '2px 8px',
+                color: '#fde047',
+                fontSize: 10,
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              Clear Bets
+            </button>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6, marginBottom: 8 }}>
             {WAGERS.map((amt) => {
-              const active = wager === amt;
+              const active = chip === amt;
               return (
                 <button
                   key={amt}
-                  onClick={() => setWager(amt)}
+                  onClick={() => setChip(amt)}
                   style={{
                     background: active ? '#fef08a' : 'rgba(15,20,42,0.65)',
                     border: `2px solid ${active ? '#fff' : '#fbbf24'}`,
@@ -419,7 +485,7 @@ export function GreedyCatGame({
                     gap: 3,
                   }}
                 >
-                  <AuraIcon name="coin" size={14} /> {amt >= 1000 ? `${amt / 1000}K` : amt}
+                  <AuraIcon name={useFunWallet ? 'fun_coin' : 'coin'} size={14} /> {amt >= 1000 ? `${amt / 1000}K` : amt}
                 </button>
               );
             })}
@@ -432,9 +498,9 @@ export function GreedyCatGame({
           >
             {spinning
               ? 'Spinning Ferris Wheel...'
-              : practice
-              ? `Spin Free Practice (${wager.toLocaleString()})`
-              : `Spin with ${wager.toLocaleString()} Coins`}
+              : useFunWallet
+              ? `Spin Fun Wallet (${totalWager.toLocaleString()})`
+              : `Bet & Spin (${totalWager.toLocaleString()} Real Coins)`}
           </button>
         </div>
 
@@ -449,9 +515,9 @@ export function GreedyCatGame({
             <div style={{ fontSize: 12, fontWeight: 900, color: '#fff' }}>{records.length} rounds ›</div>
           </button>
           <div style={bottomStatStyle}>
-            <div style={{ fontSize: 10, opacity: 0.85 }}>{practice ? 'Practice Chips' : 'Coins balance'}</div>
-            <div style={{ fontSize: 13, fontWeight: 900, color: '#fde047' }}>
-              {(practice ? practiceChips : user.coinBalance).toLocaleString()}
+            <div style={{ fontSize: 10, opacity: 0.85 }}>{useFunWallet ? 'Fun Coins' : 'Real Coins'}</div>
+            <div style={{ fontSize: 13, fontWeight: 900, color: useFunWallet ? '#38bdf8' : '#fde047' }}>
+              {availableBalance.toLocaleString()}
             </div>
           </div>
         </div>
@@ -491,7 +557,7 @@ export function GreedyCatGame({
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <h3 style={{ margin: '0 0 8px' }}>Greedy Cat Rules</h3>
             <p style={{ fontSize: 13, lineHeight: 1.5, margin: 0, color: '#cbd5e1' }}>
-              Pick any food (5x–45x) OR Salad (2x veggies) / Pizza (3.5x meats) pot, select wager, and spin!
+              4 Veg/Salad items pay 5x each! 4 Non-Veg items pay 10x, 15x, 25x, and 45x! Tap plates directly OR tap SALAD / NON-VEG to multi-apply bets across all 4 plates at once!
             </p>
             <button onClick={() => setShowRulesModal(false)} className="emerald-btn" style={{ width: '100%', marginTop: 12 }}>Got It</button>
           </div>

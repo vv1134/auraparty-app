@@ -3,6 +3,7 @@ import { Backpack, Play } from 'lucide-react';
 import { apiRequest } from '../api';
 import { StoreItem, UserProfile } from '../types';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
+import { AvatarDisplay } from '../components/AvatarDisplay';
 import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
 
 const STORE_ART_MAP: Record<string, string> = {
@@ -379,16 +380,24 @@ export function StoreView({
                       position: 'relative',
                     }}
                   >
-                    {STORE_ART_MAP[item.id] ? (
-                      <img
-                        src={STORE_ART_MAP[item.id]}
-                        alt={item.name}
-                        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: 0.9 }}
-                      />
-                    ) : null}
-                    <span style={{ position: 'relative', zIndex: 1, filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.85))' }}>
-                      <AuraIcon name={getStoreItemIcon(item)} size={36} />
-                    </span>
+                    {item.category === 'frames' ? (
+                      <div style={{ position: 'relative', zIndex: 2 }}>
+                        <AvatarDisplay avatarUrl={user.avatarUrl} size={56} frameId={item.id} />
+                      </div>
+                    ) : (
+                      <>
+                        {STORE_ART_MAP[item.id] ? (
+                          <img
+                            src={STORE_ART_MAP[item.id]}
+                            alt={item.name}
+                            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: 0.9 }}
+                          />
+                        ) : null}
+                        <span style={{ position: 'relative', zIndex: 1, filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.85))' }}>
+                          <AuraIcon name={getStoreItemIcon(item)} size={36} />
+                        </span>
+                      </>
+                    )}
                     {item.category === 'chat_bubble' ? (
                       <span
                         style={{
@@ -486,8 +495,12 @@ export function StoreView({
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ display: 'flex', justifyContent: 'center', animation: 'giftPopIn 1.4s infinite' }}>
-              <AuraIcon name={getStoreItemIcon(previewItem)} size={66} />
+            <div style={{ display: 'flex', justifyContent: 'center', margin: '10px 0', animation: 'giftPopIn 1.4s infinite' }}>
+              {previewItem.category === 'frames' ? (
+                <AvatarDisplay avatarUrl={user.avatarUrl} size={88} frameId={previewItem.id} />
+              ) : (
+                <AuraIcon name={getStoreItemIcon(previewItem)} size={66} />
+              )}
             </div>
             <h3 style={{ margin: '8px 0 4px' }}>{previewItem.name}</h3>
             <p style={{ fontSize: 12, color: '#fde047', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>

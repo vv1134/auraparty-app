@@ -35,32 +35,31 @@ export function ArcadeGameShell({
   onToast,
   onBack,
 }: ArcadeGameProps) {
-  const [practice, setPractice] = useState(user.coinBalance < 50);
-  const [practiceChips, setPracticeChips] = useState(25000);
+  const [useFunWallet, setUseFunWallet] = useState(user.coinBalance < 50);
   const [wager, setWager] = useState(100);
   const [busy, setBusy] = useState(false);
 
   const meta = GAME_TITLES[gameId] || { title: gameId.toUpperCase(), icon: 'gamepad' as AuraIconName, bg: '#070a14' };
+  const practice = useFunWallet;
+  const availableBalance = useFunWallet ? Number(user.funCoins || 0) : user.coinBalance;
 
   const playRound = async (choice: Record<string, unknown> = {}, customBet = wager) => {
-    if (practice && practiceChips < customBet) {
-      setPracticeChips(25000);
-      onToast('Practice chips refilled to 25,000!');
+    if (availableBalance < customBet) {
+      onToast(
+        useFunWallet
+          ? 'Not enough Fun Coins! Switch to Real Coins or contact an Official Merchant.'
+          : 'Not enough Real Coins! Buy from Official Merchants or play in Fun Coins mode.'
+      );
       return null;
     }
     setBusy(true);
     try {
       const res = await apiRequest('/api/games/play', {
         method: 'POST',
-        body: { gameId, betAmount: customBet, currency: 'COIN', practice, choice },
+        body: { gameId, betAmount: customBet, currency: useFunWallet ? 'FUN' : 'COIN', practice: false, choice },
       });
-      const payout = Number(res.payoutAmount || 0);
-      if (practice) {
-        setPracticeChips((c) => c - customBet + payout);
-      } else {
-        onRefreshUser();
-        onRefreshSummary();
-      }
+      onRefreshUser();
+      onRefreshSummary();
       return res;
     } catch (err: any) {
       onToast(err.message || 'Round failed');
@@ -82,14 +81,14 @@ export function ArcadeGameShell({
           <strong style={{ fontSize: 14, color: 'var(--gold-light)' }}>{meta.title}</strong>
         </div>
         <button
-          onClick={() => setPractice((p) => !p)}
+          onClick={() => setUseFunWallet((p) => !p)}
           style={{
             ...pillBtn,
-            background: practice ? '#34d399' : 'var(--gold-primary)',
+            background: useFunWallet ? '#38bdf8' : 'var(--gold-primary)',
             color: '#111',
           }}
         >
-          {practice ? 'Practice' : 'Coins'}
+          {useFunWallet ? 'Fun Wallet' : 'Real Coins'}
         </button>
       </div>
 
@@ -106,9 +105,9 @@ export function ArcadeGameShell({
           fontSize: 12,
         }}
       >
-        <span style={{ fontWeight: 800, color: 'var(--gold-light)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-          <AuraIcon name="coin" size={16} />
-          {practice ? `Practice: ${practiceChips.toLocaleString()}` : user.coinBalance.toLocaleString()}
+        <span style={{ fontWeight: 800, color: practice ? '#38bdf8' : 'var(--gold-light)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+          <AuraIcon name={practice ? 'fun_coin' : 'coin'} size={16} />
+          {practice ? `Fun: ${availableBalance.toLocaleString()}` : `Real: ${availableBalance.toLocaleString()}`}
         </span>
         <div style={{ display: 'flex', gap: 4 }}>
           {WAGER_OPTIONS.map((w) => (

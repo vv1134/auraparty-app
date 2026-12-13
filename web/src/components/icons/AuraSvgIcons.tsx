@@ -46,7 +46,53 @@ export type AuraIconName =
   | 'cherry'
   | 'shark'
   | 'sportscar'
-  | 'palace';
+  | 'palace'
+  | 'fun_coin'
+  | 'badge_shield'
+  | 'gift_heart'
+  | 'gift_clap'
+  | 'gift_rose'
+  | 'gift_tulip'
+  | 'gift_hibiscus'
+  | 'gift_sunflower'
+  | 'gift_bouquet'
+  | 'gift_butterfly'
+  | 'gift_teddy'
+  | 'gift_dove'
+  | 'gift_candy'
+  | 'gift_lollipop'
+  | 'gift_tea'
+  | 'gift_donut'
+  | 'gift_cupcake'
+  | 'gift_icecream'
+  | 'gift_cake'
+  | 'gift_feast'
+  | 'gift_mic'
+  | 'gift_headphones'
+  | 'gift_guitar'
+  | 'gift_drum'
+  | 'gift_disco'
+  | 'gift_confetti'
+  | 'gift_balloon'
+  | 'gift_fireworks'
+  | 'gift_sparkler'
+  | 'gift_lantern'
+  | 'gift_diya'
+  | 'gift_crescent'
+  | 'gift_peacock'
+  | 'gift_medal'
+  | 'gift_perfume'
+  | 'gift_watch'
+  | 'gift_bag'
+  | 'gift_necklace'
+  | 'gift_villa'
+  | 'gift_castle'
+  | 'gift_bike'
+  | 'gift_suv'
+  | 'gift_yacht'
+  | 'gift_cruiser'
+  | 'gift_chopper'
+  | 'gift_jet';
 
 interface AuraIconProps {
   name: AuraIconName | string;
@@ -92,6 +138,11 @@ export function AuraIcon({ name, size = 24, className }: AuraIconProps) {
           <stop offset="0%" stopColor="#e9d5ff" />
           <stop offset="50%" stopColor="#a855f7" />
           <stop offset="100%" stopColor="#581c87" />
+        </linearGradient>
+        <linearGradient id={`gRose_${uid}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#fbcfe8" />
+          <stop offset="50%" stopColor="#ec4899" />
+          <stop offset="100%" stopColor="#831843" />
         </linearGradient>
       </defs>
       {children}
@@ -517,6 +568,412 @@ export function AuraIcon({ name, size = 24, className }: AuraIconProps) {
         </>
       );
 
+    case 'fun_coin':
+      return svg(
+        <>
+          <circle cx="24" cy="24" r="19" fill={`url(#gCyan_${uid})`} stroke="#e0f2fe" strokeWidth="2" />
+          <circle cx="24" cy="24" r="14" fill="none" stroke="#fff" strokeWidth="1.5" strokeDasharray="3 2" />
+          <text x="24" y="29" textAnchor="middle" fontSize="14" fontWeight="900" fill="#fff">FUN</text>
+        </>
+      );
+
+    case 'badge_shield':
+      return svg(
+        <>
+          <path d="M24 5L40 11V24C40 34 33 41 24 44C15 41 8 34 8 24V11L24 5Z" fill={`url(#gPurp_${uid})`} stroke="#fde047" strokeWidth="2" />
+          <polygon points="24,14 27,20 33,21 28.5,25 29.8,31 24,28 18.2,31 19.5,25 15,21 21,20" fill={`url(#gGold_${uid})`} />
+        </>
+      );
+
+    case 'gift_heart':
+      return svg(
+        <path d="M24 40C24 40 8 29 8 17C8 11.5 12.5 8 17.5 8C21 8 23.2 10 24 12C24.8 10 27 8 30.5 8C35.5 8 40 11.5 40 17C40 29 24 40 24 40Z" fill={`url(#gEm_${uid})`} stroke="#a7f3d0" strokeWidth="2" />
+      );
+
+    case 'gift_clap':
+      return svg(
+        <>
+          <path d="M12 28L20 12L25 15L22 25L32 14L36 18L28 32C24 38 14 36 12 28Z" fill={`url(#gGold_${uid})`} stroke="#fffbeb" strokeWidth="1.8" />
+          <path d="M8 16L13 18M14 8L17 13M34 8L31 13" stroke="#fde047" strokeWidth="2.2" strokeLinecap="round" />
+        </>
+      );
+
+    case 'gift_rose':
+      return svg(
+        <>
+          <path d="M24 28V42M24 34C28 32 32 34 32 34" stroke="#22c55e" strokeWidth="2.8" strokeLinecap="round" />
+          <path d="M14 17C14 10 24 7 24 14C24 7 34 10 34 17C34 25 24 29 24 29C24 29 14 25 14 17Z" fill={`url(#gRuby_${uid})`} stroke="#fecdd3" strokeWidth="1.8" />
+          <circle cx="24" cy="17" r="4.5" fill="#fb7185" />
+        </>
+      );
+
+    case 'gift_tulip':
+      return svg(
+        <>
+          <path d="M24 27V42" stroke="#22c55e" strokeWidth="3" strokeLinecap="round" />
+          <path d="M15 10L20 15L24 9L28 15L33 10C35 20 31 28 24 28C17 28 13 20 15 10Z" fill={`url(#gRose_${uid})`} stroke="#fef08a" strokeWidth="1.6" />
+        </>
+      );
+
+    case 'gift_hibiscus':
+      return svg(
+        <>
+          <circle cx="24" cy="14" r="7" fill={`url(#gRuby_${uid})`} />
+          <circle cx="33" cy="21" r="7" fill={`url(#gRose_${uid})`} />
+          <circle cx="30" cy="31" r="7" fill={`url(#gRuby_${uid})`} />
+          <circle cx="18" cy="31" r="7" fill={`url(#gRose_${uid})`} />
+          <circle cx="15" cy="21" r="7" fill={`url(#gRuby_${uid})`} />
+          <circle cx="24" cy="23" r="4.5" fill="#fde047" />
+        </>
+      );
+
+    case 'gift_sunflower':
+      return svg(
+        <>
+          <circle cx="24" cy="24" r="16" fill={`url(#gGold_${uid})`} stroke="#fef08a" strokeWidth="2.5" strokeDasharray="6 3" />
+          <circle cx="24" cy="24" r="8" fill="#78350f" stroke="#fde047" strokeWidth="2" />
+        </>
+      );
+
+    case 'gift_bouquet':
+      return svg(
+        <>
+          <polygon points="15,24 33,24 24,42" fill={`url(#gPurp_${uid})`} stroke="#fde047" strokeWidth="1.8" />
+          <circle cx="17" cy="17" r="6" fill={`url(#gRuby_${uid})`} stroke="#fff" strokeWidth="1.2" />
+          <circle cx="24" cy="12" r="6.5" fill={`url(#gGold_${uid})`} stroke="#fff" strokeWidth="1.2" />
+          <circle cx="31" cy="17" r="6" fill={`url(#gRose_${uid})`} stroke="#fff" strokeWidth="1.2" />
+        </>
+      );
+
+    case 'gift_butterfly':
+      return svg(
+        <>
+          <path d="M22 24C13 10 4 14 7 25C9 31 18 30 22 25Z" fill={`url(#gCyan_${uid})`} stroke="#e0f2fe" strokeWidth="1.5" />
+          <path d="M26 24C35 10 44 14 41 25C39 31 30 30 26 25Z" fill={`url(#gPurp_${uid})`} stroke="#e9d5ff" strokeWidth="1.5" />
+          <rect x="22.5" y="13" width="3" height="22" rx="1.5" fill="#fde047" />
+        </>
+      );
+
+    case 'gift_teddy':
+      return svg(
+        <>
+          <circle cx="15" cy="13" r="5" fill="#b45309" stroke="#fde68a" strokeWidth="1.5" />
+          <circle cx="33" cy="13" r="5" fill="#b45309" stroke="#fde68a" strokeWidth="1.5" />
+          <circle cx="24" cy="24" r="13" fill={`url(#gGold_${uid})`} stroke="#fef3c7" strokeWidth="2" />
+          <circle cx="20" cy="21" r="1.8" fill="#111" />
+          <circle cx="28" cy="21" r="1.8" fill="#111" />
+          <ellipse cx="24" cy="27" rx="5" ry="4" fill="#fef3c7" />
+        </>
+      );
+
+    case 'gift_dove':
+      return svg(
+        <>
+          <path d="M8 28C16 14 28 12 40 16C34 22 30 27 24 32C18 35 11 33 8 28Z" fill="#f8fafc" stroke="#bae6fd" strokeWidth="2" />
+          <path d="M24 20L16 8C24 10 30 14 31 19" fill="#e0f2fe" />
+        </>
+      );
+
+    case 'gift_candy':
+      return svg(
+        <>
+          <polygon points="6,19 14,24 6,29" fill={`url(#gRose_${uid})`} />
+          <polygon points="42,19 34,24 42,29" fill={`url(#gRose_${uid})`} />
+          <ellipse cx="24" cy="24" rx="11" ry="8" fill={`url(#gCyan_${uid})`} stroke="#fff" strokeWidth="2" />
+          <path d="M19 17L29 31M25 16L33 27" stroke="#fde047" strokeWidth="2" />
+        </>
+      );
+
+    case 'gift_lollipop':
+      return svg(
+        <>
+          <line x1="24" y1="28" x2="24" y2="43" stroke="#e2e8f0" strokeWidth="3" strokeLinecap="round" />
+          <circle cx="24" cy="18" r="11" fill={`url(#gRose_${uid})`} stroke="#fde047" strokeWidth="2" />
+          <path d="M24 18A5 5 0 1 1 29 18A8 8 0 1 1 16 18" stroke="#fff" strokeWidth="2" />
+        </>
+      );
+
+    case 'gift_tea':
+      return svg(
+        <>
+          <path d="M12 20H32V30C32 36 27 39 22 39C17 39 12 36 12 30V20Z" fill={`url(#gGold_${uid})`} stroke="#fffbeb" strokeWidth="2" />
+          <path d="M32 22H36C39 22 39 30 35 30H32" stroke="#fde047" strokeWidth="2.4" />
+          <path d="M18 14C16 10 20 8 18 5M25 14C23 10 27 8 25 5" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+        </>
+      );
+
+    case 'gift_donut':
+      return svg(
+        <>
+          <circle cx="24" cy="24" r="15" fill={`url(#gRose_${uid})`} stroke="#fde68a" strokeWidth="3" />
+          <circle cx="24" cy="24" r="5" fill="#0f172a" stroke="#fbcfe8" strokeWidth="2" />
+        </>
+      );
+
+    case 'gift_cupcake':
+      return svg(
+        <>
+          <polygon points="14,24 34,24 30,40 18,40" fill={`url(#gGold_${uid})`} stroke="#fff" strokeWidth="1.5" />
+          <path d="M12 24C12 16 18 12 24 12C30 12 36 16 36 24Z" fill={`url(#gRose_${uid})`} />
+          <circle cx="24" cy="10" r="3" fill="#ef4444" />
+        </>
+      );
+
+    case 'gift_icecream':
+      return svg(
+        <>
+          <polygon points="16,23 32,23 24,42" fill={`url(#gGold_${uid})`} stroke="#fef3c7" strokeWidth="1.6" />
+          <circle cx="20" cy="18" r="6" fill={`url(#gRose_${uid})`} />
+          <circle cx="28" cy="18" r="6" fill={`url(#gCyan_${uid})`} />
+          <circle cx="24" cy="13" r="6" fill="#fef08a" />
+        </>
+      );
+
+    case 'gift_cake':
+      return svg(
+        <>
+          <rect x="9" y="24" width="30" height="15" rx="4" fill={`url(#gRose_${uid})`} stroke="#fde047" strokeWidth="2" />
+          <rect x="14" y="16" width="20" height="8" rx="3" fill={`url(#gGold_${uid})`} />
+          <rect x="23" y="9" width="2" height="7" fill="#fff" />
+          <circle cx="24" cy="7" r="2.5" fill="#fde047" />
+        </>
+      );
+
+    case 'gift_feast':
+      return svg(
+        <>
+          <path d="M8 26H40C38 36 32 40 24 40C16 40 10 36 8 26Z" fill={`url(#gGold_${uid})`} stroke="#fffbeb" strokeWidth="2" />
+          <path d="M12 26C12 17 36 17 36 26Z" fill="#ea580c" stroke="#fde047" strokeWidth="1.5" />
+          <circle cx="20" cy="21" r="2.2" fill="#22c55e" />
+          <circle cx="28" cy="22" r="2.2" fill="#fde047" />
+        </>
+      );
+
+    case 'gift_mic':
+      return svg(
+        <>
+          <rect x="17" y="7" width="14" height="20" rx="7" fill={`url(#gGold_${uid})`} stroke="#fffbeb" strokeWidth="2" />
+          <path d="M12 22C12 29 17 33 24 33C31 33 36 29 36 22" stroke="#bae6fd" strokeWidth="2.5" strokeLinecap="round" />
+          <line x1="24" y1="33" x2="24" y2="41" stroke="#fde047" strokeWidth="3" />
+          <line x1="17" y1="41" x2="31" y2="41" stroke="#fde047" strokeWidth="3" strokeLinecap="round" />
+        </>
+      );
+
+    case 'gift_headphones':
+      return svg(
+        <>
+          <path d="M10 27V23C10 15 16 9 24 9C32 9 38 15 38 23V27" stroke={`url(#gCyan_${uid})`} strokeWidth="4" strokeLinecap="round" />
+          <rect x="7" y="24" width="7" height="13" rx="3.5" fill={`url(#gPurp_${uid})`} stroke="#fff" strokeWidth="1.5" />
+          <rect x="34" y="24" width="7" height="13" rx="3.5" fill={`url(#gPurp_${uid})`} stroke="#fff" strokeWidth="1.5" />
+        </>
+      );
+
+    case 'gift_guitar':
+      return svg(
+        <>
+          <line x1="28" y1="20" x2="39" y2="9" stroke={`url(#gGold_${uid})`} strokeWidth="3.5" strokeLinecap="round" />
+          <circle cx="20" cy="28" r="10" fill={`url(#gRuby_${uid})`} stroke="#fde047" strokeWidth="2" />
+          <circle cx="26" cy="22" r="6" fill={`url(#gRuby_${uid})`} />
+          <circle cx="20" cy="28" r="3" fill="#111" stroke="#fde047" strokeWidth="1.2" />
+        </>
+      );
+
+    case 'gift_drum':
+      return svg(
+        <>
+          <ellipse cx="24" cy="24" rx="16" ry="11" fill={`url(#gRuby_${uid})`} stroke="#fde047" strokeWidth="2.2" />
+          <line x1="11" y1="19" x2="17" y2="33" stroke="#fef08a" strokeWidth="2" />
+          <line x1="21" y1="16" x2="27" y2="33" stroke="#fef08a" strokeWidth="2" />
+          <line x1="31" y1="19" x2="37" y2="33" stroke="#fef08a" strokeWidth="2" />
+        </>
+      );
+
+    case 'gift_disco':
+      return svg(
+        <>
+          <line x1="24" y1="4" x2="24" y2="11" stroke="#cbd5e1" strokeWidth="2" />
+          <circle cx="24" cy="26" r="14" fill={`url(#gCyan_${uid})`} stroke="#fff" strokeWidth="2" />
+          <path d="M11 26H37M24 12V40M14 17H34M14 35H34" stroke="#e0f2fe" strokeWidth="1.3" opacity="0.8" />
+        </>
+      );
+
+    case 'gift_confetti':
+      return svg(
+        <>
+          <polygon points="8,38 18,16 32,30" fill={`url(#gGold_${uid})`} stroke="#fffbeb" strokeWidth="1.8" />
+          <circle cx="30" cy="12" r="3" fill="#ef4444" />
+          <circle cx="38" cy="19" r="3" fill="#38bdf8" />
+          <circle cx="22" cy="9" r="2.5" fill="#22c55e" />
+        </>
+      );
+
+    case 'gift_balloon':
+      return svg(
+        <>
+          <path d="M24 32C24 38 21 41 24 44" stroke="#e2e8f0" strokeWidth="1.8" />
+          <ellipse cx="24" cy="19" rx="12" ry="14" fill={`url(#gRose_${uid})`} stroke="#fbcfe8" strokeWidth="2" />
+          <circle cx="19" cy="14" r="3" fill="#fff" opacity="0.5" />
+        </>
+      );
+
+    case 'gift_fireworks':
+    case 'gift_sparkler':
+      return svg(
+        <>
+          <circle cx="24" cy="22" r="14" fill="none" stroke="#fde047" strokeWidth="3" strokeDasharray="3 4" />
+          <circle cx="24" cy="22" r="8" fill="none" stroke="#ec4899" strokeWidth="3" strokeDasharray="2 3" />
+          <circle cx="24" cy="22" r="4" fill="#38bdf8" />
+          <line x1="24" y1="22" x2="24" y2="42" stroke="#f59e0b" strokeWidth="2.5" />
+        </>
+      );
+
+    case 'gift_lantern':
+      return svg(
+        <>
+          <line x1="24" y1="5" x2="24" y2="10" stroke="#fde047" strokeWidth="2" />
+          <ellipse cx="24" cy="23" rx="12" ry="13" fill={`url(#gRuby_${uid})`} stroke="#fde047" strokeWidth="2" />
+          <rect x="18" y="9" width="12" height="4" rx="1.5" fill="#f59e0b" />
+          <rect x="18" y="34" width="12" height="4" rx="1.5" fill="#f59e0b" />
+        </>
+      );
+
+    case 'gift_diya':
+      return svg(
+        <>
+          <path d="M24 8C20 14 19 19 24 22C29 19 28 14 24 8Z" fill={`url(#gGold_${uid})`} stroke="#fef08a" strokeWidth="1.5" />
+          <path d="M9 26H39C37 35 31 39 24 39C17 39 11 35 9 26Z" fill={`url(#gRuby_${uid})`} stroke="#fde047" strokeWidth="2" />
+        </>
+      );
+
+    case 'gift_crescent':
+      return svg(
+        <>
+          <path d="M29 9C20 10 14 18 15 27C16 35 23 40 31 39C25 37 21 31 22 24C23 17 26 12 29 9Z" fill={`url(#gGold_${uid})`} stroke="#fffbeb" strokeWidth="1.8" />
+          <polygon points="34,15 36,19 40,20 37,23 38,27 34,25 30,27 31,23 28,20 32,19" fill="#fde047" />
+        </>
+      );
+
+    case 'gift_peacock':
+      return svg(
+        <>
+          <circle cx="24" cy="24" r="16" fill={`url(#gEm_${uid})`} stroke="#38bdf8" strokeWidth="2.5" strokeDasharray="5 3" />
+          <path d="M24 14C20 20 20 30 24 36C28 30 28 20 24 14Z" fill={`url(#gCyan_${uid})`} stroke="#fde047" strokeWidth="1.5" />
+          <circle cx="24" cy="18" r="2.2" fill="#fde047" />
+        </>
+      );
+
+    case 'gift_medal':
+      return svg(
+        <>
+          <polygon points="15,6 22,6 24,18 18,18" fill={`url(#gRuby_${uid})`} />
+          <polygon points="26,6 33,6 30,18 24,18" fill={`url(#gCyan_${uid})`} />
+          <circle cx="24" cy="29" r="11" fill={`url(#gGold_${uid})`} stroke="#fffbeb" strokeWidth="2" />
+          <text x="24" y="34" textAnchor="middle" fontSize="13" fontWeight="900" fill="#78350f">1</text>
+        </>
+      );
+
+    case 'gift_perfume':
+      return svg(
+        <>
+          <rect x="20" y="9" width="8" height="6" rx="2" fill={`url(#gGold_${uid})`} />
+          <rect x="13" y="16" width="22" height="23" rx="6" fill={`url(#gPurp_${uid})`} stroke="#fbcfe8" strokeWidth="2" />
+          <circle cx="24" cy="28" r="4" fill="#fde047" opacity="0.8" />
+        </>
+      );
+
+    case 'gift_watch':
+      return svg(
+        <>
+          <rect x="19" y="5" width="10" height="38" rx="3" fill="#475569" stroke="#cbd5e1" strokeWidth="1.2" />
+          <circle cx="24" cy="24" r="11" fill="#0f172a" stroke={`url(#gGold_${uid})`} strokeWidth="3" />
+          <path d="M24 18V24L29 26" stroke="#fde047" strokeWidth="2" strokeLinecap="round" />
+        </>
+      );
+
+    case 'gift_bag':
+      return svg(
+        <>
+          <path d="M17 18V14C17 10 31 10 31 14V18" stroke={`url(#gGold_${uid})`} strokeWidth="2.8" />
+          <rect x="10" y="18" width="28" height="21" rx="5" fill={`url(#gRuby_${uid})`} stroke="#fde047" strokeWidth="2" />
+        </>
+      );
+
+    case 'gift_necklace':
+      return svg(
+        <>
+          <circle cx="24" cy="22" r="13" fill="none" stroke="#fffbeb" strokeWidth="3.2" strokeDasharray="3 3" />
+          <polygon points="24,33 29,39 24,44 19,39" fill={`url(#gCyan_${uid})`} stroke="#fff" strokeWidth="1.4" />
+        </>
+      );
+
+    case 'gift_villa':
+      return svg(
+        <>
+          <polygon points="8,24 24,10 40,24" fill={`url(#gRuby_${uid})`} stroke="#fde047" strokeWidth="1.8" />
+          <rect x="12" y="24" width="24" height="15" rx="2" fill={`url(#gGold_${uid})`} stroke="#fffbeb" strokeWidth="1.6" />
+          <rect x="20" y="29" width="8" height="10" fill="#78350f" />
+        </>
+      );
+
+    case 'gift_castle':
+      return svg(
+        <>
+          <rect x="9" y="18" width="8" height="22" fill={`url(#gPurp_${uid})`} stroke="#fde047" strokeWidth="1.5" />
+          <rect x="31" y="18" width="8" height="22" fill={`url(#gPurp_${uid})`} stroke="#fde047" strokeWidth="1.5" />
+          <rect x="17" y="22" width="14" height="18" fill={`url(#gGold_${uid})`} />
+          <polygon points="13,10 18,18 8,18" fill="#ec4899" />
+          <polygon points="35,10 40,18 30,18" fill="#ec4899" />
+          <polygon points="24,7 30,22 18,22" fill="#facc15" />
+        </>
+      );
+
+    case 'gift_bike':
+      return svg(
+        <>
+          <circle cx="13" cy="32" r="6" fill="#0f172a" stroke="#f97316" strokeWidth="2.5" />
+          <circle cx="35" cy="32" r="6" fill="#0f172a" stroke="#f97316" strokeWidth="2.5" />
+          <path d="M13 32L21 20H30L35 32M19 20L15 16" stroke={`url(#gGold_${uid})`} strokeWidth="3" strokeLinecap="round" />
+        </>
+      );
+
+    case 'gift_suv':
+      return svg(
+        <>
+          <path d="M6 27L12 17H33L42 25V33H6Z" fill={`url(#gGold_${uid})`} stroke="#fffbeb" strokeWidth="2" />
+          <rect x="14" y="19" width="15" height="6" rx="2" fill="#0f172a" />
+          <circle cx="14" cy="33" r="4.5" fill="#1e293b" stroke="#fff" strokeWidth="1.5" />
+          <circle cx="34" cy="33" r="4.5" fill="#1e293b" stroke="#fff" strokeWidth="1.5" />
+        </>
+      );
+
+    case 'gift_yacht':
+    case 'gift_cruiser':
+      return svg(
+        <>
+          <polygon points="8,30 40,30 35,38 13,38" fill={`url(#gCyan_${uid})`} stroke="#fff" strokeWidth="1.8" />
+          <polygon points="15,30 22,17 33,17 36,30" fill="#f8fafc" stroke="#38bdf8" strokeWidth="1.5" />
+          <polygon points="23,9 29,9 30,17 22,17" fill={`url(#gGold_${uid})`} />
+        </>
+      );
+
+    case 'gift_chopper':
+      return svg(
+        <>
+          <line x1="10" y1="14" x2="38" y2="14" stroke="#fde047" strokeWidth="3" strokeLinecap="round" />
+          <ellipse cx="26" cy="25" rx="11" ry="7" fill={`url(#gEm_${uid})`} stroke="#fff" strokeWidth="1.8" />
+          <path d="M15 25H6L5 20" stroke="#fde047" strokeWidth="2.5" strokeLinecap="round" />
+          <path d="M19 34H33" stroke="#cbd5e1" strokeWidth="2.5" strokeLinecap="round" />
+        </>
+      );
+
+    case 'gift_jet':
+      return svg(
+        <>
+          <path d="M6 26L41 18L29 29L33 38L23 31L13 36L17 28Z" fill={`url(#gCyan_${uid})`} stroke="#fff" strokeWidth="1.8" />
+          <path d="M22 14L27 22L19 23Z" fill={`url(#gGold_${uid})`} />
+        </>
+      );
+
     default:
       return svg(
         <circle cx="24" cy="24" r="14" fill={`url(#gGold_${uid})`} stroke="#fffbeb" strokeWidth="2" />
@@ -524,17 +981,18 @@ export function AuraIcon({ name, size = 24, className }: AuraIconProps) {
   }
 }
 
-export function mapGiftToIconName(giftId: string, category?: string): AuraIconName {
-  if (giftId.includes('rocket')) return 'rocket';
-  if (giftId.includes('palace') || giftId.includes('castle') || giftId.includes('villa')) return 'palace';
-  if (giftId.includes('sportscar') || giftId.includes('suv') || giftId.includes('bike')) return 'sportscar';
-  if (giftId.includes('gem')) return 'diamond';
-  if (giftId.includes('ring') || giftId.includes('necklace')) return 'ring';
-  if (giftId.includes('crown') || giftId.includes('trophy') || giftId.includes('medal')) return 'crown';
-  if (giftId.includes('lion')) return 'lion';
-  if (giftId.includes('tiger')) return 'tiger';
-  if (category === 'Royal') return 'crown';
-  if (category === 'Luxury') return 'diamond';
-  if (category === 'Grand') return 'rocket';
-  return 'gift';
+export function mapGiftToIconName(giftId: string, _category?: string): AuraIconName {
+  if (!giftId) return 'gift';
+  if (giftId === 'gift_rocket') return 'rocket';
+  if (giftId === 'gift_palace') return 'palace';
+  if (giftId === 'gift_sportscar') return 'sportscar';
+  if (giftId === 'gift_gem') return 'diamond';
+  if (giftId === 'gift_ring') return 'ring';
+  if (giftId === 'gift_crown') return 'crown';
+  if (giftId === 'gift_trophy') return 'trophy';
+  if (giftId === 'gift_lion') return 'lion';
+  if (giftId === 'gift_tiger') return 'tiger';
+  if (giftId === 'gift_pizza') return 'pizza';
+  // Every remaining gift ID in GIFT_CATALOG maps 1:1 to its dedicated bespoke SVG artwork!
+  return giftId as AuraIconName;
 }

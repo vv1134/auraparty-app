@@ -222,7 +222,7 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
       .prepare(
         `SELECT rs.seat_number, rs.user_id, rs.charm_in_room, rs.is_muted,
                 u.name, u.uid, u.avatar_url, u.vip_level, u.user_level,
-                u.equipped_frame, u.equipped_mic_wave
+                u.equipped_frame, u.equipped_mic_wave, u.equipped_badge
          FROM room_seats rs LEFT JOIN users u ON u.id = rs.user_id
          WHERE rs.room_id = ? ORDER BY rs.seat_number ASC`
       )

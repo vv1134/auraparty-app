@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { GAMES_CATALOG, GREEDY_CAT_ITEMS } from '../config.mjs';
-import { adjustBalance, runInTransaction } from '../db.mjs';
+import { adjustBalance, getUserBadges, runInTransaction } from '../db.mjs';
 import { sanitizeUser } from '../auth.mjs';
 
 const playSchema = z.object({
@@ -17,8 +17,8 @@ const playSchema = z.object({
     'teen_patti',
     'ludo',
   ]),
-  betAmount: z.number().int().min(10).max(1000000),
-  currency: z.enum(['COIN', 'DIAMOND']).optional().default('COIN'),
+  betAmount: z.number().int().min(10).max(5000000),
+  currency: z.enum(['COIN', 'DIAMOND', 'FUN']).optional().default('COIN'),
   practice: z.boolean().optional().default(false),
   choice: z.any().optional(),
 });
@@ -27,17 +27,21 @@ function randFloat() {
   return crypto.randomInt(0, 10000) / 10000;
 }
 
-function resolveGreedyCat(choice) {
-  // Weighted food spin across the 8 foods from Screenshot #17
+const VEG_IDS = ['tomato', 'pepper', 'carrot', 'corn'];
+const NONVEG_IDS = ['shrimp', 'meat', 'fish', 'chicken'];
+
+function resolveGreedyCat(choice, totalBet) {
+  // True mathematical 1/multiplier inverse weighting across the 8 foods:
+  // 4 Veg plates @ 5x each, 4 Non-Veg plates @ 10x / 15x / 25x / 45x -> ~97.1% theoretical RTP (zero arbitrage).
   const weights = [
-    { id: 'tomato', weight: 22 },
-    { id: 'pepper', weight: 22 },
-    { id: 'carrot', weight: 22 },
-    { id: 'corn', weight: 22 },
-    { id: 'shrimp', weight: 10 },
-    { id: 'meat', weight: 6 },
-    { id: 'fish', weight: 3 },
-    { id: 'chicken', weight: 2 },
+    { id: 'tomato', weight: 2000 },
+    { id: 'pepper', weight: 2000 },
+    { id: 'carrot', weight: 2000 },
+    { id: 'corn', weight: 2000 },
+    { id: 'shrimp', weight: 1000 },
+    { id: 'meat', weight: 667 },
+    { id: 'fish', weight: 400 },
+    { id: 'chicken', weight: 222 },
   ];
   const totalW = weights.reduce((s, w) => s + w.weight, 0);
   let pick = crypto.randomInt(0, totalW);
@@ -50,22 +54,54 @@ function resolveGreedyCat(choice) {
     }
   }
 
-  // choice can be { bets: { [foodOrPotId]: fractionWeight } } or a single id
-  const selectedId = typeof choice === 'string' ? choice : choice?.selectedId || 'tomato';
-  let multiplier = 0;
-  if (selectedId === winner.id) {
-    multiplier = winner.multiplier;
-  } else if (selectedId === 'salad' && winner.group === 'salad') {
-    multiplier = 2;
-  } else if (selectedId === 'pizza' && winner.group === 'pizza') {
-    multiplier = 3.5;
+  // Multi-apply support: Expand `salad` (4 Veg @ 5x) and `pizza` / `nonveg` (4 Non-Veg @ 10x/15x/25x/45x)
+  // AND stack with any direct plate stakes simultaneously!
+  const effectiveStakes = {};
+  const addStake = (id, amt) => {
+    if (amt > 0) effectiveStakes[id] = (effectiveStakes[id] || 0) + amt;
+  };
+
+  if (choice && typeof choice === 'object' && choice.stakes && typeof choice.stakes === 'object') {
+    const entries = Object.entries(choice.stakes).filter(([, v]) => Number(v) > 0);
+    const rawSum = entries.reduce((acc, [, v]) => acc + Number(v), 0);
+    const scale = rawSum > 0 ? totalBet / rawSum : 0;
+    for (const [key, val] of entries) {
+      const scaled = Math.floor(Number(val) * scale);
+      if (key === 'salad') {
+        const split = Math.floor(scaled / VEG_IDS.length);
+        for (const vid of VEG_IDS) addStake(vid, split);
+      } else if (key === 'pizza' || key === 'nonveg') {
+        const split = Math.floor(scaled / NONVEG_IDS.length);
+        for (const nvid of NONVEG_IDS) addStake(nvid, split);
+      } else if (GREEDY_CAT_ITEMS.some((i) => i.id === key)) {
+        addStake(key, scaled);
+      }
+    }
+  } else {
+    const selectedId = typeof choice === 'string' ? choice : choice?.selectedId || 'tomato';
+    if (selectedId === 'salad') {
+      const split = Math.floor(totalBet / VEG_IDS.length);
+      for (const vid of VEG_IDS) addStake(vid, split);
+    } else if (selectedId === 'pizza' || selectedId === 'nonveg') {
+      const split = Math.floor(totalBet / NONVEG_IDS.length);
+      for (const nvid of NONVEG_IDS) addStake(nvid, split);
+    } else {
+      addStake(selectedId, totalBet);
+    }
   }
+
+  const winningStake = effectiveStakes[winner.id] || 0;
+  const exactPayout = Math.floor(winningStake * winner.multiplier);
+  const multiplier = totalBet > 0 ? Number((exactPayout / totalBet).toFixed(2)) : 0;
 
   return {
     multiplier,
+    exactPayout,
     detail: {
       winningItem: winner,
-      selectedId,
+      winningGroup: winner.group === 'salad' ? 'Veg Salad (5x)' : `Non-Veg (${winner.multiplier}x)`,
+      effectiveStakes,
+      winningStake,
       roundNumber: 775800 + (Date.now() % 99999),
     },
   };
@@ -77,11 +113,11 @@ function resolveLuckyOlympus() {
   const counts = {};
   for (const s of grid) counts[s] = (counts[s] || 0) + 1;
   const maxSame = Math.max(...Object.values(counts));
-  const lightningOrb = randFloat() < 0.25 ? [2, 3, 5, 10][crypto.randomInt(4)] : 1;
+  const lightningOrb = randFloat() < 0.18 ? [2, 3, 5, 10][crypto.randomInt(4)] : 1;
   let base = 0;
   if (maxSame >= 7) base = 8;
-  else if (maxSame >= 5) base = 2.5;
-  else if (maxSame >= 4) base = 1.4;
+  else if (maxSame >= 5) base = 1.9;
+  else if (maxSame >= 4) base = 0.8;
   const multiplier = Number((base * lightningOrb).toFixed(2));
   return {
     multiplier,
@@ -94,7 +130,7 @@ function resolveLionTiger(choice) {
   const lionCard = crypto.randomInt(1, 14);
   const tigerCard = crypto.randomInt(1, 14);
   const outcome = lionCard > tigerCard ? 'lion' : tigerCard > lionCard ? 'tiger' : 'tie';
-  const multiplier = outcome === side ? (side === 'tie' ? 8 : 1.95) : 0;
+  const multiplier = outcome === side ? (side === 'tie' ? 8 : 1.92) : 0;
   return {
     multiplier,
     detail: { lionCard, tigerCard, outcome, picked: side },
@@ -103,9 +139,8 @@ function resolveLionTiger(choice) {
 
 function resolveCrash(choice) {
   const targetCashout = Math.min(25, Math.max(1.1, Number(choice?.targetCashout || 2.0)));
-  // Heavy-tailed crash point with house edge
   const r = Math.max(0.01, randFloat());
-  const crashPoint = Number(Math.max(1.0, Math.min(30, 0.96 / r)).toFixed(2));
+  const crashPoint = Number(Math.max(1.0, Math.min(30, 0.91 / r)).toFixed(2));
   const won = crashPoint >= targetCashout;
   return {
     multiplier: won ? targetCashout : 0,
@@ -115,10 +150,10 @@ function resolveCrash(choice) {
 
 function resolveFishing(choice) {
   const targets = [
-    { id: 'goldfish', name: 'Goldfish', mult: 2, catchRate: 0.55 },
-    { id: 'clownfish', name: 'Clownfish', mult: 4, catchRate: 0.3 },
-    { id: 'puffer', name: 'Puffer', mult: 8, catchRate: 0.16 },
-    { id: 'shark', name: 'Golden Shark', mult: 20, catchRate: 0.06 },
+    { id: 'goldfish', name: 'Goldfish', mult: 2, catchRate: 0.45 },
+    { id: 'clownfish', name: 'Clownfish', mult: 4, catchRate: 0.23 },
+    { id: 'puffer', name: 'Puffer', mult: 8, catchRate: 0.11 },
+    { id: 'shark', name: 'Golden Shark', mult: 20, catchRate: 0.045 },
   ];
   const t = targets.find((x) => x.id === choice?.targetId) || targets[0];
   const caught = randFloat() < t.catchRate;
@@ -129,21 +164,28 @@ function resolveFishing(choice) {
 }
 
 function resolveSlotFrenzy() {
-  const icons = ['7️⃣', '💎', '👑', '🔔', '🍒'];
+  const icons = ['7️⃣', '💎', '👑', '🔔', '🍒', '🍇'];
   const reels = [0, 1, 2].map(() => icons[crypto.randomInt(icons.length)]);
   let multiplier = 0;
   if (reels[0] === reels[1] && reels[1] === reels[2]) {
     multiplier = reels[0] === '7️⃣' ? 25 : reels[0] === '💎' ? 15 : 8;
-  } else if (reels[0] === reels[1] || reels[1] === reels[2] || reels[0] === reels[2]) {
-    multiplier = 1.6;
+  } else if (reels[0] === reels[1] || reels[1] === reels[2]) {
+    multiplier = 1.4;
   }
   return { multiplier, detail: { reels } };
 }
 
 function resolveChickenCross(choice) {
   const steps = Math.min(6, Math.max(1, Number(choice?.steps || 2)));
-  const laneMultipliers = [1.25, 1.65, 2.25, 3.2, 5.0, 9.0];
-  const trapStep = crypto.randomInt(1, 8); // 1..6 crash lane, 7 = clear all 6
+  const laneMultipliers = [1.18, 1.5, 1.95, 2.75, 4.0, 7.2];
+  // Genuine per-step survival odds (~80% each lane)
+  let trapStep = 7;
+  for (let s = 1; s <= 6; s++) {
+    if (randFloat() < 0.22) {
+      trapStep = s;
+      break;
+    }
+  }
   const survived = steps < trapStep;
   const multiplier = survived ? laneMultipliers[steps - 1] : 0;
   return {
@@ -163,12 +205,20 @@ function evalThreeCardHand(cards) {
 }
 
 function resolveTeenPatti() {
-  const playerCards = [0, 1, 2].map(() => crypto.randomInt(2, 15));
-  const dealerCards = [0, 1, 2].map(() => crypto.randomInt(2, 15));
+  const deck = [];
+  for (let s = 0; s < 4; s++) {
+    for (let v = 2; v <= 14; v++) deck.push(v);
+  }
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  const playerCards = deck.slice(0, 3);
+  const dealerCards = deck.slice(3, 6);
   const pEval = evalThreeCardHand(playerCards);
   const dEval = evalThreeCardHand(dealerCards);
   const won = pEval.score > dEval.score;
-  const multiplier = won ? (pEval.rank >= 4 ? 3.5 : 1.95) : pEval.score === dEval.score ? 1 : 0;
+  const multiplier = won ? (pEval.rank >= 4 ? 3.2 : 1.9) : pEval.score === dEval.score ? 1 : 0;
   return {
     multiplier,
     detail: { playerCards, dealerCards, playerHand: pEval.label, dealerHand: dEval.label, won },
@@ -176,11 +226,12 @@ function resolveTeenPatti() {
 }
 
 function resolveLudo(choice) {
-  // Outcome for Ludo match wager or dice bonus
   const roll = crypto.randomInt(1, 7);
-  const won = typeof choice?.didWin === 'boolean' ? choice.didWin : roll >= 4;
+  const pickHigh = choice?.target === 'exact6' ? roll === 6 : roll >= 4;
+  const won = typeof choice?.didWin === 'boolean' ? choice.didWin : pickHigh;
+  const mult = choice?.target === 'exact6' ? 5.2 : 1.85;
   return {
-    multiplier: won ? 1.9 : 0,
+    multiplier: won ? mult : 0,
     detail: { dice: roll, won },
   };
 }
@@ -267,8 +318,11 @@ export function createGamesRouter({ db, requireAuth, broadcastGlobal }) {
     const resolver = GAME_RESOLVERS[gameId];
     if (!resolver) return res.status(404).json({ error: 'Game not found' });
 
-    const outcome = resolver(choice);
-    const payoutAmount = Math.floor(betAmount * outcome.multiplier);
+    const outcome = resolver(choice, betAmount);
+    const payoutAmount =
+      typeof outcome.exactPayout === 'number'
+        ? outcome.exactPayout
+        : Math.floor(betAmount * outcome.multiplier);
     const roundId = `gr_${crypto.randomUUID()}`;
     const now = new Date().toISOString();
 
@@ -277,6 +331,7 @@ export function createGamesRouter({ db, requireAuth, broadcastGlobal }) {
         roundId,
         gameId,
         practice: true,
+        currency: 'FUN',
         betAmount,
         payoutAmount,
         multiplier: outcome.multiplier,
@@ -284,6 +339,7 @@ export function createGamesRouter({ db, requireAuth, broadcastGlobal }) {
       });
     }
 
+    const isFunWallet = currency === 'FUN';
     let updatedBalances;
     try {
       updatedBalances = runInTransaction(db, () => {
@@ -291,7 +347,7 @@ export function createGamesRouter({ db, requireAuth, broadcastGlobal }) {
           userId: req.user.id,
           currency,
           delta: -betAmount,
-          txType: 'GAME_WAGER',
+          txType: isFunWallet ? 'FUN_GAME_WAGER' : 'GAME_WAGER',
           referenceId: roundId,
           note: `Played ${gameId} (${betAmount} ${currency})`,
         });
@@ -301,34 +357,38 @@ export function createGamesRouter({ db, requireAuth, broadcastGlobal }) {
             userId: req.user.id,
             currency,
             delta: payoutAmount,
-            txType: 'GAME_WIN',
+            txType: isFunWallet ? 'FUN_GAME_WIN' : 'GAME_WIN',
             referenceId: roundId,
             note: `Won ${payoutAmount} ${currency} (${outcome.multiplier}x) in ${gameId}`,
           });
         }
 
-        const gainedXp = Math.max(5, Math.min(200, Math.floor(betAmount / 20)));
-        const nextXp = req.user.xp + gainedXp;
-        const nextLevel = Math.max(1, Math.floor(nextXp / 500) + 1);
-        db.prepare('UPDATE users SET xp = ?, user_level = ? WHERE id = ?').run(nextXp, nextLevel, req.user.id);
+        // Only Real Coin / Diamond play earns XP, levels & public winner broadcasts
+        let gainedXp = 0;
+        if (!isFunWallet) {
+          gainedXp = Math.max(5, Math.min(200, Math.floor(betAmount / 20)));
+          const nextXp = req.user.xp + gainedXp;
+          const nextLevel = Math.max(1, Math.floor(nextXp / 500) + 1);
+          db.prepare('UPDATE users SET xp = ?, user_level = ? WHERE id = ?').run(nextXp, nextLevel, req.user.id);
 
-        db.prepare(
-          `INSERT INTO game_rounds (id, user_id, game_id, currency, bet_amount, payout_amount, multiplier, result_json, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        ).run(roundId, req.user.id, gameId, currency, betAmount, payoutAmount, outcome.multiplier, JSON.stringify(outcome.detail), now);
-
-        if (payoutAmount >= 1000) {
           db.prepare(
-            `INSERT INTO notices (id, user_id, title, body, category, action_route, meta_json, is_read, created_at)
-             VALUES (?, ?, ?, ?, 'game_reward', 'games', ?, 0, ?)`
-          ).run(
-            `ntc_${crypto.randomUUID()}`,
-            req.user.id,
-            `🏆 Big Win in ${gameId.toUpperCase()}!`,
-            `You won ${payoutAmount.toLocaleString()} ${currency} (${outcome.multiplier}x)!`,
-            JSON.stringify({ gameId, payoutAmount, currency }),
-            now
-          );
+            `INSERT INTO game_rounds (id, user_id, game_id, currency, bet_amount, payout_amount, multiplier, result_json, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          ).run(roundId, req.user.id, gameId, currency, betAmount, payoutAmount, outcome.multiplier, JSON.stringify(outcome.detail), now);
+
+          if (payoutAmount >= 1000) {
+            db.prepare(
+              `INSERT INTO notices (id, user_id, title, body, category, action_route, meta_json, is_read, created_at)
+               VALUES (?, ?, ?, ?, 'game_reward', 'games', ?, 0, ?)`
+            ).run(
+              `ntc_${crypto.randomUUID()}`,
+              req.user.id,
+              `🏆 Big Win in ${gameId.toUpperCase()}!`,
+              `You won ${payoutAmount.toLocaleString()} ${currency} (${outcome.multiplier}x)!`,
+              JSON.stringify({ gameId, payoutAmount, currency }),
+              now
+            );
+          }
         }
 
         return { balanceAfter: bal, gainedXp };
@@ -337,7 +397,7 @@ export function createGamesRouter({ db, requireAuth, broadcastGlobal }) {
       return res.status(err.statusCode || 400).json({ error: err.message });
     }
 
-    if (payoutAmount >= 500 || outcome.multiplier >= 5) {
+    if (!isFunWallet && (payoutAmount >= 500 || outcome.multiplier >= 5)) {
       const gameMeta = GAMES_CATALOG.find((g) => g.id === gameId);
       broadcastGlobal?.({
         type: 'global_banner',
@@ -358,16 +418,18 @@ export function createGamesRouter({ db, requireAuth, broadcastGlobal }) {
     }
 
     const updatedUser = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    const badges = getUserBadges(db, req.user.id);
     res.status(201).json({
       roundId,
       gameId,
       practice: false,
+      currency,
       betAmount,
       payoutAmount,
       multiplier: outcome.multiplier,
       detail: outcome.detail,
       ...updatedBalances,
-      user: sanitizeUser(updatedUser, true),
+      user: sanitizeUser(updatedUser, true, badges),
     });
   });
 

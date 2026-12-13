@@ -1,14 +1,47 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { Router } from 'express';
 import { z } from 'zod';
-import { ROCKET_LEVEL_THRESHOLDS, ROOM_THEMES } from '../config.mjs';
+import { ROCKET_LEVEL_THRESHOLDS, ROOM_LOGOS, ROOM_THEMES } from '../config.mjs';
 import { adjustBalance, runInTransaction } from '../db.mjs';
 
 const createRoomSchema = z.object({
   title: z.string().trim().min(3).max(50),
   announcement: z.string().trim().max(180).optional().default('Welcome! Keep chats respectful and enjoy safe social games.'),
+  rules: z.string().trim().max(400).optional().default('1. Respect all room guests. 2. No spam or abusive audio. 3. Have fun!'),
+  logoUrl: z.string().max(3_500_000).optional().default('crown_emerald'),
   themeId: z.string().optional().default('emerald_palace'),
 });
+
+const roomSettingsSchema = z.object({
+  title: z.string().trim().min(3).max(50).optional(),
+  announcement: z.string().trim().max(180).optional(),
+  rules: z.string().trim().max(400).optional(),
+  themeId: z.string().min(1).optional(),
+  logoUrl: z.string().max(3_500_000).optional(),
+});
+
+function resolveRoomLogoValue(logoUrl, roomId, uploadsDir) {
+  if (!logoUrl) return 'crown_emerald';
+  if (ROOM_LOGOS.some((l) => l.id === logoUrl)) return logoUrl;
+  const match = /^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)$/i.exec(logoUrl);
+  if (match && uploadsDir) {
+    const ext = match[1].toLowerCase() === 'jpeg' ? 'jpg' : match[1].toLowerCase();
+    const buffer = Buffer.from(match[2], 'base64');
+    if (buffer.length > 2_500_000) {
+      const err = new Error('Room logo image must be under 2.5 MB.');
+      err.statusCode = 400;
+      throw err;
+    }
+    fs.mkdirSync(uploadsDir, { recursive: true });
+    const filename = `room_logo_${roomId.replace(/[^a-zA-Z0-9_-]/g, '')}_${Date.now()}.${ext}`;
+    fs.writeFileSync(path.join(uploadsDir, filename), buffer);
+    return `/uploads/${filename}`;
+  }
+  if (logoUrl.startsWith('/uploads/') || logoUrl.startsWith('https://')) return logoUrl;
+  return 'crown_emerald';
+}
 
 const seatActionSchema = z.object({
   seatNumber: z.number().int().min(1).max(8),
@@ -22,7 +55,7 @@ const themeUpdateSchema = z.object({
 /**
  * Creates room discovery, live mic seats, room theme, and ranking endpoints.
  */
-export function createRoomsRouter({ db, requireAuth, broadcastToRoom }) {
+export function createRoomsRouter({ db, requireAuth, broadcastToRoom, uploadsDir }) {
   const router = Router();
 
   router.get('/', requireAuth, (req, res) => {
@@ -40,7 +73,8 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom }) {
 
     const query = `
       SELECT r.*, u.name AS host_name, u.avatar_url AS host_avatar,
-             u.vip_level AS host_vip, u.country_code AS host_country
+             u.vip_level AS host_vip, u.country_code AS host_country,
+             u.equipped_badge AS host_badge
       FROM rooms r
       JOIN users u ON u.id = r.host_id
       ${where}
@@ -48,7 +82,7 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom }) {
       LIMIT 40
     `;
     const rows = tab === 'mine' ? db.prepare(query).all(req.user.id) : db.prepare(query).all();
-    res.json({ rooms: rows, themes: ROOM_THEMES });
+    res.json({ rooms: rows, themes: ROOM_THEMES, roomLogos: ROOM_LOGOS });
   });
 
   router.get('/rankings', requireAuth, (_req, res) => {
@@ -87,17 +121,23 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom }) {
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0].message });
     }
-    const { title, announcement, themeId } = parsed.data;
+    const { title, announcement, rules, logoUrl, themeId } = parsed.data;
     const validTheme = ROOM_THEMES.some((t) => t.id === themeId) ? themeId : 'emerald_palace';
     const roomId = `room_${crypto.randomUUID()}`;
     const roomCode = String(10000000 + crypto.randomInt(89999999));
+    let resolvedLogo = 'crown_emerald';
+    try {
+      resolvedLogo = resolveRoomLogoValue(logoUrl, roomId, uploadsDir);
+    } catch (err) {
+      return res.status(err.statusCode || 400).json({ error: err.message });
+    }
     const now = new Date().toISOString();
 
     const room = runInTransaction(db, () => {
       db.prepare(
-        `INSERT INTO rooms (id, room_code, title, host_id, theme_id, category, announcement, member_count, heat_score, created_at)
-         VALUES (?, ?, ?, ?, ?, 'new', ?, 1, 50, ?)`
-      ).run(roomId, roomCode, title, req.user.id, validTheme, announcement, now);
+        `INSERT INTO rooms (id, room_code, title, host_id, theme_id, logo_url, rules, category, announcement, member_count, heat_score, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'new', ?, 1, 50, ?)`
+      ).run(roomId, roomCode, title, req.user.id, validTheme, resolvedLogo, rules, announcement, now);
 
       const insertSeat = db.prepare(
         `INSERT INTO room_seats (room_id, seat_number, user_id, charm_in_room, is_muted)
@@ -140,7 +180,7 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom }) {
       .prepare(
         `SELECT rs.seat_number, rs.user_id, rs.charm_in_room, rs.is_muted,
                 u.name, u.uid, u.avatar_url, u.vip_level, u.user_level,
-                u.equipped_frame, u.equipped_mic_wave
+                u.equipped_frame, u.equipped_mic_wave, u.equipped_badge
          FROM room_seats rs
          LEFT JOIN users u ON u.id = rs.user_id
          WHERE rs.room_id = ?
@@ -151,7 +191,7 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom }) {
     const messages = db
       .prepare(
         `SELECT m.*, u.name AS sender_name, u.avatar_url AS sender_avatar, u.vip_level AS sender_vip,
-                u.user_level AS sender_level, u.equipped_frame AS sender_frame
+                u.user_level AS sender_level, u.equipped_frame AS sender_frame, u.equipped_badge AS sender_badge
          FROM room_messages m
          JOIN users u ON u.id = m.user_id
          WHERE m.room_id = ?
@@ -186,6 +226,7 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom }) {
       seats,
       messages,
       themes: ROOM_THEMES,
+      roomLogos: ROOM_LOGOS,
       rocket,
       rocketLevels: ROCKET_LEVEL_THRESHOLDS,
       activeLuckyBag: activeLuckyBag || null,
@@ -289,6 +330,49 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom }) {
     db.prepare('UPDATE rooms SET theme_id = ? WHERE id = ?').run(parsed.data.themeId, roomId);
     broadcastToRoom?.(roomId, { type: 'theme_updated', roomId, themeId: parsed.data.themeId });
     res.json({ themeId: parsed.data.themeId });
+  });
+
+  // Host or Admin: Full Room Settings (Logo, Rules, Title, Announcement, Theme)
+  router.patch('/:roomId/settings', requireAuth, (req, res) => {
+    const { roomId } = req.params;
+    const parsed = roomSettingsSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0].message });
+    }
+    const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(roomId);
+    if (!room) return res.status(404).json({ error: 'Room not found' });
+    if (room.host_id !== req.user.id && req.user.role !== 'admin' && req.user.role !== 'super_admin') {
+      return res.status(403).json({ error: 'Only Room Owner or Admin can configure room settings' });
+    }
+
+    const nextTitle = parsed.data.title ?? room.title;
+    const nextAnnouncement = parsed.data.announcement ?? room.announcement;
+    const nextRules = parsed.data.rules ?? room.rules;
+    const nextTheme = parsed.data.themeId && ROOM_THEMES.some((t) => t.id === parsed.data.themeId)
+      ? parsed.data.themeId
+      : room.theme_id;
+    let nextLogo = room.logo_url || 'crown_emerald';
+    if (parsed.data.logoUrl !== undefined) {
+      try {
+        nextLogo = resolveRoomLogoValue(parsed.data.logoUrl, roomId, uploadsDir);
+      } catch (err) {
+        return res.status(err.statusCode || 400).json({ error: err.message });
+      }
+    }
+
+    db.prepare(
+      `UPDATE rooms SET title = ?, announcement = ?, rules = ?, theme_id = ?, logo_url = ? WHERE id = ?`
+    ).run(nextTitle, nextAnnouncement, nextRules, nextTheme, nextLogo, roomId);
+
+    const updatedRoom = db
+      .prepare(
+        `SELECT r.*, u.name AS host_name, u.avatar_url AS host_avatar, u.vip_level AS host_vip
+         FROM rooms r JOIN users u ON u.id = r.host_id WHERE r.id = ?`
+      )
+      .get(roomId);
+
+    broadcastToRoom?.(roomId, { type: 'room_settings_updated', roomId, room: updatedRoom });
+    res.json({ room: updatedRoom });
   });
 
   // Host or Admin: Update room announcement live

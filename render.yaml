@@ -23,6 +23,8 @@ services:
         sync: false
       - key: PUBLIC_BASE_URL
         sync: false
+      - key: DATABASE_URL
+        sync: false
       - key: TURSO_DATABASE_URL
         sync: false
       - key: TURSO_AUTH_TOKEN

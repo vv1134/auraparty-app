@@ -131,7 +131,7 @@ export function requireSuperAdmin(req, res, next) {
 /**
  * Strips sensitive fields before sending a user record to clients.
  */
-export function sanitizeUser(user, includePrivate = false) {
+export function sanitizeUser(user, includePrivate = false, badges = []) {
   if (!user) return null;
   const base = {
     id: user.id,
@@ -161,6 +161,8 @@ export function sanitizeUser(user, includePrivate = false) {
     equippedMicWave: user.equipped_mic_wave || '',
     equippedChatCard: user.equipped_chat_card || '',
     equippedTheme: user.equipped_theme || '',
+    equippedBadge: user.equipped_badge || '',
+    badges: Array.isArray(badges) ? badges : [],
     agencyId: user.agency_id || '',
     hostPoints: user.host_points || 0,
     nobleTier: user.noble_tier || 0,
@@ -171,6 +173,9 @@ export function sanitizeUser(user, includePrivate = false) {
     email: user.email,
     phone: user.phone,
     coinBalance: user.coin_balance,
+    funCoins: user.fun_coins || 0,
+    funCoinsClaimed: Boolean(user.fun_coins_claimed),
+    activeMinutes: user.active_minutes || 0,
     diamondBalance: user.diamond_balance,
     gemBalance: user.gem_balance,
     kycStatus: user.kyc_status,

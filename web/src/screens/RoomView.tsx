@@ -7,7 +7,18 @@ import { MiniGamesDrawer } from '../components/MiniGamesDrawer';
 import { DailyCheckinModal } from '../components/DailyCheckinModal';
 import { GiftAnimationOverlay } from '../components/GiftAnimationOverlay';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
-import { AuraIcon } from '../components/icons/AuraSvgIcons';
+import { BadgeChip } from '../components/badges/BadgeChip';
+import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
+import { resizeImageToDataUrl } from '../utils/imageResize';
+
+const ROOM_LOGO_PRESETS: Array<{ id: string; label: string; icon: AuraIconName }> = [
+  { id: 'crown_emerald', label: 'Crown', icon: 'crown' },
+  { id: 'lion_gold', label: 'Lion', icon: 'lion' },
+  { id: 'tiger_flame', label: 'Tiger', icon: 'tiger' },
+  { id: 'music_party', label: 'Stage', icon: 'party' },
+  { id: 'game_arena', label: 'Games', icon: 'gamepad' },
+  { id: 'palace_royal', label: 'Palace', icon: 'palace' },
+];
 import {
   EntranceEvent,
   GiftAnimEvent,
@@ -31,6 +42,8 @@ interface RoomDetail {
   host_name: string;
   host_avatar: string;
   theme_id: string;
+  logo_url?: string;
+  rules?: string;
   announcement: string;
   heat_score: number;
 }
@@ -88,6 +101,12 @@ export function RoomView({
   const [selectedSpeakerSeat, setSelectedSpeakerSeat] = useState<SeatMember | null>(null);
   const [announcementModalVisible, setAnnouncementModalVisible] = useState(false);
   const [announcementInput, setAnnouncementInput] = useState('');
+  const [settingsModalVisible, setSettingsModalVisible] = useState(false);
+  const [rulesModalVisible, setRulesModalVisible] = useState(false);
+  const [editTitle, setEditTitle] = useState('');
+  const [editLogoUrl, setEditLogoUrl] = useState('crown_emerald');
+  const [editRules, setEditRules] = useState('');
+  const [editAnn, setEditAnn] = useState('');
   const [floatingReaction, setFloatingReaction] = useState('');
   const [gamesState, setGamesState] = useState<RoomGamesState | null>(null);
   const [giftBanner, setGiftBanner] = useState('');
@@ -451,6 +470,8 @@ export function RoomView({
           setGamesState(data.games);
         } else if (data.type === 'theme_updated') {
           setRoom((prev) => (prev ? { ...prev, theme_id: data.themeId } : prev));
+        } else if (data.type === 'room_settings_updated' && data.room) {
+          setRoom(data.room);
         } else if (data.type === 'rtc_speaking') {
           setSpeakingUsers((prev) => ({
             ...prev,
@@ -638,6 +659,26 @@ export function RoomView({
     }
   };
 
+  const handleSaveRoomSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const res = await apiRequest<{ room: RoomDetail }>(`/api/rooms/${roomId}/settings`, {
+        method: 'PATCH',
+        body: {
+          title: editTitle.trim(),
+          logoUrl: editLogoUrl,
+          rules: editRules.trim(),
+          announcement: editAnn.trim(),
+        },
+      });
+      setRoom(res.room);
+      setSettingsModalVisible(false);
+      onToast('Room Logo, Rules & Settings saved!');
+    } catch (err: any) {
+      onToast(err.message);
+    }
+  };
+
   const handleSendChat = (e?: React.FormEvent) => {
     e?.preventDefault();
     const trimmed = chatText.trim();
@@ -696,13 +737,48 @@ export function RoomView({
             padding: '5px 12px',
           }}
         >
-          <AvatarDisplay avatarUrl={room?.host_avatar} size={32} fallback="👑" />
+          {(() => {
+            const preset = ROOM_LOGO_PRESETS.find((p) => p.id === room?.logo_url);
+            return preset ? (
+              <div
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: '50%',
+                  background: 'linear-gradient(135deg, rgba(16,185,129,0.3), rgba(245,194,66,0.3))',
+                  border: '1.5px solid var(--gold-primary)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <AuraIcon name={preset.icon} size={22} />
+              </div>
+            ) : (
+              <AvatarDisplay avatarUrl={room?.logo_url || room?.host_avatar} size={34} fallback="👑" />
+            );
+          })()}
           <div>
             <div style={{ fontWeight: 800, fontSize: 13 }}>{room?.title || 'Loading...'}</div>
             <div style={{ fontSize: 11, color: 'var(--text-emerald)' }}>
               ID: {room?.room_code || '---'}
             </div>
           </div>
+          <button
+            onClick={() => setRulesModalVisible(true)}
+            style={{
+              background: 'rgba(245,194,66,0.22)',
+              border: '1px solid var(--gold-primary)',
+              borderRadius: 10,
+              padding: '2px 7px',
+              color: '#fde047',
+              fontSize: 10,
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            Rules
+          </button>
         </div>
 
         <div style={{ display: 'flex', gap: 6, position: 'relative', zIndex: 2 }}>
@@ -902,6 +978,7 @@ export function RoomView({
                     fallback="🎤"
                     frameId={seat.equipped_frame}
                     micWaveId={seat.equipped_mic_wave}
+                    userLevel={seat.user_level}
                     isSpeaking={isSpeaking}
                   />
                 ) : (
@@ -936,6 +1013,7 @@ export function RoomView({
               >
                 {occupied ? seat.name : isHostSeat ? 'Host' : `No.${seat.seat_number}`}
               </div>
+              {occupied && seat.equipped_badge ? <BadgeChip badgeId={seat.equipped_badge} compact /> : null}
               <div style={{ fontSize: 10, color: '#f3b7d8' }}>♡ {seat.charm_in_room}</div>
             </button>
           );
@@ -981,7 +1059,28 @@ export function RoomView({
             </button>
           ))}
           {isHostOrAdmin ? (
-            <div style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
+            <div style={{ marginLeft: 'auto', display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+              <button
+                onClick={() => {
+                  setEditTitle(room?.title || '');
+                  setEditLogoUrl(room?.logo_url || 'crown_emerald');
+                  setEditRules(room?.rules || '1. Respect all guests. 2. Clean audio. 3. Have fun!');
+                  setEditAnn(room?.announcement || '');
+                  setSettingsModalVisible(true);
+                }}
+                style={{
+                  background: 'rgba(16,185,129,0.28)',
+                  border: '1px solid #34d399',
+                  borderRadius: 12,
+                  padding: '4px 8px',
+                  color: '#ecfdf5',
+                  fontSize: 11,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                ⚙ Logo & Rules
+              </button>
               <button
                 onClick={() => {
                   setAnnouncementInput(room?.announcement || '');
@@ -1096,9 +1195,10 @@ export function RoomView({
                   maxWidth: '94%',
                 }}
               >
-                <strong style={{ color: 'var(--gold-light)' }}>
-                  {meta.userLevel ? `[Lv.${meta.userLevel}] ` : ''}
-                  {m.sender_name}:{' '}
+                <strong style={{ color: 'var(--gold-light)', display: 'inline-flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+                  {meta.userLevel ? `[Lv.${meta.userLevel}]` : ''}
+                  {m.sender_badge ? <BadgeChip badgeId={m.sender_badge} compact /> : null}
+                  <span>{m.sender_name}:</span>{' '}
                 </strong>
                 {m.content}
               </div>
@@ -1470,6 +1570,91 @@ export function RoomView({
               </button>
             ))}
           </div>
+        </div>
+      ) : null}
+
+      {/* Room Rules Modal */}
+      {rulesModalVisible ? (
+        <div className="modal-backdrop" onClick={() => setRulesModalVisible(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ margin: '0 0 8px', color: 'var(--gold-light)' }}>📜 {room?.title} — Room Rules</h3>
+            <div style={{ fontSize: 13, color: '#e2e8f0', lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>
+              {room?.rules || '1. Be respectful to all guests.\n2. No spam or abusive audio.\n3. Have fun!'}
+            </div>
+            <button onClick={() => setRulesModalVisible(false)} className="emerald-btn" style={{ width: '100%', marginTop: 12 }}>
+              Understood ✓
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Room Owner Full Settings Modal (Logo, Title, Rules, Announcement) */}
+      {settingsModalVisible ? (
+        <div className="modal-backdrop" onClick={() => setSettingsModalVisible(false)}>
+          <form className="modal-card" onSubmit={handleSaveRoomSettings} onClick={(e) => e.stopPropagation()} style={{ maxHeight: '80vh', overflowY: 'auto' }}>
+            <h3 style={{ margin: '0 0 10px' }}>⚙ Room Logo, Rules & Settings</h3>
+            <label style={{ fontSize: 11, fontWeight: 800 }}>Room Title</label>
+            <input className="input-sand" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} style={{ margin: '4px 0 8px' }} required />
+
+            <label style={{ fontSize: 11, fontWeight: 800 }}>Room Logo</label>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '4px 0 8px' }}>
+              {ROOM_LOGO_PRESETS.map((preset) => (
+                <button
+                  type="button"
+                  key={preset.id}
+                  onClick={() => setEditLogoUrl(preset.id)}
+                  style={{
+                    padding: '5px 8px',
+                    borderRadius: 10,
+                    border: `1.5px solid ${editLogoUrl === preset.id ? '#34d399' : 'rgba(255,255,255,0.2)'}`,
+                    background: editLogoUrl === preset.id ? 'rgba(16,185,129,0.25)' : 'rgba(255,255,255,0.06)',
+                    color: '#fff',
+                    fontSize: 10,
+                    fontWeight: 800,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <AuraIcon name={preset.icon} size={15} />
+                  {preset.label}
+                </button>
+              ))}
+              <label style={{ padding: '5px 8px', borderRadius: 10, border: '1px dashed var(--gold-primary)', fontSize: 10, fontWeight: 800, color: '#fde047', cursor: 'pointer' }}>
+                📷 Custom Image
+                <input
+                  type="file"
+                  accept="image/*"
+                  style={{ display: 'none' }}
+                  onChange={async (ev) => {
+                    const f = ev.target.files?.[0];
+                    if (f) {
+                      try {
+                        setEditLogoUrl(await resizeImageToDataUrl(f));
+                        onToast('Logo ready to save!');
+                      } catch (err: any) {
+                        onToast(err.message);
+                      }
+                    }
+                  }}
+                />
+              </label>
+            </div>
+
+            <label style={{ fontSize: 11, fontWeight: 800 }}>Room Rules</label>
+            <textarea className="input-sand" rows={3} value={editRules} onChange={(e) => setEditRules(e.target.value)} style={{ margin: '4px 0 8px' }} />
+
+            <label style={{ fontSize: 11, fontWeight: 800 }}>Notice Banner</label>
+            <input className="input-sand" value={editAnn} onChange={(e) => setEditAnn(e.target.value)} style={{ margin: '4px 0 10px' }} />
+
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button type="button" onClick={() => setSettingsModalVisible(false)} style={{ padding: '10px 16px', borderRadius: 18, border: 'none', background: 'rgba(255,255,255,0.14)', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>
+                Cancel
+              </button>
+              <button type="submit" className="emerald-btn" style={{ flex: 1 }}>Save Settings</button>
+            </div>
+          </form>
         </div>
       ) : null}
 

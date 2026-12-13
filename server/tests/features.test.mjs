@@ -140,7 +140,7 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.equal(hc.status, 200);
   assert.ok(hc.data.hostCenter.hostPoints >= 350);
 
-  // 5. Notifications mark-all-read & Free Fun Coins integration claim
+  // 5. Notifications mark-all-read & 1-Time Fun Coins Wallet (strictly separated from Real Coins)
   const msgSummary = await api(srv.baseUrl, '/api/messages/summary', { token: hostToken });
   assert.ok(msgSummary.data.notices.length >= 1);
   const readAll = await api(srv.baseUrl, '/api/messages/notices/read-all', { method: 'POST', token: hostToken });
@@ -149,13 +149,89 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   const funClaim = await api(srv.baseUrl, '/api/wallet/claim-fun-coins', { method: 'POST', token: fanToken });
   assert.equal(funClaim.status, 201);
   assert.equal(funClaim.data.granted, 50000);
-  assert.ok(funClaim.data.coinBalance >= 50000);
+  assert.equal(funClaim.data.funCoins, 50000);
 
-  // 6. Account Backup & Seamless Restore across Ephemeral Server DB Wipe
+  // Second Fun Coins claim MUST be blocked (1-time per account!)
+  const secondFunClaim = await api(srv.baseUrl, '/api/wallet/claim-fun-coins', { method: 'POST', token: fanToken });
+  assert.equal(secondFunClaim.status, 409);
+
+  // Play Greedy Cat Multi-Apply (Salad + Tomato + Non-Veg) using FUN Wallet
+  const greedyFun = await api(srv.baseUrl, '/api/games/play', {
+    method: 'POST',
+    token: fanToken,
+    body: {
+      gameId: 'greedy_cat',
+      betAmount: 400,
+      currency: 'FUN',
+      practice: false,
+      choice: { stakes: { salad: 200, tomato: 100, nonveg: 100 } },
+    },
+  });
+  assert.equal(greedyFun.status, 201);
+  assert.equal(greedyFun.data.currency, 'FUN');
+
+  // 6. Badges System: Apply with Real Coins -> Admin Approves Merchant -> Merchant Sells Real Coins by UID -> Admin Audit Ledger
+  const badgeApply = await api(srv.baseUrl, '/api/badges/apply', {
+    method: 'POST',
+    token: fanToken,
+    body: { badgeId: 'merchant', reason: 'Verified coin seller business' },
+  });
+  assert.equal(badgeApply.status, 201);
+
+  const adminLogin = await api(srv.baseUrl, '/api/auth/login', {
+    method: 'POST',
+    body: { email: 'admin@auraparty.app', password: 'Admin@Aura2026', asAdmin: true },
+  });
+  assert.equal(adminLogin.status, 200);
+  const adminToken = adminLogin.data.token;
+
+  const appApprove = await api(srv.baseUrl, `/api/admin/badges/applications/${badgeApply.data.application.id}`, {
+    method: 'POST',
+    token: adminToken,
+    body: { status: 'approved', reviewNote: 'Merchant approved' },
+  });
+  assert.equal(appApprove.status, 200);
+
+  const grantOfficial = await api(srv.baseUrl, `/api/admin/users/${hostId}/badges`, {
+    method: 'POST',
+    token: adminToken,
+    body: { badgeId: 'official', action: 'grant' },
+  });
+  assert.equal(grantOfficial.status, 200);
+  assert.ok(grantOfficial.data.badges.some((b) => b.badge_id === 'official'));
+
+  // Merchant sells 500 Real Coins to Host by UID
+  const hostMeBefore = await api(srv.baseUrl, '/api/auth/me', { token: hostToken });
+  const merchantSell = await api(srv.baseUrl, '/api/badges/merchant-sell', {
+    method: 'POST',
+    token: fanToken,
+    body: { buyerUid: hostMeBefore.data.user.uid, amountCoins: 500, note: 'Test purchase' },
+  });
+  assert.equal(merchantSell.status, 201);
+  assert.equal(merchantSell.data.buyerCoinBalance, hostMeBefore.data.user.coinBalance + 500);
+
+  // Admin real-time ledger records Merchant transfer
+  const adminLedger = await api(srv.baseUrl, '/api/admin/ledger', { token: adminToken });
+  assert.equal(adminLedger.status, 200);
+  assert.ok(adminLedger.data.merchantTransfers.length >= 1);
+
+  // 7. Room Logo & Rules settings by Owner
+  const roomSettings = await api(srv.baseUrl, `/api/rooms/${roomId}/settings`, {
+    method: 'PATCH',
+    token: hostToken,
+    body: { logoUrl: 'lion_gold', rules: '1. Be kind! 2. Have fun!', title: 'Yuzi Royal Lounge' },
+  });
+  assert.equal(roomSettings.status, 200);
+  assert.equal(roomSettings.data.room.logo_url, 'lion_gold');
+  assert.equal(roomSettings.data.room.rules, '1. Be kind! 2. Have fun!');
+
+  // 8. Account Backup & Seamless Restore across Ephemeral Server DB Wipe
   const meWithBackup = await api(srv.baseUrl, '/api/auth/me', { token: fanToken });
   assert.ok(meWithBackup.data.recoveryBlob);
+  assert.equal(meWithBackup.data.user.funCoinsClaimed, true);
   const savedUid = meWithBackup.data.user.uid;
   const savedCoins = meWithBackup.data.user.coinBalance;
+  const savedFunCoins = meWithBackup.data.user.funCoins;
 
   // Simulate ephemeral Render SQLite reset removing user row
   srv.db.prepare('DELETE FROM users WHERE id = ?').run(fanId);
@@ -170,5 +246,7 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.equal(restoreRes.data.restored, true);
   assert.equal(restoreRes.data.user.uid, savedUid);
   assert.equal(restoreRes.data.user.coinBalance, savedCoins);
+  assert.equal(restoreRes.data.user.funCoins, savedFunCoins);
+  assert.equal(restoreRes.data.user.funCoinsClaimed, true);
   assert.equal(restoreRes.data.user.equippedFrame, 'frame_golden_laurel');
 });

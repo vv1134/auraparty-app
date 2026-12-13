@@ -1,23 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '../api';
 import { OrnateHeader } from '../components/OrnateHeader';
-
-interface CoinPackage {
-  id: string;
-  amountInr: number;
-  coinsBase: number;
-  coinsBonus: number;
-  badge: string;
-}
-
-interface WalletOrder {
-  id: string;
-  order_id: string;
-  amount_inr: number;
-  coins_total: number;
-  payment_method: string;
-  status: string;
-}
+import { AvatarDisplay } from '../components/AvatarDisplay';
+import { BadgeChip } from '../components/badges/BadgeChip';
+import { AuraIcon } from '../components/icons/AuraSvgIcons';
 
 interface PayoutRecord {
   id: string;
@@ -28,15 +14,25 @@ interface PayoutRecord {
   status: string;
 }
 
+interface MerchantRow {
+  id: string;
+  uid: string;
+  custom_uid?: string;
+  name: string;
+  avatar_url: string;
+  vip_level: number;
+  user_level: number;
+}
+
 interface WalletSummary {
   coinBalance: number;
+  funCoins: number;
+  funCoinsClaimed: boolean;
   diamondBalance: number;
   gemBalance: number;
   kycStatus: string;
   kycUpiId: string;
-  packages: CoinPackage[];
-  cashfreeMode: string;
-  orders: WalletOrder[];
+  merchants: MerchantRow[];
   payouts: PayoutRecord[];
 }
 
@@ -44,16 +40,15 @@ interface WalletViewProps {
   onBack: () => void;
   onRefreshUser: () => void;
   onOpenIntegrationModal?: () => void;
+  onOpenBadges?: () => void;
   onToast: (msg: string) => void;
 }
 
-export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onToast }: WalletViewProps) {
-  const [tab, setTab] = useState<'coin' | 'diamond' | 'gem'>('coin');
+export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOpenBadges, onToast }: WalletViewProps) {
+  const [tab, setTab] = useState<'coin' | 'fun' | 'diamond'>('coin');
   const [wallet, setWallet] = useState<WalletSummary | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<'UPI' | 'GPAY' | 'PAYTM' | 'CARD'>('UPI');
-  const [pendingSandboxOrder, setPendingSandboxOrder] = useState<WalletOrder | null>(null);
   const [recordsVisible, setRecordsVisible] = useState(false);
-  const [busyOrder, setBusyOrder] = useState(false);
+  const [ledgerRecords, setLedgerRecords] = useState<any[]>([]);
 
   const [payoutDiamonds, setPayoutDiamonds] = useState('1000');
   const [payoutUpi, setPayoutUpi] = useState('');
@@ -69,47 +64,13 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onTo
     loadWallet().catch(() => {});
   }, [loadWallet]);
 
-  const handleSelectPackage = async (pkg: CoinPackage) => {
-    setBusyOrder(true);
+  const openRecords = async () => {
+    setRecordsVisible(true);
     try {
-      const res = await apiRequest<{
-        order: WalletOrder;
-        checkout: { mode: string; checkoutUrl: string };
-      }>('/api/wallet/recharge', {
-        method: 'POST',
-        body: { packageId: pkg.id, paymentMethod },
-      });
-
-      if (res.checkout.mode === 'sandbox_local') {
-        setPendingSandboxOrder(res.order);
-        onToast(`Sandbox Order ${res.order.order_id} created. Tap Simulate below.`);
-      } else {
-        window.location.href = res.checkout.checkoutUrl;
-      }
-      await loadWallet();
-    } catch (err: any) {
-      onToast(err.message);
-    } finally {
-      setBusyOrder(false);
-    }
-  };
-
-  const handleCompleteSandbox = async () => {
-    if (!pendingSandboxOrder) return;
-    setBusyOrder(true);
-    try {
-      const res = await apiRequest<{ coinBalance: number }>('/api/wallet/sandbox-complete', {
-        method: 'POST',
-        body: { orderId: pendingSandboxOrder.order_id },
-      });
-      setPendingSandboxOrder(null);
-      await loadWallet();
-      onRefreshUser();
-      onToast(`Sandbox Credited! New Coin Balance: ${res.coinBalance.toLocaleString()}`);
-    } catch (err: any) {
-      onToast(err.message);
-    } finally {
-      setBusyOrder(false);
+      const res = await apiRequest<{ ledger: any[] }>('/api/wallet/records');
+      setLedgerRecords(res.ledger || []);
+    } catch {
+      // ignore
     }
   };
 
@@ -151,9 +112,9 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onTo
         }}
       >
         {[
-          { key: 'coin', label: 'Coin' },
-          { key: 'diamond', label: 'Diamond' },
-          { key: 'gem', label: 'Gem' },
+          { key: 'coin', label: 'Real Coins' },
+          { key: 'fun', label: 'Fun Wallet' },
+          { key: 'diamond', label: 'Diamonds' },
         ].map((t) => {
           const active = tab === t.key;
           return (
@@ -164,8 +125,8 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onTo
                 background: 'none',
                 border: 'none',
                 paddingBottom: 8,
-                minWidth: 70,
-                fontSize: 15,
+                minWidth: 80,
+                fontSize: 14,
                 fontWeight: active ? 900 : 700,
                 color: active ? 'var(--gold-light)' : '#94a3b8',
                 borderBottom: active ? '3px solid var(--gold-primary)' : '3px solid transparent',
@@ -179,38 +140,6 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onTo
       </div>
 
       <div className="scroll-area" style={{ padding: 14, background: 'var(--bg-light)', color: '#fff' }}>
-        {/* Wallet Under Integration Banner */}
-        <div
-          className="shimmer-card"
-          style={{
-            background: 'linear-gradient(135deg, #3b1d68 0%, #1e1b4b 100%)',
-            border: '1.5px solid #f5c242',
-            borderRadius: 14,
-            padding: 12,
-            marginBottom: 12,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 10,
-          }}
-        >
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 12, fontWeight: 900, color: '#fde047' }}>
-              🚧 Wallet Under Integration
-            </div>
-            <div style={{ fontSize: 11, color: '#e2e8f0', marginTop: 2 }}>
-              Live UPI/Card billing is integrating. Use Free Fun Coins to play & enjoy!
-            </div>
-          </div>
-          <button
-            onClick={() => onOpenIntegrationModal?.()}
-            className="gold-btn"
-            style={{ padding: '7px 12px', fontSize: 11, whiteSpace: 'nowrap' }}
-          >
-            +50K Free 🪙
-          </button>
-        </div>
-
         {tab === 'coin' ? (
           <>
             <div
@@ -222,163 +151,122 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onTo
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 marginBottom: 12,
+                color: '#2b1b06',
               }}
             >
               <div>
-                <div style={{ fontSize: 13, fontWeight: 700 }}>🪙 balance:</div>
-                <div style={{ fontSize: 32, fontWeight: 900, color: '#fff' }}>
+                <div style={{ fontSize: 12, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <AuraIcon name="coin" size={16} /> Real Coins Balance (Tracked & Withdrawable Economy)
+                </div>
+                <div style={{ fontSize: 32, fontWeight: 900, color: '#fff', textShadow: '0 2px 6px rgba(0,0,0,0.4)' }}>
                   {(wallet?.coinBalance ?? 0).toLocaleString()}
                 </div>
               </div>
               <button
-                onClick={() => setRecordsVisible(true)}
+                onClick={openRecords}
                 style={{
                   border: '1px solid #fff',
                   borderRadius: 18,
                   padding: '6px 12px',
-                  background: 'rgba(0,0,0,0.12)',
+                  background: 'rgba(0,0,0,0.2)',
                   color: '#fff',
                   fontSize: 12,
                   fontWeight: 700,
                   cursor: 'pointer',
                 }}
               >
-                Recharge records
+                History
               </button>
             </div>
 
+            <div className="card-white" style={{ marginBottom: 12, borderColor: '#f59e0b' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                <strong style={{ fontSize: 14, color: 'var(--gold-light)' }}>Official Coin Merchants</strong>
+                {onOpenBadges ? (
+                  <button onClick={onOpenBadges} className="gold-btn" style={{ padding: '4px 10px', fontSize: 11 }}>
+                    Open Merchant Desk
+                  </button>
+                ) : null}
+              </div>
+              <p style={{ margin: '0 0 10px', fontSize: 12, color: '#cbd5e1', lineHeight: 1.45 }}>
+                Purchase <strong>Real Coins</strong> directly from our verified <strong>Official Merchants</strong> or Super Admin. Real Coins can gift creators (creating withdrawable Creator Diamonds) and are tracked in real time.
+              </p>
+
+              {(wallet?.merchants || []).length === 0 ? (
+                <div style={{ fontSize: 12, color: '#94a3b8' }}>No Official Merchants listed yet — contact Super Admin or apply for the Official Merchant badge!</div>
+              ) : (
+                wallet?.merchants.map((m) => (
+                  <div
+                    key={m.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '8px 0',
+                      borderTop: '1px solid rgba(255,255,255,0.08)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <AvatarDisplay avatarUrl={m.avatar_url} size={36} userLevel={m.user_level} />
+                      <div>
+                        <div style={{ fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
+                          {m.name} <BadgeChip badgeId="merchant" compact />
+                        </div>
+                        <div style={{ fontSize: 11, color: '#94a3b8' }}>Merchant UID: {m.custom_uid || m.uid}</div>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => {
+                        navigator.clipboard?.writeText(m.custom_uid || m.uid).catch(() => {});
+                        onToast(`Copied Merchant UID ${m.custom_uid || m.uid}`);
+                      }}
+                      className="emerald-btn"
+                      style={{ padding: '6px 12px', fontSize: 11 }}
+                    >
+                      Copy UID
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </>
+        ) : null}
+
+        {tab === 'fun' ? (
+          <>
             <div
               style={{
-                background: 'linear-gradient(90deg, #e85a34, #f29238)',
-                borderRadius: 12,
-                padding: 11,
+                borderRadius: 16,
+                padding: 18,
+                background: 'linear-gradient(135deg, #0284c7, #1e3a8a)',
                 color: '#fff',
-                fontWeight: 800,
-                fontSize: 12,
                 marginBottom: 14,
               }}
             >
-              🎁 Support your favorite chatroom creators — 70% goes directly to them!
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <strong style={{ fontSize: 15 }}>Recharge methods</strong>
-              <span className="card-white" style={{ padding: '4px 10px', borderRadius: 14, fontSize: 12, fontWeight: 700 }}>
-                🇮🇳 India
-              </span>
-            </div>
-
-            <div
-              className="card-white"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                borderColor: 'var(--gold-border)',
-                marginBottom: 10,
-              }}
-            >
-              <span style={{ fontSize: 22 }}>🏦</span>
-              <div>
-                <div style={{ fontSize: 14, fontWeight: 800 }}>Cashfree Payments (Official PG)</div>
-                <div style={{ fontSize: 11, color: 'var(--emerald-mid)', fontWeight: 700 }}>
-                  Mode: {wallet?.cashfreeMode === 'production' ? 'Live INR' : 'Sandbox Test Mode'}
-                </div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: '#bae6fd', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <AuraIcon name="fun_coin" size={18} /> Fun Play Wallet (Practice Games Only)
+              </div>
+              <div style={{ fontSize: 32, fontWeight: 900, marginTop: 4 }}>
+                {(wallet?.funCoins ?? 0).toLocaleString()}
+              </div>
+              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+                Separate entertainment balance — cannot generate Creator Diamonds or withdrawals.
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-              {(['UPI', 'GPAY', 'PAYTM', 'CARD'] as const).map((m) => (
-                <button
-                  key={m}
-                  onClick={() => setPaymentMethod(m)}
-                  style={{
-                    flex: 1,
-                    padding: '8px 4px',
-                    borderRadius: 12,
-                    border: `1px solid ${paymentMethod === m ? 'var(--gold-primary)' : 'rgba(255,255,255,0.16)'}`,
-                    background: paymentMethod === m ? 'var(--gold-primary)' : 'rgba(255,255,255,0.08)',
-                    color: paymentMethod === m ? 'var(--text-dark)' : '#cbd5e1',
-                    fontSize: 12,
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {m === 'GPAY' ? 'GPay' : m === 'PAYTM' ? 'Paytm' : m}
-                </button>
-              ))}
-            </div>
-
-            {pendingSandboxOrder ? (
-              <div
-                style={{
-                  background: '#e7f8ee',
-                  borderRadius: 14,
-                  padding: 12,
-                  border: '1.5px solid var(--emerald-bright)',
-                  marginBottom: 12,
-                }}
+            {!wallet?.funCoinsClaimed ? (
+              <button
+                onClick={() => onOpenIntegrationModal?.()}
+                className="gold-btn"
+                style={{ width: '100%', padding: 12 }}
               >
-                <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--emerald-deep)' }}>
-                  🧪 Sandbox Order Pending: {pendingSandboxOrder.order_id} (₹{pendingSandboxOrder.amount_inr})
-                </div>
-                <div style={{ fontSize: 11, color: 'var(--emerald-dark)', margin: '6px 0' }}>
-                  No live Cashfree keys are configured in server `.env`. Complete this test order to verify coin crediting without charging real money.
-                </div>
-                <button
-                  disabled={busyOrder}
-                  onClick={handleCompleteSandbox}
-                  className="emerald-btn"
-                  style={{ width: '100%' }}
-                >
-                  Simulate Cashfree Success (+{pendingSandboxOrder.coins_total} Coins)
-                </button>
+                Claim 1-Time +50,000 Fun Coins Bonus
+              </button>
+            ) : (
+              <div className="card-white" style={{ textAlign: 'center', color: '#6ee7b7', fontWeight: 800, fontSize: 12 }}>
+                ✓ 1-Time +50,000 Fun Coins Welcome Bonus Claimed
               </div>
-            ) : null}
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
-              {(wallet?.packages || []).map((pkg) => (
-                <button
-                  key={pkg.id}
-                  disabled={busyOrder}
-                  onClick={() => handleSelectPackage(pkg)}
-                  className="card-white"
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <span
-                    style={{
-                      background: '#e55c3c',
-                      color: '#fff',
-                      fontSize: 9,
-                      fontWeight: 800,
-                      padding: '2px 6px',
-                      borderRadius: 8,
-                      marginBottom: 6,
-                    }}
-                  >
-                    {pkg.badge}
-                  </span>
-                  <span style={{ fontSize: 24 }}>🪙</span>
-                  <span style={{ fontSize: 15, fontWeight: 900, marginTop: 4 }}>
-                    {pkg.coinsBase.toLocaleString()}
-                  </span>
-                  <span style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 8 }}>
-                    +{pkg.coinsBonus.toLocaleString()}
-                  </span>
-                  <span
-                    className="gold-btn"
-                    style={{ width: '100%', padding: '6px 4px', fontSize: 12, textAlign: 'center' }}
-                  >
-                    INR {pkg.amountInr}
-                  </span>
-                </button>
-              ))}
-            </div>
+            )}
           </>
         ) : null}
 
@@ -394,21 +282,21 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onTo
               }}
             >
               <div style={{ fontSize: 13, fontWeight: 700, color: '#e3efff' }}>
-                💎 Creator Diamonds (Withdrawable):
+                Creator Diamonds (Withdrawable Real Earnings):
               </div>
               <div style={{ fontSize: 32, fontWeight: 900 }}>
                 {(wallet?.diamondBalance ?? 0).toLocaleString()}
               </div>
               <div style={{ fontSize: 12, fontWeight: 700, color: '#e3efff' }}>
-                ≈ ₹{((wallet?.diamondBalance ?? 0) / 10).toFixed(2)} INR (10 💎 = ₹1)
+                ≈ ₹{((wallet?.diamondBalance ?? 0) / 10).toFixed(2)} INR (10 Diamonds = ₹1)
               </div>
             </div>
 
             <form className="card-white" onSubmit={handlePayout} style={{ marginBottom: 16 }}>
-              <div style={{ fontSize: 16, fontWeight: 800 }}>Withdraw via Cashfree Payouts</div>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)', margin: '4px 0 10px' }}>
+              <div style={{ fontSize: 16, fontWeight: 800 }}>Request Creator Withdrawal</div>
+              <div style={{ fontSize: 12, color: '#cbd5e1', margin: '4px 0 10px' }}>
                 KYC Status:{' '}
-                <strong style={{ color: 'var(--emerald-mid)' }}>
+                <strong style={{ color: '#34d399' }}>
                   {wallet?.kycStatus?.toUpperCase()}
                 </strong>
                 {wallet?.kycStatus !== 'verified' ? ' — Verify KYC in My tab first.' : ''}
@@ -422,7 +310,7 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onTo
                 onChange={(e) => setPayoutDiamonds(e.target.value)}
                 style={{ margin: '4px 0 10px' }}
               />
-              <label style={{ fontSize: 12, fontWeight: 700 }}>UPI ID</label>
+              <label style={{ fontSize: 12, fontWeight: 700 }}>UPI / Payout Account ID</label>
               <input
                 className="input-sand"
                 value={payoutUpi}
@@ -437,12 +325,12 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onTo
                 style={{ width: '100%' }}
               >
                 {payoutBusy
-                  ? 'Requesting...'
-                  : `Request UPI Payout (₹${((parseInt(payoutDiamonds, 10) || 0) / 10).toFixed(2)})`}
+                  ? 'Submitting...'
+                  : `Submit Withdrawal (₹${((parseInt(payoutDiamonds, 10) || 0) / 10).toFixed(2)})`}
               </button>
             </form>
 
-            <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 8 }}>Recent Payouts</div>
+            <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 8 }}>Withdrawal History</div>
             {(wallet?.payouts || []).map((p) => (
               <div
                 key={p.id}
@@ -451,73 +339,30 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onTo
               >
                 <div>
                   <div style={{ fontSize: 13, fontWeight: 700 }}>₹{p.amount_inr} → {p.upi_id}</div>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{p.transfer_id}</div>
+                  <div style={{ fontSize: 11, color: '#94a3b8' }}>{p.transfer_id}</div>
                 </div>
-                <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--gold-dark)' }}>{p.status}</span>
+                <span style={{ fontSize: 12, fontWeight: 800, color: '#fde047' }}>{p.status}</span>
               </div>
             ))}
           </>
-        ) : null}
-
-        {tab === 'gem' ? (
-          <div
-            style={{
-              borderRadius: 16,
-              padding: 18,
-              background: 'linear-gradient(135deg, #b833ff, #7214bd)',
-              color: '#fff',
-            }}
-          >
-            <div style={{ fontSize: 13, fontWeight: 700 }}>✨ Free Entertainment Gems:</div>
-            <div style={{ fontSize: 32, fontWeight: 900 }}>
-              {(wallet?.gemBalance ?? 0).toLocaleString()}
-            </div>
-            <div style={{ fontSize: 12 }}>
-              Earned from Daily Check-ins & Invites (Non-cash profile rewards)
-            </div>
-          </div>
         ) : null}
       </div>
 
       {recordsVisible ? (
         <div className="modal-backdrop bottom" onClick={() => setRecordsVisible(false)}>
-          <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
-              <strong style={{ fontSize: 17 }}>Recharge & Order Records</strong>
-              <button
-                onClick={() => setRecordsVisible(false)}
-                style={{ background: 'none', border: 'none', fontSize: 18, cursor: 'pointer' }}
-              >
-                ✕
-              </button>
-            </div>
-            {(wallet?.orders || []).length === 0 ? (
-              <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>No recharge orders yet.</div>
-            ) : (
-              wallet?.orders.map((o) => (
-                <div
-                  key={o.id}
-                  className="card-white"
-                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}
-                >
-                  <div>
-                    <div style={{ fontSize: 13, fontWeight: 700 }}>
-                      INR {o.amount_inr} → +{o.coins_total} Coins ({o.payment_method})
-                    </div>
-                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{o.order_id}</div>
-                  </div>
-                  <span
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 800,
-                      color: o.status === 'PAID' ? 'var(--emerald-mid)' : 'var(--gold-dark)',
-                    }}
-                  >
-                    {o.status}
-                  </span>
+          <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '72vh', overflowY: 'auto' }}>
+            <h3 style={{ margin: '0 0 10px' }}>Wallet Audit History</h3>
+            {ledgerRecords.map((l) => (
+              <div key={l.id} style={{ padding: '7px 0', borderBottom: '1px solid rgba(255,255,255,0.1)', display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+                <div>
+                  <div style={{ fontWeight: 700 }}>{l.note}</div>
+                  <div style={{ fontSize: 10, color: '#94a3b8' }}>{l.tx_type} • {new Date(l.created_at).toLocaleString()}</div>
                 </div>
-              ))
-            )}
+                <strong style={{ color: l.delta >= 0 ? '#34d399' : '#f87171' }}>
+                  {l.delta >= 0 ? `+${l.delta}` : l.delta} {l.currency}
+                </strong>
+              </div>
+            ))}
           </div>
         </div>
       ) : null}

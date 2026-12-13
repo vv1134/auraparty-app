@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { STORE_CATALOG } from '../config.mjs';
-import { adjustBalance, runInTransaction } from '../db.mjs';
+import { adjustBalance, getUserBadges, runInTransaction } from '../db.mjs';
 import { sanitizeUser } from '../auth.mjs';
 
 const buySchema = z.object({
@@ -155,7 +155,7 @@ export function createStoreRouter({ db, requireAuth, notifyUser }) {
     }
 
     const updatedUser = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
-    res.status(201).json({ ...result, user: sanitizeUser(updatedUser, true) });
+    res.status(201).json({ ...result, user: sanitizeUser(updatedUser, true, getUserBadges(db, req.user.id)) });
   });
 
   router.post('/equip', requireAuth, (req, res) => {
@@ -181,7 +181,7 @@ export function createStoreRouter({ db, requireAuth, notifyUser }) {
 
     db.prepare(`UPDATE users SET ${eqCol} = ? WHERE id = ?`).run(unequip ? '' : item.id, req.user.id);
     const updatedUser = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
-    res.json({ user: sanitizeUser(updatedUser, true) });
+    res.json({ user: sanitizeUser(updatedUser, true, getUserBadges(db, req.user.id)) });
   });
 
   router.post('/custom-id', requireAuth, (req, res) => {

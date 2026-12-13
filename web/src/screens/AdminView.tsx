@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '../api';
 import { OrnateHeader } from '../components/OrnateHeader';
+import { BadgeChip } from '../components/badges/BadgeChip';
 import { UserProfile } from '../types';
 
 interface AdminViewProps {
@@ -10,9 +11,16 @@ interface AdminViewProps {
 }
 
 export function AdminView({ currentUser, onBack, onToast }: AdminViewProps) {
-  const [tab, setTab] = useState<'overview' | 'users' | 'revenue' | 'team' | 'payouts'>('overview');
+  const [tab, setTab] = useState<'overview' | 'users' | 'badges' | 'ledger' | 'revenue' | 'team' | 'payouts'>('overview');
   const [stats, setStats] = useState<any>(null);
   const [users, setUsers] = useState<any[]>([]);
+  const [badgeApps, setBadgeApps] = useState<any[]>([]);
+  const [badgeCatalog, setBadgeCatalog] = useState<any[]>([]);
+  const [auditLedger, setAuditLedger] = useState<{ entries: any[]; merchantTransfers: any[]; totals: any } | null>(null);
+  const [grantTargetId, setGrantTargetId] = useState('');
+  const [grantBadgeId, setGrantBadgeId] = useState('merchant');
+  const [quickUid, setQuickUid] = useState('');
+  const [quickCoins, setQuickCoins] = useState('5000');
   const [searchQuery, setSearchQuery] = useState('');
   const [payouts, setPayouts] = useState<any[]>([]);
   const [rooms, setRooms] = useState<any[]>([]);
@@ -46,21 +54,74 @@ export function AdminView({ currentUser, onBack, onToast }: AdminViewProps) {
   const isSuperAdmin = currentUser.role === 'super_admin';
 
   const loadAll = useCallback(async () => {
-    const [ov, usr, pay, ord, rms, rev] = await Promise.all([
+    const [ov, usr, pay, ord, rms, rev, bdg, ldg] = await Promise.all([
       apiRequest<{ stats: any }>('/api/admin/overview'),
       apiRequest<{ users: any[] }>('/api/admin/users'),
       apiRequest<{ payouts: any[] }>('/api/admin/payouts'),
       apiRequest<{ orders: any[] }>('/api/admin/orders'),
       apiRequest<{ rooms: any[] }>('/api/rooms?tab=popular'),
       apiRequest<any>('/api/admin/revenue'),
+      apiRequest<{ applications: any[]; catalog: any[] }>('/api/admin/badges/applications'),
+      apiRequest<{ entries: any[]; merchantTransfers: any[]; totals: any }>('/api/admin/ledger'),
     ]);
     setStats(ov.stats);
     setUsers(usr.users);
+    if (!grantTargetId && usr.users.length > 0) setGrantTargetId(usr.users[0].id);
     setPayouts(pay.payouts);
     setOrders(ord.orders);
     setRooms(rms.rooms);
     setRevenueData(rev);
-  }, []);
+    setBadgeApps(bdg.applications || []);
+    setBadgeCatalog(bdg.catalog || []);
+    setAuditLedger(ldg);
+  }, [grantTargetId]);
+
+  const handleReviewBadgeApp = async (appId: string, status: 'approved' | 'rejected') => {
+    try {
+      await apiRequest(`/api/admin/badges/applications/${appId}`, {
+        method: 'POST',
+        body: { status },
+      });
+      onToast(`Badge application ${status}!`);
+      await loadAll();
+    } catch (err: any) {
+      onToast(err.message);
+    }
+  };
+
+  const handleDirectBadgeGrant = async (action: 'grant' | 'revoke') => {
+    if (!grantTargetId || !grantBadgeId) return;
+    try {
+      await apiRequest(`/api/admin/users/${grantTargetId}/badges`, {
+        method: 'POST',
+        body: { badgeId: grantBadgeId, action },
+      });
+      onToast(`Badge ${action}ed cleanly!`);
+      await loadAll();
+    } catch (err: any) {
+      onToast(err.message);
+    }
+  };
+
+  const handleCreditByUid = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const delta = parseInt(quickCoins, 10);
+    if (!quickUid.trim() || !Number.isFinite(delta) || delta === 0) {
+      onToast('Enter UID & non-zero Coins');
+      return;
+    }
+    try {
+      const res = await apiRequest<{ name: string; uid: string; nextBalance: number }>('/api/admin/coins-by-uid', {
+        method: 'POST',
+        body: { uid: quickUid.trim(), currency: 'COIN', delta, note: 'Official Admin / Merchant Stock' },
+      });
+      setQuickUid('');
+      onToast(`${res.name} (${res.uid}) Real Coins: ${res.nextBalance.toLocaleString()}`);
+      await loadAll();
+    } catch (err: any) {
+      onToast(err.message);
+    }
+  };
 
   useEffect(() => {
     loadAll().catch((err) => onToast(err.message));
@@ -282,8 +343,10 @@ export function AdminView({ currentUser, onBack, onToast }: AdminViewProps) {
       >
         {[
           { key: 'overview', label: 'Overview' },
-          { key: 'users', label: 'Users & Control' },
-          { key: 'revenue', label: 'Admin Earning' },
+          { key: 'users', label: 'Users' },
+          { key: 'badges', label: 'Badges & Merchants' },
+          { key: 'ledger', label: 'Real-Time Audit' },
+          { key: 'revenue', label: 'Earning' },
           { key: 'team', label: 'Multi-Admin' },
           { key: 'payouts', label: 'Payouts & Rooms' },
         ].map((item) => {
@@ -897,6 +960,146 @@ export function AdminView({ currentUser, onBack, onToast }: AdminViewProps) {
                 >
                   Close
                 </button>
+              </div>
+            ))}
+          </>
+        ) : null}
+
+        {tab === 'badges' ? (
+          <>
+            <form onSubmit={handleCreditByUid} className="card-white" style={{ marginBottom: 12, borderColor: '#f59e0b' }}>
+              <div style={{ fontSize: 14, fontWeight: 900, color: '#fde047', marginBottom: 6 }}>
+                🪙 Credit / Stock Real Coins by UID (Official Merchants)
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+                <input className="input-sand" placeholder="User/Merchant UID" value={quickUid} onChange={(e) => setQuickUid(e.target.value)} />
+                <input className="input-sand" type="number" placeholder="Real Coins (+ or -)" value={quickCoins} onChange={(e) => setQuickCoins(e.target.value)} />
+              </div>
+              <button type="submit" className="gold-btn" style={{ width: '100%' }}>
+                Transfer Real Coins by UID
+              </button>
+            </form>
+
+            <div className="card-white" style={{ marginBottom: 12 }}>
+              <div style={{ fontSize: 14, fontWeight: 900, marginBottom: 8 }}>🏅 Direct Grant / Revoke Official Badge</div>
+              <select
+                className="input-sand"
+                value={grantTargetId}
+                onChange={(e) => setGrantTargetId(e.target.value)}
+                style={{ marginBottom: 8 }}
+              >
+                {users.map((u) => (
+                  <option key={u.id} value={u.id} style={{ color: '#111' }}>
+                    {u.name} (UID: {u.uid})
+                  </option>
+                ))}
+              </select>
+              <select
+                className="input-sand"
+                value={grantBadgeId}
+                onChange={(e) => setGrantBadgeId(e.target.value)}
+                style={{ marginBottom: 8 }}
+              >
+                {badgeCatalog.map((b) => (
+                  <option key={b.id} value={b.id} style={{ color: '#111' }}>
+                    {b.name} {b.adminOnly ? '(Super Admin)' : ''}
+                  </option>
+                ))}
+              </select>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button onClick={() => handleDirectBadgeGrant('grant')} className="emerald-btn" style={{ flex: 1 }}>
+                  Grant Badge ✓
+                </button>
+                <button
+                  onClick={() => handleDirectBadgeGrant('revoke')}
+                  style={{ flex: 1, borderRadius: 999, border: 'none', background: 'var(--danger)', color: '#fff', fontWeight: 800, cursor: 'pointer' }}
+                >
+                  Revoke ✕
+                </button>
+              </div>
+            </div>
+
+            <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 8 }}>Pending & Recent Badge Applications</div>
+            {badgeApps.length === 0 ? (
+              <div className="card-white" style={{ fontSize: 12, color: '#94a3b8' }}>No badge applications yet.</div>
+            ) : (
+              badgeApps.map((appRow) => (
+                <div key={appRow.id} className="card-white" style={{ marginBottom: 8 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <strong style={{ fontSize: 13 }}>{appRow.user_name} (UID: {appRow.user_uid})</strong>
+                    <BadgeChip badgeId={appRow.badge_id} compact />
+                  </div>
+                  <div style={{ fontSize: 11, color: '#cbd5e1', marginTop: 4 }}>
+                    Fee Paid: {appRow.coin_fee_paid} Coins • Status: <strong style={{ color: '#fde047' }}>{appRow.status.toUpperCase()}</strong>
+                  </div>
+                  {appRow.status === 'pending' ? (
+                    <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                      <button onClick={() => handleReviewBadgeApp(appRow.id, 'approved')} className="emerald-btn" style={{ padding: '6px 12px', fontSize: 11 }}>
+                        Approve ✓
+                      </button>
+                      <button
+                        onClick={() => handleReviewBadgeApp(appRow.id, 'rejected')}
+                        style={{ padding: '6px 12px', borderRadius: 12, border: 'none', background: 'var(--danger)', color: '#fff', fontSize: 11, fontWeight: 800, cursor: 'pointer' }}
+                      >
+                        Reject & Refund
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              ))
+            )}
+          </>
+        ) : null}
+
+        {tab === 'ledger' ? (
+          <>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
+              <div className="card-white" style={{ textAlign: 'center' }}>
+                <div style={{ fontSize: 10, color: '#94a3b8' }}>Circulating Real Coins</div>
+                <div style={{ fontSize: 18, fontWeight: 900, color: '#fde047' }}>
+                  {(auditLedger?.totals?.circulatingRealCoins || 0).toLocaleString()}
+                </div>
+              </div>
+              <div className="card-white" style={{ textAlign: 'center' }}>
+                <div style={{ fontSize: 10, color: '#94a3b8' }}>Circulating Fun Coins</div>
+                <div style={{ fontSize: 18, fontWeight: 900, color: '#38bdf8' }}>
+                  {(auditLedger?.totals?.circulatingFunCoins || 0).toLocaleString()}
+                </div>
+              </div>
+              <div className="card-white" style={{ textAlign: 'center' }}>
+                <div style={{ fontSize: 10, color: '#94a3b8' }}>Withdrawable Diamonds</div>
+                <div style={{ fontSize: 18, fontWeight: 900, color: '#34d399' }}>
+                  {(auditLedger?.totals?.pendingCreatorDiamonds || 0).toLocaleString()}
+                </div>
+              </div>
+              <div className="card-white" style={{ textAlign: 'center' }}>
+                <div style={{ fontSize: 10, color: '#94a3b8' }}>Merchant Coins Sold</div>
+                <div style={{ fontSize: 18, fontWeight: 900, color: '#f59e0b' }}>
+                  {(auditLedger?.totals?.totalMerchantSoldCoins || 0).toLocaleString()}
+                </div>
+              </div>
+            </div>
+
+            <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 6 }}>Official Merchant Coin Sales</div>
+            {(auditLedger?.merchantTransfers || []).map((mt) => (
+              <div key={mt.id} className="card-white" style={{ marginBottom: 6, fontSize: 12, display: 'flex', justifyContent: 'space-between' }}>
+                <span>
+                  <strong>{mt.merchant_name}</strong> → <strong>{mt.buyer_name}</strong> ({mt.buyer_uid})
+                </span>
+                <strong style={{ color: '#fde047' }}>+{mt.coins_amount.toLocaleString()} Coins</strong>
+              </div>
+            ))}
+
+            <div style={{ fontSize: 14, fontWeight: 800, margin: '12px 0 6px' }}>Real-Time User Coin & Earning Trail</div>
+            {(auditLedger?.entries || []).map((l) => (
+              <div key={l.id} className="card-white" style={{ marginBottom: 6, fontSize: 11, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <div>
+                  <div style={{ fontWeight: 800 }}>{l.user_name} ({l.user_uid}) • {l.tx_type}</div>
+                  <div style={{ color: '#94a3b8' }}>{l.note}</div>
+                </div>
+                <strong style={{ color: l.delta >= 0 ? '#34d399' : '#f87171', whiteSpace: 'nowrap' }}>
+                  {l.delta >= 0 ? `+${l.delta}` : l.delta} {l.currency}
+                </strong>
               </div>
             ))}
           </>

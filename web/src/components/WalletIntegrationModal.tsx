@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Sparkles, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { apiRequest } from '../api';
+import { AuraIcon } from './icons/AuraSvgIcons';
 import { playNotificationChime } from '../utils/soundFx';
 
 interface WalletIntegrationModalProps {
@@ -9,6 +10,8 @@ interface WalletIntegrationModalProps {
   onRefreshUser: () => void;
   onToast: (msg: string) => void;
   currentCoins: number;
+  funCoins: number;
+  funCoinsClaimed: boolean;
 }
 
 export function WalletIntegrationModal({
@@ -17,21 +20,28 @@ export function WalletIntegrationModal({
   onRefreshUser,
   onToast,
   currentCoins,
+  funCoins,
+  funCoinsClaimed,
 }: WalletIntegrationModalProps) {
   const [busy, setBusy] = useState(false);
 
   if (!visible) return null;
 
   const handleClaimFreeCoins = async () => {
+    if (funCoinsClaimed) {
+      onToast('50,000 Fun Coins welcome bonus can only be claimed once per account.');
+      onClose();
+      return;
+    }
     setBusy(true);
     try {
-      const res = await apiRequest<{ granted: number; coinBalance: number }>(
+      const res = await apiRequest<{ granted: number; funCoins: number }>(
         '/api/wallet/claim-fun-coins',
         { method: 'POST' }
       );
       playNotificationChime('lucky_bag');
       onRefreshUser();
-      onToast(`🎉 +${res.granted.toLocaleString()} Free Fun Coins credited!`);
+      onToast(`🎉 +${res.granted.toLocaleString()} Fun Coins added to your Fun Wallet!`);
       onClose();
     } catch (err: any) {
       onToast(err.message || 'Could not claim free fun coins');
@@ -77,73 +87,78 @@ export function WalletIntegrationModal({
 
         <img
           src="/assets/art/banner_treasure.jpg"
-          alt="Free Coins"
+          alt="Free Fun Coins"
           style={{
             width: '100%',
-            height: 120,
+            height: 118,
             objectFit: 'cover',
             borderRadius: 14,
             border: '1px solid rgba(245,194,66,0.5)',
-            marginBottom: 12,
+            marginBottom: 10,
           }}
         />
 
-        <div
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-            background: 'rgba(245, 194, 66, 0.16)',
-            border: '1px solid #f5c242',
-            borderRadius: 999,
-            padding: '4px 12px',
-            fontSize: 11,
-            fontWeight: 900,
-            color: '#fde047',
-            marginBottom: 8,
-          }}
-        >
-          <Sparkles size={13} /> WALLET INTEGRATION NOTICE
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(56,189,248,0.18)', border: '1px solid #38bdf8', borderRadius: 999, padding: '3px 10px', fontSize: 10, fontWeight: 900, color: '#bae6fd', marginBottom: 8 }}>
+          OFFICIAL MERCHANTS + SEPARATE FUN WALLET
         </div>
 
-        <h3 style={{ margin: '0 0 6px', fontSize: 18, color: '#ffe994', fontWeight: 900 }}>
-          App Wallet Under Integration
+        <h3 style={{ margin: '0 0 6px', fontSize: 18, color: 'var(--gold-light)' }}>
+          1-Time +50,000 Fun Play Coins!
         </h3>
 
-        <p style={{ fontSize: 12.5, color: '#cbd5e1', lineHeight: 1.5, margin: '0 0 12px' }}>
-          Live UPI / Cashfree payment integration is currently under progress. Until live billing goes public,
-          use <strong style={{ color: '#34d399' }}>100% Free Fun Coins</strong> to play all 9 Games, send
-          luxury Gift VFX, Drop Lucky Bags, and equip Store Props!
+        <p style={{ margin: '0 0 12px', fontSize: 12, lineHeight: 1.5, color: '#cbd5e1' }}>
+          <strong style={{ color: '#38bdf8' }}>Fun Coins</strong> are for practice play in all 9 games (no withdrawal value). To gift creators or play for withdrawable Creator Diamonds, buy <strong style={{ color: '#fde047' }}>Real Coins</strong> from verified <strong>Official Merchants</strong>!
         </p>
 
         <div
           style={{
-            background: 'rgba(255,255,255,0.06)',
-            borderRadius: 12,
-            padding: '8px 12px',
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            gap: 8,
             marginBottom: 14,
-            fontSize: 12,
-            color: '#fde047',
-            fontWeight: 800,
           }}
         >
-          Current Balance: 🪙 {currentCoins.toLocaleString()} Coins
+          <div style={{ background: 'rgba(255,255,255,0.06)', borderRadius: 12, padding: '8px 10px', border: '1px solid rgba(245,194,66,0.35)' }}>
+            <div style={{ fontSize: 10, color: '#cbd5e1' }}>Real Coins</div>
+            <div style={{ fontSize: 14, fontWeight: 900, color: '#fde047', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: 2 }}>
+              <AuraIcon name="coin" size={16} />
+              {currentCoins.toLocaleString()}
+            </div>
+          </div>
+          <div style={{ background: 'rgba(56,189,248,0.12)', borderRadius: 12, padding: '8px 10px', border: '1px solid rgba(56,189,248,0.4)' }}>
+            <div style={{ fontSize: 10, color: '#bae6fd' }}>Fun Coins</div>
+            <div style={{ fontSize: 14, fontWeight: 900, color: '#38bdf8', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: 2 }}>
+              <AuraIcon name="fun_coin" size={16} />
+              {funCoins.toLocaleString()}
+            </div>
+          </div>
         </div>
 
-        <button
-          disabled={busy}
-          onClick={handleClaimFreeCoins}
-          className="gold-btn"
-          style={{
-            width: '100%',
-            padding: '13px',
-            fontSize: 14,
-            boxShadow: '0 6px 22px rgba(245,194,66,0.45)',
-            marginBottom: 8,
-          }}
-        >
-          {busy ? 'Crediting Coins...' : '🎁 Claim +50,000 Free Fun Coins'}
-        </button>
+        {!funCoinsClaimed ? (
+          <button
+            disabled={busy}
+            onClick={handleClaimFreeCoins}
+            className="gold-btn"
+            style={{
+              width: '100%',
+              padding: '12px',
+              fontSize: 14,
+              boxShadow: '0 6px 22px rgba(245,194,66,0.45)',
+              marginBottom: 8,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+            }}
+          >
+            <AuraIcon name="fun_coin" size={18} />
+            {busy ? 'Crediting Fun Wallet...' : 'Claim 1-Time +50,000 Fun Coins'}
+          </button>
+        ) : (
+          <div style={{ padding: '10px', borderRadius: 12, background: 'rgba(16,185,129,0.2)', border: '1px solid #34d399', color: '#6ee7b7', fontSize: 12, fontWeight: 800, marginBottom: 8 }}>
+            ✓ Welcome 50,000 Fun Coins Already Claimed
+          </div>
+        )}
 
         <button
           onClick={onClose}

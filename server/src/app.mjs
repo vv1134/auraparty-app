@@ -19,6 +19,7 @@ import { createRewardsRouter } from './routes/rewards.mjs';
 import { createStoreRouter } from './routes/store.mjs';
 import { createGamesRouter } from './routes/games.mjs';
 import { createAgencyRouter } from './routes/agency.mjs';
+import { createBadgesRouter } from './routes/badges.mjs';
 
 /**
  * Builds the Express app, SQLite database, and HTTP + WebSocket server.
@@ -41,6 +42,18 @@ export function createAppServer(configOverrides = {}) {
     });
 
   app.use(cors());
+  app.use((req, res, next) => {
+    if (
+      configOverrides.onMutate &&
+      ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) &&
+      req.path.startsWith('/api/')
+    ) {
+      res.on('finish', () => {
+        if (res.statusCode < 400) configOverrides.onMutate();
+      });
+    }
+    next();
+  });
   app.use(
     express.json({
       limit: '4mb',
@@ -77,7 +90,7 @@ export function createAppServer(configOverrides = {}) {
 
   app.use('/api/auth', createAuthRouter({ db, config, requireAuth, uploadsDir }));
   app.use('/api/admin', createAdminRouter({ db, config, requireAuth, requireAdmin, requireSuperAdmin }));
-  app.use('/api/rooms', createRoomsRouter({ db, requireAuth, broadcastToRoom }));
+  app.use('/api/rooms', createRoomsRouter({ db, requireAuth, broadcastToRoom, uploadsDir }));
   app.use('/api/wallet', createWalletRouter({ db, config, requireAuth }));
   app.use('/api/gifts', createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser, broadcastGlobal }));
   app.use('/api/discover', createDiscoverRouter({ db, requireAuth }));
@@ -86,6 +99,7 @@ export function createAppServer(configOverrides = {}) {
   app.use('/api/store', createStoreRouter({ db, requireAuth, notifyUser }));
   app.use('/api/games', createGamesRouter({ db, requireAuth, broadcastGlobal }));
   app.use('/api/agency', createAgencyRouter({ db, requireAuth, notifyUser }));
+  app.use('/api/badges', createBadgesRouter({ db, requireAuth, notifyUser }));
 
   // Serve built Web App if present
   const webDistPath = path.resolve(SERVER_ROOT, '..', 'web', 'dist');

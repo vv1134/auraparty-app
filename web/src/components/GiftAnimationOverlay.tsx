@@ -96,8 +96,48 @@ const TIER_VISUAL: Record<string, { label: string; animName: string; duration: s
   SS: { label: 'SS-TIER SOVEREIGN', animName: 'rocketAscend', duration: '4.5s', accent: '#facc15' },
 };
 
+function resolveGiftChoreography(giftId: string, tierAnim: string): { anim: string; duration: string; motifLabel: string; particlePool: AuraIconName[] } {
+  if (['gift_rose', 'gift_tulip', 'gift_hibiscus', 'gift_sunflower', 'gift_bouquet', 'gift_heart'].includes(giftId)) {
+    return {
+      anim: 'flowerBloom',
+      duration: '3.2s',
+      motifLabel: 'Petals blooming!',
+      particlePool: ['gift_rose', 'gift_tulip', 'gift_hibiscus', 'gift_sunflower', 'gift_heart', 'gift_butterfly'],
+    };
+  }
+  if (['gift_jet', 'gift_chopper', 'gift_rocket', 'gift_dove', 'gift_butterfly', 'gift_fireworks', 'gift_sparkler', 'gift_balloon'].includes(giftId)) {
+    return {
+      anim: 'skyFlyAcross',
+      duration: '3.6s',
+      motifLabel: 'Soaring across the sky!',
+      particlePool: ['rocket', 'gift_jet', 'gift_fireworks', 'crown', 'diamond', 'gem'],
+    };
+  }
+  if (['gift_bike', 'gift_sportscar', 'gift_suv', 'gift_yacht', 'gift_cruiser'].includes(giftId)) {
+    return {
+      anim: 'vehicleCruiseAcross',
+      duration: '3.5s',
+      motifLabel: 'Grand arrival cruise!',
+      particlePool: ['sportscar', 'gift_yacht', 'coin', 'diamond', 'trophy', 'crown'],
+    };
+  }
+  if (['gift_crown', 'gift_palace', 'gift_castle', 'gift_villa', 'gift_gem', 'gift_ring', 'gift_necklace', 'gift_lion', 'gift_tiger', 'gift_peacock', 'gift_trophy', 'gift_medal', 'gift_diya', 'gift_lantern', 'gift_crescent'].includes(giftId)) {
+    return {
+      anim: 'royalCrownDescend',
+      duration: '3.8s',
+      motifLabel: 'Imperial blessing descended!',
+      particlePool: ['crown', 'diamond', 'coin', 'gem', 'trophy', 'lion'],
+    };
+  }
+  return {
+    anim: tierAnim === 'giftPopIn' ? 'stageBeatPulse' : tierAnim,
+    duration: '2.8s',
+    motifLabel: 'Stage celebration!',
+    particlePool: ['coin', 'gift_confetti', 'gift_disco', 'diamond', 'crown', 'gift'],
+  };
+}
+
 export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimationOverlayProps) {
-  const particleIcons: AuraIconName[] = ['coin', 'diamond', 'crown', 'gem', 'gift', 'trophy'];
 
   return (
     <div
@@ -167,9 +207,10 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
           const tier = giftEvent.tier || 'standard';
           const aura = getLevelAura(giftEvent.senderLevel, giftEvent.senderVip);
           const vis = TIER_VISUAL[tier] || TIER_VISUAL.standard;
+          const choreo = resolveGiftChoreography(giftEvent.giftId, vis.animName);
           const isGrand = tier === 'S' || tier === 'SS' || tier === 'A';
           const art = getGiftArtwork(giftEvent.giftId, giftEvent.giftIcon);
-          const particleCount = Math.min(34, aura.particleCount + (tier === 'SS' ? 12 : tier === 'S' ? 8 : 3));
+          const particleCount = Math.min(34, aura.particleCount + (tier === 'SS' ? 12 : tier === 'S' ? 8 : 4));
 
           return (
             <div
@@ -190,15 +231,15 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
                 className="spin-slow"
                 style={{
                   position: 'absolute',
-                  width: tier === 'SS' ? 360 : isGrand ? 280 : 200,
-                  height: tier === 'SS' ? 360 : isGrand ? 280 : 200,
+                  width: tier === 'SS' ? 360 : isGrand ? 280 : 210,
+                  height: tier === 'SS' ? 360 : isGrand ? 280 : 210,
                   borderRadius: '50%',
                   background: `conic-gradient(from 0deg, transparent 0deg, ${vis.accent}44 20deg, transparent 45deg, ${aura.border}44 90deg, transparent 130deg, ${vis.accent}44 180deg, transparent 225deg, ${aura.border}44 270deg, transparent 320deg)`,
                   filter: 'blur(4px)',
                 }}
               />
 
-              {/* Falling Sparkles Scaled by Sender Level & Tier */}
+              {/* Category-Matched Falling Petals / Sparkles / Jet Trails */}
               {Array.from({ length: particleCount }).map((_, idx) => (
                 <span
                   key={idx}
@@ -207,10 +248,10 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
                     top: -12,
                     left: `${(idx * 37) % 94}%`,
                     display: 'inline-flex',
-                    animation: `confettiDrop ${1.4 + ((idx % 5) * 0.35)}s ease-in ${(idx % 7) * 0.08}s forwards`,
+                    animation: `confettiDrop ${1.5 + ((idx % 5) * 0.35)}s ease-in ${(idx % 7) * 0.08}s forwards`,
                   }}
                 >
-                  <AuraIcon name={particleIcons[idx % particleIcons.length]} size={tier === 'SS' ? 22 : 16} />
+                  <AuraIcon name={choreo.particlePool[idx % choreo.particlePool.length]} size={tier === 'SS' ? 24 : 18} />
                 </span>
               ))}
 
@@ -241,12 +282,12 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
                 </>
               ) : null}
 
-              {/* Main Animated Gift Showcase */}
+              {/* Main Animated Gift Showcase with Matching Motion Choreography */}
               <div
                 style={{
                   position: 'relative',
                   zIndex: 2,
-                  animation: `${vis.animName} ${vis.duration} cubic-bezier(0.2, 0.85, 0.3, 1) forwards`,
+                  animation: `${choreo.anim} ${choreo.duration} cubic-bezier(0.2, 0.85, 0.3, 1) forwards`,
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
@@ -257,8 +298,8 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
                   <div
                     style={{
                       position: 'relative',
-                      width: tier === 'SS' ? 146 : 118,
-                      height: tier === 'SS' ? 146 : 118,
+                      width: tier === 'SS' ? 148 : 122,
+                      height: tier === 'SS' ? 148 : 122,
                       borderRadius: '50%',
                       border: `3.5px solid ${aura.border}`,
                       boxShadow: aura.glow,
@@ -275,13 +316,13 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
                         filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.85))',
                       }}
                     >
-                      <AuraIcon name={mapGiftToIconName(giftEvent.giftId)} size={30} />
+                      <AuraIcon name={mapGiftToIconName(giftEvent.giftId)} size={34} />
                     </span>
                   </div>
                 ) : (
                   <div
                     style={{
-                      filter: `drop-shadow(0 0 24px ${vis.accent})`,
+                      filter: `drop-shadow(0 0 28px ${vis.accent})`,
                       display: 'inline-flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -289,7 +330,7 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
                   >
                     <AuraIcon
                       name={mapGiftToIconName(giftEvent.giftId)}
-                      size={tier === 'SS' ? 92 : tier === 'S' ? 78 : tier === 'A' ? 68 : 56}
+                      size={tier === 'SS' ? 116 : tier === 'S' ? 104 : tier === 'A' ? 92 : 82}
                     />
                   </div>
                 )}
@@ -316,7 +357,7 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
                         borderRadius: 999,
                       }}
                     >
-                      {vis.label}
+                      {vis.label} • {choreo.motifLabel}
                     </span>
                     <span
                       style={{

@@ -315,6 +315,42 @@ export function initDatabase(dbPath, config = {}) {
       created_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS user_badges (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      badge_id TEXT NOT NULL,
+      granted_by TEXT DEFAULT '',
+      note TEXT DEFAULT '',
+      created_at TEXT NOT NULL,
+      UNIQUE (user_id, badge_id),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS badge_applications (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      badge_id TEXT NOT NULL,
+      coin_fee_paid INTEGER NOT NULL DEFAULT 0,
+      reason TEXT DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending',
+      reviewed_by TEXT DEFAULT '',
+      review_note TEXT DEFAULT '',
+      created_at TEXT NOT NULL,
+      reviewed_at TEXT DEFAULT '',
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS merchant_transfers (
+      id TEXT PRIMARY KEY,
+      merchant_id TEXT NOT NULL,
+      buyer_id TEXT NOT NULL,
+      coins_amount INTEGER NOT NULL,
+      reference_note TEXT DEFAULT '',
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (merchant_id) REFERENCES users(id) ON DELETE CASCADE,
+      FOREIGN KEY (buyer_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
     CREATE TABLE IF NOT EXISTS admin_payouts (
       id TEXT PRIMARY KEY,
       transfer_id TEXT UNIQUE NOT NULL,
@@ -358,11 +394,25 @@ function ensureRoleColumnAndAdmin(db, config) {
     ["agency_id", "TEXT DEFAULT ''"],
     ["host_points", "INTEGER NOT NULL DEFAULT 0"],
     ["noble_tier", "INTEGER NOT NULL DEFAULT 0"],
+    ["fun_coins", "INTEGER NOT NULL DEFAULT 0"],
+    ["fun_coins_claimed", "INTEGER NOT NULL DEFAULT 0"],
+    ["active_minutes", "INTEGER NOT NULL DEFAULT 0"],
+    ["equipped_badge", "TEXT DEFAULT ''"],
   ];
   for (const [colName, colDef] of cosmeticCols) {
     if (!cols.some((c) => c.name === colName)) {
       db.exec(`ALTER TABLE users ADD COLUMN ${colName} ${colDef};`);
     }
+  }
+
+  const roomCols = db.prepare('PRAGMA table_info(rooms)').all();
+  if (!roomCols.some((c) => c.name === 'logo_url')) {
+    db.exec("ALTER TABLE rooms ADD COLUMN logo_url TEXT NOT NULL DEFAULT 'crown_emerald';");
+  }
+  if (!roomCols.some((c) => c.name === 'rules')) {
+    db.exec(
+      "ALTER TABLE rooms ADD COLUMN rules TEXT NOT NULL DEFAULT '1. Respect all room members. 2. No spam or abuse on mic. 3. Enjoy games fairly!';"
+    );
   }
 
   const noticeCols = db.prepare('PRAGMA table_info(notices)').all();
@@ -380,18 +430,47 @@ function ensureRoleColumnAndAdmin(db, config) {
   if (!adminEmail || !adminPassword) return;
 
   const existing = db.prepare('SELECT id, role FROM users WHERE email = ?').get(adminEmail);
+  let adminId = existing?.id;
   if (!existing) {
     const now = new Date().toISOString();
+    adminId = `usr_admin_${crypto.randomUUID().slice(0, 8)}`;
     db.prepare(
       `INSERT INTO users (
         id, uid, role, name, email, phone, password_hash, avatar_url, country_code,
-        gender, age, bio, coin_balance, diamond_balance, gem_balance,
-        charm_score, vip_level, user_level, xp, kyc_status, invite_code, created_at
-      ) VALUES (?, ?, 'super_admin', 'AuraParty Super Admin', ?, '+919900000000', ?, '🛡️', 'IN', 'other', 28, 'Platform Owner & Compliance Admin', 0, 0, 0, 0, 5, 10, 10000, 'verified', 'ADMIN00', ?)`
-    ).run(`usr_admin_${crypto.randomUUID().slice(0, 8)}`, generateUid(db), adminEmail, hashPassword(adminPassword), now);
+        gender, age, bio, coin_balance, diamond_balance, gem_balance, fun_coins, fun_coins_claimed,
+        charm_score, vip_level, user_level, xp, kyc_status, invite_code, equipped_badge, created_at
+      ) VALUES (?, ?, 'super_admin', 'AuraParty Super Admin', ?, '+919900000000', ?, '🛡️', 'IN', 'other', 28, 'Platform Owner & Compliance Admin', 0, 0, 0, 50000, 1, 0, 5, 25, 50000, 'verified', 'ADMIN00', 'super_admin', ?)`
+    ).run(adminId, generateUid(db), adminEmail, hashPassword(adminPassword), now);
   } else if (existing.role !== 'super_admin') {
     db.prepare("UPDATE users SET role = 'super_admin' WHERE id = ?").run(existing.id);
   }
+
+  // Ensure Super Admin holds official staff badges & Official Agency 7150 (with NO dummy users or dummy rooms)
+  if (adminId) {
+    const now = new Date().toISOString();
+    for (const badgeId of ['super_admin', 'official_admin', 'official']) {
+      db.prepare(
+        `INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, granted_by, note, created_at)
+         VALUES (?, ?, ?, 'system', 'Official Platform Authority', ?)`
+      ).run(`ub_${crypto.randomUUID().slice(0, 8)}`, adminId, badgeId, now);
+    }
+    const agencyExists = db.prepare('SELECT COUNT(*) AS cnt FROM agencies').get().cnt;
+    if (agencyExists === 0) {
+      db.prepare(
+        `INSERT INTO agencies (id, agency_code, name, owner_id, bio, logo_icon, member_count, total_points, created_at)
+         VALUES ('agency_7150', '7150', 'Aapka Apna Pariwar', ?, 'Official AuraParty Creator Pariwar — Agency Code: 7150', '🦁', 1, 0, ?)`
+      ).run(adminId, now);
+      db.prepare(
+        `INSERT OR IGNORE INTO agency_members (agency_id, user_id, role, joined_at) VALUES ('agency_7150', ?, 'owner', ?)`
+      ).run(adminId, now);
+    }
+  }
+}
+
+export function getUserBadges(db, userId) {
+  return db
+    .prepare('SELECT badge_id, granted_by, note, created_at FROM user_badges WHERE user_id = ? ORDER BY created_at DESC')
+    .all(userId);
 }
 
 /**
@@ -417,6 +496,7 @@ export function adjustBalance(db, { userId, currency, delta, txType, referenceId
     COIN: 'coin_balance',
     DIAMOND: 'diamond_balance',
     GEM: 'gem_balance',
+    FUN: 'fun_coins',
   };
   const col = columnMap[currency];
   if (!col) throw new Error(`Unsupported currency: ${currency}`);
@@ -456,210 +536,18 @@ export function todayIsoDate() {
 }
 
 function seedInitialData(db) {
-  const count = db.prepare('SELECT COUNT(*) AS cnt FROM users').get().cnt;
-  if (count > 0) return;
+  // Real-DB-only mode: zero dummy hosts, zero dummy rooms, zero fake posts.
+  const noticeCount = db.prepare('SELECT COUNT(*) AS cnt FROM notices').get().cnt;
+  if (noticeCount > 0) return;
 
   const now = new Date().toISOString();
-  const samplePass = hashPassword('AuraParty@2026');
-
-  const creators = [
-    {
-      id: 'usr_host_1',
-      uid: '10601191',
-      name: 'Aarav Live',
-      email: 'aarav@auraparty.app',
-      phone: '+919800000001',
-      avatar_url: '👑',
-      gender: 'male',
-      age: 24,
-      bio: 'Music, trivia & friendly hangout rooms every evening!',
-      coin_balance: 500,
-      diamond_balance: 2400,
-      gem_balance: 300,
-      charm_score: 138100,
-      vip_level: 3,
-      user_level: 8,
-      xp: 8200,
-      kyc_status: 'verified',
-      kyc_upi_id: 'aarav@okicici',
-      invite_code: 'AARAV01',
-    },
-    {
-      id: 'usr_host_2',
-      uid: '10602488',
-      name: 'Riya World',
-      email: 'riya@auraparty.app',
-      phone: '+919800000002',
-      avatar_url: '🌸',
-      gender: 'female',
-      age: 23,
-      bio: 'Chill chats, Shayari & Bollywood Quiz nights',
-      coin_balance: 300,
-      diamond_balance: 4800,
-      gem_balance: 450,
-      charm_score: 94200,
-      vip_level: 2,
-      user_level: 6,
-      xp: 5600,
-      kyc_status: 'verified',
-      kyc_upi_id: 'riya@ybl',
-      invite_code: 'RIYA02',
-    },
-    {
-      id: 'usr_host_3',
-      uid: '10603904',
-      name: 'Kabir Studio',
-      email: 'kabir@auraparty.app',
-      phone: '+919800000003',
-      avatar_url: '🎙️',
-      gender: 'male',
-      age: 26,
-      bio: 'Open mic & Tic-Tac-Toe community championship',
-      coin_balance: 200,
-      diamond_balance: 1500,
-      gem_balance: 150,
-      charm_score: 52300,
-      vip_level: 2,
-      user_level: 5,
-      xp: 4100,
-      kyc_status: 'unverified',
-      kyc_upi_id: '',
-      invite_code: 'KABIR03',
-    },
-  ];
-
-  const insertUser = db.prepare(`
-    INSERT INTO users (
-      id, uid, name, email, phone, password_hash, avatar_url, country_code, gender, age, bio,
-      coin_balance, diamond_balance, gem_balance, charm_score, vip_level, user_level, xp,
-      kyc_status, kyc_upi_id, invite_code, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'IN', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-
-  for (const u of creators) {
-    insertUser.run(
-      u.id, u.uid, u.name, u.email, u.phone, samplePass, u.avatar_url,
-      u.gender, u.age, u.bio, u.coin_balance, u.diamond_balance, u.gem_balance,
-      u.charm_score, u.vip_level, u.user_level, u.xp, u.kyc_status, u.kyc_upi_id,
-      u.invite_code, now
-    );
-  }
-
-  const rooms = [
-    {
-      id: 'room_1',
-      room_code: '10601191',
-      title: 'Royal Emerald Gala & Quiz',
-      host_id: 'usr_host_1',
-      theme_id: 'emerald_palace',
-      category: 'popular',
-      announcement: 'Welcome! Respect everyone, enjoy safe mini-games and support creators transparently.',
-      member_count: 23,
-      heat_score: 1850,
-      is_featured: 1,
-      featured_rank: 1,
-    },
-    {
-      id: 'room_2',
-      room_code: '10602488',
-      title: 'Riya World • Shayari & Chai',
-      host_id: 'usr_host_2',
-      theme_id: 'royal_gold',
-      category: 'popular',
-      announcement: 'Evening poetry & emoji word puzzles! Tap any open mic seat to join.',
-      member_count: 14,
-      heat_score: 1420,
-      is_featured: 1,
-      featured_rank: 2,
-    },
-    {
-      id: 'room_3',
-      room_code: '10603904',
-      title: 'Creators Hub • Tic-Tac-Toe Cup',
-      host_id: 'usr_host_3',
-      theme_id: 'midnight_sky',
-      category: 'new',
-      announcement: 'Challenge friends in 1v1 Tic-Tac-Toe & Live Quiz!',
-      member_count: 7,
-      heat_score: 690,
-      is_featured: 0,
-      featured_rank: null,
-    },
-  ];
-
-  const insertRoom = db.prepare(`
-    INSERT INTO rooms (id, room_code, title, host_id, theme_id, category, announcement, member_count, heat_score, is_featured, featured_rank, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-  const insertSeat = db.prepare(`
-    INSERT INTO room_seats (room_id, seat_number, user_id, charm_in_room, is_muted)
-    VALUES (?, ?, ?, 0, 0)
-  `);
-
-  for (const r of rooms) {
-    insertRoom.run(
-      r.id, r.room_code, r.title, r.host_id, r.theme_id, r.category,
-      r.announcement, r.member_count, r.heat_score, r.is_featured, r.featured_rank, now
-    );
-    for (let s = 1; s <= 8; s++) {
-      insertSeat.run(r.id, s, s === 1 ? r.host_id : null);
-    }
-    db.prepare(
-      `INSERT INTO room_messages (id, room_id, user_id, type, content, meta_json, created_at)
-       VALUES (?, ?, ?, 'system', ?, '{}', ?)`
-    ).run(`msg_seed_${r.id}`, r.id, r.host_id, r.announcement, now);
-  }
-
-  const posts = [
-    {
-      id: 'post_1',
-      user_id: 'usr_host_1',
-      topic: 'Party',
-      content: 'Hosting tonight’s Royal Emerald Trivia night at 9 PM! Join the room and play live Quiz & Word Guess.',
-      image_tag: 'emerald_stage',
-      likes_count: 24,
-      comments_count: 1,
-    },
-    {
-      id: 'post_2',
-      user_id: 'usr_host_2',
-      topic: 'Family',
-      content: 'Thank you everyone for the Golden Roses in today’s session! Creator Diamonds credited transparently.',
-      image_tag: 'golden_roses',
-      likes_count: 18,
-      comments_count: 0,
-    },
-    {
-      id: 'post_3',
-      user_id: 'usr_host_3',
-      topic: 'Game',
-      content: 'Anyone up for a clean 1v1 Tic-Tac-Toe match? Hop into Creators Hub room!',
-      image_tag: 'board_match',
-      likes_count: 11,
-      comments_count: 0,
-    },
-  ];
-
-  const insertPost = db.prepare(`
-    INSERT INTO posts (id, user_id, topic, content, image_tag, likes_count, comments_count, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-  for (const p of posts) {
-    insertPost.run(p.id, p.user_id, p.topic, p.content, p.image_tag, p.likes_count, p.comments_count, now);
-  }
-
-  db.prepare(
-    `INSERT INTO post_comments (id, post_id, user_id, content, created_at)
-     VALUES (?, 'post_1', 'usr_host_2', 'Count me in! Ready for the trivia crown 👑', ?)`
-  ).run('cmt_seed_1', now);
-
   db.prepare(
     `INSERT INTO notices (id, user_id, title, body, category, action_route, meta_json, is_read, created_at)
      VALUES (?, NULL, ?, ?, 'notice', 'wallet', '{}', 0, ?)`
   ).run(
     'ntc_safety_1',
-    'Community Safety & Transparent Payout Policy',
-    'All Coin recharges run via Cashfree UPI/Cards. Gifts credit 70% Creator Diamonds (₹0.10/Diamond), withdrawable after KYC verification.',
+    'Official Merchant Coins & Creator Withdrawals',
+    'Buy Real Coins safely from Official Merchants or Admin. Gifts credit 70% Creator Diamonds (₹0.10/Diamond), withdrawable after KYC!',
     now
   );
   db.prepare(
@@ -668,43 +556,11 @@ function seedInitialData(db) {
   ).run(
     'ntc_games_launch',
     '🎮 Game Center Open: 9 Arcade & Social Games!',
-    'Try Greedy Cat (45x), Lucky Olympus, Crash, Teen Patti, Lion or Tiger, Fishing, Slot Frenzy, Chicken Cross & Ludo in Coins or Free Practice Mode!',
+    'Claim your 1-time 50,000 Free Fun Coins for practice play or wager Real Coins across Greedy Cat (5x–45x), Dragon & Tiger, Crash & more!',
     now
   );
 }
 
-function ensureAgencyAndRocketSeed(db) {
-  const now = new Date().toISOString();
-  const agencyExists = db.prepare('SELECT COUNT(*) AS cnt FROM agencies').get().cnt;
-  if (agencyExists === 0) {
-    const firstHost = db.prepare("SELECT id FROM users WHERE role = 'user' ORDER BY charm_score DESC LIMIT 1").get();
-    if (firstHost) {
-      db.prepare(
-        `INSERT INTO agencies (id, agency_code, name, owner_id, bio, logo_icon, member_count, total_points, created_at)
-         VALUES ('agency_7150', '7150', 'Aapka Apna Pariwar', ?, 'Welcome hai aapka dil se ❤️ Kisi ko bhi Host aur Agency chahiye to DM kar sakte hai. Agency Code: 7150', '🦁', 3, 64390, ?)`
-      ).run(firstHost.id, now);
-      const sampleHosts = db.prepare("SELECT id FROM users WHERE role = 'user' LIMIT 3").all();
-      for (let i = 0; i < sampleHosts.length; i++) {
-        db.prepare(
-          `INSERT OR IGNORE INTO agency_members (agency_id, user_id, role, joined_at) VALUES ('agency_7150', ?, ?, ?)`
-        ).run(sampleHosts[i].id, i === 0 ? 'owner' : 'host', now);
-        db.prepare("UPDATE users SET agency_id = 'agency_7150' WHERE id = ? AND (agency_id IS NULL OR agency_id = '')").run(
-          sampleHosts[i].id
-        );
-      }
-      db.prepare(
-        `INSERT OR IGNORE INTO host_sessions (id, user_id, room_id, room_type, duration_mins, xcoins_earned, created_at)
-         VALUES ('hs_seed_1', ?, 'room_1', 'Party Room', 18, 600, ?)`
-      ).run(firstHost.id, now);
-    }
-  }
-
-  const rooms = db.prepare('SELECT id FROM rooms').all();
-  const resetAt = new Date(Date.now() + 15 * 3600 * 1000).toISOString();
-  for (const r of rooms) {
-    db.prepare(
-      `INSERT OR IGNORE INTO room_rockets (room_id, level, progress_coins, total_launches, reset_at)
-       VALUES (?, 1, 240, 0, ?)`
-    ).run(r.id, resetAt);
-  }
+function ensureAgencyAndRocketSeed(_db) {
+  // Handled cleanly inside ensureRoleColumnAndAdmin with real owners only.
 }

@@ -3,7 +3,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { hashPassword } from '../auth.mjs';
 import { initiateCashfreePayout } from '../cashfree.mjs';
-import { adjustBalance, generateUid, runInTransaction } from '../db.mjs';
+import { BADGE_CATALOG } from '../config.mjs';
+import { adjustBalance, generateUid, getUserBadges, runInTransaction } from '../db.mjs';
 
 const reviewKycSchema = z.object({
   status: z.enum(['verified', 'unverified']),
@@ -129,14 +130,18 @@ export function createAdminRouter({ db, config, requireAuth, requireAdmin, requi
   router.get('/users', (_req, res) => {
     const users = db
       .prepare(
-        `SELECT id, uid, role, is_banned, can_chat, can_speak, can_gift, can_create_room,
-                name, email, phone, avatar_url, coin_balance, diamond_balance, gem_balance,
-                vip_level, user_level, kyc_status, kyc_pan, kyc_upi_id, created_at
+        `SELECT id, uid, custom_uid, role, is_banned, can_chat, can_speak, can_gift, can_create_room,
+                name, email, phone, avatar_url, coin_balance, fun_coins, diamond_balance, gem_balance,
+                vip_level, user_level, active_minutes, equipped_badge, kyc_status, kyc_pan, kyc_upi_id, created_at
          FROM users
          ORDER BY CASE role WHEN 'super_admin' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, created_at DESC
          LIMIT 150`
       )
-      .all();
+      .all()
+      .map((u) => ({
+        ...u,
+        badges: getUserBadges(db, u.id),
+      }));
     res.json({ users });
   });
 
@@ -566,6 +571,185 @@ export function createAdminRouter({ db, config, requireAuth, requireAdmin, requi
     if (!room) return res.status(404).json({ error: 'Room not found' });
     db.prepare('DELETE FROM rooms WHERE id = ?').run(roomId);
     res.json({ ok: true, deletedRoomId: roomId });
+  });
+
+  // Real-time Audit Ledger: tracks every user's Real Coin flows, Merchant sales, Earnings & Withdrawals
+  router.get('/ledger', (_req, res) => {
+    const entries = db
+      .prepare(
+        `SELECT l.*, u.name AS user_name, u.uid AS user_uid, u.equipped_badge AS user_badge
+         FROM ledger_entries l
+         JOIN users u ON u.id = l.user_id
+         ORDER BY l.created_at DESC
+         LIMIT 150`
+      )
+      .all();
+
+    const merchantTransfers = db
+      .prepare(
+        `SELECT mt.*, m.name AS merchant_name, m.uid AS merchant_uid,
+                b.name AS buyer_name, b.uid AS buyer_uid
+         FROM merchant_transfers mt
+         JOIN users m ON m.id = mt.merchant_id
+         JOIN users b ON b.id = mt.buyer_id
+         ORDER BY mt.created_at DESC
+         LIMIT 60`
+      )
+      .all();
+
+    const totals = {
+      circulatingRealCoins: db.prepare("SELECT COALESCE(SUM(coin_balance), 0) AS total FROM users WHERE role = 'user'").get().total,
+      circulatingFunCoins: db.prepare("SELECT COALESCE(SUM(fun_coins), 0) AS total FROM users WHERE role = 'user'").get().total,
+      pendingCreatorDiamonds: db.prepare("SELECT COALESCE(SUM(diamond_balance), 0) AS total FROM users WHERE role = 'user'").get().total,
+      totalMerchantSoldCoins: db.prepare('SELECT COALESCE(SUM(coins_amount), 0) AS total FROM merchant_transfers').get().total,
+    };
+
+    res.json({ entries, merchantTransfers, totals });
+  });
+
+  // Credit/Deduct Coins by UID or Custom UID (convenient for stocking Official Merchants)
+  router.post('/coins-by-uid', (req, res) => {
+    const targetUid = String(req.body?.uid || '').trim();
+    const parsed = adjustBalanceSchema.safeParse(req.body);
+    if (!targetUid || !parsed.success) {
+      return res.status(400).json({ error: !targetUid ? 'User UID required' : parsed.error.issues[0].message });
+    }
+    const target = db.prepare('SELECT * FROM users WHERE uid = ? OR custom_uid = ?').get(targetUid, targetUid);
+    if (!target) return res.status(404).json({ error: `User with UID ${targetUid} not found` });
+
+    const { currency, delta, note } = parsed.data;
+    const refId = `adm_uid_${crypto.randomUUID()}`;
+    const now = new Date().toISOString();
+    try {
+      const nextBalance = runInTransaction(db, () => {
+        const bal = adjustBalance(db, {
+          userId: target.id,
+          currency,
+          delta,
+          txType: 'ADMIN_ADJUSTMENT',
+          referenceId: refId,
+          note: `${note} (by ${req.user.name})`,
+        });
+        db.prepare(
+          `INSERT INTO notices (id, user_id, title, body, category, is_read, created_at)
+           VALUES (?, ?, ?, ?, 'reward', 0, ?)`
+        ).run(
+          `ntc_${crypto.randomUUID()}`,
+          target.id,
+          'Official Admin Coin Credit',
+          `Admin ${delta > 0 ? 'credited' : 'deducted'} ${Math.abs(delta).toLocaleString()} ${currency} (${note}).`,
+          now
+        );
+        return bal;
+      });
+      res.json({ ok: true, userId: target.id, uid: target.uid, name: target.name, currency, nextBalance });
+    } catch (err) {
+      res.status(err.statusCode || 400).json({ error: err.message });
+    }
+  });
+
+  // Official Badges Governance: List Applications, Approve/Reject & Direct Grant/Revoke
+  router.get('/badges/applications', (_req, res) => {
+    const applications = db
+      .prepare(
+        `SELECT ba.*, u.name AS user_name, u.uid AS user_uid, u.email AS user_email
+         FROM badge_applications ba
+         JOIN users u ON u.id = ba.user_id
+         ORDER BY CASE ba.status WHEN 'pending' THEN 0 ELSE 1 END, ba.created_at DESC
+         LIMIT 80`
+      )
+      .all();
+    res.json({ applications, catalog: BADGE_CATALOG });
+  });
+
+  router.post('/badges/applications/:appId', (req, res) => {
+    const decision = req.body?.status === 'approved' ? 'approved' : req.body?.status === 'rejected' ? 'rejected' : '';
+    const reviewNote = String(req.body?.reviewNote || '').trim().slice(0, 160);
+    if (!decision) return res.status(400).json({ error: 'status must be approved or rejected' });
+
+    const appRow = db.prepare('SELECT * FROM badge_applications WHERE id = ?').get(req.params.appId);
+    if (!appRow) return res.status(404).json({ error: 'Application not found' });
+    if (appRow.status !== 'pending') return res.status(400).json({ error: 'Application already finalized' });
+
+    const badge = BADGE_CATALOG.find((b) => b.id === appRow.badge_id);
+    const now = new Date().toISOString();
+
+    runInTransaction(db, () => {
+      db.prepare(
+        'UPDATE badge_applications SET status = ?, reviewed_by = ?, review_note = ?, reviewed_at = ? WHERE id = ?'
+      ).run(decision, req.user.id, reviewNote, now, appRow.id);
+
+      if (decision === 'approved') {
+        db.prepare(
+          `INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, granted_by, note, created_at)
+           VALUES (?, ?, ?, ?, ?, ?)`
+        ).run(`ub_${crypto.randomUUID()}`, appRow.user_id, appRow.badge_id, req.user.id, reviewNote || 'Approved by Admin', now);
+        db.prepare(
+          "UPDATE users SET equipped_badge = CASE WHEN equipped_badge = '' THEN ? ELSE equipped_badge END WHERE id = ?"
+        ).run(appRow.badge_id, appRow.user_id);
+      } else if (appRow.coin_fee_paid > 0) {
+        adjustBalance(db, {
+          userId: appRow.user_id,
+          currency: 'COIN',
+          delta: appRow.coin_fee_paid,
+          txType: 'BADGE_FEE_REFUND',
+          referenceId: appRow.id,
+          note: `Refund for declined ${badge?.name || appRow.badge_id} badge`,
+        });
+      }
+
+      db.prepare(
+        `INSERT INTO notices (id, user_id, title, body, category, is_read, created_at)
+         VALUES (?, ?, ?, ?, 'notice', 0, ?)`
+      ).run(
+        `ntc_${crypto.randomUUID()}`,
+        appRow.user_id,
+        decision === 'approved' ? `🏅 Badge Approved: ${badge?.name || appRow.badge_id}` : 'Badge Application Declined',
+        decision === 'approved'
+          ? `Congratulations! You now hold the ${badge?.name || appRow.badge_id} official badge.`
+          : `Application declined.${appRow.coin_fee_paid > 0 ? ` ${appRow.coin_fee_paid} Real Coins refunded.` : ''}`,
+        now
+      );
+    });
+
+    res.json({ ok: true, appId: appRow.id, status: decision });
+  });
+
+  router.post('/users/:userId/badges', (req, res) => {
+    const badgeId = String(req.body?.badgeId || '');
+    const action = req.body?.action === 'revoke' ? 'revoke' : 'grant';
+    const note = String(req.body?.note || '').trim().slice(0, 120);
+    const badge = BADGE_CATALOG.find((b) => b.id === badgeId);
+    if (!badge) return res.status(400).json({ error: 'Unknown badgeId' });
+    if (badge.adminOnly && req.user.role !== 'super_admin') {
+      return res.status(403).json({ error: 'Only Super Admin can grant or revoke Official Staff badges' });
+    }
+    const target = db.prepare('SELECT id, name FROM users WHERE id = ?').get(req.params.userId);
+    if (!target) return res.status(404).json({ error: 'User not found' });
+
+    const now = new Date().toISOString();
+    if (action === 'revoke') {
+      db.prepare('DELETE FROM user_badges WHERE user_id = ? AND badge_id = ?').run(target.id, badgeId);
+      db.prepare("UPDATE users SET equipped_badge = '' WHERE id = ? AND equipped_badge = ?").run(target.id, badgeId);
+    } else {
+      db.prepare(
+        `INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, granted_by, note, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      ).run(`ub_${crypto.randomUUID()}`, target.id, badgeId, req.user.id, note || `Granted by ${req.user.name}`, now);
+      db.prepare("UPDATE users SET equipped_badge = ? WHERE id = ?").run(badgeId, target.id);
+      db.prepare(
+        `INSERT INTO notices (id, user_id, title, body, category, is_read, created_at)
+         VALUES (?, ?, ?, ?, 'reward', 0, ?)`
+      ).run(
+        `ntc_${crypto.randomUUID()}`,
+        target.id,
+        `🏅 Granted Badge: ${badge.name}`,
+        `Admin ${req.user.name} awarded you the ${badge.name} badge!`,
+        now
+      );
+    }
+
+    res.json({ ok: true, userId: target.id, badges: getUserBadges(db, target.id) });
   });
 
   return router;

@@ -9,6 +9,7 @@ import {
 import { OrnateHeader } from '../components/OrnateHeader';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
+import { BadgeChip } from '../components/badges/BadgeChip';
 import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
 import { UserProfile } from '../types';
 import { resizeImageToDataUrl } from '../utils/imageResize';
@@ -23,6 +24,7 @@ interface ProfileViewProps {
   onOpenStore: (tab?: 'store' | 'love' | 'backpack') => void;
   onOpenGames: (gameId?: string) => void;
   onOpenHostCenter: (sub?: 'center' | 'data' | 'agency') => void;
+  onOpenBadges: () => void;
   onLogout: () => void;
   onToast: (msg: string) => void;
 }
@@ -37,6 +39,7 @@ export function ProfileView({
   onOpenStore,
   onOpenGames,
   onOpenHostCenter,
+  onOpenBadges,
   onLogout,
   onToast,
 }: ProfileViewProps) {
@@ -118,14 +121,14 @@ export function ProfileView({
     onToast(`Copied ID: ${idVal}`);
   };
 
-  // Screenshot #13: 9 Feature Hub Icons with High-Craft Vector SVGs
+  // Feature Hub Icons with High-Craft Vector SVGs & Badges Portal
   const featureHub: Array<{ icon: AuraIconName; label: string; sub: string; onClick: () => void }> = [
     { icon: 'vip', label: 'VIP Kendra', sub: `VIP ${user.vipLevel}`, onClick: () => setInfoModal('vip') },
-    { icon: 'noble', label: 'Noble', sub: `Tier ${user.nobleTier || 0}`, onClick: () => setInfoModal('noble') },
+    { icon: 'badge_shield', label: 'Badges & Merchants', sub: `${user.badges?.length || 0} owned`, onClick: onOpenBadges },
     { icon: 'level', label: 'Level', sub: `Lv.${user.userLevel}`, onClick: () => setInfoModal('level') },
     { icon: 'agency', label: 'Group / Agency', sub: user.agencyId ? 'Joined' : 'Join 7150', onClick: () => onOpenHostCenter('agency') },
     { icon: 'relationship', label: 'Relationship', sub: 'CP Rank', onClick: () => onOpenRankings('cp') },
-    { icon: 'store', label: 'Store', sub: 'Frames/FX', onClick: () => onOpenStore('store') },
+    { icon: 'store', label: 'Store', sub: 'Royal Frames', onClick: () => onOpenStore('store') },
     { icon: 'backpack', label: 'Backpack', sub: 'Equip', onClick: () => onOpenStore('backpack') },
     { icon: 'gamepad', label: 'Game Center', sub: '9 Games', onClick: () => onOpenGames() },
     { icon: 'ludo_dice', label: 'LUDO', sub: 'Play Now', onClick: () => onOpenGames('ludo') },
@@ -181,8 +184,9 @@ export function ProfileView({
               <AvatarDisplay
                 avatarUrl={user.avatarUrl}
                 size={68}
-                frameId={user.equippedFrame || 'frame_golden_laurel'}
+                frameId={user.equippedFrame || undefined}
                 micWaveId={user.equippedMicWave}
+                userLevel={user.userLevel}
               />
               <span
                 style={{
@@ -214,9 +218,12 @@ export function ProfileView({
 
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                <span style={{ fontSize: 19, fontWeight: 900, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {user.name} 🇮🇳
-                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 18, fontWeight: 900, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {user.name} 🇮🇳
+                  </span>
+                  <BadgeChip badgeId={user.equippedBadge || user.badges?.[0]?.badge_id} compact />
+                </div>
                 <button
                   onClick={() => {
                     setEditName(user.name);
@@ -283,45 +290,58 @@ export function ProfileView({
           </div>
         </div>
 
-        {/* Dual Balance Cards: Xcoins/Coins & Diamonds (Screenshot #13) */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
+        {/* Triple Wallet Bar: Real Coins, Fun Coins & Withdrawable Diamonds */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 10 }}>
           <button
             onClick={onOpenWallet}
             className="card-white"
             style={{
               border: '1.5px solid rgba(245, 194, 66, 0.55)',
-              padding: 12,
+              padding: '10px 8px',
               display: 'flex',
+              flexDirection: 'column',
               alignItems: 'center',
-              gap: 10,
+              gap: 3,
               cursor: 'pointer',
-              textAlign: 'left',
             }}
           >
-            <AuraIcon name="coin" size={32} />
-            <div>
-              <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 700 }}>Xcoins / Coins</div>
-              <div style={{ fontSize: 17, fontWeight: 900, color: '#fde047' }}>{user.coinBalance.toLocaleString()}</div>
-            </div>
+            <AuraIcon name="coin" size={26} />
+            <div style={{ fontSize: 10, color: '#94a3b8', fontWeight: 700 }}>Real Coins</div>
+            <div style={{ fontSize: 14, fontWeight: 900, color: '#fde047' }}>{user.coinBalance.toLocaleString()}</div>
           </button>
           <button
             onClick={onOpenWallet}
             className="card-white"
             style={{
               border: '1.5px solid rgba(56, 189, 248, 0.55)',
-              padding: 12,
+              padding: '10px 8px',
               display: 'flex',
+              flexDirection: 'column',
               alignItems: 'center',
-              gap: 10,
+              gap: 3,
               cursor: 'pointer',
-              textAlign: 'left',
             }}
           >
-            <AuraIcon name="diamond" size={32} />
-            <div>
-              <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 700 }}>Diamonds</div>
-              <div style={{ fontSize: 17, fontWeight: 900, color: '#38bdf8' }}>{user.diamondBalance.toLocaleString()}</div>
-            </div>
+            <AuraIcon name="fun_coin" size={26} />
+            <div style={{ fontSize: 10, color: '#94a3b8', fontWeight: 700 }}>Fun Coins</div>
+            <div style={{ fontSize: 14, fontWeight: 900, color: '#38bdf8' }}>{(user.funCoins || 0).toLocaleString()}</div>
+          </button>
+          <button
+            onClick={onOpenWallet}
+            className="card-white"
+            style={{
+              border: '1.5px solid rgba(16, 185, 129, 0.55)',
+              padding: '10px 8px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 3,
+              cursor: 'pointer',
+            }}
+          >
+            <AuraIcon name="diamond" size={26} />
+            <div style={{ fontSize: 10, color: '#94a3b8', fontWeight: 700 }}>Diamonds</div>
+            <div style={{ fontSize: 14, fontWeight: 900, color: '#6ee7b7' }}>{user.diamondBalance.toLocaleString()}</div>
           </button>
         </div>
 

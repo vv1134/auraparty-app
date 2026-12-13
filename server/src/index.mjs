@@ -9,13 +9,17 @@ import { createCloudSyncScheduler, restoreDatabaseSnapshotIfConfigured } from '.
 const bootConfig = getConfig();
 await restoreDatabaseSnapshotIfConfigured(bootConfig.dbPath);
 
-const { app, server, config, db, attachUpgradeServer } = createAppServer();
+let cloudSyncRef = null;
+const { app, server, config, db, attachUpgradeServer } = createAppServer({
+  onMutate: () => cloudSyncRef?.scheduleFlush?.(),
+});
 const cloudSync = createCloudSyncScheduler({ db, dbPath: config.dbPath });
+cloudSyncRef = cloudSync;
 
 async function gracefulShutdown(signal) {
   console.log(`Received ${signal}, flushing cloud DB snapshot...`);
-  cloudSync.stop();
   await cloudSync.flushNow();
+  await cloudSync.stop();
   process.exit(0);
 }
 

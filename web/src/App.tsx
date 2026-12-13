@@ -24,6 +24,7 @@ import { RankingsView } from './screens/RankingsView';
 import { AdminView } from './screens/AdminView';
 import { StoreView } from './screens/StoreView';
 import { HostCenterView } from './screens/HostCenterView';
+import { BadgesView } from './screens/BadgesView';
 import { GameCenterView } from './components/games/GameCenterView';
 import { NotificationOverlay } from './components/NotificationOverlay';
 import { WalletIntegrationModal } from './components/WalletIntegrationModal';
@@ -39,7 +40,8 @@ type Route =
   | { name: 'admin' }
   | { name: 'games'; gameId?: string }
   | { name: 'store'; initialStoreTab?: 'store' | 'love'; initialBackpack?: boolean }
-  | { name: 'host_center'; sub?: 'center' | 'data' | 'agency' };
+  | { name: 'host_center'; sub?: 'center' | 'data' | 'agency' }
+  | { name: 'badges' };
 
 export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -159,13 +161,23 @@ export default function App() {
     };
   }, [refreshUser, showToast]);
 
-  // Global App-Level WebSocket Listener for Notifications & Big-Win / Gift Broadcasts
+  // Global App-Level WebSocket Listener + Active Time Heartbeat for Milestone Badges
   useEffect(() => {
     if (!user) return;
-    if (!sessionStorage.getItem('auraparty_wallet_notice_seen')) {
+    if (!user.funCoinsClaimed && !sessionStorage.getItem('auraparty_wallet_notice_seen')) {
       sessionStorage.setItem('auraparty_wallet_notice_seen', '1');
       setWalletNoticeOpen(true);
     }
+    const hbTimer = window.setInterval(() => {
+      apiRequest<{ newlyUnlocked?: Array<{ name: string }> }>('/api/badges/heartbeat', { method: 'POST' })
+        .then((res) => {
+          if (res?.newlyUnlocked?.length) {
+            showToast(`🏅 Unlocked Badge: ${res.newlyUnlocked[0].name}!`);
+            refreshUser();
+          }
+        })
+        .catch(() => {});
+    }, 60000);
     requestNativePermissions();
     let ws: WebSocket | null = null;
     try {
@@ -216,9 +228,10 @@ export default function App() {
       // Ignore WS connection error on offline start
     }
     return () => {
+      window.clearInterval(hbTimer);
       ws?.close();
     };
-  }, [showToast, user]);
+  }, [refreshUser, showToast, user]);
 
   const handleOpenLuckyBag = async (bag: LuckyBag) => {
     try {
@@ -284,6 +297,8 @@ export default function App() {
             onRefreshUser={refreshUser}
             onToast={showToast}
             currentCoins={user.coinBalance}
+            funCoins={user.funCoins || 0}
+            funCoinsClaimed={Boolean(user.funCoinsClaimed)}
           />
         ) : null}
 
@@ -327,6 +342,14 @@ export default function App() {
             onBack={() => setRoute({ name: 'tabs' })}
             onRefreshUser={refreshUser}
             onOpenIntegrationModal={() => setWalletNoticeOpen(true)}
+            onOpenBadges={() => setRoute({ name: 'badges' })}
+            onToast={showToast}
+          />
+        ) : route.name === 'badges' ? (
+          <BadgesView
+            user={user}
+            onBack={() => setRoute({ name: 'tabs' })}
+            onRefreshUser={refreshUser}
             onToast={showToast}
           />
         ) : route.name === 'games' ? (
@@ -424,6 +447,7 @@ export default function App() {
                   }
                   onOpenGames={(gameId) => setRoute({ name: 'games', gameId })}
                   onOpenHostCenter={(sub) => setRoute({ name: 'host_center', sub: sub || 'center' })}
+                  onOpenBadges={() => setRoute({ name: 'badges' })}
                   onLogout={handleLogout}
                   onToast={showToast}
                 />

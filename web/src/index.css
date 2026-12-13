@@ -569,3 +569,52 @@ html, body, #root {
 .dice-tumbling {
   animation: diceTumble 0.35s linear infinite;
 }
+
+@keyframes flowerBloom {
+  0% { transform: scale(0.18) rotate(-45deg); opacity: 0; }
+  30% { transform: scale(1.25) rotate(8deg); opacity: 1; }
+  55% { transform: scale(1.04) rotate(-4deg); opacity: 1; }
+  80% { transform: scale(1.14) rotate(3deg); opacity: 1; }
+  100% { transform: scale(1.0) rotate(0deg); opacity: 1; }
+}
+
+@keyframes skyFlyAcross {
+  0% { transform: translate(-155px, 115px) scale(0.45) rotate(-14deg); opacity: 0; }
+  22% { transform: translate(-24px, 14px) scale(1.15) rotate(-6deg); opacity: 1; }
+  55% { transform: translate(8px, -8px) scale(1.25) rotate(0deg); opacity: 1; }
+  85% { transform: translate(42px, -28px) scale(1.12) rotate(6deg); opacity: 1; }
+  100% { transform: translate(160px, -115px) scale(0.55) rotate(14deg); opacity: 0; }
+}
+
+@keyframes vehicleCruiseAcross {
+  0% { transform: translateX(-180px) scale(0.75); opacity: 0; }
+  20% { transform: translateX(-14px) scale(1.12); opacity: 1; }
+  75% { transform: translateX(12px) scale(1.08); opacity: 1; }
+  100% { transform: translateX(190px) scale(0.8); opacity: 0; }
+}
+
+@keyframes royalCrownDescend {
+  0% { transform: translateY(-130px) scale(0.35); opacity: 0; filter: brightness(1.6); }
+  25% { transform: translateY(10px) scale(1.22); opacity: 1; filter: brightness(1.25); }
+  45% { transform: translateY(-6px) scale(1.04); opacity: 1; filter: brightness(1); }
+  85% { transform: translateY(0px) scale(1.08); opacity: 1; }
+  100% { transform: translateY(6px) scale(0.95); opacity: 0.92; }
+}
+
+@keyframes stageBeatPulse {
+  0% { transform: scale(0.4); opacity: 0; }
+  22% { transform: scale(1.2); opacity: 1; }
+  40% { transform: scale(0.96); opacity: 1; }
+  60% { transform: scale(1.14); opacity: 1; }
+  80% { transform: scale(1.0); opacity: 1; }
+  100% { transform: scale(1.06); opacity: 0.95; }
+}
+
+@keyframes royalFrameOrbit {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.royal-frame-orbit {
+  animation: royalFrameOrbit 14s linear infinite;
+}
