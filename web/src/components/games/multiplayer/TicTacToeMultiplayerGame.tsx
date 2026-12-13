@@ -36,6 +36,7 @@ export function TicTacToeMultiplayerGame({
       <div style={{ display: 'flex', gap: 10, justifyContent: 'center', width: '100%' }}>
         {players.map((p, idx) => {
           const sym = idx === 0 ? 'X' : 'O';
+          const isMe = idx === mySeat;
           const active = idx === state.turnIndex && !winLine;
           return (
             <div
@@ -51,12 +52,12 @@ export function TicTacToeMultiplayerGame({
                 background: active
                   ? 'linear-gradient(135deg, rgba(245,194,66,0.28), rgba(6,78,59,0.8))'
                   : 'rgba(255,255,255,0.06)',
-                border: active ? '1.5px solid #fde047' : '1px solid rgba(255,255,255,0.14)',
+                border: active ? '2px solid #fde047' : '1px solid rgba(255,255,255,0.14)',
               }}
             >
               <TttSymbolSvg mark={sym} size={22} />
               <div style={{ fontSize: 12, fontWeight: 800, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {p.name}
+                {p.name}{isMe ? ' (YOU)' : ''}
               </div>
             </div>
           );
@@ -135,8 +136,8 @@ export function TicTacToeMultiplayerGame({
         </div>
       </div>
 
-      <div style={{ fontSize: 12, fontWeight: 800, color: '#fde047', textAlign: 'center' }}>
-        {state.lastEvent || (isMyTurn ? 'Your move!' : 'Waiting for opponent...')}
+      <div style={{ fontSize: 12, fontWeight: 800, color: isMyTurn ? '#fde047' : '#38bdf8', textAlign: 'center' }}>
+        {isMyTurn ? `🔥 YOUR TURN (${mySeat === 0 ? 'X' : 'O'}) — Tap an empty tile!` : `⏳ Waiting for ${players[state.turnIndex]?.name || 'Opponent'}... (${state.lastEvent || ''})`}
       </div>
     </div>
   );

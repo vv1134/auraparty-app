@@ -268,72 +268,114 @@ export default function App() {
     }, 60000);
     requestNativePermissions();
     let ws: WebSocket | null = null;
-    try {
-      ws = new WebSocket(getWsUrl());
-      (window as any).__AURAPARTY_SEND_WS__ = (payload: Record<string, unknown>) => {
-        if (ws && ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify(payload));
-        }
-      };
-      ws.onmessage = (evt) => {
-        try {
-          const data = JSON.parse(evt.data);
-          const prefs = getNotifyPrefs();
+    let disposed = false;
+    let reconnectTimer: number | null = null;
+    let pingTimer: number | null = null;
+    let backoffMs = 900;
 
-          if (data.type === 'notification_push' && data.notification) {
-            setUnreadNoticesCount((c) => c + 1);
-            if (prefs.sound) playNotificationChime('general');
-            if (prefs.push) {
-              nativeNotify(
-                data.notification.title || 'AuraParty',
-                data.notification.body || '',
-                data.notification.category || 'general'
-              );
-            }
-            if (prefs.banners) {
-              showToast(`${data.notification.title}: ${data.notification.body}`);
-            }
-          } else if (data.type === 'global_banner' && data.banner) {
-            if (prefs.bigWins && prefs.banners) {
-              setGlobalBanner(data.banner);
-              setTimeout(() => setGlobalBanner((cur) => (cur?.id === data.banner.id ? null : cur)), 6500);
-            }
-            if (prefs.sound) {
-              playNotificationChime(data.banner.kind === 'big_win' ? 'big_win' : 'general');
-            }
-            if (prefs.push) {
-              nativeNotify(
-                data.banner.kind === 'big_win' ? '🏆 Big Win!' : '🎁 Royal Gift!',
-                `${data.banner.userName} ${
-                  data.banner.kind === 'big_win'
-                    ? `won ${(data.banner.amount || 0).toLocaleString()} coins!`
-                    : `sent ${data.banner.giftName}!`
-                }`,
-                data.banner.kind
-              );
-            }
-          } else if (data.type === 'dm_message' && data.message) {
-            window.dispatchEvent(new CustomEvent('auraparty-dm', { detail: data.message }));
-            if (prefs.sound) playNotificationChime('general');
-            if (prefs.push && data.message.sender_id !== userIdRef.current) {
-              nativeNotify('New Direct Message', data.message.content || 'You received a message', 'dm');
-            }
-            if (prefs.banners && data.message.sender_id !== userIdRef.current) {
-              showToast(`DM: ${data.message.content}`);
-            }
-          } else if (data.type === 'multiplayer_table' || data.type === 'multiplayer_refresh' || data.type === 'multiplayer_invite') {
-            window.dispatchEvent(new CustomEvent('auraparty_mp_event', { detail: data }));
-          } else if (data.type === 'mp_live_event') {
-            window.dispatchEvent(new CustomEvent('auraparty_mp_live', { detail: data }));
+    const connectWs = () => {
+      if (disposed) return;
+      try {
+        ws = new WebSocket(getWsUrl());
+        (window as any).__AURAPARTY_SEND_WS__ = (payload: Record<string, unknown>) => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify(payload));
+            return true;
           }
-        } catch {
-          // Ignore malformed frame
+          return false;
+        };
+        ws.onopen = () => {
+          backoffMs = 900;
+          if (pingTimer) window.clearInterval(pingTimer);
+          pingTimer = window.setInterval(() => {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({ type: 'ping' }));
+            }
+          }, 22000);
+        };
+        ws.onmessage = (evt) => {
+          try {
+            const data = JSON.parse(evt.data);
+            const prefs = getNotifyPrefs();
+
+            if (data.type === 'notification_push' && data.notification) {
+              setUnreadNoticesCount((c) => c + 1);
+              if (prefs.sound) playNotificationChime('general');
+              if (prefs.push) {
+                nativeNotify(
+                  data.notification.title || 'AuraParty',
+                  data.notification.body || '',
+                  data.notification.category || 'general'
+                );
+              }
+              if (prefs.banners) {
+                showToast(`${data.notification.title}: ${data.notification.body}`);
+              }
+            } else if (data.type === 'global_banner' && data.banner) {
+              if (prefs.bigWins && prefs.banners) {
+                setGlobalBanner(data.banner);
+                setTimeout(() => setGlobalBanner((cur) => (cur?.id === data.banner.id ? null : cur)), 6500);
+              }
+              if (prefs.sound) {
+                playNotificationChime(data.banner.kind === 'big_win' ? 'big_win' : 'general');
+              }
+              if (prefs.push) {
+                nativeNotify(
+                  data.banner.kind === 'big_win' ? '🏆 Big Win!' : '🎁 Royal Gift!',
+                  `${data.banner.userName} ${
+                    data.banner.kind === 'big_win'
+                      ? `won ${(data.banner.amount || 0).toLocaleString()} coins!`
+                      : `sent ${data.banner.giftName}!`
+                  }`,
+                  data.banner.kind
+                );
+              }
+            } else if (data.type === 'dm_message' && data.message) {
+              window.dispatchEvent(new CustomEvent('auraparty-dm', { detail: data.message }));
+              if (prefs.sound) playNotificationChime('general');
+              if (prefs.push && data.message.sender_id !== userIdRef.current) {
+                nativeNotify('New Direct Message', data.message.content || 'You received a message', 'dm');
+              }
+              if (prefs.banners && data.message.sender_id !== userIdRef.current) {
+                showToast(`DM: ${data.message.content}`);
+              }
+            } else if (data.type === 'multiplayer_table' || data.type === 'multiplayer_refresh' || data.type === 'multiplayer_invite') {
+              window.dispatchEvent(new CustomEvent('auraparty_mp_event', { detail: data }));
+            } else if (data.type === 'mp_live_event') {
+              window.dispatchEvent(new CustomEvent('auraparty_mp_live', { detail: data }));
+            }
+          } catch {
+            // Ignore malformed frame
+          }
+        };
+        ws.onclose = () => {
+          if (pingTimer) {
+            window.clearInterval(pingTimer);
+            pingTimer = null;
+          }
+          if (!disposed) {
+            reconnectTimer = window.setTimeout(connectWs, backoffMs);
+            backoffMs = Math.min(5000, Math.round(backoffMs * 1.5));
+          }
+        };
+        ws.onerror = () => {
+          try {
+            ws?.close();
+          } catch {
+            // ignore
+          }
+        };
+      } catch {
+        if (!disposed) {
+          reconnectTimer = window.setTimeout(connectWs, backoffMs);
         }
-      };
-    } catch {
-      // Ignore WS connection error on offline start
-    }
+      }
+    };
+    connectWs();
     return () => {
+      disposed = true;
+      if (reconnectTimer) window.clearTimeout(reconnectTimer);
+      if (pingTimer) window.clearInterval(pingTimer);
       window.clearInterval(hbTimer);
       delete (window as any).__AURAPARTY_SEND_WS__;
       ws?.close();

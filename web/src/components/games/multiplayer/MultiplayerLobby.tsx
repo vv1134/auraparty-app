@@ -78,9 +78,29 @@ export function MultiplayerLobby({
   const [busy, setBusy] = useState(false);
 
   const activeTableIdRef = useRef<string>('');
+  const activeTableRef = useRef<MultiplayerTable | null>(null);
   const invitedFriendRef = useRef<string>('');
+  const actionInFlightRef = useRef(false);
   activeTableIdRef.current = activeTable?.id || '';
+  activeTableRef.current = activeTable;
   invitedFriendRef.current = invitedFriendId;
+
+  // Monotonic merge: never let stale HTTP poll overwrite a newer seq/status
+  const applyTableIfNewer = useCallback((incoming: MultiplayerTable | null | undefined) => {
+    if (!incoming) return;
+    setActiveTable((prev) => {
+      if (!prev || prev.id !== incoming.id) return incoming;
+      const prevSeq = Number(prev.state?.seq || 0);
+      const nextSeq = Number(incoming.state?.seq || 0);
+      if (incoming.status !== prev.status) {
+        if (prev.status === 'waiting' && incoming.status !== 'waiting') return incoming;
+        if (incoming.status === 'finished' || incoming.status === 'cancelled') return incoming;
+      }
+      if (nextSeq > prevSeq) return incoming;
+      if (nextSeq === prevSeq && incoming.players.length >= prev.players.length) return incoming;
+      return prev;
+    });
+  }, []);
 
   useEffect(() => {
     (window as any).__AURAPARTY_MP_BACK__ = () => {
@@ -103,12 +123,26 @@ export function MultiplayerLobby({
     if (!initialTableId) return;
     apiRequest<{ table: MultiplayerTable }>(`/api/multiplayer/tables/${encodeURIComponent(initialTableId)}`)
       .then((res) => {
-        if (res?.table) setActiveTable(res.table);
+        if (res?.table) applyTableIfNewer(res.table);
       })
       .catch(() => {});
-  }, [initialTableId]);
+  }, [initialTableId, applyTableIfNewer]);
 
   const loadLobby = useCallback(async () => {
+    const openId = activeTableIdRef.current;
+    // When actively playing inside a match, fetch only our single table cleanly (avoid bulky lobby scans & races)
+    if (openId && activeTableRef.current?.status === 'playing') {
+      try {
+        const single = await apiRequest<{ table: MultiplayerTable }>(`/api/multiplayer/tables/${openId}`);
+        if (!actionInFlightRef.current) {
+          applyTableIfNewer(single.table);
+        }
+      } catch {
+        // ignore transient fetch failure
+      }
+      return;
+    }
+
     const query = roomId ? `?roomId=${encodeURIComponent(roomId)}` : '';
     const res = await apiRequest<{ tables: MultiplayerTable[]; friends: FriendCandidate[] }>(`/api/multiplayer/tables${query}`);
     setTables(res.tables || []);
@@ -116,45 +150,47 @@ export function MultiplayerLobby({
     if (!invitedFriendRef.current && res.friends?.[0]?.id) {
       setInvitedFriendId(res.friends[0].id);
     }
-    const openId = activeTableIdRef.current;
-    if (openId) {
+    if (openId && !actionInFlightRef.current) {
       const updated = (res.tables || []).find((t) => t.id === openId);
       if (updated) {
-        setActiveTable(updated);
+        applyTableIfNewer(updated);
       } else {
         try {
           const single = await apiRequest<{ table: MultiplayerTable }>(`/api/multiplayer/tables/${openId}`);
-          setActiveTable(single.table);
+          applyTableIfNewer(single.table);
         } catch {
           // ignore transient fetch failure
         }
       }
     }
-  }, [roomId]);
+  }, [roomId, applyTableIfNewer]);
 
   useEffect(() => {
     loadLobby().catch(() => {});
   }, [loadLobby]);
 
-  // Fast 1.4s live sync interval + instant WS event updates (never recreated on state change!)
+  // Instant WebSocket event updates + light 2s fallback safety sync
   useEffect(() => {
     const iv = window.setInterval(() => {
       loadLobby().catch(() => {});
-    }, 1400);
+    }, 2000);
 
     const onWsMp = (ev: Event) => {
       const detail = (ev as CustomEvent).detail;
       if (detail?.table && activeTableIdRef.current && detail.table.id === activeTableIdRef.current) {
-        setActiveTable(detail.table);
+        applyTableIfNewer(detail.table);
+        return;
       }
-      loadLobby().catch(() => {});
+      if (!activeTableIdRef.current || detail?.type === 'multiplayer_refresh') {
+        loadLobby().catch(() => {});
+      }
     };
     window.addEventListener('auraparty_mp_event', onWsMp);
     return () => {
       window.clearInterval(iv);
       window.removeEventListener('auraparty_mp_event', onWsMp);
     };
-  }, [loadLobby]);
+  }, [loadLobby, applyTableIfNewer]);
 
   const handleCreate = async () => {
     if (busy) return;
@@ -215,26 +251,38 @@ export function MultiplayerLobby({
     }
   };
 
-  const handleAction = async (action: string, payload: Record<string, unknown> = {}) => {
-    if (!activeTable || busy) return;
-    setBusy(true);
-    try {
-      const res = await apiRequest<{ table: MultiplayerTable }>(`/api/multiplayer/tables/${activeTable.id}/action`, {
-        method: 'POST',
-        body: { action, payload },
-      });
-      setActiveTable(res.table);
-      if (res.table.status === 'finished') {
-        if (res.table.winnerId === user.id) playGameFx('win');
-        onRefreshUser();
+  const handleAction = useCallback(
+    async (action: string, payload: Record<string, unknown> = {}) => {
+      const cur = activeTableRef.current;
+      if (!cur || actionInFlightRef.current) return;
+      actionInFlightRef.current = true;
+      setBusy(true);
+      try {
+        const res = await apiRequest<{ table: MultiplayerTable }>(`/api/multiplayer/tables/${cur.id}/action`, {
+          method: 'POST',
+          body: { action, payload: { ...payload, expectedSeq: cur.state?.seq } },
+        });
+        applyTableIfNewer(res.table);
+        if (res.table.status === 'finished') {
+          if (res.table.winnerId === user.id) playGameFx('win');
+          onRefreshUser();
+        }
+      } catch (err: any) {
+        onToast(err.message || 'Invalid move');
+        // Refresh table state on 409 sync conflict
+        loadLobby().catch(() => {});
+      } finally {
+        actionInFlightRef.current = false;
+        setBusy(false);
       }
-      await loadLobby();
-    } catch (err: any) {
-      onToast(err.message || 'Invalid move');
-    } finally {
-      setBusy(false);
-    }
-  };
+    },
+    [applyTableIfNewer, loadLobby, onRefreshUser, onToast, user.id]
+  );
+
+  const handleCarromShootComplete = useCallback(
+    (payload: Record<string, unknown>) => handleAction('carrom_shot', payload),
+    [handleAction]
+  );
 
   const handleStartEarly = async () => {
     if (!activeTable || busy) return;
@@ -430,7 +478,7 @@ export function MultiplayerLobby({
                 currentUserId={user.id}
                 state={activeTable.state}
                 disabled={activeTable.status !== 'playing' || busy}
-                onShootComplete={(payload) => handleAction('carrom_shot', payload)}
+                onShootComplete={handleCarromShootComplete}
               />
             ) : activeTable.gameType === 'cards' ? (
               <RoyalCardsGame

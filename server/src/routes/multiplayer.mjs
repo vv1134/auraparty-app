@@ -93,6 +93,7 @@ function createInitialGameState(gameType, players) {
   if (gameType === 'ttt') {
     return {
       board: Array(9).fill(null),
+      seq: 1,
       turnIndex: 0,
       winLine: null,
       lastEvent: `${players[0]?.name || 'Player 1'}'s turn (X)`,
@@ -102,9 +103,12 @@ function createInitialGameState(gameType, players) {
     return {
       tokens: players.map(() => [0, -1, -1, -1]),
       colors: players.map((_, i) => LUDO_COLORS[i % LUDO_COLORS.length]),
+      seq: 1,
       phase: 'roll',
       dice: null,
       lastDice: null,
+      lastDiceSeat: null,
+      lastMove: null,
       consecutiveSixes: 0,
       turnIndex: 0,
       lastEvent: `${players[0]?.name || 'Red'} rolls first!`,
@@ -116,8 +120,10 @@ function createInitialGameState(gameType, players) {
       scores: players.map(() => 0),
       queenClaimedBy: null,
       queenPendingSeat: null,
+      seq: 1,
       turnIndex: 0,
       shotCount: 0,
+      lastShot: null,
       lastEvent: `${players[0]?.name || 'Striker'} to break!`,
     };
   }
@@ -133,6 +139,7 @@ function createInitialGameState(gameType, players) {
     discardTop: firstCard,
     activeColor: firstCard.color,
     direction: 1,
+    seq: 1,
     turnIndex: 0,
     lastEvent: `${players[0]?.name || 'Player 1'} opens on ${firstCard.color.toUpperCase()} ${firstCard.value}`,
   };
@@ -157,6 +164,7 @@ function getLudoMovableTokens(tokens, dice) {
 function applySingleGameStep({ gameType, players, state, seatIdx, action, payload }) {
   const player = players[seatIdx];
   let next = structuredClone(state);
+  next.seq = Number(state.seq || 0) + 1;
   let winnerId = null;
   let draw = false;
 
@@ -197,12 +205,14 @@ function applySingleGameStep({ gameType, players, state, seatIdx, action, payloa
       const dice = crypto.randomInt(1, 7);
       next.dice = dice;
       next.lastDice = dice;
+      next.lastDiceSeat = seatIdx;
+      next.lastMove = null;
       if (dice === 6 && next.consecutiveSixes >= 2) {
         next.consecutiveSixes = 0;
         next.dice = null;
         next.turnIndex = (seatIdx + 1) % players.length;
         next.phase = 'roll';
-        next.lastEvent = `${player.name} rolled 3 consecutive 6s! Turn passed.`;
+        next.lastEvent = `${player.name} rolled three 6s! ${players[next.turnIndex].name}'s turn.`;
         return { nextState: next, winnerId, draw };
       }
       const movable = getLudoMovableTokens(next.tokens[seatIdx], dice);
@@ -211,10 +221,10 @@ function applySingleGameStep({ gameType, players, state, seatIdx, action, payloa
         next.dice = null;
         next.turnIndex = (seatIdx + 1) % players.length;
         next.phase = 'roll';
-        next.lastEvent = `${player.name} rolled ${dice} (no movable pieces).`;
+        next.lastEvent = `${player.name} rolled ${dice} (no move). ${players[next.turnIndex].name}'s turn!`;
       } else {
         next.phase = 'move';
-        next.lastEvent = `${player.name} rolled ${dice}! Pick a piece.`;
+        next.lastEvent = `${player.name} rolled ${dice}! Pick a highlighted piece.`;
       }
       return { nextState: next, winnerId, draw };
     }
@@ -230,6 +240,7 @@ function applySingleGameStep({ gameType, players, state, seatIdx, action, payloa
       const newPos = prevPos === -1 ? 0 : prevPos + dice;
       next.tokens[seatIdx][tokenIdx] = newPos;
 
+      const capturedList = [];
       let capturedName = '';
       const globalTile = getLudoGlobalTile(seatIdx, newPos);
       if (globalTile >= 0 && !LUDO_SAFE_TILES.has(globalTile)) {
@@ -238,12 +249,23 @@ function applySingleGameStep({ gameType, players, state, seatIdx, action, payloa
           for (let k = 0; k < 4; k++) {
             const otherTile = getLudoGlobalTile(otherSeat, next.tokens[otherSeat][k]);
             if (otherTile === globalTile) {
+              capturedList.push({ seatIdx: otherSeat, tokenIdx: k, fromStep: next.tokens[otherSeat][k] });
               next.tokens[otherSeat][k] = -1;
               capturedName = players[otherSeat].name;
             }
           }
         }
       }
+
+      next.lastMove = {
+        seq: next.seq,
+        seatIdx,
+        tokenIdx,
+        fromStep: prevPos,
+        toStep: newPos,
+        dice,
+        captured: capturedList,
+      };
 
       if (next.tokens[seatIdx].every((p) => p === 57)) {
         winnerId = player.id;
@@ -347,6 +369,12 @@ function applySingleGameStep({ gameType, players, state, seatIdx, action, payloa
       next.scores[seatIdx] += scoredThisShot;
     }
     next.shotCount += 1;
+    next.lastShot = {
+      seq: next.seq,
+      seatIdx,
+      pocketedIds,
+      fouled,
+    };
 
     const remainingStandard = next.pucks.filter((p) => !p.pocketed && p.color !== 'queen');
     if (remainingStandard.length === 0) {
@@ -877,6 +905,15 @@ export function createMultiplayerRouter({ db, requireAuth, broadcastToRoom, noti
     if (seatIdx < 0) return res.status(403).json({ error: 'You are not seated in this match' });
 
     const currentState = JSON.parse(row.state_json || '{}');
+    if (
+      parsed.data.payload?.expectedSeq !== undefined &&
+      Number(parsed.data.payload.expectedSeq) !== Number(currentState.seq || 0)
+    ) {
+      return res.status(409).json({
+        error: 'Board already updated — syncing latest turn!',
+        table: sanitizeTableForViewer(row, req.user.id),
+      });
+    }
     let stepResult;
     try {
       stepResult = applySingleGameStep({

@@ -106,6 +106,7 @@ export function RoyalCardsGame({ players, currentUserId, state, disabled, onActi
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
         {players.map((p, idx) => {
           const active = idx === state.turnIndex;
+          const isMe = idx === mySeat;
           const cnt = state.handCounts?.[idx] ?? 0;
           return (
             <div
@@ -114,14 +115,14 @@ export function RoyalCardsGame({ players, currentUserId, state, disabled, onActi
                 padding: '5px 10px',
                 borderRadius: 12,
                 background: active ? 'rgba(245,194,66,0.22)' : 'rgba(255,255,255,0.08)',
-                border: active ? '1.5px solid #fde047' : '1px solid rgba(255,255,255,0.12)',
+                border: active ? '2px solid #fde047' : '1px solid rgba(255,255,255,0.12)',
                 fontSize: 11,
                 fontWeight: 800,
                 color: '#fff',
               }}
             >
               {active ? '🎴 ' : ''}
-              {p.name}: <span style={{ color: '#fde047' }}>{cnt} cards</span>
+              {p.name}{isMe ? ' (YOU)' : ''}: <span style={{ color: '#fde047' }}>{cnt} cards</span>
             </div>
           );
         })}
@@ -178,8 +179,9 @@ export function RoyalCardsGame({ players, currentUserId, state, disabled, onActi
         ) : null}
       </div>
 
-      <div style={{ textAlign: 'center', fontSize: 11, fontWeight: 800, color: '#fde047' }}>
-        Active Suit: <span style={{ color: '#fff', textTransform: 'uppercase' }}>{state.activeColor}</span> • {state.lastEvent}
+      <div style={{ textAlign: 'center', fontSize: 11, fontWeight: 800, color: isMyTurn ? '#fde047' : '#38bdf8' }}>
+        {isMyTurn ? '🔥 YOUR TURN — Play matching card or Draw!' : `⏳ Waiting for ${players[state.turnIndex]?.name || 'Opponent'}...`} • Suit:{' '}
+        <span style={{ color: '#fff', textTransform: 'uppercase' }}>{state.activeColor}</span>
       </div>
 
       {/* Wild Card Suit Picker */}

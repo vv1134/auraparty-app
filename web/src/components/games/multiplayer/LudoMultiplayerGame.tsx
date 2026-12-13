@@ -1,17 +1,30 @@
-import { useEffect, useState } from 'react';
-import { playGameFx } from '../../../utils/soundFx';
+import { useEffect, useRef, useState } from 'react';
 import { LudoDiceSvg, LudoPawnSvg } from './MultiplayerGameArt';
+import { playGameFx } from '../../../utils/soundFx';
+
+interface LudoMoveRecord {
+  seq: number;
+  seatIdx: number;
+  tokenIdx: number;
+  fromStep: number;
+  toStep: number;
+  dice: number;
+  captured?: Array<{ seatIdx: number; tokenIdx: number; fromStep: number }>;
+}
 
 interface LudoMultiplayerGameProps {
   tableId: string;
   players: Array<{ id: string; name: string; avatarUrl?: string; isBot?: boolean }>;
   currentUserId: string;
   state: {
+    seq?: number;
     tokens: number[][];
     colors: string[];
     phase: 'roll' | 'move';
     dice: number | null;
     lastDice: number | null;
+    lastDiceSeat?: number | null;
+    lastMove?: LudoMoveRecord | null;
     turnIndex: number;
     lastEvent?: string;
   };
@@ -31,19 +44,15 @@ const GRID_PCT = [5.03, 12.35, 19.68, 27.0, 34.33, 42.0, 49.95, 57.9, 65.59, 72.
 
 // 44-tile clockwise outer perimeter [rowIdx, colIdx] in 0..12 grid
 const PERIM_44: Array<[number, number]> = [
-  // Seat 0 (Red TL) arm -> Top-Left
   [5, 1], [5, 2], [5, 3], [5, 4],
   [4, 5], [3, 5], [2, 5], [1, 5], [0, 5],
   [0, 6], [0, 7],
-  // Seat 1 (Green TR) arm -> Top-Right
   [1, 7], [2, 7], [3, 7], [4, 7],
   [5, 8], [5, 9], [5, 10], [5, 11], [5, 12],
   [6, 12], [7, 12],
-  // Seat 2 (Blue BR) arm -> Bottom-Right
   [7, 11], [7, 10], [7, 9], [7, 8],
   [8, 7], [9, 7], [10, 7], [11, 7], [12, 7],
   [12, 6], [12, 5],
-  // Seat 3 (Yellow BL) arm -> Bottom-Left
   [11, 5], [10, 5], [9, 5], [8, 5],
   [7, 4], [7, 3], [7, 2], [7, 1], [7, 0],
   [6, 0], [5, 0],
@@ -51,7 +60,6 @@ const PERIM_44: Array<[number, number]> = [
 
 const LOCAL_QUADRANT_POS = [0, 0.85, 1.7, 2.55, 3.4, 4.25, 5.1, 6.0, 6.9, 7.8, 8.7, 9.45, 10.15];
 
-// Exact 4 home lanes [rowFrac, colFrac] on the 13x13 Baroque grid (steps 51..56)
 const HOME_LANES: Array<Array<[number, number]>> = [
   [[6, 1], [6, 2], [6, 3], [6, 4], [6, 4.65], [6, 5.2]],
   [[1, 6], [2, 6], [3, 6], [4, 6], [4.65, 6], [5.2, 6]],
@@ -60,13 +68,12 @@ const HOME_LANES: Array<Array<[number, number]>> = [
 ];
 
 const FINISH_CENTER_PCT: Array<[number, number]> = [
-  [49.95, 43.2], // Red left triangle
-  [43.2, 49.95], // Green top triangle
-  [49.95, 56.7], // Blue right triangle
-  [56.7, 49.95], // Yellow bottom triangle
+  [49.95, 43.2],
+  [43.2, 49.95],
+  [49.95, 56.7],
+  [56.7, 49.95],
 ];
 
-// Exact circular filigree yard docks [topPct, leftPct] matching ludo_board_hd.jpg
 const YARD_DOCK_PCT: Array<Array<[number, number]>> = [
   [[12.55, 12.55], [12.55, 25.73], [25.73, 12.55], [25.73, 25.73]],
   [[12.55, 73.29], [12.55, 86.47], [25.73, 73.29], [25.73, 86.47]],
@@ -86,7 +93,6 @@ function getTokenCenterPct(seatIdx: number, tokenIdx: number, step: number): [nu
   const s = seatIdx % 4;
   if (step < 0) return YARD_DOCK_PCT[s][tokenIdx % 4];
   if (step <= 50) {
-    // Map server 0..50 across 4 quadrants (13 steps each -> 11 perimeter tiles each)
     const startPerim = s * 11;
     const quadrant = Math.floor(step / 13);
     const local = step % 13;
@@ -96,7 +102,6 @@ function getTokenCenterPct(seatIdx: number, tokenIdx: number, step: number): [nu
     const frac = pFloat - Math.floor(pFloat);
     const [r0, c0] = PERIM_44[i0];
     const [r1, c1] = PERIM_44[i1];
-    // Interpolate along straight axis smoothly; snap if turning corner
     const r = Math.abs(r1 - r0) <= 1 ? r0 + (r1 - r0) * frac : r0;
     const c = Math.abs(c1 - c0) <= 1 ? c0 + (c1 - c0) * frac : c0;
     return [gridCoordToPct(r), gridCoordToPct(c)];
@@ -108,53 +113,184 @@ function getTokenCenterPct(seatIdx: number, tokenIdx: number, step: number): [nu
   return FINISH_CENTER_PCT[s];
 }
 
-export function LudoMultiplayerGame({ tableId, players, currentUserId, state, disabled, onAction }: LudoMultiplayerGameProps) {
-  const [rollingAnim, setRollingAnim] = useState(false);
-  const mySeat = players.findIndex((p) => p.id === currentUserId);
-  const isMyTurn = !disabled && mySeat >= 0 && mySeat === state.turnIndex;
+function cloneTokens(tokens: number[][] | undefined): number[][] {
+  return (tokens || []).map((arr) => [...arr]);
+}
 
+export function LudoMultiplayerGame({ tableId, players, currentUserId, state, disabled, onAction }: LudoMultiplayerGameProps) {
+  const [displayTokens, setDisplayTokens] = useState<number[][]>(() => cloneTokens(state.tokens));
+  const [rollingAnim, setRollingAnim] = useState(false);
+  const [visualLock, setVisualLock] = useState(false);
+  const [hoppingKey, setHoppingKey] = useState<string>('');
+  const [rollingName, setRollingName] = useState<string>('');
+
+  const displayTokensRef = useRef<number[][]>(displayTokens);
+  displayTokensRef.current = displayTokens;
+  const lastSeqRef = useRef<number>(Number(state.seq || 0));
+  const animRunIdRef = useRef<number>(0);
+
+  const mySeat = players.findIndex((p) => p.id === currentUserId);
+  const isMyTurn = !disabled && !visualLock && mySeat >= 0 && mySeat === state.turnIndex;
+
+  // Live WS pre-roll pulse before server result returns
   useEffect(() => {
     const onLive = (ev: Event) => {
       const d = (ev as CustomEvent).detail;
-      if (d?.tableId === tableId && d?.event?.kind === 'ludo_rolling') {
+      if (d?.tableId === tableId && d?.fromUserId !== currentUserId && d?.event?.kind === 'ludo_rolling') {
+        setRollingName(d.fromName || 'Opponent');
         setRollingAnim(true);
         playGameFx('dice');
-        window.setTimeout(() => setRollingAnim(false), 600);
+        window.setTimeout(() => {
+          setRollingAnim(false);
+          setRollingName('');
+        }, 550);
       }
     };
     window.addEventListener('auraparty_mp_live', onLive);
     return () => window.removeEventListener('auraparty_mp_live', onLive);
-  }, [tableId]);
+  }, [currentUserId, tableId]);
+
+  // Animate dice reveal and true tile-by-tile token hopping whenever state.seq advances
+  useEffect(() => {
+    const seq = Number(state.seq || 0);
+    if (seq <= lastSeqRef.current) {
+      if (seq === 0 || lastSeqRef.current === 0) {
+        setDisplayTokens(cloneTokens(state.tokens));
+      }
+      return;
+    }
+    lastSeqRef.current = seq;
+    const runId = ++animRunIdRef.current;
+
+    const prev = cloneTokens(displayTokensRef.current);
+    const target = cloneTokens(state.tokens);
+
+    // Detect every token that advanced forward from prev -> target
+    const diffs: Array<{ seatIdx: number; tokenIdx: number; steps: number[] }> = [];
+    for (let s = 0; s < target.length; s++) {
+      for (let t = 0; t < (target[s] || []).length; t++) {
+        const from = prev[s]?.[t] ?? -1;
+        const to = target[s][t];
+        if (to > from && to >= 0) {
+          const steps: number[] = [];
+          if (from < 0) {
+            steps.push(0);
+          } else {
+            for (let k = from + 1; k <= to; k++) steps.push(k);
+          }
+          diffs.push({ seatIdx: s, tokenIdx: t, steps });
+        }
+      }
+    }
+
+    const timers: number[] = [];
+    const wait = (ms: number) =>
+      new Promise<void>((resolve) => {
+        const id = window.setTimeout(resolve, ms);
+        timers.push(id);
+      });
+
+    const playSequence = async () => {
+      const rollerIdx = state.lastDiceSeat ?? state.turnIndex;
+      const rollerName = players[rollerIdx]?.name || 'Player';
+      const diceWasJustRolled = diffs.length === 0 && state.lastDice != null;
+
+      if (diceWasJustRolled) {
+        setVisualLock(true);
+        setRollingName(rollerName);
+        setRollingAnim(true);
+        playGameFx('dice');
+        await wait(440);
+        if (animRunIdRef.current !== runId) return;
+        setRollingAnim(false);
+        setRollingName('');
+        // If auto-passed (no movable piece), pause briefly so opponent sees the dice number before turn passes
+        if (state.phase === 'roll' && state.dice === null) {
+          await wait(650);
+          if (animRunIdRef.current !== runId) return;
+        }
+        setDisplayTokens(target);
+        setVisualLock(false);
+        return;
+      }
+
+      if (diffs.length > 0) {
+        setVisualLock(true);
+        // Hold captured tokens on board until mover lands, then return them to yard
+        const working = cloneTokens(prev);
+        for (const d of diffs) {
+          for (const st of d.steps) {
+            if (animRunIdRef.current !== runId) return;
+            working[d.seatIdx][d.tokenIdx] = st;
+            setHoppingKey(`${d.seatIdx}_${d.tokenIdx}`);
+            setDisplayTokens(cloneTokens(working));
+            playGameFx('spin');
+            await wait(125);
+          }
+        }
+        if (animRunIdRef.current !== runId) return;
+        // Check if any token was captured back to yard (-1)
+        const hadCapture = prev.some((arr, s) => arr.some((p, k) => p >= 0 && target[s]?.[k] === -1));
+        if (hadCapture) {
+          playGameFx('lose');
+        }
+        setHoppingKey('');
+        setDisplayTokens(target);
+        await wait(120);
+        if (animRunIdRef.current !== runId) return;
+        setVisualLock(false);
+      } else {
+        setDisplayTokens(target);
+        setVisualLock(false);
+      }
+    };
+
+    playSequence();
+
+    return () => {
+      for (const id of timers) window.clearTimeout(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.seq]);
 
   const canMoveToken = (seatIdx: number, tokenIdx: number) => {
     if (!isMyTurn || seatIdx !== mySeat || state.phase !== 'move' || !state.dice) return false;
-    const pos = state.tokens[seatIdx][tokenIdx];
+    const pos = displayTokens[seatIdx]?.[tokenIdx] ?? state.tokens[seatIdx]?.[tokenIdx] ?? -1;
     return (pos === -1 && state.dice === 6) || (pos >= 0 && pos + state.dice <= 57);
   };
 
-  // Group overlapping tokens at exact same tile/socket for crisp fan offset
-  const coordBuckets = new Map<string, Array<{ seatIdx: number; tokenIdx: number; color: string; topPct: number; leftPct: number; movable: boolean }>>();
-  (state.tokens || []).forEach((arr, seatIdx) => {
+  const coordBuckets = new Map<string, Array<{ seatIdx: number; tokenIdx: number; color: string; topPct: number; leftPct: number; movable: boolean; hopping: boolean }>>();
+  (displayTokens || []).forEach((arr, seatIdx) => {
     const color = state.colors?.[seatIdx] || 'red';
     arr.forEach((step, tokenIdx) => {
       const [topPct, leftPct] = getTokenCenterPct(seatIdx, tokenIdx, step);
       const key = `${topPct.toFixed(1)},${leftPct.toFixed(1)}`;
       const list = coordBuckets.get(key) || [];
-      list.push({ seatIdx, tokenIdx, color, topPct, leftPct, movable: canMoveToken(seatIdx, tokenIdx) });
+      list.push({
+        seatIdx,
+        tokenIdx,
+        color,
+        topPct,
+        leftPct,
+        movable: canMoveToken(seatIdx, tokenIdx),
+        hopping: hoppingKey === `${seatIdx}_${tokenIdx}`,
+      });
       coordBuckets.set(key, list);
     });
   });
 
   const currentDice = state.dice || state.lastDice || 6;
+  const activePlayerName = players[state.turnIndex]?.name || 'Opponent';
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-      {/* Active Player Badges */}
+      {/* Active Player Badges with Turn Highlight + YOU Tag */}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center', width: '100%' }}>
         {players.map((p, idx) => {
-          const active = idx === state.turnIndex;
+          const active = idx === state.turnIndex && !visualLock;
+          const isMe = idx === mySeat;
           const col = COLOR_HEX[state.colors?.[idx] || 'red'];
-          const homeCount = (state.tokens?.[idx] || []).filter((t) => t === 57).length;
+          const homeCount = (displayTokens?.[idx] || []).filter((t) => t === 57).length;
           return (
             <div
               key={p.id}
@@ -162,21 +298,28 @@ export function LudoMultiplayerGame({ tableId, players, currentUserId, state, di
                 padding: '4px 10px',
                 borderRadius: 999,
                 background: active ? col.bg : 'rgba(255,255,255,0.08)',
-                border: active ? `1.5px solid #fde047` : '1px solid rgba(255,255,255,0.14)',
-                boxShadow: active ? `0 0 12px ${col.glow}` : undefined,
-                fontSize: 10,
+                border: active ? '2px solid #fde047' : '1px solid rgba(255,255,255,0.16)',
+                boxShadow: active ? `0 0 14px ${col.glow}` : undefined,
+                fontSize: 10.5,
                 fontWeight: 800,
                 color: '#fff',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
               }}
             >
-              {active ? '🎲 ' : ''}
-              {p.name} ({homeCount}/4 👑)
+              <span>{active ? '🎲' : '●'}</span>
+              <span>
+                {p.name}
+                {isMe ? ' (YOU)' : ''}
+              </span>
+              <span style={{ color: '#fde047' }}>({homeCount}/4)</span>
             </div>
           );
         })}
       </div>
 
-      {/* 1024px Rosewood & Jewel Ludo Board Image + Crisp Pawn Overlay */}
+      {/* 1024px Rosewood & Jewel Ludo Board Image + Crisp Hopping Pawns */}
       <div
         style={{
           position: 'relative',
@@ -195,6 +338,33 @@ export function LudoMultiplayerGame({ tableId, players, currentUserId, state, di
           style={{ width: '100%', height: '100%', display: 'block', objectFit: 'cover', pointerEvents: 'none' }}
         />
 
+        {/* Yard Ownership Tag ('YOU') cleanly in your corner */}
+        {mySeat >= 0 ? (
+          <span
+            style={{
+              position: 'absolute',
+              ...(mySeat === 0
+                ? { top: 6, left: 6 }
+                : mySeat === 1
+                ? { top: 6, right: 6 }
+                : mySeat === 2
+                ? { bottom: 6, right: 6 }
+                : { bottom: 6, left: 6 }),
+              background: 'rgba(15,23,42,0.88)',
+              border: '1px solid #fde047',
+              color: '#fde047',
+              fontSize: 9,
+              fontWeight: 900,
+              padding: '2px 6px',
+              borderRadius: 8,
+              zIndex: 3,
+              pointerEvents: 'none',
+            }}
+          >
+            YOU
+          </span>
+        ) : null}
+
         {/* Direct Full-Bleed Overlay Mapped Pixel-Exact to 1024x1024 Baroque Board */}
         <div style={{ position: 'absolute', inset: 0 }}>
           {Array.from(coordBuckets.values()).flatMap((group) =>
@@ -207,20 +377,22 @@ export function LudoMultiplayerGame({ tableId, players, currentUserId, state, di
                   type="button"
                   disabled={!tk.movable}
                   onClick={() => {
+                    if (!tk.movable) return;
+                    setVisualLock(true);
                     playGameFx('spin');
-                    onAction('ludo_move', { tokenIndex: tk.tokenIdx }).catch(() => {});
+                    onAction('ludo_move', { tokenIndex: tk.tokenIdx }).catch(() => setVisualLock(false));
                   }}
                   style={{
                     position: 'absolute',
                     left: `${tk.leftPct + offsetX}%`,
                     top: `${tk.topPct + offsetY}%`,
-                    transform: `translate(-50%, -56%) scale(${tk.movable ? 1.24 : 1})`,
+                    transform: `translate(-50%, ${tk.hopping ? '-72%' : '-56%'}) scale(${tk.hopping ? 1.32 : tk.movable ? 1.24 : 1})`,
                     background: 'transparent',
                     border: 'none',
                     padding: 0,
                     cursor: tk.movable ? 'pointer' : 'default',
-                    zIndex: tk.movable ? 12 : 4,
-                    transition: 'left 0.28s cubic-bezier(0.22,1,0.36,1), top 0.28s cubic-bezier(0.22,1,0.36,1), transform 0.16s ease',
+                    zIndex: tk.hopping ? 20 : tk.movable ? 14 : 4,
+                    transition: 'left 0.11s linear, top 0.11s linear, transform 0.1s ease-out',
                   }}
                   title={`Token #${tk.tokenIdx + 1}`}
                 >
@@ -232,7 +404,7 @@ export function LudoMultiplayerGame({ tableId, players, currentUserId, state, di
         </div>
       </div>
 
-      {/* Live Dice & Action Bar */}
+      {/* Live Dice & Turn-Locked Action Bar */}
       <div
         style={{
           width: '100%',
@@ -241,24 +413,39 @@ export function LudoMultiplayerGame({ tableId, players, currentUserId, state, di
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 10,
-          background: 'linear-gradient(135deg, rgba(16,24,48,0.94), rgba(6,44,30,0.9))',
+          background: isMyTurn
+            ? 'linear-gradient(135deg, rgba(16,64,40,0.95), rgba(6,44,30,0.95))'
+            : 'linear-gradient(135deg, rgba(24,20,44,0.95), rgba(15,23,42,0.95))',
           borderRadius: 14,
           padding: '8px 12px',
-          border: '1.5px solid rgba(245,194,66,0.48)',
+          border: isMyTurn ? '1.5px solid #fde047' : '1.5px solid rgba(148,163,184,0.38)',
         }}
       >
         <div style={{ fontSize: 11, fontWeight: 800, color: '#fef3c7', flex: 1 }}>
-          {rollingAnim ? '🎲 Opponent rolling dice...' : state.lastEvent || 'Roll the Dice!'}
+          {rollingAnim
+            ? `🎲 ${rollingName || activePlayerName} rolling dice...`
+            : visualLock
+            ? '✨ Piece moving step by step...'
+            : isMyTurn
+            ? state.phase === 'move'
+              ? `🎯 Rolled ${state.dice}! Tap your glowing piece`
+              : `🔥 Your Turn! Tap ROLL`
+            : `⏳ Waiting for ${activePlayerName}... (${state.lastEvent || ''})`}
         </div>
         <button
           type="button"
           disabled={!isMyTurn || state.phase !== 'roll'}
           onClick={() => {
+            if (!isMyTurn || state.phase !== 'roll') return;
+            setVisualLock(true);
             setRollingAnim(true);
-            window.setTimeout(() => setRollingAnim(false), 550);
+            setRollingName('You');
             (window as any).__AURAPARTY_SEND_WS__?.({ type: 'mp_live_event', tableId, event: { kind: 'ludo_rolling' } });
             playGameFx('dice');
-            onAction('ludo_roll', {}).catch(() => {});
+            onAction('ludo_roll', {}).catch(() => {
+              setRollingAnim(false);
+              setVisualLock(false);
+            });
           }}
           className="gold-btn"
           style={{
@@ -267,11 +454,20 @@ export function LudoMultiplayerGame({ tableId, players, currentUserId, state, di
             display: 'inline-flex',
             alignItems: 'center',
             gap: 8,
-            opacity: isMyTurn && state.phase === 'roll' ? 1 : 0.72,
+            opacity: isMyTurn && state.phase === 'roll' ? 1 : 0.65,
+            cursor: isMyTurn && state.phase === 'roll' ? 'pointer' : 'not-allowed',
           }}
         >
-          <LudoDiceSvg value={currentDice} rolling={rollingAnim || (isMyTurn && state.phase === 'roll')} size={28} />
-          <span>{state.phase === 'move' && isMyTurn ? `Pick (${state.dice})` : isMyTurn ? 'ROLL' : `${currentDice}`}</span>
+          <LudoDiceSvg value={currentDice} rolling={rollingAnim} size={28} />
+          <span>
+            {rollingAnim
+              ? '...'
+              : state.phase === 'move' && isMyTurn
+              ? `Move (${state.dice})`
+              : isMyTurn
+              ? 'ROLL'
+              : `${currentDice}`}
+          </span>
         </button>
       </div>
     </div>
