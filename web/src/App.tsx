@@ -309,6 +309,8 @@ export default function App() {
             if (prefs.banners && data.message.sender_id !== user.id) {
               showToast(`DM: ${data.message.content}`);
             }
+          } else if (data.type === 'multiplayer_table' || data.type === 'multiplayer_refresh') {
+            window.dispatchEvent(new CustomEvent('auraparty_mp_event', { detail: data }));
           }
         } catch {
           // Ignore malformed frame

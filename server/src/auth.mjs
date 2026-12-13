@@ -154,6 +154,7 @@ export function sanitizeUser(user, includePrivate = false, badges = []) {
     vipLevel: user.vip_level,
     userLevel: user.user_level,
     xp: user.xp,
+    totalWagered: user.total_wagered || 0,
     customUid: user.custom_uid || '',
     equippedFrame: user.equipped_frame || '',
     equippedEnterEffect: user.equipped_enter_effect || '',

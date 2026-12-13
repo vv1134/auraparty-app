@@ -49,6 +49,7 @@ export interface UserProfile {
   vipLevel: number;
   userLevel: number;
   xp: number;
+  totalWagered?: number;
   kycStatus: 'unverified' | 'pending' | 'verified';
   kycUpiId: string;
   inviteCode: string;

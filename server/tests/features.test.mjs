@@ -371,4 +371,107 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
     body: { action: 'ban_room', targetUserId: hostId },
   });
   assert.equal(banOwnerFail.status, 403);
+
+  // 10. v9.0.0: High-rate Diamond -> Real Coin exchange (5 Diamonds = 1 Coin)
+  srv.db.prepare('UPDATE users SET diamond_balance = 500, coin_balance = 100 WHERE id = ?').run(fanId);
+  const exchRes = await api(srv.baseUrl, '/api/wallet/exchange-diamonds', {
+    method: 'POST',
+    token: fanToken,
+    body: { diamonds: 250 },
+  });
+  assert.equal(exchRes.status, 201);
+  assert.equal(exchRes.data.diamondsSpent, 250);
+  assert.equal(exchRes.data.coinsAdded, 50);
+  assert.equal(exchRes.data.diamondBalance, 250);
+  assert.equal(exchRes.data.coinBalance, 150);
+
+  // 11. v9.0.0: Staggered XP leveling & Gamer Badges auto-unlock
+  srv.db.prepare('UPDATE users SET xp = 0, user_level = 1, total_wagered = 0, coin_balance = 5000 WHERE id = ?').run(hostId);
+  const wagerPlay = await api(srv.baseUrl, '/api/games/play', {
+    method: 'POST',
+    token: hostToken,
+    body: { gameId: 'greedy_cat', betAmount: 150, currency: 'COIN', practice: false, choice: { stakes: { tomato: 150 } } },
+  });
+  assert.equal(wagerPlay.status, 201);
+  assert.ok(wagerPlay.data.user.totalWagered >= 150);
+  assert.ok(wagerPlay.data.user.badges.some((b) => b.badge_id === 'gamer_noob'));
+  assert.ok(wagerPlay.data.user.userLevel < 5, 'Staggered curve prevents overnight level jumps');
+
+  // 12. v9.0.0: Real Multiplayer Coins Wager Match (TTT 1v1 between Host & Fan) + Pot Settlement
+  srv.db.prepare('UPDATE users SET coin_balance = 1000 WHERE id = ?').run(hostId);
+  srv.db.prepare('UPDATE users SET coin_balance = 1000 WHERE id = ?').run(fanId);
+  const mpCreate = await api(srv.baseUrl, '/api/multiplayer/tables', {
+    method: 'POST',
+    token: hostToken,
+    body: { gameType: 'ttt', mode: 'coins', stakeCoins: 200, maxPlayers: 2, invitedUserId: fanId },
+  });
+  assert.equal(mpCreate.status, 201);
+  const tableId = mpCreate.data.table.id;
+  const hostAfterCreate = await api(srv.baseUrl, '/api/auth/me', { token: hostToken });
+  assert.equal(hostAfterCreate.data.user.coinBalance, 800);
+
+  const mpJoin = await api(srv.baseUrl, `/api/multiplayer/tables/${tableId}/join`, {
+    method: 'POST',
+    token: fanToken,
+  });
+  assert.equal(mpJoin.status, 200);
+  assert.equal(mpJoin.data.table.status, 'playing');
+
+  // Host (X): 0, Fan (O): 3, Host: 1, Fan: 4, Host: 2 -> Host wins 400 Coins pot!
+  await api(srv.baseUrl, `/api/multiplayer/tables/${tableId}/action`, { method: 'POST', token: hostToken, body: { action: 'ttt_move', payload: { cellIndex: 0 } } });
+  await api(srv.baseUrl, `/api/multiplayer/tables/${tableId}/action`, { method: 'POST', token: fanToken, body: { action: 'ttt_move', payload: { cellIndex: 3 } } });
+  await api(srv.baseUrl, `/api/multiplayer/tables/${tableId}/action`, { method: 'POST', token: hostToken, body: { action: 'ttt_move', payload: { cellIndex: 1 } } });
+  await api(srv.baseUrl, `/api/multiplayer/tables/${tableId}/action`, { method: 'POST', token: fanToken, body: { action: 'ttt_move', payload: { cellIndex: 4 } } });
+  const mpWin = await api(srv.baseUrl, `/api/multiplayer/tables/${tableId}/action`, {
+    method: 'POST',
+    token: hostToken,
+    body: { action: 'ttt_move', payload: { cellIndex: 2 } },
+  });
+  assert.equal(mpWin.status, 200);
+  assert.equal(mpWin.data.table.status, 'finished');
+  assert.equal(mpWin.data.table.winnerId, hostId);
+  assert.equal(mpWin.data.user.coinBalance, 1200);
+
+  // Free Ludo / Carrom / Cards vs Bot tables verify cleanly
+  for (const gameType of ['ludo', 'carrom', 'cards']) {
+    const botMatch = await api(srv.baseUrl, '/api/multiplayer/tables', {
+      method: 'POST',
+      token: fanToken,
+      body: { gameType, mode: 'free', stakeCoins: 0, maxPlayers: 2, withBot: true },
+    });
+    assert.equal(botMatch.status, 201);
+    assert.equal(botMatch.data.table.status, 'playing');
+    if (gameType === 'ludo') {
+      const rollRes = await api(srv.baseUrl, `/api/multiplayer/tables/${botMatch.data.table.id}/action`, {
+        method: 'POST',
+        token: fanToken,
+        body: { action: 'ludo_roll', payload: {} },
+      });
+      assert.equal(rollRes.status, 200);
+    } else if (gameType === 'cards') {
+      assert.equal(botMatch.data.table.state.myHand.length, 7);
+      assert.equal(botMatch.data.table.state.hands, undefined);
+      const drawRes = await api(srv.baseUrl, `/api/multiplayer/tables/${botMatch.data.table.id}/action`, {
+        method: 'POST',
+        token: fanToken,
+        body: { action: 'cards_draw', payload: {} },
+      });
+      assert.equal(drawRes.status, 200);
+    } else if (gameType === 'carrom') {
+      const shotRes = await api(srv.baseUrl, `/api/multiplayer/tables/${botMatch.data.table.id}/action`, {
+        method: 'POST',
+        token: fanToken,
+        body: {
+          action: 'carrom_shot',
+          payload: {
+            pucks: botMatch.data.table.state.pucks,
+            pocketedIds: ['p_in_0'],
+            strikerFouled: false,
+          },
+        },
+      });
+      assert.equal(shotRes.status, 200);
+      assert.ok(shotRes.data.table.state.scores[0] >= 15);
+    }
+  }
 });

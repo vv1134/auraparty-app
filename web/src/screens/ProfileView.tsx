@@ -14,6 +14,7 @@ import { BadgeChip } from '../components/badges/BadgeChip';
 import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
 import { UserProfile } from '../types';
 import { resizeImageToDataUrl } from '../utils/imageResize';
+import { getProfileAuraTier } from '../utils/profileTier';
 
 interface ProfileViewProps {
   user: UserProfile;
@@ -189,6 +190,10 @@ export function ProfileView({
     },
   ];
 
+  const auraTier = getProfileAuraTier(user.userLevel);
+  const xpSpan = Math.max(1, auraTier.nextLevelXp - auraTier.currentLevelXp);
+  const xpProgressPct = Math.max(4, Math.min(100, Math.round(((user.xp - auraTier.currentLevelXp) / xpSpan) * 100)));
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--bg-light)', position: 'relative' }}>
       <LiveStageCanvas variant="gold" density={22} />
@@ -201,21 +206,39 @@ export function ProfileView({
         }}
         style={{ position: 'relative', zIndex: 1, padding: '12px 14px 86px' }}
       >
-        {/* Golden-Dragon Profile Header Card (Screenshot #13) */}
+        {/* Dynamic Level-Evolving Profile Header Card */}
         <div
           className="shimmer-card"
           style={{
-            backgroundImage: "linear-gradient(135deg, rgba(10,14,32,0.72) 0%, rgba(16,12,38,0.88) 100%), url('/assets/art/banner_dragon.jpg')",
+            backgroundImage: `${auraTier.cardOverlay}, url('/assets/art/banner_dragon.jpg')`,
             backgroundSize: 'cover',
             backgroundPosition: 'center',
             borderRadius: 18,
-            border: '1.5px solid var(--gold-primary)',
-            boxShadow: '0 10px 28px rgba(0, 0, 0, 0.55)',
+            border: `2px solid ${auraTier.borderColor}`,
+            boxShadow: auraTier.boxShadow,
             padding: 14,
             color: '#fff',
             marginBottom: 12,
           }}
         >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <span
+              style={{
+                background: auraTier.pillBg,
+                color: '#fff',
+                fontSize: 10,
+                fontWeight: 900,
+                padding: '2px 9px',
+                borderRadius: 999,
+                boxShadow: '0 2px 8px rgba(0,0,0,0.4)',
+              }}
+            >
+              {auraTier.tierIcon} {auraTier.tierName}
+            </span>
+            <span style={{ fontSize: 10, fontWeight: 800, color: auraTier.accentColor }}>
+              {user.xp.toLocaleString()} / {auraTier.nextLevelXp.toLocaleString()} XP
+            </span>
+          </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <label style={{ cursor: 'pointer', position: 'relative', flexShrink: 0 }}>
               <AvatarDisplay
@@ -323,6 +346,11 @@ export function ProfileView({
             <div>
               <div style={{ fontSize: 17, fontWeight: 900 }}>{user.fansCount ?? 0}</div>
               <div style={{ fontSize: 11, color: '#a6dec1' }}>Prashansak</div>
+            </div>
+          </div>
+          <div style={{ marginTop: 10 }}>
+            <div style={{ height: 5, borderRadius: 999, background: 'rgba(255,255,255,0.14)', overflow: 'hidden' }}>
+              <div style={{ width: `${xpProgressPct}%`, height: '100%', borderRadius: 999, background: auraTier.pillBg }} />
             </div>
           </div>
           {onOpenPublicProfile ? (
@@ -685,15 +713,16 @@ export function ProfileView({
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             {infoModal === 'level' ? (
               <>
-                <h3 style={{ margin: '0 0 8px' }}>🛡️ User Level & Gift Animation Guide</h3>
+                <h3 style={{ margin: '0 0 8px' }}>🛡️ User Level & Gamer Evolution</h3>
                 <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '0 0 10px' }}>
-                  Current Level: <strong>Lv.{user.userLevel}</strong> • XP: <strong>{user.xp}</strong> (Send gifts or play games to level up!)
+                  Current: <strong>Lv.{user.userLevel} ({auraTier.tierName})</strong> • XP: <strong>{user.xp.toLocaleString()}</strong> / {auraTier.nextLevelXp.toLocaleString()} • Wagered: <strong>{(user.totalWagered || 0).toLocaleString()} Coins</strong>
                 </p>
                 <div style={{ fontSize: 12, lineHeight: 1.55 }}>
-                  <div>🟢 <strong>Lv.1–4 (Emerald Star):</strong> Sparkle pop gift effects</div>
-                  <div>💚 <strong>Lv.5–9 / VIP1 (Royal Knight):</strong> Extended particle burst + Emerald halo</div>
-                  <div>🟡 <strong>Lv.10–19 / VIP2+ (Imperial Baron):</strong> Golden wing banner + full-screen spotlight</div>
-                  <div>👑 <strong>Lv.20+ / VIP4+ (Cosmic Emperor):</strong> Cosmic aura + Meteor shower + Room Alert</div>
+                  <div>🌟 <strong>Lv.1–4 (Rising Star):</strong> Sapphire Glow + 30m/3h Milestones</div>
+                  <div>🛡️ <strong>Lv.5–14 (Emerald Knight):</strong> Emerald Crest Card + Extended Particles</div>
+                  <div>🦁 <strong>Lv.15–29 (Imperial Gold):</strong> Gold Aura Frame + Full-Screen Spotlights</div>
+                  <div>🔮 <strong>Lv.30–49 (Sovereign Mystic):</strong> Violet Sovereign UI + VIP Gifts</div>
+                  <div>👑 <strong>Lv.50+ (Supreme Cosmic Emperor):</strong> Cyan-Gold Emperor UI + Meteor VFX</div>
                 </div>
               </>
             ) : infoModal === 'vip' || infoModal === 'noble' ? (

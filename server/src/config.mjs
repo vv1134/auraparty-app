@@ -79,11 +79,26 @@ export const ECONOMY = {
   COINS_PER_INR: 10,
   CREATOR_SHARE_RATIO: 0.7,
   DIAMONDS_PER_INR: 100,
+  DIAMONDS_PER_EXCHANGE_COIN: 5,
   MIN_PAYOUT_DIAMONDS: 10000,
   INVITE_REWARD_GEMS: 150,
   DAILY_CHECKIN_GEMS: [25, 40, 60, 80, 100, 140, 250],
   FUN_BONUS_COINS: 50000,
 };
+
+/**
+ * Staggered progressive XP-to-Level curve:
+ * Lv.2 = 250 XP, Lv.3 = 1,000 XP, Lv.5 = 4,000 XP, Lv.10 = 20,250 XP, Lv.20 = 90,250 XP, Lv.50 = 600,250 XP.
+ */
+export function xpThresholdForLevel(level) {
+  const safeLv = Math.max(1, Math.floor(Number(level || 1)));
+  return 250 * Math.pow(safeLv - 1, 2);
+}
+
+export function calculateLevelFromXp(xp) {
+  const safeXp = Math.max(0, Number(xp || 0));
+  return Math.max(1, Math.min(99, Math.floor(Math.sqrt(safeXp / 250)) + 1));
+}
 
 export const RELATIONSHIP_TYPES = {
   cp: { id: 'cp', label: 'CP (Couple)', coinCost: 10000 },
@@ -201,6 +216,58 @@ export const BADGE_CATALOG = [
     autoUnlock: true,
     adminOnly: false,
     desc: 'Auto-unlock after 600+ active minutes inside AuraParty',
+    color: '#facc15',
+  },
+  {
+    id: 'gamer_noob',
+    name: 'Noob Gamer',
+    category: 'gamer',
+    coinFee: 0,
+    minMinutes: 0,
+    minWagered: 100,
+    autoUnlock: false,
+    autoGamer: true,
+    adminOnly: false,
+    desc: 'Auto-unlock after wagering 100+ Real Coins in Games',
+    color: '#34d399',
+  },
+  {
+    id: 'gamer_pro',
+    name: 'Pro Gamer',
+    category: 'gamer',
+    coinFee: 0,
+    minMinutes: 0,
+    minWagered: 10000,
+    autoUnlock: false,
+    autoGamer: true,
+    adminOnly: false,
+    desc: 'Auto-unlock after wagering 10,000+ Real Coins in Games',
+    color: '#38bdf8',
+  },
+  {
+    id: 'gamer_master',
+    name: 'Master Strategist',
+    category: 'gamer',
+    coinFee: 0,
+    minMinutes: 0,
+    minWagered: 50000,
+    autoUnlock: false,
+    autoGamer: true,
+    adminOnly: false,
+    desc: 'Auto-unlock after wagering 50,000+ Real Coins in Games',
+    color: '#a855f7',
+  },
+  {
+    id: 'gamer_ultimate',
+    name: 'Ultimate Gamer',
+    category: 'gamer',
+    coinFee: 0,
+    minMinutes: 0,
+    minWagered: 250000,
+    autoUnlock: false,
+    autoGamer: true,
+    adminOnly: false,
+    desc: 'Auto-unlock after wagering 250,000+ Real Coins in Games',
     color: '#facc15',
   },
 ];
@@ -350,6 +417,10 @@ export const ROOM_THEMES = [
   { id: 'theme_blossom_beach', name: 'Blossom Ocean Bay', bgTop: '#0c3b61', bgBottom: '#6b1d4f', accent: '#f472b6' },
   { id: 'theme_treasure_crimson', name: 'Ruby Treasure Vault', bgTop: '#450a0a', bgBottom: '#7f1d1d', accent: '#facc15' },
   { id: 'theme_treasure_violet', name: 'Mystic Violet Vault', bgTop: '#230b4d', bgBottom: '#4c1d95', accent: '#fbbf24' },
+  { id: 'theme_obsidian_lounge', name: 'Obsidian Gold Lounge', bgTop: '#09090b', bgBottom: '#1c1917', accent: '#f59e0b' },
+  { id: 'theme_cyber_neon', name: 'Cyber Emerald Club', bgTop: '#042f2e', bgBottom: '#0f172a', accent: '#22d3ee' },
+  { id: 'theme_celestial_jade', name: 'Celestial Jade Pavilion', bgTop: '#052e16', bgBottom: '#14532d', accent: '#fde047' },
+  { id: 'theme_diamond_gala', name: 'Diamond Crystal Gala', bgTop: '#0c1445', bgBottom: '#1e1b4b', accent: '#93c5fd' },
 ];
 
 export const QUIZ_BANK = [
@@ -447,6 +518,10 @@ export const STORE_CATALOG = [
   { id: 'theme_blossom_beach', name: 'Blossom Ocean Bay', category: 'themes', storeType: 'love', tier: 'A', coinCost: 220, days: 7, previewEmoji: '🏖️', primaryColor: '#0369a1', secondaryColor: '#f472b6' },
   { id: 'theme_treasure_crimson', name: 'Ruby Treasure Vault', category: 'themes', storeType: 'store', tier: 'B', coinCost: 150, days: 7, previewEmoji: '🪙', primaryColor: '#7f1d1d', secondaryColor: '#facc15' },
   { id: 'theme_treasure_violet', name: 'Mystic Violet Vault', category: 'themes', storeType: 'store', tier: 'B', coinCost: 150, days: 7, previewEmoji: '🔮', primaryColor: '#4c1d95', secondaryColor: '#fbbf24' },
+  { id: 'theme_obsidian_lounge', name: 'Obsidian Gold Lounge', category: 'themes', storeType: 'store', tier: 'SS', coinCost: 600, days: 7, previewEmoji: '🖤', primaryColor: '#18181b', secondaryColor: '#f59e0b' },
+  { id: 'theme_cyber_neon', name: 'Cyber Emerald Club', category: 'themes', storeType: 'store', tier: 'S', coinCost: 350, days: 7, previewEmoji: '⚡', primaryColor: '#042f2e', secondaryColor: '#22d3ee' },
+  { id: 'theme_celestial_jade', name: 'Celestial Jade Pavilion', category: 'themes', storeType: 'store', tier: 'A', coinCost: 260, days: 7, previewEmoji: '🪷', primaryColor: '#064e3b', secondaryColor: '#fde047' },
+  { id: 'theme_diamond_gala', name: 'Diamond Crystal Gala', category: 'themes', storeType: 'love', tier: 'S', coinCost: 420, days: 7, previewEmoji: '💠', primaryColor: '#1e1b4b', secondaryColor: '#93c5fd' },
 
   // Custom VIP ID (Screenshot #9)
   { id: 'id_vip_gold_8', name: 'VIP Golden 8-Digit ID', category: 'custom_id', storeType: 'store', tier: 'S', coinCost: 350, days: 30, previewEmoji: '🆔', primaryColor: '#d97706', secondaryColor: '#fef08a' },

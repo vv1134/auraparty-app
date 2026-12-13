@@ -454,6 +454,8 @@ export function RoomView({
         } else if (data.type === 'reaction' && data.emoji) {
           setFloatingReaction(`${data.userName}: ${data.emoji}`);
           setTimeout(() => setFloatingReaction(''), 2200);
+        } else if (data.type === 'multiplayer_refresh' || data.type === 'multiplayer_table') {
+          window.dispatchEvent(new CustomEvent('auraparty_mp_event', { detail: data }));
         } else if (data.type === 'error_notice' && data.error) {
           onToast(data.error);
         } else if (data.type === 'gift_sent') {
@@ -810,7 +812,13 @@ export function RoomView({
     };
 
   const wallpaperUrl =
-    activeTheme.id.includes('emperor') || activeTheme.id.includes('empress') || activeTheme.id.includes('royal_gold')
+    activeTheme.id === 'theme_obsidian_lounge'
+      ? '/assets/art/crest_lion.jpg'
+      : activeTheme.id === 'theme_cyber_neon'
+      ? '/assets/art/game_crash.jpg'
+      : activeTheme.id === 'theme_diamond_gala'
+      ? '/assets/art/game_olympus.jpg'
+      : activeTheme.id.includes('emperor') || activeTheme.id.includes('empress') || activeTheme.id.includes('royal_gold') || activeTheme.id === 'theme_celestial_jade'
       ? '/assets/art/theme_emperor.jpg'
       : '/assets/art/theme_campfire.jpg';
 
@@ -1708,8 +1716,12 @@ export function RoomView({
         visible={gamesVisible}
         onClose={() => setGamesVisible(false)}
         games={gamesState}
+        roomId={roomId}
+        user={user}
         currentUserId={user.id}
         onSendWs={sendWs}
+        onRefreshUser={onRefreshUser}
+        onToast={onToast}
         onDropLuckyBag={async (totalCoins, totalSlots) => {
           await apiRequest(`/api/rooms/${roomId}/lucky-bag`, {
             method: 'POST',

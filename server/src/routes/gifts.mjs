@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { ECONOMY, GIFT_CATALOG, getGiftAnimationTier, ROCKET_LEVEL_THRESHOLDS } from '../config.mjs';
-import { adjustBalance, runInTransaction } from '../db.mjs';
+import { adjustBalance, applyUserProgression, runInTransaction } from '../db.mjs';
 
 const sendGiftSchema = z.object({
   roomId: z.string().optional().default('direct'),
@@ -130,15 +130,11 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
           );
         }
 
-        const nextXp = req.user.xp + totalCoins;
-        const nextLevel = Math.max(1, Math.floor(nextXp / 500) + 1);
-        const nextVip = nextXp >= 20000 ? 5 : nextXp >= 10000 ? 4 : nextXp >= 5000 ? 3 : nextXp >= 2000 ? 2 : nextXp >= 500 ? 1 : req.user.vip_level;
-        db.prepare('UPDATE users SET xp = ?, user_level = ?, vip_level = MAX(vip_level, ?) WHERE id = ?').run(
-          nextXp,
-          nextLevel,
-          nextVip,
-          req.user.id
-        );
+        const { userLevel: nextLevel, vipLevel: nextVip } = applyUserProgression(db, req.user.id, {
+          addedXp: totalCoins,
+          wageredCoins: 0,
+          now,
+        });
         db.prepare('UPDATE users SET host_points = host_points + ? WHERE id = ?').run(
           creatorDiamonds,
           recipient.id

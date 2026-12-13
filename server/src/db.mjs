@@ -3,6 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { hashPassword } from './auth.mjs';
+import { BADGE_CATALOG, calculateLevelFromXp } from './config.mjs';
 
 /**
  * Opens the SQLite database, initializes tables, and seeds initial rooms/content if empty.
@@ -418,6 +419,26 @@ export function initDatabase(dbPath, config = {}) {
       updated_at TEXT NOT NULL,
       FOREIGN KEY (admin_user_id) REFERENCES users(id) ON DELETE CASCADE
     );
+
+    CREATE TABLE IF NOT EXISTS multiplayer_tables (
+      id TEXT PRIMARY KEY,
+      room_id TEXT DEFAULT NULL,
+      game_type TEXT NOT NULL,
+      mode TEXT NOT NULL DEFAULT 'free',
+      stake_coins INTEGER NOT NULL DEFAULT 0,
+      max_players INTEGER NOT NULL DEFAULT 2,
+      host_id TEXT NOT NULL,
+      invited_user_id TEXT DEFAULT NULL,
+      status TEXT NOT NULL DEFAULT 'waiting',
+      players_json TEXT NOT NULL,
+      state_json TEXT NOT NULL,
+      winner_id TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_mp_room ON multiplayer_tables(room_id, status, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_mp_host ON multiplayer_tables(host_id, created_at DESC);
   `);
 
   seedInitialData(db);
@@ -456,6 +477,7 @@ function ensureRoleColumnAndAdmin(db, config) {
     ["whatsapp_number", "TEXT DEFAULT ''"],
     ["merchant_parent_id", "TEXT DEFAULT ''"],
     ["google_sub", "TEXT DEFAULT ''"],
+    ["total_wagered", "INTEGER NOT NULL DEFAULT 0"],
   ];
   for (const [colName, colDef] of cosmeticCols) {
     if (!cols.some((c) => c.name === colName)) {
@@ -539,6 +561,64 @@ export function getUserBadges(db, userId) {
   return db
     .prepare('SELECT badge_id, granted_by, note, created_at FROM user_badges WHERE user_id = ? ORDER BY created_at DESC')
     .all(userId);
+}
+
+/**
+ * Applies XP, staggered user_level, VIP progression, total_wagered tracking, and auto Gamer Badges.
+ */
+export function applyUserProgression(db, userId, { addedXp = 0, wageredCoins = 0, now = new Date().toISOString() } = {}) {
+  const row = db.prepare('SELECT xp, total_wagered, vip_level FROM users WHERE id = ?').get(userId);
+  if (!row) return null;
+
+  const nextXp = Number(row.xp || 0) + Math.max(0, Math.floor(Number(addedXp || 0)));
+  const nextLevel = calculateLevelFromXp(nextXp);
+  const nextWagered = Number(row.total_wagered || 0) + Math.max(0, Math.floor(Number(wageredCoins || 0)));
+  const computedVip =
+    nextXp >= 250000
+      ? 5
+      : nextXp >= 90000
+      ? 4
+      : nextXp >= 25000
+      ? 3
+      : nextXp >= 5000
+      ? 2
+      : nextXp >= 500
+      ? 1
+      : Number(row.vip_level || 0);
+  const nextVip = Math.max(Number(row.vip_level || 0), computedVip);
+
+  db.prepare(
+    'UPDATE users SET xp = ?, user_level = ?, total_wagered = ?, vip_level = ? WHERE id = ?'
+  ).run(nextXp, nextLevel, nextWagered, nextVip, userId);
+
+  const unlockedBadges = [];
+  for (const b of BADGE_CATALOG) {
+    if (b.autoGamer && nextWagered >= (b.minWagered || 0)) {
+      const exists = db
+        .prepare('SELECT 1 FROM user_badges WHERE user_id = ? AND badge_id = ?')
+        .get(userId, b.id);
+      if (!exists) {
+        db.prepare(
+          `INSERT INTO user_badges (id, user_id, badge_id, granted_by, note, created_at)
+           VALUES (?, ?, ?, 'system', ?, ?)`
+        ).run(`ub_${crypto.randomUUID()}`, userId, b.id, `Gamer Milestone: ${b.minWagered}+ Coins played`, now);
+        db.prepare(
+          `INSERT INTO notices (id, user_id, title, body, category, action_route, meta_json, is_read, created_at)
+           VALUES (?, ?, ?, ?, 'badge_reward', 'badges', ?, 0, ?)`
+        ).run(
+          `ntc_${crypto.randomUUID()}`,
+          userId,
+          `🎮 Gamer Badge Unlocked: ${b.name}!`,
+          b.desc,
+          JSON.stringify({ badgeId: b.id }),
+          now
+        );
+        unlockedBadges.push(b);
+      }
+    }
+  }
+
+  return { xp: nextXp, userLevel: nextLevel, vipLevel: nextVip, totalWagered: nextWagered, unlockedBadges };
 }
 
 /**

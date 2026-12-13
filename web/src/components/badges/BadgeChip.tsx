@@ -79,6 +79,34 @@ const BADGE_META: Record<string, BadgeMeta> = {
     text: '#fefce8',
     symbol: 'crown',
   },
+  gamer_noob: {
+    label: 'NOOB GAMER',
+    primary: '#059669',
+    secondary: '#6ee7b7',
+    text: '#ecfdf5',
+    symbol: 'star',
+  },
+  gamer_pro: {
+    label: 'PRO GAMER',
+    primary: '#0284c7',
+    secondary: '#7dd3fc',
+    text: '#f0f9ff',
+    symbol: 'wing',
+  },
+  gamer_master: {
+    label: 'STRATEGIST',
+    primary: '#7e22ce',
+    secondary: '#e9d5ff',
+    text: '#faf5ff',
+    symbol: 'gem',
+  },
+  gamer_ultimate: {
+    label: 'ULTIMATE GAMER',
+    primary: '#b45309',
+    secondary: '#fef08a',
+    text: '#fffbeb',
+    symbol: 'crown',
+  },
 };
 
 export function BadgeCrestSvg({ badgeId, size = 18 }: { badgeId: string; size?: number }) {

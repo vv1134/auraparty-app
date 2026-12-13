@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { GAMES_CATALOG, GREEDY_CAT_ITEMS } from '../config.mjs';
-import { adjustBalance, getUserBadges, runInTransaction } from '../db.mjs';
+import { adjustBalance, applyUserProgression, getUserBadges, runInTransaction } from '../db.mjs';
 import { sanitizeUser } from '../auth.mjs';
 
 const playSchema = z.object({
@@ -363,13 +363,16 @@ export function createGamesRouter({ db, requireAuth, broadcastGlobal }) {
           });
         }
 
-        // Only Real Coin / Diamond play earns XP, levels & public winner broadcasts
+        // Only Real Coin / Diamond play earns XP, progressive levels, Gamer Badges & public winner broadcasts
         let gainedXp = 0;
+        let progression = null;
         if (!isFunWallet) {
-          gainedXp = Math.max(5, Math.min(200, Math.floor(betAmount / 20)));
-          const nextXp = req.user.xp + gainedXp;
-          const nextLevel = Math.max(1, Math.floor(nextXp / 500) + 1);
-          db.prepare('UPDATE users SET xp = ?, user_level = ? WHERE id = ?').run(nextXp, nextLevel, req.user.id);
+          gainedXp = Math.max(5, Math.min(250, Math.floor(betAmount / 10)));
+          progression = applyUserProgression(db, req.user.id, {
+            addedXp: gainedXp,
+            wageredCoins: currency === 'COIN' ? betAmount : 0,
+            now,
+          });
 
           db.prepare(
             `INSERT INTO game_rounds (id, user_id, game_id, currency, bet_amount, payout_amount, multiplier, result_json, created_at)

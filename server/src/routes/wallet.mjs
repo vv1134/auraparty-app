@@ -23,6 +23,10 @@ const payoutSchema = z.object({
     .optional(),
 });
 
+const exchangeDiamondsSchema = z.object({
+  diamonds: z.number().int().min(ECONOMY.DIAMONDS_PER_EXCHANGE_COIN).max(50_000_000),
+});
+
 /**
  * Fulfills a paid wallet order exactly once inside a SQLite transaction.
  */
@@ -431,6 +435,52 @@ export function createWalletRouter({ db, config, requireAuth }) {
         funCoins,
         coinBalance: req.user.coin_balance,
         funCoinsClaimed: true,
+      });
+    } catch (err) {
+      res.status(err.statusCode || 400).json({ error: err.message });
+    }
+  });
+
+  // Convert Creator Diamonds into Real Coins at high exchange rate (5 Diamonds = 1 Real Coin)
+  router.post('/exchange-diamonds', requireAuth, (req, res) => {
+    const parsed = exchangeDiamondsSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0].message });
+    }
+    const rate = ECONOMY.DIAMONDS_PER_EXCHANGE_COIN || 5;
+    const coinsAdded = Math.floor(parsed.data.diamonds / rate);
+    if (coinsAdded < 1) {
+      return res.status(400).json({ error: `Minimum ${rate} Diamonds required to convert to 1 Real Coin` });
+    }
+    const diamondsSpent = coinsAdded * rate;
+    const refId = `d2c_${crypto.randomUUID()}`;
+
+    try {
+      const result = runInTransaction(db, () => {
+        const diamondBalance = adjustBalance(db, {
+          userId: req.user.id,
+          currency: 'DIAMOND',
+          delta: -diamondsSpent,
+          txType: 'DIAMOND_TO_COIN_DEBIT',
+          referenceId: refId,
+          note: `Converted ${diamondsSpent.toLocaleString()} Diamonds into ${coinsAdded.toLocaleString()} Real Coins (Rate ${rate}:1)`,
+        });
+        const coinBalance = adjustBalance(db, {
+          userId: req.user.id,
+          currency: 'COIN',
+          delta: coinsAdded,
+          txType: 'DIAMOND_TO_COIN_CREDIT',
+          referenceId: refId,
+          note: `Received ${coinsAdded.toLocaleString()} Real Coins from Diamonds`,
+        });
+        return { diamondBalance, coinBalance };
+      });
+
+      res.status(201).json({
+        diamondsSpent,
+        coinsAdded,
+        rate,
+        ...result,
       });
     } catch (err) {
       res.status(err.statusCode || 400).json({ error: err.message });

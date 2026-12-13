@@ -127,7 +127,7 @@ public class MainActivity extends Activity {
         float dp = getResources().getDisplayMetrics().density;
 
         TextView vipPill = new TextView(this);
-        vipPill.setText("AURAPARTY VIP • v8.0");
+        vipPill.setText("AURAPARTY VIP • v9.0");
         vipPill.setTextColor(Color.parseColor("#fde047"));
         vipPill.setTextSize(10);
         vipPill.setTypeface(Typeface.DEFAULT_BOLD);
@@ -173,7 +173,7 @@ public class MainActivity extends Activity {
         box.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("Live Voice Parties • 9 Games • Royal Gift VFX");
+        sub.setText("Voice Parties • Ludo & Carrom • UNO • Royal VFX");
         sub.setTextColor(Color.parseColor("#6ee7b7"));
         sub.setTextSize(13);
         sub.setTypeface(Typeface.DEFAULT_BOLD);

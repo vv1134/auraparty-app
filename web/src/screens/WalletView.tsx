@@ -34,6 +34,7 @@ interface WalletSummary {
   gemBalance: number;
   kycStatus: string;
   kycUpiId: string;
+  economy?: { DIAMONDS_PER_EXCHANGE_COIN?: number };
   merchants: MerchantRow[];
   payouts: PayoutRecord[];
 }
@@ -55,6 +56,8 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
   const [payoutDiamonds, setPayoutDiamonds] = useState('10000');
   const [payoutUpi, setPayoutUpi] = useState('');
   const [payoutBusy, setPayoutBusy] = useState(false);
+  const [exchangeDiamonds, setExchangeDiamonds] = useState('500');
+  const [exchangeBusy, setExchangeBusy] = useState(false);
 
   const loadWallet = useCallback(async () => {
     const res = await apiRequest<WalletSummary>('/api/wallet');
@@ -96,6 +99,32 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
       onToast(err.message);
     } finally {
       setPayoutBusy(false);
+    }
+  };
+
+  const exchangeRate = wallet?.economy?.DIAMONDS_PER_EXCHANGE_COIN || 5;
+  const parsedExchangeDiamonds = parseInt(exchangeDiamonds, 10) || 0;
+  const convertedCoinsPreview = Math.floor(parsedExchangeDiamonds / exchangeRate);
+
+  const handleExchangeDiamonds = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (convertedCoinsPreview < 1) {
+      onToast(`Enter at least ${exchangeRate} Diamonds (${exchangeRate} 💎 = 1 Real Coin).`);
+      return;
+    }
+    setExchangeBusy(true);
+    try {
+      const res = await apiRequest<{ diamondsSpent: number; coinsAdded: number }>('/api/wallet/exchange-diamonds', {
+        method: 'POST',
+        body: { diamonds: convertedCoinsPreview * exchangeRate },
+      });
+      await loadWallet();
+      onRefreshUser();
+      onToast(`Converted ${res.diamondsSpent.toLocaleString()} 💎 into +${res.coinsAdded.toLocaleString()} Real Coins!`);
+    } catch (err: any) {
+      onToast(err.message);
+    } finally {
+      setExchangeBusy(false);
     }
   };
 
@@ -316,6 +345,77 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
                 ≈ ₹{((wallet?.diamondBalance ?? 0) / 100).toFixed(2)} INR (100 Diamonds = ₹1 • 10,000 = ₹100)
               </div>
             </div>
+
+            {/* Convert Diamonds -> Real Coins (High Exchange Rate) */}
+            <form
+              className="card-white"
+              onSubmit={handleExchangeDiamonds}
+              style={{
+                marginBottom: 14,
+                background: 'linear-gradient(145deg, rgba(16,24,48,0.96), rgba(30,27,75,0.92))',
+                border: '1.5px solid rgba(250,204,21,0.45)',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                <div style={{ fontSize: 15, fontWeight: 900, color: '#fde047' }}>💎 Convert Diamonds → Real Coins</div>
+                <span
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 900,
+                    padding: '2px 8px',
+                    borderRadius: 999,
+                    background: 'rgba(250,204,21,0.2)',
+                    color: '#fde047',
+                  }}
+                >
+                  {exchangeRate} 💎 = 1 Coin
+                </span>
+              </div>
+              <div style={{ fontSize: 11, color: '#cbd5e1', marginBottom: 8 }}>
+                Swap your Creator Diamonds instantly for Real Game & Gift Coins at the official {exchangeRate}:1 exchange rate.
+              </div>
+              <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
+                {[50, 250, 500, 2500].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setExchangeDiamonds(String(preset))}
+                    style={{
+                      flex: 1,
+                      padding: '5px 4px',
+                      borderRadius: 8,
+                      border: '1px solid rgba(250,204,21,0.4)',
+                      background: parsedExchangeDiamonds === preset ? 'var(--gold-primary)' : 'rgba(255,255,255,0.08)',
+                      color: parsedExchangeDiamonds === preset ? '#1c1204' : '#fde047',
+                      fontSize: 11,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {preset} 💎
+                  </button>
+                ))}
+              </div>
+              <input
+                className="input-sand"
+                type="number"
+                min={exchangeRate}
+                step={exchangeRate}
+                value={exchangeDiamonds}
+                onChange={(e) => setExchangeDiamonds(e.target.value)}
+                style={{ marginBottom: 8 }}
+              />
+              <button
+                type="submit"
+                disabled={exchangeBusy || (wallet?.diamondBalance ?? 0) < exchangeRate || convertedCoinsPreview < 1}
+                className="gold-btn"
+                style={{ width: '100%' }}
+              >
+                {exchangeBusy
+                  ? 'Converting...'
+                  : `Convert ${(convertedCoinsPreview * exchangeRate).toLocaleString()} 💎 → +${convertedCoinsPreview.toLocaleString()} Real Coins`}
+              </button>
+            </form>
 
             <form className="card-white" onSubmit={handlePayout} style={{ marginBottom: 16 }}>
               <div style={{ fontSize: 16, fontWeight: 800 }}>Request Creator Withdrawal</div>

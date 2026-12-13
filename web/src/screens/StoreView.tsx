@@ -16,6 +16,10 @@ const STORE_ART_MAP: Record<string, string> = {
   theme_blossom_beach: '/assets/art/prop_balloon_car.jpg',
   theme_treasure_crimson: '/assets/art/banner_treasure.jpg',
   theme_treasure_violet: '/assets/art/banner_dragon.jpg',
+  theme_obsidian_lounge: '/assets/art/crest_lion.jpg',
+  theme_cyber_neon: '/assets/art/game_crash.jpg',
+  theme_celestial_jade: '/assets/art/theme_emperor.jpg',
+  theme_diamond_gala: '/assets/art/game_olympus.jpg',
   frame_royal_wings: '/assets/art/app_icon.jpg',
   frame_golden_laurel: '/assets/art/crest_lion.jpg',
 };

@@ -5,6 +5,7 @@ import { AvatarDisplay } from '../AvatarDisplay';
 import { LiveStageCanvas } from '../LiveStageCanvas';
 import { GreedyCatGame } from './GreedyCatGame';
 import { ArcadeGameShell } from './ArcadeGames';
+import { MultiplayerLobby, MultiplayerGameType } from './multiplayer/MultiplayerLobby';
 
 interface GameCenterViewProps {
   user: UserProfile;
@@ -95,6 +96,7 @@ export function GameCenterView({
 }: GameCenterViewProps) {
   const [summary, setSummary] = useState<GameSummaryResponse | null>(null);
   const [activeGameId, setActiveGameId] = useState<string>(initialGameId || '');
+  const [multiplayerGame, setMultiplayerGame] = useState<MultiplayerGameType | null>(null);
 
   const loadSummary = useCallback(async () => {
     const res = await apiRequest<GameSummaryResponse>('/api/games/summary');
@@ -104,6 +106,34 @@ export function GameCenterView({
   useEffect(() => {
     loadSummary().catch(() => {});
   }, [loadSummary]);
+
+  if (multiplayerGame) {
+    return (
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          height: '100%',
+          background: 'linear-gradient(180deg, #0b2239 0%, #091229 55%, #060914 100%)',
+          color: '#fff',
+          position: 'relative',
+          padding: 12,
+          overflowY: 'auto',
+        }}
+      >
+        <MultiplayerLobby
+          user={user}
+          initialGameType={multiplayerGame}
+          onRefreshUser={() => {
+            onRefreshUser();
+            loadSummary().catch(() => {});
+          }}
+          onToast={onToast}
+          onBack={() => setMultiplayerGame(null)}
+        />
+      </div>
+    );
+  }
 
   if (activeGameId === 'greedy_cat') {
     return (
@@ -214,6 +244,59 @@ export function GameCenterView({
                 </div>
               );
             })}
+          </div>
+        </div>
+
+        {/* v9.0.0: Real Multiplayer Arena (Room & Friends — Free or Real Coins) */}
+        <div
+          style={{
+            background: 'linear-gradient(135deg, rgba(6,78,59,0.72), rgba(15,23,42,0.92))',
+            border: '1.5px solid rgba(52,211,153,0.55)',
+            borderRadius: 16,
+            padding: 10,
+            marginBottom: 14,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 900, color: '#6ee7b7' }}>👑 Multiplayer Arena (Friends & Room)</div>
+              <div style={{ fontSize: 10, color: '#cbd5e1' }}>Real Physics Carrom • Royal Ludo • UNO Cards • TTT</div>
+            </div>
+            <button
+              onClick={() => setMultiplayerGame('ludo')}
+              className="emerald-btn"
+              style={{ padding: '5px 10px', fontSize: 10 }}
+            >
+              Open Lobby
+            </button>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
+            {[
+              { id: 'ludo' as const, icon: '🎲', label: 'Ludo 4P' },
+              { id: 'carrom' as const, icon: '🎯', label: 'Carrom' },
+              { id: 'cards' as const, icon: '🃏', label: 'UNO' },
+              { id: 'ttt' as const, icon: '⭕', label: 'TTT 1v1' },
+            ].map((mp) => (
+              <button
+                key={mp.id}
+                onClick={() => setMultiplayerGame(mp.id)}
+                style={{
+                  background: 'rgba(255,255,255,0.08)',
+                  border: '1px solid rgba(250,204,21,0.35)',
+                  borderRadius: 12,
+                  padding: '8px 4px',
+                  color: '#fff',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 2,
+                }}
+              >
+                <span style={{ fontSize: 20 }}>{mp.icon}</span>
+                <span style={{ fontSize: 10, fontWeight: 800, color: '#fde047' }}>{mp.label}</span>
+              </button>
+            ))}
           </div>
         </div>
 

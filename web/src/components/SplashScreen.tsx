@@ -78,7 +78,7 @@ export function SplashScreen({ statusText, slowNotice, onRetryNow }: SplashScree
           }}
         >
           <AuraIcon name="crown" size={14} />
-          AURAPARTY VIP • v8.0
+          AURAPARTY VIP • v9.0
         </div>
 
         {/* Triple Orbiting Cosmic Halo + App Icon */}
@@ -140,29 +140,30 @@ export function SplashScreen({ statusText, slowNotice, onRetryNow }: SplashScree
           AuraParty
         </div>
 
-        <div style={{ fontSize: 13, fontWeight: 700, color: '#6ee7b7', marginTop: 6, marginBottom: 28 }}>
-          Live Voice Parties • 9 Games • Royal Gift VFX
+        <div style={{ fontSize: 13, fontWeight: 700, color: '#6ee7b7', marginTop: 6, marginBottom: 24 }}>
+          Voice Parties • Ludo & Carrom • UNO • Royal VFX
         </div>
 
         {/* Glowing Shimmer Progress Bar */}
         <div
           className="shimmer-card"
           style={{
-            width: 240,
-            height: 9,
+            width: 246,
+            height: 10,
             borderRadius: 999,
             background: 'rgba(255,255,255,0.12)',
-            border: '1px solid rgba(245,194,66,0.45)',
+            border: '1px solid rgba(245,194,66,0.5)',
             overflow: 'hidden',
-            marginBottom: 12,
+            marginBottom: 10,
+            boxShadow: '0 0 18px rgba(245,194,66,0.28)',
           }}
         >
           <div
             style={{
-              width: '78%',
+              width: '86%',
               height: '100%',
               borderRadius: 999,
-              background: 'linear-gradient(90deg, #34d399, #fde047, #f59e0b)',
+              background: 'linear-gradient(90deg, #10b981, #fde047, #f59e0b, #38bdf8)',
             }}
           />
         </div>

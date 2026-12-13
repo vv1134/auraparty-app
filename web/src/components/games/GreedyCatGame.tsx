@@ -60,6 +60,7 @@ export function GreedyCatGame({
   const [countdown, setCountdown] = useState(18);
   const [lastResult, setLastResult] = useState<{ winner: GreedyItem; payout: number } | null>(null);
   const [showWinnerSpotlight, setShowWinnerSpotlight] = useState(false);
+  const [resetSeconds, setResetSeconds] = useState(0);
   const [showRankModal, setShowRankModal] = useState(false);
   const [showRulesModal, setShowRulesModal] = useState(false);
   const [showRecordsModal, setShowRecordsModal] = useState(false);
@@ -82,6 +83,27 @@ export function GreedyCatGame({
     }, 1000);
     return () => window.clearInterval(id);
   }, []);
+
+  const resetRoundNow = () => {
+    setResetSeconds(0);
+    setShowWinnerSpotlight(false);
+    setLastResult(null);
+    setHighlightIdx(0);
+    setStakes({});
+    setCountdown(18);
+  };
+
+  useEffect(() => {
+    if (resetSeconds <= 0) return;
+    const id = window.setTimeout(() => {
+      if (resetSeconds <= 1) {
+        resetRoundNow();
+      } else {
+        setResetSeconds((s) => s - 1);
+      }
+    }, 1000);
+    return () => window.clearTimeout(id);
+  }, [resetSeconds]);
 
   const toggleSound = () => {
     const next = !soundOn;
@@ -153,7 +175,7 @@ export function GreedyCatGame({
           const payout = Number(res.payoutAmount || 0);
           setLastResult({ winner: winItem, payout });
           setShowWinnerSpotlight(true);
-          window.setTimeout(() => setShowWinnerSpotlight(false), 2600);
+          setResetSeconds(3);
 
           onRefreshUser();
           onRefreshSummary();
@@ -372,9 +394,11 @@ export function GreedyCatGame({
                 alignItems: 'center',
                 justifyContent: 'center',
                 zIndex: 10,
-                pointerEvents: 'none',
+                pointerEvents: 'auto',
+                cursor: 'pointer',
                 textAlign: 'center',
               }}
+              onClick={resetRoundNow}
             >
               <AuraIcon name={lastResult.winner.iconName} size={68} />
               <div style={{ fontSize: 16, fontWeight: 900, color: lastResult.payout > 0 ? '#451a03' : '#fde047', marginTop: 4 }}>
@@ -382,6 +406,19 @@ export function GreedyCatGame({
               </div>
               <div style={{ fontSize: 13, fontWeight: 900, color: lastResult.payout > 0 ? '#065f46' : '#cbd5e1' }}>
                 {lastResult.payout > 0 ? `WON +${lastResult.payout.toLocaleString()}!` : 'Try Next Spin!'}
+              </div>
+              <div
+                style={{
+                  marginTop: 6,
+                  padding: '3px 10px',
+                  borderRadius: 999,
+                  background: 'rgba(0,0,0,0.45)',
+                  color: '#fff',
+                  fontSize: 10,
+                  fontWeight: 900,
+                }}
+              >
+                Next round in {resetSeconds || 3}s • Tap to skip
               </div>
             </div>
           ) : null}
@@ -498,13 +535,15 @@ export function GreedyCatGame({
             })}
           </div>
           <button
-            disabled={spinning}
+            disabled={spinning || resetSeconds > 0}
             onClick={handleSpin}
             className="gold-btn"
             style={{ width: '100%', padding: '11px', fontSize: 15 }}
           >
             {spinning
               ? 'Spinning Ferris Wheel...'
+              : resetSeconds > 0
+              ? `Next round ready in ${resetSeconds}s...`
               : useFunWallet
               ? `Spin Fun Wallet (${totalWager.toLocaleString()})`
               : `Bet & Spin (${totalWager.toLocaleString()} Real Coins)`}

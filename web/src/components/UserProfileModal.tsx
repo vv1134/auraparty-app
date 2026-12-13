@@ -6,6 +6,7 @@ import { BadgeChip } from './badges/BadgeChip';
 import { LuxuryGiftArt } from './gifts/LuxuryGiftArt';
 import { AuraIcon } from './icons/AuraSvgIcons';
 import { ChatPeer } from './DirectChatModal';
+import { getProfileAuraTier } from '../utils/profileTier';
 
 interface UserProfileModalProps {
   targetIdOrUid: string | null;
@@ -64,6 +65,7 @@ export function UserProfileModal({
 
   const p = data?.profile;
   const isSelf = p?.id === currentUserId;
+  const modalTier = getProfileAuraTier(p?.userLevel || 1);
 
   const toggleFollow = async () => {
     if (!p || isSelf || followBusy) return;
@@ -120,9 +122,10 @@ export function UserProfileModal({
           style={{
             position: 'relative',
             padding: '16px 14px 12px',
-            backgroundImage: "linear-gradient(135deg, rgba(16,12,38,0.75), rgba(7,10,20,0.94)), url('/assets/art/banner_dragon.jpg')",
+            backgroundImage: `${modalTier.cardOverlay}, url('/assets/art/banner_dragon.jpg')`,
             backgroundSize: 'cover',
             backgroundPosition: 'center',
+            borderBottom: `2px solid ${modalTier.borderColor}`,
             borderRadius: '20px 20px 0 0',
           }}
         >
@@ -163,6 +166,9 @@ export function UserProfileModal({
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                     <strong style={{ fontSize: 18, color: '#fff' }}>{p.name}</strong>
+                    <span style={{ background: modalTier.pillBg, color: '#fff', fontSize: 9, fontWeight: 900, padding: '1px 6px', borderRadius: 999 }}>
+                      {modalTier.tierIcon} {modalTier.tierName}
+                    </span>
                     {p.equippedBadge ? <BadgeChip badgeId={p.equippedBadge} compact /> : null}
                   </div>
                   <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 4 }}>

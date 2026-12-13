@@ -1,28 +1,37 @@
 import { useState } from 'react';
-import { RoomGamesState } from '../types';
+import { RoomGamesState, UserProfile } from '../types';
 import { isEffectsEnabled, isSoundEnabled, setEffectsEnabled, setSoundEnabled } from '../utils/soundFx';
 import { AuraIcon, AuraIconName } from './icons/AuraSvgIcons';
+import { MultiplayerLobby } from './games/multiplayer/MultiplayerLobby';
 
 interface MiniGamesDrawerProps {
   visible: boolean;
   onClose: () => void;
   games: RoomGamesState | null;
+  roomId: string;
+  user: UserProfile;
   currentUserId: string;
   onSendWs: (msg: Record<string, unknown>) => void;
+  onRefreshUser: () => void;
+  onToast: (msg: string) => void;
   onDropLuckyBag: (totalCoins: number, totalSlots: number) => Promise<void>;
   onOpenCheckin: () => void;
   onOpenStore: (tab: 'store' | 'love' | 'backpack') => void;
   onOpenGameCenter: (gameId?: string) => void;
 }
 
-type DrawerTab = 'party' | 'quiz' | 'ttt' | 'word';
+type DrawerTab = 'party' | 'arena' | 'quiz' | 'ttt' | 'word';
 
 export function MiniGamesDrawer({
   visible,
   onClose,
   games,
+  roomId,
+  user,
   currentUserId,
   onSendWs,
+  onRefreshUser,
+  onToast,
   onDropLuckyBag,
   onOpenCheckin,
   onOpenStore,
@@ -76,6 +85,7 @@ export function MiniGamesDrawer({
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
           {[
             { id: 'party', label: '🏮 Party & Store' },
+            { id: 'arena', label: '🎮 Arena (4 Games)' },
             { id: 'quiz', label: '🧠 Trivia' },
             { id: 'ttt', label: '⭕ TTT' },
             { id: 'word', label: '🔤 Word' },
@@ -119,6 +129,18 @@ export function MiniGamesDrawer({
             </span>
           </button>
         </div>
+
+        {tab === 'arena' ? (
+          <div style={{ maxHeight: '58vh', overflowY: 'auto', paddingBottom: 8 }}>
+            <MultiplayerLobby
+              user={user}
+              roomId={roomId}
+              compact
+              onRefreshUser={onRefreshUser}
+              onToast={onToast}
+            />
+          </div>
+        ) : null}
 
         {tab === 'party' ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
