@@ -9,6 +9,7 @@ import {
 import { OrnateHeader } from '../components/OrnateHeader';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
+import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
 import { UserProfile } from '../types';
 import { resizeImageToDataUrl } from '../utils/imageResize';
 
@@ -117,17 +118,17 @@ export function ProfileView({
     onToast(`Copied ID: ${idVal}`);
   };
 
-  // Screenshot #13: 9 Feature Hub Icons
-  const featureHub = [
-    { icon: '🟡', label: 'VIP Kendra', sub: `VIP ${user.vipLevel}`, onClick: () => setInfoModal('vip') },
-    { icon: '🪲', label: 'Noble', sub: `Tier ${user.nobleTier || 0}`, onClick: () => setInfoModal('noble') },
-    { icon: '🛡️', label: 'Level', sub: `Lv.${user.userLevel}`, onClick: () => setInfoModal('level') },
-    { icon: '👥', label: 'Group / Agency', sub: user.agencyId ? 'Joined' : 'Join 7150', onClick: () => onOpenHostCenter('agency') },
-    { icon: '💗', label: 'Relationship', sub: 'CP Rank', onClick: () => onOpenRankings('cp') },
-    { icon: '🏪', label: 'Store', sub: 'Frames/FX', onClick: () => onOpenStore('store') },
-    { icon: '🎒', label: 'Backpack', sub: 'Equip', onClick: () => onOpenStore('backpack') },
-    { icon: '🎮', label: 'Game Center', sub: '9 Games', onClick: () => onOpenGames() },
-    { icon: '🎲', label: 'LUDO', sub: 'Play Now', onClick: () => onOpenGames('ludo') },
+  // Screenshot #13: 9 Feature Hub Icons with High-Craft Vector SVGs
+  const featureHub: Array<{ icon: AuraIconName; label: string; sub: string; onClick: () => void }> = [
+    { icon: 'vip', label: 'VIP Kendra', sub: `VIP ${user.vipLevel}`, onClick: () => setInfoModal('vip') },
+    { icon: 'noble', label: 'Noble', sub: `Tier ${user.nobleTier || 0}`, onClick: () => setInfoModal('noble') },
+    { icon: 'level', label: 'Level', sub: `Lv.${user.userLevel}`, onClick: () => setInfoModal('level') },
+    { icon: 'agency', label: 'Group / Agency', sub: user.agencyId ? 'Joined' : 'Join 7150', onClick: () => onOpenHostCenter('agency') },
+    { icon: 'relationship', label: 'Relationship', sub: 'CP Rank', onClick: () => onOpenRankings('cp') },
+    { icon: 'store', label: 'Store', sub: 'Frames/FX', onClick: () => onOpenStore('store') },
+    { icon: 'backpack', label: 'Backpack', sub: 'Equip', onClick: () => onOpenStore('backpack') },
+    { icon: 'gamepad', label: 'Game Center', sub: '9 Games', onClick: () => onOpenGames() },
+    { icon: 'ludo_dice', label: 'LUDO', sub: 'Play Now', onClick: () => onOpenGames('ludo') },
   ];
 
   const menuItems = [
@@ -297,7 +298,7 @@ export function ProfileView({
               textAlign: 'left',
             }}
           >
-            <span style={{ fontSize: 26 }}>🪙</span>
+            <AuraIcon name="coin" size={32} />
             <div>
               <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 700 }}>Xcoins / Coins</div>
               <div style={{ fontSize: 17, fontWeight: 900, color: '#fde047' }}>{user.coinBalance.toLocaleString()}</div>
@@ -316,7 +317,7 @@ export function ProfileView({
               textAlign: 'left',
             }}
           >
-            <span style={{ fontSize: 26 }}>💎</span>
+            <AuraIcon name="diamond" size={32} />
             <div>
               <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 700 }}>Diamonds</div>
               <div style={{ fontSize: 17, fontWeight: 900, color: '#38bdf8' }}>{user.diamondBalance.toLocaleString()}</div>
@@ -403,8 +404,8 @@ export function ProfileView({
                 padding: '4px 2px',
               }}
             >
-              <span style={{ fontSize: 24 }}>{item.icon}</span>
-              <span style={{ fontSize: 11, fontWeight: 800, color: '#f8fafc' }}>{item.label}</span>
+              <AuraIcon name={item.icon} size={30} />
+              <span style={{ fontSize: 11, fontWeight: 800, color: '#f8fafc', marginTop: 2 }}>{item.label}</span>
               <span style={{ fontSize: 9, color: '#fde047', fontWeight: 700 }}>{item.sub}</span>
             </button>
           ))}

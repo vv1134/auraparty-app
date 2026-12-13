@@ -27,6 +27,7 @@ import { HostCenterView } from './screens/HostCenterView';
 import { GameCenterView } from './components/games/GameCenterView';
 import { NotificationOverlay } from './components/NotificationOverlay';
 import { WalletIntegrationModal } from './components/WalletIntegrationModal';
+import { AuraIcon } from './components/icons/AuraSvgIcons';
 import { getNotifyPrefs, playNotificationChime } from './utils/soundFx';
 
 type MainTab = 'party' | 'discover' | 'rewards' | 'message' | 'my';
@@ -429,13 +430,13 @@ export default function App() {
               ) : null}
             </div>
 
-            {/* Golden 5-Tab Bottom Bar with Elevated "$" Medallion + Notification Badge */}
+            {/* Dark Cosmic 5-Tab Bottom Bar with Vector Icons & Elevated Gold Medallion */}
             <nav className="bottom-nav">
               <button
                 onClick={() => setActiveTab('party')}
                 className={`nav-item ${activeTab === 'party' ? 'active' : ''}`}
               >
-                <span style={{ fontSize: 19 }}>🕌</span>
+                <AuraIcon name="party" size={22} />
                 <span>Party</span>
               </button>
 
@@ -443,7 +444,7 @@ export default function App() {
                 onClick={() => setActiveTab('discover')}
                 className={`nav-item ${activeTab === 'discover' ? 'active' : ''}`}
               >
-                <span style={{ fontSize: 19 }}>🪔</span>
+                <AuraIcon name="discover" size={22} />
                 <span>Discover</span>
               </button>
 
@@ -461,7 +462,7 @@ export default function App() {
                 onClick={() => setActiveTab('message')}
                 className={`nav-item ${activeTab === 'message' ? 'active' : ''}`}
               >
-                <span style={{ fontSize: 19 }}>✉️</span>
+                <AuraIcon name="message" size={22} />
                 <span>Message</span>
                 {unreadNoticesCount > 0 ? (
                   <span className="nav-badge">{unreadNoticesCount > 99 ? '99+' : unreadNoticesCount}</span>
@@ -472,7 +473,7 @@ export default function App() {
                 onClick={() => setActiveTab('my')}
                 className={`nav-item ${activeTab === 'my' ? 'active' : ''}`}
               >
-                <span style={{ fontSize: 19 }}>🌙</span>
+                <AuraIcon name="profile" size={22} />
                 <span>My</span>
               </button>
             </nav>

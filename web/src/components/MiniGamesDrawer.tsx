@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { RoomGamesState } from '../types';
 import { isEffectsEnabled, isSoundEnabled, setEffectsEnabled, setSoundEnabled } from '../utils/soundFx';
+import { AuraIcon, AuraIconName } from './icons/AuraSvgIcons';
 
 interface MiniGamesDrawerProps {
   visible: boolean;
@@ -112,7 +113,10 @@ export function MiniGamesDrawer({
               cursor: 'pointer',
             }}
           >
-            🎁 Check-in
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <AuraIcon name="gift" size={14} />
+              Check-in
+            </span>
           </button>
         </div>
 
@@ -122,13 +126,13 @@ export function MiniGamesDrawer({
             <div>
               <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 8 }}>Props Store</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-                {[
-                  { icon: '🏪', label: 'Store', action: () => { onClose(); onOpenStore('store'); } },
-                  { icon: '🏩', label: 'Love Store', action: () => { onClose(); onOpenStore('love'); } },
-                  { icon: '🎒', label: 'Prop Warehouse', action: () => { onClose(); onOpenStore('backpack'); } },
-                ].map((item) => (
+                {([
+                  { svg: 'store', label: 'Store', action: () => { onClose(); onOpenStore('store'); } },
+                  { svg: 'love_store', label: 'Love Store', action: () => { onClose(); onOpenStore('love'); } },
+                  { svg: 'backpack', label: 'Prop Warehouse', action: () => { onClose(); onOpenStore('backpack'); } },
+                ] as { svg: AuraIconName; label: string; action: () => void }[]).map((item) => (
                   <button key={item.label} onClick={item.action} style={tileBtn}>
-                    <span style={{ fontSize: 28 }}>{item.icon}</span>
+                    <AuraIcon name={item.svg} size={30} />
                     <span style={{ fontSize: 11, fontWeight: 700, marginTop: 4 }}>{item.label}</span>
                   </button>
                 ))}
@@ -139,18 +143,18 @@ export function MiniGamesDrawer({
             <div>
               <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 8 }}>Party</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
-                {[
-                  { icon: '🆚', label: 'Team PK', action: () => onSendWs({ type: 'team_pk_start', mode: 'team_pk' }) },
-                  { icon: '🧧', label: 'Lucky bag', action: () => setLuckyBagModal(true) },
-                  { icon: '🎤', label: 'Mic pk', action: () => onSendWs({ type: 'team_pk_start', mode: 'mic_pk' }) },
-                  { icon: '🍀', label: 'Lucky number', action: () => onSendWs({ type: 'lucky_number_draw' }) },
-                  { icon: '🎡', label: 'Super winner', action: () => onSendWs({ type: 'super_winner_spin' }) },
-                  { icon: '🗳️', label: 'Vote', action: () => setVoteModal(true) },
-                  { icon: '🐱', label: 'Greedy Cat', action: () => { onClose(); onOpenGameCenter('greedy_cat'); } },
-                  { icon: '🎲', label: 'All 9 Games', action: () => { onClose(); onOpenGameCenter(); } },
-                ].map((item) => (
+                {([
+                  { svg: 'swords', label: 'Team PK', action: () => onSendWs({ type: 'team_pk_start', mode: 'team_pk' }) },
+                  { svg: 'lucky_bag', label: 'Lucky bag', action: () => setLuckyBagModal(true) },
+                  { svg: 'party', label: 'Mic pk', action: () => onSendWs({ type: 'team_pk_start', mode: 'mic_pk' }) },
+                  { svg: 'gem', label: 'Lucky number', action: () => onSendWs({ type: 'lucky_number_draw' }) },
+                  { svg: 'trophy', label: 'Super winner', action: () => onSendWs({ type: 'super_winner_spin' }) },
+                  { svg: 'bell', label: 'Vote', action: () => setVoteModal(true) },
+                  { svg: 'cat', label: 'Greedy Cat', action: () => { onClose(); onOpenGameCenter('greedy_cat'); } },
+                  { svg: 'ludo_dice', label: 'All 9 Games', action: () => { onClose(); onOpenGameCenter(); } },
+                ] as { svg: AuraIconName; label: string; action: () => void }[]).map((item) => (
                   <button key={item.label} onClick={item.action} style={tileBtn}>
-                    <span style={{ fontSize: 26 }}>{item.icon}</span>
+                    <AuraIcon name={item.svg} size={28} />
                     <span style={{ fontSize: 10, fontWeight: 700, marginTop: 4 }}>{item.label}</span>
                   </button>
                 ))}

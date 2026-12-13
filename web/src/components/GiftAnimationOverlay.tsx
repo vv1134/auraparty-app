@@ -1,5 +1,6 @@
 import { EntranceEvent, GiftAnimEvent } from '../types';
 import { AvatarDisplay } from './AvatarDisplay';
+import { AuraIcon, AuraIconName, mapGiftToIconName } from './icons/AuraSvgIcons';
 
 interface GiftAnimationOverlayProps {
   giftEvent: GiftAnimEvent | null;
@@ -56,33 +57,33 @@ function getGiftArtwork(giftId: string, giftIcon: string): string | null {
   return null;
 }
 
-const ENTER_META: Record<string, { label: string; icon: string; art?: string; gradient: string }> = {
+const ENTER_META: Record<string, { label: string; svgIcon: AuraIconName; art?: string; gradient: string }> = {
   enter_golden_knight: {
     label: 'Golden Lion Knight Rides In!',
-    icon: '🛡️🦁',
+    svgIcon: 'lion',
     art: '/assets/art/crest_lion.jpg',
     gradient: 'linear-gradient(135deg, #b45309 0%, #f59e0b 55%, #fde047 100%)',
   },
   enter_hypercar: {
     label: 'Carbon Hypercar Roars Into Room!',
-    icon: '🏎️💨',
+    svgIcon: 'sportscar',
     art: '/assets/art/prop_balloon_car.jpg',
     gradient: 'linear-gradient(135deg, #991b1b 0%, #ef4444 55%, #f59e0b 100%)',
   },
   enter_balloon_car: {
     label: 'Love Balloon Roadster Arrived!',
-    icon: '🎈🚘',
+    svgIcon: 'sportscar',
     art: '/assets/art/prop_balloon_car.jpg',
     gradient: 'linear-gradient(135deg, #be185d 0%, #f472b6 55%, #60a5fa 100%)',
   },
   enter_fire_bike: {
     label: 'Inferno Superbike Entrance!',
-    icon: '🏍️🔥',
+    svgIcon: 'rocket',
     gradient: 'linear-gradient(135deg, #c2410c 0%, #fb923c 55%, #38bdf8 100%)',
   },
   enter_ice_wolf: {
     label: 'Frost Spirit Wolf Appeared!',
-    icon: '🐺❄️',
+    svgIcon: 'tiger',
     gradient: 'linear-gradient(135deg, #0369a1 0%, #38bdf8 60%, #e0f2fe 100%)',
   },
 };
@@ -96,7 +97,7 @@ const TIER_VISUAL: Record<string, { label: string; animName: string; duration: s
 };
 
 export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimationOverlayProps) {
-  const particles = ['✨', '🪙', '💎', '🌟', '🎉', '👑'];
+  const particleIcons: AuraIconName[] = ['coin', 'diamond', 'crown', 'gem', 'gift', 'trophy'];
 
   return (
     <div
@@ -152,7 +153,7 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
                     style={{ width: 34, height: 34, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid #fff' }}
                   />
                 ) : (
-                  <span style={{ fontSize: 22 }}>{meta.icon}</span>
+                  <AuraIcon name={meta.svgIcon} size={28} />
                 )}
               </div>
             </div>
@@ -205,11 +206,11 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
                     position: 'absolute',
                     top: -12,
                     left: `${(idx * 37) % 94}%`,
-                    fontSize: tier === 'SS' ? 22 : 16,
+                    display: 'inline-flex',
                     animation: `confettiDrop ${1.4 + ((idx % 5) * 0.35)}s ease-in ${(idx % 7) * 0.08}s forwards`,
                   }}
                 >
-                  {particles[idx % particles.length]}
+                  <AuraIcon name={particleIcons[idx % particleIcons.length]} size={tier === 'SS' ? 22 : 16} />
                 </span>
               ))}
 
@@ -270,22 +271,26 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
                         position: 'absolute',
                         bottom: 4,
                         right: 6,
-                        fontSize: 30,
+                        display: 'inline-flex',
                         filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.85))',
                       }}
                     >
-                      {giftEvent.giftIcon}
+                      <AuraIcon name={mapGiftToIconName(giftEvent.giftId)} size={30} />
                     </span>
                   </div>
                 ) : (
                   <div
                     style={{
-                      fontSize: tier === 'SS' ? 92 : tier === 'S' ? 78 : tier === 'A' ? 68 : 56,
                       filter: `drop-shadow(0 0 24px ${vis.accent})`,
-                      lineHeight: 1.05,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
                     }}
                   >
-                    {giftEvent.giftIcon}
+                    <AuraIcon
+                      name={mapGiftToIconName(giftEvent.giftId)}
+                      size={tier === 'SS' ? 92 : tier === 'S' ? 78 : tier === 'A' ? 68 : 56}
+                    />
                   </div>
                 )}
 

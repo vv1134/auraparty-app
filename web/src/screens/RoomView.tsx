@@ -7,6 +7,7 @@ import { MiniGamesDrawer } from '../components/MiniGamesDrawer';
 import { DailyCheckinModal } from '../components/DailyCheckinModal';
 import { GiftAnimationOverlay } from '../components/GiftAnimationOverlay';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
+import { AuraIcon } from '../components/icons/AuraSvgIcons';
 import {
   EntranceEvent,
   GiftAnimEvent,
@@ -1118,15 +1119,15 @@ export function RoomView({
           }}
         >
           <button onClick={() => setRocketModalVisible(true)} style={floatShortcutStyle}>
-            <span style={{ fontSize: 19 }}>🚀</span>
+            <AuraIcon name="rocket" size={23} />
             <span style={{ fontSize: 9, fontWeight: 800, color: '#fde047' }}>LV.{rocket?.level || 1}</span>
           </button>
           <button onClick={() => setCheckinVisible(true)} style={floatShortcutStyle}>
-            <span style={{ fontSize: 19 }}>🎁</span>
+            <AuraIcon name="gift" size={23} />
             <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--gold-light)' }}>Daily</span>
           </button>
           <button onClick={() => onOpenGameCenter('greedy_cat')} style={floatShortcutStyle}>
-            <span style={{ fontSize: 19 }}>🐱</span>
+            <AuraIcon name="cat" size={23} />
             <span style={{ fontSize: 9, fontWeight: 700, color: '#67e8f9' }}>Greedy</span>
           </button>
         </div>
@@ -1184,25 +1185,27 @@ export function RoomView({
             borderRadius: '50%',
             border: '1.5px solid var(--gold-light)',
             background: 'linear-gradient(135deg, #27b85c 0%, #12853e 100%)',
-            fontSize: 20,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
             cursor: 'pointer',
           }}
         >
-          🎁
+          <AuraIcon name="gift" size={24} />
         </button>
         <button
           type="button"
           onClick={() => setGamesVisible(true)}
           style={actionCircleStyle}
         >
-          🎮
+          <AuraIcon name="gamepad" size={22} />
         </button>
         <button
           type="button"
           onClick={onOpenWallet}
           style={actionCircleStyle}
         >
-          🪙
+          <AuraIcon name="coin" size={22} />
         </button>
       </form>
 

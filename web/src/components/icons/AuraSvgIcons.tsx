@@ -1,0 +1,540 @@
+import React from 'react';
+
+export type AuraIconName =
+  | 'coin'
+  | 'diamond'
+  | 'gem'
+  | 'crown'
+  | 'gift'
+  | 'lucky_bag'
+  | 'rocket'
+  | 'party'
+  | 'discover'
+  | 'message'
+  | 'profile'
+  | 'store'
+  | 'love_store'
+  | 'backpack'
+  | 'vip'
+  | 'noble'
+  | 'level'
+  | 'agency'
+  | 'relationship'
+  | 'gamepad'
+  | 'ludo_dice'
+  | 'bell'
+  | 'trophy'
+  | 'lion'
+  | 'tiger'
+  | 'swords'
+  | 'cat'
+  | 'chicken'
+  | 'tomato'
+  | 'meat'
+  | 'pepper'
+  | 'fish'
+  | 'carrot'
+  | 'shrimp'
+  | 'corn'
+  | 'salad'
+  | 'pizza'
+  | 'bolt'
+  | 'trident'
+  | 'amphora'
+  | 'ring'
+  | 'seven'
+  | 'cherry'
+  | 'shark'
+  | 'sportscar'
+  | 'palace';
+
+interface AuraIconProps {
+  name: AuraIconName | string;
+  size?: number;
+  className?: string;
+}
+
+export function AuraIcon({ name, size = 24, className }: AuraIconProps) {
+  const s = size;
+  const uid = name.replace(/[^a-z0-9]/gi, '');
+
+  const svg = (children: React.ReactNode) => (
+    <svg
+      width={s}
+      height={s}
+      viewBox="0 0 48 48"
+      fill="none"
+      className={className}
+      style={{ display: 'inline-block', verticalAlign: 'middle', flexShrink: 0 }}
+    >
+      <defs>
+        <linearGradient id={`gGold_${uid}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#fff7cc" />
+          <stop offset="45%" stopColor="#f5c242" />
+          <stop offset="100%" stopColor="#b45309" />
+        </linearGradient>
+        <linearGradient id={`gEm_${uid}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#6ee7b7" />
+          <stop offset="50%" stopColor="#10b981" />
+          <stop offset="100%" stopColor="#065f46" />
+        </linearGradient>
+        <linearGradient id={`gCyan_${uid}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#bae6fd" />
+          <stop offset="50%" stopColor="#38bdf8" />
+          <stop offset="100%" stopColor="#0369a1" />
+        </linearGradient>
+        <linearGradient id={`gRuby_${uid}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#fca5a5" />
+          <stop offset="50%" stopColor="#ef4444" />
+          <stop offset="100%" stopColor="#7f1d1d" />
+        </linearGradient>
+        <linearGradient id={`gPurp_${uid}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#e9d5ff" />
+          <stop offset="50%" stopColor="#a855f7" />
+          <stop offset="100%" stopColor="#581c87" />
+        </linearGradient>
+      </defs>
+      {children}
+    </svg>
+  );
+
+  switch (name) {
+    case 'coin':
+      return svg(
+        <>
+          <circle cx="24" cy="24" r="20" fill={`url(#gGold_${uid})`} stroke="#fef08a" strokeWidth="2" />
+          <circle cx="24" cy="24" r="14" fill="none" stroke="#92400e" strokeWidth="1.8" strokeDasharray="3 2" />
+          <path d="M18 17L24 24L30 17M18 31L24 24L30 31" stroke="#78350f" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      );
+
+    case 'diamond':
+      return svg(
+        <>
+          <polygon points="14,10 34,10 43,20 24,41 5,20" fill={`url(#gCyan_${uid})`} stroke="#e0f2fe" strokeWidth="2" strokeLinejoin="round" />
+          <polygon points="14,10 34,10 28,20 20,20" fill="#e0f2fe" opacity="0.6" />
+          <polygon points="20,20 28,20 24,41" fill="#0284c7" opacity="0.55" />
+          <line x1="5" y1="20" x2="43" y2="20" stroke="#bae6fd" strokeWidth="1.5" />
+        </>
+      );
+
+    case 'gem':
+      return svg(
+        <>
+          <polygon points="24,5 40,16 34,40 14,40 8,16" fill={`url(#gPurp_${uid})`} stroke="#f3e8ff" strokeWidth="2" strokeLinejoin="round" />
+          <polygon points="24,11 33,18 29,34 19,34 15,18" fill="#c084fc" opacity="0.55" />
+        </>
+      );
+
+    case 'crown':
+      return svg(
+        <>
+          <path d="M7 34L5 15L15 23L24 10L33 23L43 15L41 34H7Z" fill={`url(#gGold_${uid})`} stroke="#fffbeb" strokeWidth="2" strokeLinejoin="round" />
+          <rect x="8" y="34" width="32" height="5" rx="2.5" fill="#d97706" stroke="#fef08a" strokeWidth="1.5" />
+          <circle cx="24" cy="9" r="3" fill="#fef08a" />
+          <circle cx="24" cy="27" r="3" fill="#10b981" stroke="#fff" strokeWidth="1" />
+        </>
+      );
+
+    case 'gift':
+      return svg(
+        <>
+          <rect x="8" y="20" width="32" height="22" rx="4" fill={`url(#gRuby_${uid})`} stroke="#fde047" strokeWidth="2" />
+          <rect x="6" y="14" width="36" height="8" rx="3" fill="#dc2626" stroke="#fde047" strokeWidth="2" />
+          <rect x="21" y="14" width="6" height="28" fill={`url(#gGold_${uid})`} />
+          <path d="M24 14C19 7 12 9 14 14H24ZM24 14C29 7 36 9 34 14H24Z" fill="#fde047" />
+        </>
+      );
+
+    case 'lucky_bag':
+      return svg(
+        <>
+          <rect x="10" y="9" width="28" height="32" rx="6" fill={`url(#gRuby_${uid})`} stroke="#fde047" strokeWidth="2.2" />
+          <path d="M10 18Q24 25 38 18" stroke="#fde047" strokeWidth="2.5" fill="none" />
+          <circle cx="24" cy="23" r="6.5" fill={`url(#gGold_${uid})`} stroke="#fffbeb" strokeWidth="1.5" />
+          <text x="24" y="26.5" textAnchor="middle" fontSize="9" fontWeight="900" fill="#78350f">₹</text>
+        </>
+      );
+
+    case 'rocket':
+      return svg(
+        <>
+          <path d="M24 5C31 12 34 22 33 32H15C14 22 17 12 24 5Z" fill={`url(#gCyan_${uid})`} stroke="#e0f2fe" strokeWidth="2" />
+          <circle cx="24" cy="20" r="4.5" fill="#fde047" stroke="#0369a1" strokeWidth="1.5" />
+          <path d="M15 26L8 34L15 33Z" fill="#ef4444" />
+          <path d="M33 26L40 34L33 33Z" fill="#ef4444" />
+          <path d="M19 32L24 44L29 32Z" fill="#f97316" />
+        </>
+      );
+
+    case 'party':
+      return svg(
+        <>
+          <path d="M8 38V23C8 14 24 7 24 7C24 7 40 14 40 23V38H8Z" fill={`url(#gEm_${uid})`} stroke="#fde047" strokeWidth="2" />
+          <path d="M18 38V27C18 23 24 20 24 20C24 20 30 23 30 27V38" fill="#041b14" stroke="#fde047" strokeWidth="1.8" />
+          <circle cx="24" cy="7" r="3" fill="#fde047" />
+        </>
+      );
+
+    case 'discover':
+      return svg(
+        <>
+          <circle cx="24" cy="24" r="18" fill={`url(#gPurp_${uid})`} stroke="#fde047" strokeWidth="2" />
+          <polygon points="29,15 26,26 17,31 20,20" fill="#fde047" stroke="#fff" strokeWidth="1.2" />
+          <circle cx="24" cy="24" r="2.5" fill="#ef4444" />
+        </>
+      );
+
+    case 'message':
+      return svg(
+        <>
+          <rect x="6" y="12" width="36" height="24" rx="5" fill={`url(#gGold_${uid})`} stroke="#fffbeb" strokeWidth="2" />
+          <path d="M7 14L24 27L41 14" stroke="#78350f" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      );
+
+    case 'profile':
+      return svg(
+        <>
+          <circle cx="24" cy="17" r="8" fill={`url(#gGold_${uid})`} stroke="#fffbeb" strokeWidth="1.8" />
+          <path d="M10 40C10 31 16 27 24 27C32 27 38 31 38 40" fill={`url(#gEm_${uid})`} stroke="#fde047" strokeWidth="2" strokeLinecap="round" />
+        </>
+      );
+
+    case 'store':
+      return svg(
+        <>
+          <path d="M8 18L11 9H37L40 18H8Z" fill="#ef4444" stroke="#fde047" strokeWidth="1.8" />
+          <rect x="10" y="18" width="28" height="21" rx="3" fill={`url(#gGold_${uid})`} stroke="#fffbeb" strokeWidth="1.8" />
+          <rect x="19" y="25" width="10" height="14" rx="2" fill="#0f172a" />
+        </>
+      );
+
+    case 'love_store':
+      return svg(
+        <>
+          <path d="M24 40C24 40 7 29 7 17C7 11 12 7 17 7C21 7 24 10 24 12C24 10 27 7 31 7C36 7 41 11 41 17C41 29 24 40 24 40Z" fill="#ec4899" stroke="#fbcfe8" strokeWidth="2" />
+        </>
+      );
+
+    case 'backpack':
+      return svg(
+        <>
+          <path d="M18 12V8H30V12" stroke="#fde047" strokeWidth="3" strokeLinecap="round" />
+          <rect x="10" y="12" width="28" height="28" rx="8" fill={`url(#gGold_${uid})`} stroke="#fffbeb" strokeWidth="2" />
+          <rect x="14" y="23" width="20" height="12" rx="4" fill="#92400e" />
+          <circle cx="24" cy="23" r="2.5" fill="#fef08a" />
+        </>
+      );
+
+    case 'vip':
+      return svg(
+        <>
+          <polygon points="24,4 42,14 38,34 24,44 10,34 6,14" fill={`url(#gGold_${uid})`} stroke="#fffbeb" strokeWidth="2" />
+          <text x="24" y="29" textAnchor="middle" fontSize="13" fontWeight="900" fill="#451a03">VIP</text>
+        </>
+      );
+
+    case 'noble':
+      return svg(
+        <>
+          <circle cx="24" cy="24" r="18" fill={`url(#gPurp_${uid})`} stroke="#fde047" strokeWidth="2.2" />
+          <path d="M15 28L19 16L24 22L29 16L33 28H15Z" fill="#fde047" />
+        </>
+      );
+
+    case 'level':
+      return svg(
+        <>
+          <path d="M24 5L40 12V24C40 34 32 41 24 44C16 41 8 34 8 24V12L24 5Z" fill={`url(#gEm_${uid})`} stroke="#fde047" strokeWidth="2" />
+          <path d="M24 14L27 21L35 22L29 27L31 35L24 31L17 35L19 27L13 22L21 21Z" fill="#fde047" />
+        </>
+      );
+
+    case 'agency':
+      return svg(
+        <>
+          <circle cx="17" cy="18" r="6" fill={`url(#gCyan_${uid})`} />
+          <circle cx="31" cy="18" r="6" fill={`url(#gGold_${uid})`} />
+          <path d="M7 36C7 29 12 26 17 26C22 26 26 29 26 36" fill={`url(#gCyan_${uid})`} />
+          <path d="M22 36C22 29 26 26 31 26C36 26 41 29 41 36" fill={`url(#gGold_${uid})`} />
+        </>
+      );
+
+    case 'relationship':
+      return svg(
+        <>
+          <circle cx="18" cy="24" r="10" fill="none" stroke="#f472b6" strokeWidth="3.5" />
+          <circle cx="30" cy="24" r="10" fill="none" stroke="#fde047" strokeWidth="3.5" />
+          <circle cx="24" cy="14" r="3" fill="#fff" />
+        </>
+      );
+
+    case 'gamepad':
+      return svg(
+        <>
+          <rect x="6" y="14" width="36" height="20" rx="10" fill={`url(#gCyan_${uid})`} stroke="#e0f2fe" strokeWidth="2" />
+          <path d="M15 20V28M11 24H19" stroke="#0f172a" strokeWidth="3" strokeLinecap="round" />
+          <circle cx="32" cy="21" r="2.3" fill="#fde047" />
+          <circle cx="36" cy="25" r="2.3" fill="#ef4444" />
+        </>
+      );
+
+    case 'ludo_dice':
+      return svg(
+        <>
+          <rect x="8" y="8" width="32" height="32" rx="7" fill={`url(#gGold_${uid})`} stroke="#fffbeb" strokeWidth="2" />
+          <circle cx="16" cy="16" r="2.8" fill="#78350f" />
+          <circle cx="32" cy="16" r="2.8" fill="#78350f" />
+          <circle cx="24" cy="24" r="2.8" fill="#ef4444" />
+          <circle cx="16" cy="32" r="2.8" fill="#78350f" />
+          <circle cx="32" cy="32" r="2.8" fill="#78350f" />
+        </>
+      );
+
+    case 'bell':
+      return svg(
+        <>
+          <path d="M24 7C17 7 13 13 13 21V29L9 34H39L35 29V21C35 13 31 7 24 7Z" fill={`url(#gGold_${uid})`} stroke="#fffbeb" strokeWidth="2" strokeLinejoin="round" />
+          <circle cx="24" cy="38" r="3.5" fill="#fde047" />
+        </>
+      );
+
+    case 'trophy':
+      return svg(
+        <>
+          <path d="M13 10H35V20C35 27 30 32 24 32C18 32 13 27 13 20V10Z" fill={`url(#gGold_${uid})`} stroke="#fffbeb" strokeWidth="2" />
+          <path d="M13 13H7C7 20 10 23 13 23M35 13H41C41 20 38 23 35 23" stroke="#fde047" strokeWidth="2.5" />
+          <rect x="21" y="32" width="6" height="6" fill="#d97706" />
+          <rect x="15" y="38" width="18" height="4" rx="2" fill="#fde047" />
+        </>
+      );
+
+    case 'lion':
+      return svg(
+        <>
+          <circle cx="24" cy="24" r="19" fill="#92400e" stroke="#fde047" strokeWidth="2.5" />
+          <circle cx="24" cy="25" r="13" fill={`url(#gGold_${uid})`} />
+          <path d="M16 14L20 9L24 13L28 9L32 14Z" fill="#fde047" />
+          <circle cx="19" cy="23" r="2" fill="#1e293b" />
+          <circle cx="29" cy="23" r="2" fill="#1e293b" />
+          <polygon points="21,28 27,28 24,32" fill="#78350f" />
+        </>
+      );
+
+    case 'tiger':
+      return svg(
+        <>
+          <circle cx="24" cy="25" r="17" fill="#ea580c" stroke="#fde047" strokeWidth="2.5" />
+          <polygon points="10,16 14,7 19,13" fill="#c2410c" stroke="#fde047" strokeWidth="1.5" />
+          <polygon points="38,16 34,7 29,13" fill="#c2410c" stroke="#fde047" strokeWidth="1.5" />
+          <path d="M14 19L19 21M34 19L29 21M24 12V18" stroke="#1c1917" strokeWidth="2.5" strokeLinecap="round" />
+          <circle cx="18" cy="24" r="2.2" fill="#fef08a" />
+          <circle cx="30" cy="24" r="2.2" fill="#fef08a" />
+          <ellipse cx="24" cy="31" rx="5" ry="4" fill="#fff7ed" />
+          <polygon points="21,29 27,29 24,32" fill="#dc2626" />
+        </>
+      );
+
+    case 'swords':
+      return svg(
+        <>
+          <path d="M10 38L36 12M31 11L37 17M12 30L18 36" stroke="#e2e8f0" strokeWidth="3.5" strokeLinecap="round" />
+          <path d="M38 38L12 12M17 11L11 17M36 30L30 36" stroke={`url(#gGold_${uid})`} strokeWidth="3.5" strokeLinecap="round" />
+        </>
+      );
+
+    case 'cat':
+      return svg(
+        <>
+          <circle cx="24" cy="26" r="15" fill="#fffbeb" stroke="#f59e0b" strokeWidth="2" />
+          <polygon points="11,19 12,8 20,14" fill="#fffbeb" stroke="#f59e0b" strokeWidth="2" />
+          <polygon points="37,19 36,8 28,14" fill="#fffbeb" stroke="#f59e0b" strokeWidth="2" />
+          <rect x="13" y="19" width="9" height="6" rx="2" fill="#4c1d95" />
+          <rect x="26" y="19" width="9" height="6" rx="2" fill="#4c1d95" />
+          <line x1="22" y1="22" x2="26" y2="22" stroke="#4c1d95" strokeWidth="2" />
+          <circle cx="24" cy="28" r="2" fill="#ec4899" />
+          <path d="M20 32Q24 35 28 32" stroke="#78350f" strokeWidth="2" fill="none" strokeLinecap="round" />
+        </>
+      );
+
+    case 'chicken':
+      return svg(
+        <>
+          <path d="M20 12C20 8 24 6 26 9C28 6 32 8 31 12" fill="#ef4444" />
+          <circle cx="24" cy="25" r="14" fill="#fff7ed" stroke="#f59e0b" strokeWidth="2" />
+          <circle cx="19" cy="23" r="2.2" fill="#1e293b" />
+          <circle cx="29" cy="23" r="2.2" fill="#1e293b" />
+          <polygon points="21,26 27,26 24,31" fill="#f97316" />
+        </>
+      );
+
+    case 'tomato':
+      return svg(
+        <>
+          <circle cx="24" cy="26" r="15" fill={`url(#gRuby_${uid})`} stroke="#fca5a5" strokeWidth="1.5" />
+          <path d="M18 13Q24 8 30 13L24 16Z" fill="#22c55e" />
+        </>
+      );
+
+    case 'meat':
+      return svg(
+        <>
+          <ellipse cx="22" cy="25" rx="14" ry="11" fill="#b91c1c" stroke="#fca5a5" strokeWidth="2" />
+          <circle cx="19" cy="25" r="4" fill="#fffbeb" />
+          <rect x="33" y="22" width="9" height="6" rx="3" fill="#fffbeb" />
+        </>
+      );
+
+    case 'pepper':
+      return svg(
+        <>
+          <path d="M14 18C14 14 34 14 34 18C36 28 32 39 24 39C16 39 12 28 14 18Z" fill="#22c55e" stroke="#86efac" strokeWidth="1.8" />
+          <path d="M24 9V15" stroke="#15803d" strokeWidth="3" strokeLinecap="round" />
+        </>
+      );
+
+    case 'fish':
+      return svg(
+        <>
+          <ellipse cx="22" cy="24" rx="14" ry="9" fill={`url(#gCyan_${uid})`} stroke="#e0f2fe" strokeWidth="1.8" />
+          <polygon points="34,24 43,16 43,32" fill="#0284c7" stroke="#bae6fd" strokeWidth="1.5" />
+          <circle cx="15" cy="22" r="2" fill="#0f172a" />
+        </>
+      );
+
+    case 'carrot':
+      return svg(
+        <>
+          <polygon points="15,15 33,15 24,41" fill="#f97316" stroke="#fed7aa" strokeWidth="1.8" strokeLinejoin="round" />
+          <path d="M20 14L17 7M24 14V6M28 14L31 7" stroke="#22c55e" strokeWidth="2.5" strokeLinecap="round" />
+        </>
+      );
+
+    case 'shrimp':
+      return svg(
+        <>
+          <path d="M32 14C22 10 13 17 15 27C16 33 23 36 29 33" stroke="#fb923c" strokeWidth="8" strokeLinecap="round" fill="none" />
+          <circle cx="31" cy="14" r="3" fill="#fff7ed" />
+        </>
+      );
+
+    case 'corn':
+      return svg(
+        <>
+          <ellipse cx="24" cy="23" rx="8" ry="15" fill={`url(#gGold_${uid})`} stroke="#fef08a" strokeWidth="1.8" />
+          <path d="M14 26Q20 39 24 40Q28 39 34 26" fill="#22c55e" />
+        </>
+      );
+
+    case 'salad':
+      return svg(
+        <>
+          <path d="M8 24H40C38 35 32 40 24 40C16 40 10 35 8 24Z" fill="#16a34a" stroke="#bbf7d0" strokeWidth="2" />
+          <circle cx="17" cy="20" r="6" fill="#22c55e" />
+          <circle cx="30" cy="20" r="6" fill="#ef4444" />
+          <circle cx="24" cy="17" r="6" fill="#fde047" />
+        </>
+      );
+
+    case 'pizza':
+      return svg(
+        <>
+          <polygon points="24,8 40,38 8,38" fill="#fbbf24" stroke="#92400e" strokeWidth="2.5" strokeLinejoin="round" />
+          <circle cx="24" cy="24" r="3.2" fill="#dc2626" />
+          <circle cx="19" cy="32" r="3.2" fill="#dc2626" />
+          <circle cx="29" cy="32" r="3" fill="#22c55e" />
+        </>
+      );
+
+    case 'bolt':
+      return svg(
+        <polygon points="27,5 12,26 23,26 20,43 36,20 25,20" fill={`url(#gGold_${uid})`} stroke="#fffbeb" strokeWidth="2" strokeLinejoin="round" />
+      );
+
+    case 'trident':
+      return svg(
+        <path d="M24 6V42M14 10V22Q24 28 34 22V10" stroke={`url(#gGold_${uid})`} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+      );
+
+    case 'amphora':
+      return svg(
+        <>
+          <ellipse cx="24" cy="29" rx="10" ry="12" fill={`url(#gGold_${uid})`} stroke="#fffbeb" strokeWidth="1.8" />
+          <rect x="19" y="10" width="10" height="8" rx="2" fill="#d97706" />
+        </>
+      );
+
+    case 'ring':
+      return svg(
+        <>
+          <circle cx="24" cy="28" r="12" fill="none" stroke={`url(#gGold_${uid})`} strokeWidth="4" />
+          <polygon points="18,12 30,12 24,20" fill={`url(#gCyan_${uid})`} stroke="#fff" strokeWidth="1.5" />
+        </>
+      );
+
+    case 'seven':
+      return svg(
+        <>
+          <rect x="6" y="8" width="36" height="32" rx="8" fill="#7f1d1d" stroke="#fde047" strokeWidth="2" />
+          <text x="24" y="32" textAnchor="middle" fontSize="22" fontWeight="900" fill="#fde047">777</text>
+        </>
+      );
+
+    case 'cherry':
+      return svg(
+        <>
+          <path d="M18 30C18 20 24 12 28 10M30 30C30 20 26 12 28 10" stroke="#22c55e" strokeWidth="2.5" />
+          <circle cx="17" cy="33" r="6.5" fill={`url(#gRuby_${uid})`} />
+          <circle cx="31" cy="33" r="6.5" fill={`url(#gRuby_${uid})`} />
+        </>
+      );
+
+    case 'shark':
+      return svg(
+        <>
+          <path d="M6 26C14 16 28 16 40 24L35 28C25 32 14 31 6 26Z" fill={`url(#gGold_${uid})`} stroke="#fef08a" strokeWidth="2" />
+          <polygon points="20,18 25,8 29,18" fill="#f59e0b" />
+          <circle cx="33" cy="23" r="1.8" fill="#111" />
+        </>
+      );
+
+    case 'sportscar':
+      return svg(
+        <>
+          <path d="M7 29L13 20H30L41 27V33H7Z" fill={`url(#gRuby_${uid})`} stroke="#fde047" strokeWidth="2" />
+          <circle cx="15" cy="33" r="4.5" fill="#1e293b" stroke="#fff" strokeWidth="1.5" />
+          <circle cx="33" cy="33" r="4.5" fill="#1e293b" stroke="#fff" strokeWidth="1.5" />
+        </>
+      );
+
+    case 'palace':
+      return svg(
+        <>
+          <path d="M24 6C19 12 16 16 16 20H32C32 16 29 12 24 6Z" fill={`url(#gGold_${uid})`} />
+          <rect x="10" y="20" width="28" height="20" rx="2" fill={`url(#gEm_${uid})`} stroke="#fde047" strokeWidth="2" />
+          <rect x="20" y="28" width="8" height="12" rx="4" fill="#fde047" />
+        </>
+      );
+
+    default:
+      return svg(
+        <circle cx="24" cy="24" r="14" fill={`url(#gGold_${uid})`} stroke="#fffbeb" strokeWidth="2" />
+      );
+  }
+}
+
+export function mapGiftToIconName(giftId: string, category?: string): AuraIconName {
+  if (giftId.includes('rocket')) return 'rocket';
+  if (giftId.includes('palace') || giftId.includes('castle') || giftId.includes('villa')) return 'palace';
+  if (giftId.includes('sportscar') || giftId.includes('suv') || giftId.includes('bike')) return 'sportscar';
+  if (giftId.includes('gem')) return 'diamond';
+  if (giftId.includes('ring') || giftId.includes('necklace')) return 'ring';
+  if (giftId.includes('crown') || giftId.includes('trophy') || giftId.includes('medal')) return 'crown';
+  if (giftId.includes('lion')) return 'lion';
+  if (giftId.includes('tiger')) return 'tiger';
+  if (category === 'Royal') return 'crown';
+  if (category === 'Luxury') return 'diamond';
+  if (category === 'Grand') return 'rocket';
+  return 'gift';
+}

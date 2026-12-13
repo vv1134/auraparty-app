@@ -1,5 +1,6 @@
 import { GlobalBanner, LuckyBag } from '../types';
 import { AvatarDisplay } from './AvatarDisplay';
+import { AuraIcon } from './icons/AuraSvgIcons';
 
 interface NotificationOverlayProps {
   banner: GlobalBanner | null;
@@ -53,7 +54,7 @@ export function NotificationOverlay({
             color: '#fff',
           }}
         >
-          <AvatarDisplay avatarUrl={luckyBagBanner.sender_avatar} size={32} fallback="🧧" />
+          <AvatarDisplay avatarUrl={luckyBagBanner.sender_avatar} size={32} fallback="LB" />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 12, fontWeight: 900, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {luckyBagBanner.sender_name}
@@ -62,7 +63,7 @@ export function NotificationOverlay({
               {luckyBagBanner.message || 'sent you a lucky bag'} ({luckyBagBanner.remaining_slots} left)
             </div>
           </div>
-          <span style={{ fontSize: 22 }}>🧧</span>
+          <AuraIcon name="lucky_bag" size={26} />
           <button
             onClick={() => onOpenLuckyBag(luckyBagBanner)}
             style={{
@@ -108,8 +109,10 @@ export function NotificationOverlay({
           }}
         >
           <div style={{ position: 'relative' }}>
-            <AvatarDisplay avatarUrl={banner.userAvatar} size={34} fallback="👑" />
-            <span style={{ position: 'absolute', top: -6, left: 6, fontSize: 12 }}>👑</span>
+            <AvatarDisplay avatarUrl={banner.userAvatar} size={34} fallback="VIP" />
+            <span style={{ position: 'absolute', top: -7, left: 8 }}>
+              <AuraIcon name="crown" size={16} />
+            </span>
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 12, fontWeight: 900, color: '#fde047' }}>

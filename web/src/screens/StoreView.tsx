@@ -3,6 +3,7 @@ import { Backpack, Play } from 'lucide-react';
 import { apiRequest } from '../api';
 import { StoreItem, UserProfile } from '../types';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
+import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
 
 const STORE_ART_MAP: Record<string, string> = {
   enter_golden_knight: '/assets/art/crest_lion.jpg',
@@ -27,15 +28,28 @@ interface StoreViewProps {
   onToast: (msg: string) => void;
 }
 
-const CATEGORIES = [
-  { id: 'frames', label: 'Frames', icon: '👑' },
-  { id: 'enter_effect', label: 'Enter Effect', icon: '🐴' },
-  { id: 'chat_card', label: 'Chat Information', icon: '🪪' },
-  { id: 'chat_bubble', label: 'Chat Bubble', icon: '💬' },
-  { id: 'mic_voice', label: 'Mic Voice', icon: '🎙️' },
-  { id: 'themes', label: 'Themes', icon: '🎨' },
-  { id: 'custom_id', label: 'ID', icon: '🆔' },
+const CATEGORIES: { id: string; label: string; icon: AuraIconName }[] = [
+  { id: 'frames', label: 'Frames', icon: 'crown' },
+  { id: 'enter_effect', label: 'Enter Effect', icon: 'sportscar' },
+  { id: 'chat_card', label: 'Chat Information', icon: 'vip' },
+  { id: 'chat_bubble', label: 'Chat Bubble', icon: 'message' },
+  { id: 'mic_voice', label: 'Mic Voice', icon: 'party' },
+  { id: 'themes', label: 'Themes', icon: 'palace' },
+  { id: 'custom_id', label: 'ID', icon: 'gem' },
 ];
+
+function getStoreItemIcon(item: StoreItem): AuraIconName {
+  if (item.id.includes('knight') || item.id.includes('lion')) return 'lion';
+  if (item.id.includes('car')) return 'sportscar';
+  if (item.id.includes('bike') || item.id.includes('rocket')) return 'rocket';
+  if (item.id.includes('wolf') || item.id.includes('tiger')) return 'tiger';
+  if (item.category === 'frames') return 'crown';
+  if (item.category === 'themes') return 'palace';
+  if (item.category === 'chat_bubble') return 'message';
+  if (item.category === 'chat_card') return 'vip';
+  if (item.category === 'mic_voice') return 'party';
+  return 'gem';
+}
 
 export function StoreView({
   user,
@@ -214,7 +228,7 @@ export function StoreView({
                 cursor: 'pointer',
               }}
             >
-              <span style={{ fontSize: 22 }}>{c.icon}</span>
+              <AuraIcon name={c.icon} size={24} />
               <span style={{ fontSize: 10, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', maxWidth: 64, textOverflow: 'ellipsis' }}>
                 {c.label}
               </span>
@@ -225,8 +239,14 @@ export function StoreView({
 
       {/* Coin Balance Bar */}
       <div style={{ padding: '0 14px 8px', display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--gold-light)', fontWeight: 800 }}>
-        <span>🪙 Coins: {user.coinBalance.toLocaleString()}</span>
-        <span>🎒 Owned Props: {inventory.length}</span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+          <AuraIcon name="coin" size={15} />
+          Coins: {user.coinBalance.toLocaleString()}
+        </span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+          <AuraIcon name="backpack" size={15} />
+          Owned Props: {inventory.length}
+        </span>
       </div>
 
       <div className="scroll-area" style={{ padding: '4px 12px 24px' }}>
@@ -245,8 +265,9 @@ export function StoreView({
               <span>Your custom ID</span>
               <span>{user.customUid ? '30 days active' : 'Not claimed yet'}</span>
             </div>
-            <div style={{ fontSize: 26, fontWeight: 900, color: '#fde047', letterSpacing: 1, marginBottom: 14 }}>
-              👑 ID {user.customUid || user.uid}
+            <div style={{ fontSize: 26, fontWeight: 900, color: '#fde047', letterSpacing: 1, marginBottom: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+              <AuraIcon name="crown" size={28} />
+              ID {user.customUid || user.uid}
             </div>
             <input
               className="input-dark"
@@ -269,14 +290,18 @@ export function StoreView({
                   cursor: 'pointer',
                 }}
               >
-                Change (🪙 350)
+                <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+                  Change (<AuraIcon name="coin" size={13} />350)
+                </span>
               </button>
               <button
                 disabled={busyId === 'custom_id'}
                 onClick={() => handleCustomId(true)}
                 className="emerald-btn"
               >
-                Renew (🪙 200)
+                <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+                  Renew (<AuraIcon name="coin" size={13} />200)
+                </span>
               </button>
             </div>
           </div>
@@ -361,8 +386,8 @@ export function StoreView({
                         style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: 0.9 }}
                       />
                     ) : null}
-                    <span style={{ fontSize: 34, position: 'relative', zIndex: 1, filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.85))' }}>
-                      {item.previewEmoji}
+                    <span style={{ position: 'relative', zIndex: 1, filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.85))' }}>
+                      <AuraIcon name={getStoreItemIcon(item)} size={36} />
                     </span>
                     {item.category === 'chat_bubble' ? (
                       <span
@@ -385,8 +410,9 @@ export function StoreView({
                   <div style={{ fontSize: 12, fontWeight: 800, textAlign: 'center', marginBottom: 4 }}>
                     {item.name}
                   </div>
-                  <div style={{ fontSize: 11, color: '#fde047', fontWeight: 800, textAlign: 'center', marginBottom: 8 }}>
-                    🪙 {item.coinCost} / {item.days}d
+                  <div style={{ fontSize: 11, color: '#fde047', fontWeight: 800, textAlign: 'center', marginBottom: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+                    <AuraIcon name="coin" size={13} />
+                    {item.coinCost} / {item.days}d
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
@@ -460,10 +486,13 @@ export function StoreView({
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ fontSize: 64, animation: 'giftPopIn 1.4s infinite' }}>{previewItem.previewEmoji}</div>
+            <div style={{ display: 'flex', justifyContent: 'center', animation: 'giftPopIn 1.4s infinite' }}>
+              <AuraIcon name={getStoreItemIcon(previewItem)} size={66} />
+            </div>
             <h3 style={{ margin: '8px 0 4px' }}>{previewItem.name}</h3>
-            <p style={{ fontSize: 12, color: '#fde047' }}>
-              Tier {previewItem.tier} • {previewItem.days} Days • 🪙 {previewItem.coinCost}
+            <p style={{ fontSize: 12, color: '#fde047', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+              Tier {previewItem.tier} • {previewItem.days} Days • <AuraIcon name="coin" size={14} />
+              {previewItem.coinCost}
             </p>
             <button onClick={() => setPreviewItem(null)} className="gold-btn" style={{ width: '100%' }}>
               Close Preview
@@ -476,7 +505,11 @@ export function StoreView({
       {sendTargetItem ? (
         <div className="modal-backdrop bottom" onClick={() => setSendTargetItem(null)}>
           <div className="modal-sheet" style={{ background: '#072f21', color: '#fff' }} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ margin: '0 0 10px' }}>🎁 Send {sendTargetItem.name} (🪙 {sendTargetItem.coinCost})</h3>
+            <h3 style={{ margin: '0 0 10px', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <AuraIcon name="gift" size={18} />
+              Send {sendTargetItem.name} (<AuraIcon name="coin" size={14} />
+              {sendTargetItem.coinCost})
+            </h3>
             {friends.map((f) => (
               <div
                 key={f.id}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { GiftItem, SeatMember } from '../types';
 import { AvatarDisplay } from './AvatarDisplay';
+import { AuraIcon, mapGiftToIconName } from './icons/AuraSvgIcons';
 
 interface GiftModalProps {
   visible: boolean;
@@ -193,10 +194,24 @@ export function GiftModal({
                     </span>
                   ) : null}
                 </div>
-                <div style={{ fontSize: 26 }}>{g.icon}</div>
+                <div style={{ display: 'flex', justifyContent: 'center', margin: '4px 0' }}>
+                  <AuraIcon name={mapGiftToIconName(g.id, g.category)} size={34} />
+                </div>
                 <div style={{ fontSize: 11, fontWeight: 700, marginTop: 4 }}>{g.name}</div>
-                <div style={{ fontSize: 11, color: 'var(--gold-primary)', fontWeight: 800 }}>
-                  🪙 {g.coinCost}
+                <div
+                  style={{
+                    fontSize: 11,
+                    color: 'var(--gold-primary)',
+                    fontWeight: 800,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 3,
+                    marginTop: 2,
+                  }}
+                >
+                  <AuraIcon name="coin" size={13} />
+                  {g.coinCost}
                 </div>
               </button>
             );
@@ -204,8 +219,9 @@ export function GiftModal({
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-          <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--gold-light)' }}>
-            Coins: 🪙 {coinBalance.toLocaleString()}
+          <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--gold-light)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+            Coins: <AuraIcon name="coin" size={15} />
+            {coinBalance.toLocaleString()}
           </span>
           <div style={{ display: 'flex', gap: 6 }}>
             {[1, 5, 10].map((q) => (
@@ -256,7 +272,15 @@ export function GiftModal({
             className="emerald-btn"
             style={{ flex: 1 }}
           >
-            {busy ? 'Sending...' : `Send (${totalCost} 🪙 → ${creatorDiamonds} 💎)`}
+            {busy ? (
+              'Sending...'
+            ) : (
+              <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+                Send ({totalCost}
+                <AuraIcon name="coin" size={14} />→ {creatorDiamonds}
+                <AuraIcon name="diamond" size={14} />)
+              </span>
+            )}
           </button>
         </div>
       </div>
