@@ -3,10 +3,12 @@ services:
     name: auraparty-app
     runtime: node
     plan: free
-    buildCommand: pnpm --dir server install && pnpm --dir web install && pnpm --dir web build
+    buildCommand: npm install -g pnpm && pnpm --dir server install --prod && pnpm --dir web install --prod=false && pnpm --dir web build
     startCommand: node server/src/index.mjs
     healthCheckPath: /health
     envVars:
+      - key: NODE_VERSION
+        value: "22"
       - key: NODE_ENV
         value: production
       - key: ENABLE_LOCAL_HTTPS

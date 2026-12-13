@@ -13,10 +13,11 @@ Render provides a **Free Web Service** with automatic trusted **HTTPS (`https://
 2. Create a free account at **https://render.com** and connect your GitHub account.
 3. Click **New + → Web Service** (or **Blueprint** to auto-read `render.yaml`), and select your repository.
 4. Set these exact settings (if configuring manually):
-   - **Environment / Runtime**: `Node` (Node 22+ or `engines.node >= 22.5.0` from root `package.json`)
+   - **Environment / Runtime**: `Node` (Node 22+ via `.node-version`, or `NODE_VERSION=22`)
+   - **Root Directory**: *(leave empty / blank — do NOT set to `web`)*
    - **Build Command**:
      ```bash
-     pnpm --dir server install && pnpm --dir web install && pnpm --dir web build
+     npm install -g pnpm && pnpm --dir server install --prod && pnpm --dir web install --prod=false && pnpm --dir web build
      ```
    - **Start Command**:
      ```bash

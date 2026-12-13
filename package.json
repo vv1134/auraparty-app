@@ -2,13 +2,14 @@
   "name": "auraparty-platform",
   "version": "1.0.0",
   "private": true,
+  "packageManager": "pnpm@12.22.0",
   "scripts": {
-    "install:all": "pnpm --dir server install && pnpm --dir web install",
-    "build": "pnpm --dir web build",
-    "start": "pnpm --dir server start",
+    "install:all": "(command -v pnpm >/dev/null || npm install -g pnpm) && pnpm --dir server install --prod && pnpm --dir web install --prod=false",
+    "build": "(command -v pnpm >/dev/null || npm install -g pnpm) && pnpm --dir server install --prod && pnpm --dir web install --prod=false && pnpm --dir web build",
+    "start": "node server/src/index.mjs",
     "test": "pnpm --dir server test"
   },
   "engines": {
-    "node": ">=22.5.0"
+    "node": ">=22.13.0"
   }
 }
