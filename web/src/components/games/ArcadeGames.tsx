@@ -135,7 +135,7 @@ export function ArcadeGameShell({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: meta.bg, color: '#fff', position: 'relative' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, width: '100%', height: '100%', background: meta.bg, color: '#fff', position: 'relative' }}>
       <LiveStageCanvas variant="cosmic" density={24} />
 
       {/* Unified Royal Header */}
@@ -328,7 +328,7 @@ function LuckyOlympusBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () 
         }}
       >
         {grid.map((sym, i) => (
-          <div key={i} className={spinning ? 'reel-spinning' : 'card-flip-in'} style={cellTile}>
+          <div key={i} className={spinning ? 'reel-spinning' : undefined} style={cellTile}>
             <img
               src={OLYMPUS_SPRITES[sym] || OLYMPUS_SPRITES['⚡']}
               alt={sym}
@@ -336,7 +336,6 @@ function LuckyOlympusBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () 
                 width: 40,
                 height: 40,
                 objectFit: 'contain',
-                filter: 'drop-shadow(0 3px 6px rgba(0,0,0,0.65))',
               }}
             />
           </div>
@@ -361,7 +360,7 @@ function LuckyOlympusBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () 
           <img
             src="/assets/games/sprites/piece_olympus_orb.png"
             alt="Lightning Orb"
-            style={{ width: 96, height: 96, objectFit: 'contain', filter: 'drop-shadow(0 0 18px #fde047)' }}
+            style={{ width: 96, height: 96, objectFit: 'contain' }}
           />
           <div style={{ fontSize: 22, fontWeight: 900, color: '#fde047', textShadow: '0 2px 12px #000', marginTop: 4 }}>
             {lightningStrike}x LIGHTNING ORB!
@@ -546,7 +545,7 @@ function LionTigerBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (side:
                 : '/assets/games/sprites/sym_royal_crown.png'
             }
             alt={winnerBanner.outcome}
-            style={{ width: 96, height: 96, objectFit: 'contain', filter: 'drop-shadow(0 0 18px rgba(0,0,0,0.65))' }}
+            style={{ width: 96, height: 96, objectFit: 'contain' }}
           />
           <div style={{ fontSize: 22, fontWeight: 900, color: '#fff', marginTop: 6, textShadow: '0 2px 10px #000' }}>
             {winnerBanner.outcome === 'lion'
@@ -706,7 +705,6 @@ function CrashBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (t: number
             height: 48,
             objectFit: 'contain',
             pointerEvents: 'none',
-            filter: crashed ? 'drop-shadow(0 0 14px #ef4444)' : 'drop-shadow(0 0 12px #38bdf8)',
           }}
         />
 
@@ -896,7 +894,6 @@ function FishingBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (t: stri
               objectFit: 'contain',
               transform: `rotate(${laserTarget ? laserTarget.angle : 0}deg)`,
               transition: 'transform 0.14s ease',
-              filter: 'drop-shadow(0 0 10px #38bdf8)',
             }}
           />
           <div style={{ fontSize: 9, fontWeight: 900, color: '#bae6fd', marginTop: -4 }}>TURRET ({wager})</div>
@@ -989,8 +986,8 @@ function SlotFrenzyBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () =>
                 <img
                   src={SLOT_SPRITES[sym] || SLOT_SPRITES['7️⃣']}
                   alt={sym}
-                  className={isRolling ? 'reel-spinning' : 'card-flip-in'}
-                  style={{ width: 64, height: 64, objectFit: 'contain', filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.65))' }}
+                  className={isRolling ? 'reel-spinning' : undefined}
+                  style={{ width: 64, height: 64, objectFit: 'contain' }}
                 />
               </div>
             );

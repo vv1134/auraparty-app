@@ -199,6 +199,9 @@ export function GreedyCatGame({
       style={{
         display: 'flex',
         flexDirection: 'column',
+        flex: 1,
+        minHeight: 0,
+        width: '100%',
         height: '100%',
         background: 'linear-gradient(180deg, #073859 0%, #06213d 55%, #2b0b18 100%)',
         color: '#fff',
@@ -327,7 +330,6 @@ export function GreedyCatGame({
                     width: 44,
                     height: 44,
                     objectFit: 'contain',
-                    filter: isLit ? 'drop-shadow(0 0 8px #fff)' : 'drop-shadow(0 2px 4px rgba(0,0,0,0.65))',
                   }}
                 />
                 <span
@@ -416,7 +418,7 @@ export function GreedyCatGame({
               <img
                 src={lastResult.winner.spriteUrl}
                 alt={lastResult.winner.name}
-                style={{ width: 88, height: 88, objectFit: 'contain', filter: 'drop-shadow(0 4px 12px rgba(0,0,0,0.55))' }}
+                style={{ width: 88, height: 88, objectFit: 'contain' }}
               />
               <div style={{ fontSize: 16, fontWeight: 900, color: lastResult.payout > 0 ? '#451a03' : '#fde047', marginTop: 4 }}>
                 {lastResult.winner.name.toUpperCase()} ({lastResult.winner.multiplier}x)

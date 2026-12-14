@@ -49,11 +49,21 @@ function getCtx(): AudioContext | null {
 }
 
 export function isSoundEnabled(): boolean {
-  return localStorage.getItem(SOUND_KEY) !== 'false';
+  try {
+    return typeof localStorage !== 'undefined' && localStorage ? localStorage.getItem(SOUND_KEY) !== 'false' : true;
+  } catch {
+    return true;
+  }
 }
 
 export function setSoundEnabled(enabled: boolean) {
-  localStorage.setItem(SOUND_KEY, enabled ? 'true' : 'false');
+  try {
+    if (typeof localStorage !== 'undefined' && localStorage) {
+      localStorage.setItem(SOUND_KEY, enabled ? 'true' : 'false');
+    }
+  } catch {
+    // Ignore storage quota / security errors
+  }
   if (!enabled && ambientAudio) {
     ambientAudio.pause();
     musicPlaying = false;
@@ -61,11 +71,21 @@ export function setSoundEnabled(enabled: boolean) {
 }
 
 export function isEffectsEnabled(): boolean {
-  return localStorage.getItem(EFFECTS_KEY) !== 'false';
+  try {
+    return typeof localStorage !== 'undefined' && localStorage ? localStorage.getItem(EFFECTS_KEY) !== 'false' : true;
+  } catch {
+    return true;
+  }
 }
 
 export function setEffectsEnabled(enabled: boolean) {
-  localStorage.setItem(EFFECTS_KEY, enabled ? 'true' : 'false');
+  try {
+    if (typeof localStorage !== 'undefined' && localStorage) {
+      localStorage.setItem(EFFECTS_KEY, enabled ? 'true' : 'false');
+    }
+  } catch {
+    // Ignore storage quota / security errors
+  }
 }
 
 export function isAmbientMusicPlaying(): boolean {

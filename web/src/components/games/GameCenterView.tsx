@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Component, ErrorInfo, ReactNode, useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '../../api';
 import { UserProfile } from '../../types';
 import { AvatarDisplay } from '../AvatarDisplay';
@@ -7,6 +7,85 @@ import { GreedyCatGame } from './GreedyCatGame';
 import { ArcadeGameShell } from './ArcadeGames';
 import { MultiplayerLobby, MultiplayerGameType } from './multiplayer/MultiplayerLobby';
 import { GameCoverArt } from './multiplayer/MultiplayerGameArt';
+
+class GameBoundary extends Component<
+  { onBack: () => void; onToast: (msg: string) => void; children: ReactNode },
+  { hasError: boolean; message: string }
+> {
+  constructor(props: { onBack: () => void; onToast: (msg: string) => void; children: ReactNode }) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error?.message || 'Game view encountered a render issue' };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('GameBoundary caught error:', error, info);
+    this.props.onToast('Game recovered from a display glitch.');
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          style={{
+            flex: 1,
+            minHeight: 0,
+            width: '100%',
+            height: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 14,
+            padding: 24,
+            background: 'linear-gradient(180deg, #0b2239 0%, #091229 55%, #060914 100%)',
+            color: '#fff',
+            textAlign: 'center',
+          }}
+        >
+          <div style={{ fontSize: 18, fontWeight: 900, color: '#fde047' }}>Game Display Recovered</div>
+          <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', maxWidth: 280 }}>
+            {this.state.message}
+          </div>
+          <div style={{ display: 'flex', gap: 10 }}>
+            <button
+              onClick={() => this.setState({ hasError: false, message: '' })}
+              style={{
+                padding: '10px 18px',
+                borderRadius: 14,
+                border: '1px solid rgba(250,204,21,0.5)',
+                background: 'linear-gradient(135deg, #f59e0b, #eab308)',
+                color: '#1f1204',
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              Retry Game
+            </button>
+            <button
+              onClick={this.props.onBack}
+              style={{
+                padding: '10px 18px',
+                borderRadius: 14,
+                border: '1px solid rgba(255,255,255,0.2)',
+                background: 'rgba(255,255,255,0.1)',
+                color: '#fff',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Back to Game Center
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 interface GameCenterViewProps {
   user: UserProfile;
@@ -137,57 +216,66 @@ export function GameCenterView({
 
   if (multiplayerGame) {
     return (
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          height: '100%',
-          background: 'linear-gradient(180deg, #0b2239 0%, #091229 55%, #060914 100%)',
-          color: '#fff',
-          position: 'relative',
-          padding: 12,
-          overflowY: 'auto',
-        }}
-      >
-        <MultiplayerLobby
-          user={user}
-          initialGameType={multiplayerGame}
-          onRefreshUser={() => {
-            onRefreshUser();
-            loadSummary().catch(() => {});
+      <GameBoundary onBack={() => setMultiplayerGame(null)} onToast={onToast}>
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            flex: 1,
+            minHeight: 0,
+            width: '100%',
+            height: '100%',
+            background: 'linear-gradient(180deg, #0b2239 0%, #091229 55%, #060914 100%)',
+            color: '#fff',
+            position: 'relative',
+            padding: 12,
+            overflowY: 'auto',
           }}
-          onToast={onToast}
-          onBack={() => setMultiplayerGame(null)}
-        />
-      </div>
+        >
+          <MultiplayerLobby
+            user={user}
+            initialGameType={multiplayerGame}
+            onRefreshUser={() => {
+              onRefreshUser();
+              loadSummary().catch(() => {});
+            }}
+            onToast={onToast}
+            onBack={() => setMultiplayerGame(null)}
+          />
+        </div>
+      </GameBoundary>
     );
   }
 
   if (activeGameId === 'greedy_cat') {
     return (
-      <GreedyCatGame
-        user={user}
-        kings={summary?.greedyKings || []}
-        aajKiJeet={summary?.aajKiJeet || 0}
-        records={summary?.myRecords || []}
-        onRefreshUser={onRefreshUser}
-        onRefreshSummary={loadSummary}
-        onToast={onToast}
-        onBack={() => setActiveGameId('')}
-      />
+      <GameBoundary onBack={() => setActiveGameId('')} onToast={onToast}>
+        <GreedyCatGame
+          user={user}
+          kings={summary?.greedyKings || []}
+          aajKiJeet={summary?.aajKiJeet || 0}
+          records={summary?.myRecords || []}
+          onRefreshUser={onRefreshUser}
+          onRefreshSummary={loadSummary}
+          onToast={onToast}
+          onBack={() => setActiveGameId('')}
+        />
+      </GameBoundary>
     );
   }
 
   if (activeGameId) {
     return (
-      <ArcadeGameShell
-        gameId={activeGameId}
-        user={user}
-        onRefreshUser={onRefreshUser}
-        onRefreshSummary={loadSummary}
-        onToast={onToast}
-        onBack={() => setActiveGameId('')}
-      />
+      <GameBoundary onBack={() => setActiveGameId('')} onToast={onToast}>
+        <ArcadeGameShell
+          gameId={activeGameId}
+          user={user}
+          onRefreshUser={onRefreshUser}
+          onRefreshSummary={loadSummary}
+          onToast={onToast}
+          onBack={() => setActiveGameId('')}
+        />
+      </GameBoundary>
     );
   }
 
@@ -199,6 +287,9 @@ export function GameCenterView({
       style={{
         display: 'flex',
         flexDirection: 'column',
+        flex: 1,
+        minHeight: 0,
+        width: '100%',
         height: '100%',
         background: 'linear-gradient(180deg, #0b2239 0%, #091229 55%, #060914 100%)',
         color: '#fff',
@@ -308,7 +399,6 @@ export function GameCenterView({
               <button
                 key={mp.id}
                 onClick={() => setMultiplayerGame(mp.id)}
-                className="shimmer-card"
                 style={{
                   position: 'relative',
                   border: '1.5px solid rgba(250,204,21,0.45)',
@@ -346,7 +436,6 @@ export function GameCenterView({
               <button
                 key={g.id}
                 onClick={() => setActiveGameId(g.id)}
-                className="shimmer-card"
                 style={{
                   position: 'relative',
                   borderRadius: 16,

@@ -33,7 +33,9 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebViewClient;
+import android.widget.Toast;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -48,6 +50,7 @@ import java.util.Map;
 
 public class MainActivity extends Activity {
     private static final String VIRTUAL_HOST = "app.auraparty.local";
+    private static int renderRecoveryCount = 0;
     private static final String CHANNEL_ID = "auraparty_alerts";
     private static final String VAULT_PREFS = "auraparty_vault";
     private static final int REQ_PERMISSIONS = 1001;
@@ -127,7 +130,7 @@ public class MainActivity extends Activity {
         float dp = getResources().getDisplayMetrics().density;
 
         TextView vipPill = new TextView(this);
-        vipPill.setText("AURAPARTY VIP • v9.8");
+        vipPill.setText("AURAPARTY VIP • v9.9");
         vipPill.setTextColor(Color.parseColor("#fde047"));
         vipPill.setTextSize(10);
         vipPill.setTypeface(Typeface.DEFAULT_BOLD);
@@ -466,7 +469,39 @@ public class MainActivity extends Activity {
         @Override
         public void onPageFinished(WebView view, String url) {
             super.onPageFinished(view, url);
+            renderRecoveryCount = 0;
             hideNativeSplash();
+        }
+
+        @Override
+        public boolean onRenderProcessGone(final WebView view, RenderProcessGoneDetail detail) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                return false;
+            }
+            if (renderRecoveryCount >= 3) {
+                return false;
+            }
+            renderRecoveryCount++;
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        if (view != null) {
+                            android.view.ViewParent p = view.getParent();
+                            if (p instanceof android.view.ViewGroup) {
+                                ((android.view.ViewGroup) p).removeView(view);
+                            }
+                            view.destroy();
+                        }
+                        if (webView == view) {
+                            webView = null;
+                        }
+                    } catch (Throwable ignored) {}
+                    Toast.makeText(MainActivity.this, "Recovering game display...", Toast.LENGTH_SHORT).show();
+                    recreate();
+                }
+            });
+            return true;
         }
 
         @Override

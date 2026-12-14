@@ -17,7 +17,7 @@ export function LiveStageCanvas({ variant = 'cosmic', density = 34 }: LiveStageC
     if (!ctx) return;
 
     let raf = 0;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
@@ -75,15 +75,20 @@ export function LiveStageCanvas({ variant = 'cosmic', density = 34 }: LiveStageC
           p.x = Math.random();
         }
         const twinkle = 0.55 + 0.45 * Math.sin(t * 2.4 + p.phase);
-        ctx.save();
-        ctx.globalAlpha = p.alpha * twinkle;
+        const alpha = p.alpha * twinkle;
+        const cx = p.x * w;
+        const cy = p.y * h;
+        const coreR = p.r * dpr;
         ctx.fillStyle = p.color;
-        ctx.shadowColor = p.color;
-        ctx.shadowBlur = 8 * dpr;
+        ctx.globalAlpha = alpha * 0.28;
         ctx.beginPath();
-        ctx.arc(p.x * w, p.y * h, p.r * dpr, 0, Math.PI * 2);
+        ctx.arc(cx, cy, coreR * 2.4, 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
       }
 
       raf = requestAnimationFrame(tick);
