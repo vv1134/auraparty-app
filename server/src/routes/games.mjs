@@ -194,34 +194,112 @@ function resolveChickenCross(choice) {
   };
 }
 
-function evalThreeCardHand(cards) {
-  const sorted = [...cards].sort((a, b) => a - b);
-  const [a, b, c] = sorted;
-  if (a === b && b === c) return { rank: 6, label: 'Trail (Three of a Kind)', score: 600 + a };
-  const isSeq = a + 1 === b && b + 1 === c;
-  if (isSeq) return { rank: 4, label: 'Sequence', score: 400 + c };
-  if (a === b || b === c) return { rank: 2, label: 'Pair', score: 200 + b * 15 + c };
-  return { rank: 1, label: 'High Card', score: c * 15 + b };
+const CARD_SUITS = ['♠', '♥', '♦', '♣'];
+
+/**
+ * Evaluates a 3-card Teen Patti hand (values 2..14, optional suits) according to standard
+ * hierarchy: Trail > Pure Sequence > Sequence > Color > Pair > High Card.
+ */
+function evalThreeCardHand(rawCards) {
+  const cards = rawCards.map((c) => (typeof c === 'number' ? { v: c, s: '' } : c));
+  const sorted = [...cards].sort((x, y) => x.v - y.v);
+  const [a, b, c] = sorted.map((card) => card.v);
+  const sameSuit = Boolean(sorted[0].s) && sorted.every((card) => card.s === sorted[0].s);
+  const isNormalSeq = a + 1 === b && b + 1 === c;
+  const isAceLowSeq = a === 2 && b === 3 && c === 14;
+  const isSeq = isNormalSeq || isAceLowSeq;
+  const seqRank = isAceLowSeq ? 135 : c * 10;
+
+  if (a === b && b === c) {
+    return { rank: 6, label: 'Trail (Three of a Kind)', score: 6_000_000 + a };
+  }
+  if (isSeq && sameSuit) {
+    return { rank: 5, label: 'Pure Sequence', score: 5_000_000 + seqRank };
+  }
+  if (isSeq) {
+    return { rank: 4, label: 'Sequence', score: 4_000_000 + seqRank };
+  }
+  if (sameSuit) {
+    return { rank: 3, label: 'Color (Flush)', score: 3_000_000 + c * 225 + b * 15 + a };
+  }
+  if (a === b || b === c) {
+    const pairVal = b;
+    const kicker = a === b ? c : a;
+    return { rank: 2, label: 'Pair', score: 2_000_000 + pairVal * 20 + kicker };
+  }
+  return { rank: 1, label: 'High Card', score: 1_000_000 + c * 225 + b * 15 + a };
 }
 
-function resolveTeenPatti() {
+function buildShuffledDeck() {
   const deck = [];
-  for (let s = 0; s < 4; s++) {
-    for (let v = 2; v <= 14; v++) deck.push(v);
+  for (const s of CARD_SUITS) {
+    for (let v = 2; v <= 14; v++) deck.push({ v, s });
   }
   for (let i = deck.length - 1; i > 0; i--) {
     const j = crypto.randomInt(i + 1);
     [deck[i], deck[j]] = [deck[j], deck[i]];
   }
-  const playerCards = deck.slice(0, 3);
-  const dealerCards = deck.slice(3, 6);
-  const pEval = evalThreeCardHand(playerCards);
-  const dEval = evalThreeCardHand(dealerCards);
+  return deck;
+}
+
+function resolveTeenPatti(choice) {
+  const deck = buildShuffledDeck();
+  const rawPot = typeof choice?.pot === 'string' ? choice.pot.toUpperCase() : '';
+  const potKeys = ['A', 'B', 'C'];
+
+  if (potKeys.includes(rawPot)) {
+    const chosenPot = rawPot;
+    const dealt = {
+      A: deck.slice(0, 3),
+      B: deck.slice(3, 6),
+      C: deck.slice(6, 9),
+    };
+    const pots = {};
+    for (const k of potKeys) {
+      const ev = evalThreeCardHand(dealt[k]);
+      pots[k] = { cards: dealt[k], hand: ev.label, rank: ev.rank, score: ev.score };
+    }
+    const topScore = Math.max(pots.A.score, pots.B.score, pots.C.score);
+    const tiedWinners = potKeys.filter((k) => pots[k].score === topScore);
+    const winnerPot = tiedWinners[0];
+    const isTieForPlayer = tiedWinners.length > 1 && tiedWinners.includes(chosenPot);
+    const won = tiedWinners.length === 1 && winnerPot === chosenPot;
+    const multiplier = won ? 2.85 : isTieForPlayer ? 1 : 0;
+
+    const otherPots = potKeys.filter((k) => k !== chosenPot);
+    const bestOtherPot = pots[otherPots[0]].score >= pots[otherPots[1]].score ? otherPots[0] : otherPots[1];
+
+    return {
+      multiplier,
+      detail: {
+        mode: 'three_pots',
+        chosenPot,
+        winnerPot,
+        pots,
+        playerCards: dealt[chosenPot].map((card) => card.v),
+        dealerCards: dealt[bestOtherPot].map((card) => card.v),
+        playerHand: pots[chosenPot].hand,
+        dealerHand: pots[bestOtherPot].hand,
+        won,
+      },
+    };
+  }
+
+  const playerHandCards = deck.slice(0, 3);
+  const dealerHandCards = deck.slice(3, 6);
+  const pEval = evalThreeCardHand(playerHandCards);
+  const dEval = evalThreeCardHand(dealerHandCards);
   const won = pEval.score > dEval.score;
   const multiplier = won ? (pEval.rank >= 4 ? 3.2 : 1.9) : pEval.score === dEval.score ? 1 : 0;
   return {
     multiplier,
-    detail: { playerCards, dealerCards, playerHand: pEval.label, dealerHand: dEval.label, won },
+    detail: {
+      playerCards: playerHandCards.map((card) => card.v),
+      dealerCards: dealerHandCards.map((card) => card.v),
+      playerHand: pEval.label,
+      dealerHand: dEval.label,
+      won,
+    },
   };
 }
 

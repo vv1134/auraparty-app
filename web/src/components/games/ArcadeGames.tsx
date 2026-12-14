@@ -255,7 +255,7 @@ export function ArcadeGameShell({
         {gameId === 'fishing' && <FishingBoard busy={busy} onPlay={(targetId) => playRound({ targetId })} wager={wager} />}
         {gameId === 'slot_frenzy' && <SlotFrenzyBoard busy={busy} onPlay={() => playRound()} wager={wager} />}
         {gameId === 'chicken_cross' && <ChickenCrossBoard busy={busy} onPlay={(steps) => playRound({ steps })} wager={wager} />}
-        {gameId === 'teen_patti' && <TeenPattiBoard busy={busy} onPlay={() => playRound()} wager={wager} />}
+        {gameId === 'teen_patti' && <TeenPattiBoard busy={busy} onPlay={(pot) => playRound({ pot })} wager={wager} />}
         {gameId === 'ludo' && <LudoBoard busy={busy} onReward={(didWin) => playRound({ didWin })} />}
       </div>
     </div>
@@ -1106,11 +1106,51 @@ function ChickenCrossBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (s:
   );
 }
 
-/* 7. Teen Patti Royal with Gemini Mandala Card Backs & Gilded Show Table */
-function TeenPattiBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () => Promise<any>; wager: number }) {
+const TEEN_PATTI_CHAIRS = [
+  {
+    id: 'A' as const,
+    name: 'Pot A',
+    subtitle: 'Emerald',
+    accent: '#34d399',
+    border: '#10b981',
+    bg: 'linear-gradient(180deg, rgba(6,95,70,0.68) 0%, rgba(4,47,46,0.92) 100%)',
+    sprite: '/assets/games/sprites/tp_throne_emerald.png',
+  },
+  {
+    id: 'B' as const,
+    name: 'Pot B',
+    subtitle: 'Sapphire',
+    accent: '#38bdf8',
+    border: '#0ea5e9',
+    bg: 'linear-gradient(180deg, rgba(12,74,110,0.72) 0%, rgba(15,23,42,0.92) 100%)',
+    sprite: '/assets/games/sprites/tp_throne_sapphire.png',
+  },
+  {
+    id: 'C' as const,
+    name: 'Pot C',
+    subtitle: 'Ruby',
+    accent: '#fb7185',
+    border: '#f43f5e',
+    bg: 'linear-gradient(180deg, rgba(136,19,55,0.68) 0%, rgba(28,10,20,0.92) 100%)',
+    sprite: '/assets/games/sprites/tp_throne_ruby.png',
+  },
+];
+
+/* 7. 3-Chair Royal Teen Patti Pot Arena with Velvet Thrones & Live 3-Hand Showdown */
+function TeenPattiBoard({
+  busy,
+  onPlay,
+  wager,
+}: {
+  busy: boolean;
+  onPlay: (pot: 'A' | 'B' | 'C') => Promise<any>;
+  wager: number;
+}) {
+  const [selectedPot, setSelectedPot] = useState<'A' | 'B' | 'C'>('B');
   const [hand, setHand] = useState<any>(null);
   const [dealing, setDealing] = useState(false);
   const [showWinOverlay, setShowWinOverlay] = useState(false);
+
   const fmt = (n: number) => (n === 14 ? 'A' : n === 13 ? 'K' : n === 12 ? 'Q' : n === 11 ? 'J' : String(n));
 
   const show = async () => {
@@ -1118,17 +1158,20 @@ function TeenPattiBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () => 
     setDealing(true);
     setShowWinOverlay(false);
     playGameFx('dice');
-    const res = await onPlay();
+    const res = await onPlay(selectedPot);
     setTimeout(() => {
       setDealing(false);
       if (!res) return;
       setHand({ ...res.detail, payout: res.payoutAmount });
       setShowWinOverlay(true);
-      setTimeout(() => setShowWinOverlay(false), 2200);
+      setTimeout(() => setShowWinOverlay(false), 2100);
       if (res.payoutAmount > 0) playGameFx('win');
       else playGameFx('lose');
-    }, 480);
+    }, 520);
   };
+
+  const winningChair = TEEN_PATTI_CHAIRS.find((c) => c.id === hand?.winnerPot) || TEEN_PATTI_CHAIRS[1];
+  const winnerHandLabel = hand?.pots?.[hand?.winnerPot]?.hand || hand?.dealerHand || 'High Card';
 
   return (
     <div
@@ -1136,54 +1179,171 @@ function TeenPattiBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () => 
         ...cardBox,
         position: 'relative',
         overflow: 'hidden',
-        background: 'radial-gradient(circle at center, #065f46 0%, #06281e 75%, #090d16 100%)',
+        background: 'radial-gradient(circle at top center, #065f46 0%, #052e23 58%, #090d16 100%)',
         border: '2px solid #eab308',
       }}
     >
-      <div style={{ marginBottom: 12 }}>
-        <div style={{ fontSize: 11, color: '#fca5a5', textAlign: 'center', marginBottom: 6, fontWeight: 800 }}>
-          DEALER HAND {hand ? `(${hand.dealerHand})` : ''}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+          marginBottom: 10,
+          padding: '6px 10px',
+          borderRadius: 12,
+          background: 'rgba(15, 23, 42, 0.56)',
+          border: '1px solid rgba(250, 204, 21, 0.3)',
+        }}
+      >
+        <div style={{ fontSize: 11, fontWeight: 900, color: '#fde047', letterSpacing: 0.4 }}>
+          ROYAL 3-CHAIR POT ARENA
         </div>
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 10 }}>
-          {(hand?.dealerCards || [0, 0, 0]).map((c: number, i: number) =>
-            c && !dealing ? (
-              <div key={i} className="card-flip-in" style={{ ...playingCardStyle, background: '#fffbeb', color: '#0f172a' }}>
-                {fmt(c)} ♠
-              </div>
-            ) : (
-              <img
-                key={i}
-                src="/assets/games/sprites/card_back_royal.png"
-                alt="Dealer Card"
-                className={dealing ? 'reel-spinning' : undefined}
-                style={{ width: 56, height: 78, borderRadius: 10, border: '1.5px solid #fde047', objectFit: 'cover' }}
-              />
-            )
-          )}
+        <div style={{ fontSize: 10, fontWeight: 800, color: '#a7f3d0' }}>
+          Pick Best Hand • 2.85x
         </div>
       </div>
 
-      <div style={{ marginBottom: 12 }}>
-        <div style={{ fontSize: 11, color: '#fde047', textAlign: 'center', marginBottom: 6, fontWeight: 800 }}>
-          YOUR ROYAL HAND {hand ? `(${hand.playerHand})` : ''}
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 10 }}>
-          {(hand?.playerCards || [0, 0, 0]).map((c: number, i: number) =>
-            c && !dealing ? (
-              <div key={i} className="card-flip-in" style={{ ...playingCardStyle, background: '#fffbeb', color: '#991b1b' }}>
-                {fmt(c)} ♥
-              </div>
-            ) : (
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, marginBottom: 12 }}>
+        {TEEN_PATTI_CHAIRS.map((chair) => {
+          const isChosen = selectedPot === chair.id;
+          const isWinner = !dealing && hand?.winnerPot === chair.id;
+          const potData = hand?.pots?.[chair.id];
+          const cards: Array<{ v: number; s: string }> | null = Array.isArray(potData?.cards) ? potData.cards : null;
+
+          return (
+            <button
+              key={chair.id}
+              type="button"
+              disabled={dealing || busy}
+              onClick={() => setSelectedPot(chair.id)}
+              style={{
+                background: chair.bg,
+                borderRadius: 16,
+                padding: '8px 6px 9px',
+                border: isWinner
+                  ? '2px solid #fde047'
+                  : isChosen
+                    ? `2px solid ${chair.accent}`
+                    : '1px solid rgba(255,255,255,0.16)',
+                boxShadow: isWinner
+                  ? '0 0 16px rgba(250, 204, 21, 0.48)'
+                  : isChosen
+                    ? `0 6px 16px rgba(0, 0, 0, 0.42), inset 0 0 10px ${chair.accent}33`
+                    : '0 4px 10px rgba(0, 0, 0, 0.32)',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 5,
+                cursor: dealing || busy ? 'default' : 'pointer',
+                color: '#fff',
+                position: 'relative',
+                minWidth: 0,
+              }}
+            >
+              <span
+                style={{
+                  fontSize: 9,
+                  fontWeight: 900,
+                  padding: '2px 7px',
+                  borderRadius: 99,
+                  background: isWinner
+                    ? 'linear-gradient(135deg, #fde047, #f59e0b)'
+                    : isChosen
+                      ? chair.border
+                      : 'rgba(15, 23, 42, 0.72)',
+                  color: isWinner ? '#1f102e' : '#ffffff',
+                  letterSpacing: 0.3,
+                }}
+              >
+                {isWinner ? 'CROWN WINNER' : isChosen ? 'YOUR SEAT' : '2.85x'}
+              </span>
+
               <img
-                key={i}
-                src="/assets/games/sprites/card_back_royal.png"
-                alt="Your Card"
-                className={dealing ? 'reel-spinning' : undefined}
-                style={{ width: 56, height: 78, borderRadius: 10, border: '2px solid #fde047', objectFit: 'cover' }}
+                src={chair.sprite}
+                alt={`${chair.name} ${chair.subtitle}`}
+                style={{
+                  width: 60,
+                  height: 60,
+                  objectFit: 'contain',
+                  transform: isWinner ? 'scale(1.06)' : undefined,
+                }}
               />
-            )
-          )}
-        </div>
+
+              <div style={{ textAlign: 'center', lineHeight: 1.15 }}>
+                <div style={{ fontSize: 12, fontWeight: 900, color: isWinner ? '#fde047' : '#ffffff' }}>
+                  {chair.name}
+                </div>
+                <div style={{ fontSize: 9, fontWeight: 700, color: chair.accent }}>{chair.subtitle}</div>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'center', gap: 3, width: '100%', marginTop: 2 }}>
+                {cards && !dealing
+                  ? cards.map((card, idx) => {
+                      const isRed = card.s === '♥' || card.s === '♦';
+                      return (
+                        <div
+                          key={idx}
+                          className="card-flip-in"
+                          style={{
+                            width: 26,
+                            height: 36,
+                            borderRadius: 6,
+                            background: '#fffdf7',
+                            color: isRed ? '#b91c1c' : '#0f172a',
+                            border: isWinner ? '1.5px solid #f59e0b' : '1px solid rgba(148,163,184,0.65)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: 10,
+                            fontWeight: 900,
+                            lineHeight: 1.05,
+                            boxShadow: '0 2px 5px rgba(0,0,0,0.35)',
+                          }}
+                        >
+                          <span>{fmt(card.v)}</span>
+                          <span style={{ fontSize: 9 }}>{card.s || '♠'}</span>
+                        </div>
+                      );
+                    })
+                  : [0, 1, 2].map((idx) => (
+                      <img
+                        key={idx}
+                        src="/assets/games/sprites/card_back_royal.png"
+                        alt="Card Back"
+                        className={dealing ? 'reel-spinning' : undefined}
+                        style={{
+                          width: 26,
+                          height: 36,
+                          borderRadius: 6,
+                          border: isChosen ? '1.5px solid #fde047' : '1px solid rgba(253,224,71,0.55)',
+                          objectFit: 'cover',
+                        }}
+                      />
+                    ))}
+              </div>
+
+              <div
+                style={{
+                  fontSize: 9,
+                  fontWeight: 800,
+                  color: isWinner ? '#fde047' : '#e2e8f0',
+                  background: 'rgba(2, 6, 23, 0.55)',
+                  borderRadius: 8,
+                  padding: '3px 5px',
+                  width: '100%',
+                  textAlign: 'center',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {!dealing && potData ? potData.hand : isChosen ? 'Seated • 2.85x' : 'Tap Chair'}
+              </div>
+            </button>
+          );
+        })}
       </div>
 
       {showWinOverlay && hand ? (
@@ -1192,32 +1352,45 @@ function TeenPattiBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () => 
           style={{
             position: 'absolute',
             inset: 0,
-            background: hand.payout > 0 ? 'radial-gradient(circle, rgba(245,158,11,0.92), rgba(127,29,29,0.94))' : 'radial-gradient(circle, rgba(15,23,42,0.92), rgba(15,23,42,0.96))',
+            background:
+              hand.payout > 0
+                ? 'radial-gradient(circle, rgba(245,158,11,0.93), rgba(127,29,29,0.95))'
+                : 'radial-gradient(circle, rgba(15,23,42,0.92), rgba(15,23,42,0.96))',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
             zIndex: 6,
             pointerEvents: 'none',
+            padding: 14,
+            textAlign: 'center',
           }}
         >
           <img
-            src={hand.payout > 0 ? '/assets/games/sprites/sym_royal_crown.png' : '/assets/games/sprites/beast_tiger_crest.png'}
-            alt="Result"
+            src={hand.payout > 0 ? '/assets/games/sprites/sym_royal_crown.png' : winningChair.sprite}
+            alt="Pot Result"
             style={{ width: 84, height: 84, objectFit: 'contain' }}
           />
-          <div style={{ fontSize: 20, fontWeight: 900, color: '#fde047', marginTop: 6 }}>
-            {hand.payout > 0 ? `${hand.playerHand.toUpperCase()} WINS!` : `${hand.dealerHand.toUpperCase()} WON`}
+          <div style={{ fontSize: 19, fontWeight: 900, color: '#fde047', marginTop: 6 }}>
+            {hand.payout > 0
+              ? `POT ${hand.chosenPot} CROWNED!`
+              : `POT ${hand.winnerPot || 'B'} WON (${winnerHandLabel})`}
           </div>
-          {hand.payout > 0 ? <div style={{ fontSize: 15, fontWeight: 900 }}>+{hand.payout.toLocaleString()} Coins!</div> : null}
+          <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', marginTop: 4 }}>
+            {hand.payout > 0 ? `+${hand.payout.toLocaleString()} Coins • ${winnerHandLabel}` : `Your Pot ${hand.chosenPot}: ${hand.playerHand}`}
+          </div>
         </div>
       ) : null}
 
       <div style={statusLine}>
-        {hand ? (hand.payout > 0 ? `WON +${hand.payout.toLocaleString()} Coins!` : 'Dealer won this Show!') : 'Tap Chaal & Show to reveal 3 Cards!'}
+        {hand
+          ? hand.payout > 0
+            ? `Pot ${hand.chosenPot} won +${hand.payout.toLocaleString()} Coins (${winnerHandLabel})!`
+            : `Pot ${hand.winnerPot || ''} took the pot with ${winnerHandLabel}. Try next deal!`
+          : `Seated on Pot ${selectedPot} (${TEEN_PATTI_CHAIRS.find((c) => c.id === selectedPot)?.subtitle}) • Tap Deal!`}
       </div>
       <button disabled={dealing || busy} onClick={show} className="gold-btn" style={{ width: '100%' }}>
-        {dealing ? '🃏 Dealing 3 Royal Cards...' : `Chaal & Show (${wager})`}
+        {dealing ? '🃏 Dealing All 3 Thrones...' : `Bet Pot ${selectedPot} & Deal (${wager})`}
       </button>
     </div>
   );

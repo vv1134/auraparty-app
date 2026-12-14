@@ -92,6 +92,19 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   });
   assert.equal(coinGame.status, 201);
 
+  const tpPotGame = await api(srv.baseUrl, '/api/games/play', {
+    method: 'POST',
+    token: fanToken,
+    body: { gameId: 'teen_patti', betAmount: 100, practice: true, choice: { pot: 'B' } },
+  });
+  assert.equal(tpPotGame.status, 200);
+  assert.equal(tpPotGame.data.detail?.mode, 'three_pots');
+  assert.equal(tpPotGame.data.detail?.chosenPot, 'B');
+  assert.ok(['A', 'B', 'C'].includes(tpPotGame.data.detail?.winnerPot));
+  assert.equal(tpPotGame.data.detail?.pots?.A?.cards?.length, 3);
+  assert.equal(tpPotGame.data.detail?.pots?.B?.cards?.length, 3);
+  assert.equal(tpPotGame.data.detail?.pots?.C?.cards?.length, 3);
+
   const gamesSummary = await api(srv.baseUrl, '/api/games/summary', { token: fanToken });
   assert.equal(gamesSummary.status, 200);
   assert.equal(gamesSummary.data.games.length, 9);

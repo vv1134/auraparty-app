@@ -6,6 +6,7 @@ import { GiftModal } from '../components/GiftModal';
 import { MiniGamesDrawer } from '../components/MiniGamesDrawer';
 import { DailyCheckinModal } from '../components/DailyCheckinModal';
 import { GiftAnimationOverlay } from '../components/GiftAnimationOverlay';
+import { LuxuryGiftArt } from '../components/gifts/LuxuryGiftArt';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
 import { BadgeChip } from '../components/badges/BadgeChip';
 import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
@@ -158,12 +159,25 @@ export function RoomView({
   const [floatingReaction, setFloatingReaction] = useState('');
   const [gamesState, setGamesState] = useState<RoomGamesState | null>(null);
   const [giftBanner, setGiftBanner] = useState('');
+  const [giftBannerInfo, setGiftBannerInfo] = useState<{
+    senderName: string;
+    senderAvatar?: string;
+    recipientName: string;
+    recipientAvatar?: string;
+    giftId: string;
+    giftName: string;
+    quantity: number;
+  } | null>(null);
+  const giftBannerTimerRef = useRef<number | null>(null);
   const [appTheme, setAppThemeState] = useState<AppThemeId>(() => getAppTheme());
 
   useEffect(() => {
     const onThemeChange = () => setAppThemeState(getAppTheme());
     window.addEventListener('auraparty_theme_change', onThemeChange);
-    return () => window.removeEventListener('auraparty_theme_change', onThemeChange);
+    return () => {
+      window.removeEventListener('auraparty_theme_change', onThemeChange);
+      if (giftBannerTimerRef.current) window.clearTimeout(giftBannerTimerRef.current);
+    };
   }, []);
 
   // Live WebRTC Voice State
@@ -557,10 +571,23 @@ export function RoomView({
           if (data.seats) setSeats(data.seats);
           if (data.rocket) setRocket(data.rocket);
           if (data.gift) {
+            if (giftBannerTimerRef.current) window.clearTimeout(giftBannerTimerRef.current);
             setGiftBanner(
               `${data.gift.senderName} sent ${data.gift.quantity}x ${data.gift.icon} ${data.gift.name} to ${data.gift.recipientName}!`
             );
-            setTimeout(() => setGiftBanner(''), 3500);
+            setGiftBannerInfo({
+              senderName: data.gift.senderName || 'Guest',
+              senderAvatar: data.gift.senderAvatar,
+              recipientName: data.gift.recipientName || 'Host',
+              recipientAvatar: data.gift.recipientAvatar,
+              giftId: data.gift.id || '',
+              giftName: data.gift.name || 'Gift',
+              quantity: Number(data.gift.quantity || 1),
+            });
+            giftBannerTimerRef.current = window.setTimeout(() => {
+              setGiftBanner('');
+              setGiftBannerInfo(null);
+            }, 3800);
 
             if (isEffectsEnabled()) {
               const tier = data.gift.tier || 'standard';
@@ -1612,7 +1639,92 @@ export function RoomView({
         );
       })()}
 
-      {giftBanner || floatingReaction ? (
+      {giftBannerInfo ? (
+        <div style={{ position: 'relative', margin: '2px 12px 6px', paddingTop: 14, flexShrink: 0, zIndex: 4 }}>
+          <img
+            src="/assets/art/ribbon_winged_crest.png"
+            alt=""
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              width: 112,
+              height: 30,
+              objectFit: 'contain',
+              pointerEvents: 'none',
+              zIndex: 2,
+            }}
+          />
+          <div
+            className="card-flip-in"
+            style={{
+              borderRadius: 999,
+              padding: '5px 8px',
+              background: 'linear-gradient(135deg, #2d123d 0%, #6d1f57 48%, #9a4412 100%)',
+              border: '1.5px solid #fde047',
+              boxShadow: '0 4px 16px rgba(245, 184, 46, 0.34)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 6,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0, flex: 1 }}>
+              <AvatarDisplay
+                avatarUrl={giftBannerInfo.senderAvatar}
+                fallback={giftBannerInfo.senderName.slice(0, 1).toUpperCase()}
+                size={24}
+              />
+              <span
+                style={{
+                  fontWeight: 900,
+                  color: '#fef08a',
+                  fontSize: 11,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {giftBannerInfo.senderName}
+              </span>
+              <span style={{ fontSize: 10, fontWeight: 800, color: '#fbcfe8', flexShrink: 0 }}>→</span>
+              <AvatarDisplay
+                avatarUrl={giftBannerInfo.recipientAvatar}
+                fallback={giftBannerInfo.recipientName.slice(0, 1).toUpperCase()}
+                size={22}
+              />
+              <span
+                style={{
+                  fontWeight: 900,
+                  color: '#ffffff',
+                  fontSize: 11,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {giftBannerInfo.recipientName}
+              </span>
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4,
+                background: 'rgba(15, 23, 42, 0.72)',
+                borderRadius: 999,
+                padding: '2px 8px 2px 4px',
+                border: '1px solid rgba(253, 224, 71, 0.45)',
+                flexShrink: 0,
+              }}
+            >
+              <LuxuryGiftArt giftId={giftBannerInfo.giftId} size={22} />
+              <span style={{ fontSize: 11, fontWeight: 900, color: '#fde047' }}>×{giftBannerInfo.quantity}</span>
+            </div>
+          </div>
+        </div>
+      ) : giftBanner || floatingReaction ? (
         <div
           style={{
             margin: '0 14px 6px',
