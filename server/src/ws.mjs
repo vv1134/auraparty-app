@@ -34,8 +34,10 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
   const roomVideoStates = new Map(); // roomId -> { active, videoId, title, updatedBy, updatedAt }
 
   function parseRoomVideoSource(raw) {
-    const str = String(raw || '').trim();
-    if (!str) return null;
+    const rawStr = String(raw || '').trim();
+    if (!rawStr) return null;
+    const urlMatch = rawStr.match(/https?:\/\/[^\s"'<>]+/i);
+    const str = urlMatch ? urlMatch[0] : rawStr;
     if (/^[a-zA-Z0-9_-]{11}$/.test(str)) {
       return { provider: 'youtube', videoId: str, mediaUrl: '' };
     }
@@ -695,6 +697,16 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
       }
 
       // Live Voice Chat (WebRTC Signaling Relay)
+      if (msg.type === 'room_video_sync_req') {
+        const existing = roomVideoStates.get(roomId);
+        sendJson(ws, {
+          type: 'room_video_state',
+          roomId,
+          video: existing ? serializeVideoState(existing) : { active: false },
+        });
+        return;
+      }
+
       if (msg.type === 'room_video_update') {
         const room = db.prepare('SELECT host_id FROM rooms WHERE id = ?').get(roomId);
         const isOwnerOrAdmin =
@@ -702,11 +714,8 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
           user.role === 'admin' ||
           user.role === 'super_admin' ||
           Boolean(db.prepare('SELECT 1 FROM room_admins WHERE room_id = ? AND user_id = ?').get(roomId, user.id));
-        const isSeated = Boolean(
-          db.prepare('SELECT 1 FROM room_seats WHERE room_id = ? AND user_id = ?').get(roomId, user.id)
-        );
-        if (!isOwnerOrAdmin && !isSeated) {
-          sendJson(ws, { type: 'error_notice', error: 'Take a mic seat or ask Host to play Room Video' });
+        if (!isOwnerOrAdmin) {
+          sendJson(ws, { type: 'error_notice', error: 'Only Group Admin / Room Host can control the video player' });
           return;
         }
         const action = String(msg.action || (msg.active === false ? 'stop' : 'start'));
@@ -722,20 +731,32 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
 
         const existing = roomVideoStates.get(roomId);
         const now = Date.now();
-        if (existing && existing.active && ['pause', 'play', 'seek', 'sync'].includes(action)) {
+        if (existing && existing.active && ['pause', 'play', 'seek', 'sync', 'heartbeat'].includes(action)) {
           const live = serializeVideoState(existing);
           const requestedPos = Number.isFinite(Number(msg.positionSec))
             ? Math.max(0, Number(msg.positionSec))
             : live.currentPositionSec;
+          const nextPlaying =
+            action === 'pause'
+              ? false
+              : action === 'play'
+                ? true
+                : typeof msg.isPlaying === 'boolean'
+                  ? msg.isPlaying
+                  : existing.isPlaying;
+          const drift = Math.abs(requestedPos - live.currentPositionSec);
+          const stateChanged = nextPlaying !== existing.isPlaying;
           const updated = {
             ...existing,
-            isPlaying: action === 'pause' ? false : action === 'play' ? true : existing.isPlaying,
+            isPlaying: nextPlaying,
             basePositionSec: requestedPos,
             updatedAtMs: now,
             updatedBy: ws.user?.name || user.name,
           };
           roomVideoStates.set(roomId, updated);
-          broadcastToRoom(roomId, { type: 'room_video_state', roomId, video: serializeVideoState(updated) });
+          if (action !== 'heartbeat' || stateChanged || drift > 2.5) {
+            broadcastToRoom(roomId, { type: 'room_video_state', roomId, video: serializeVideoState(updated) });
+          }
           return;
         }
 

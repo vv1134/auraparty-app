@@ -162,6 +162,109 @@ export function createAppServer(configOverrides = {}) {
   app.use('/api/relationships', createRelationshipsRouter({ db, requireAuth, notifyUser }));
   app.use(createLegalRouter());
 
+  app.get('/embed/video', (req, res) => {
+    const provider = String(req.query.provider || 'youtube').toLowerCase();
+    const rawId = String(req.query.id || '').trim();
+    const startSec = Math.max(0, Math.floor(Number(req.query.start || 0) || 0));
+    const playing = String(req.query.playing ?? '1') !== '0';
+    if (!['youtube', 'vimeo', 'dailymotion', 'gdrive'].includes(provider) || !/^[a-zA-Z0-9_-]{4,64}$/.test(rawId)) {
+      return res.status(400).send('Invalid video parameters');
+    }
+
+    let playerHtml = '';
+    if (provider === 'youtube') {
+      playerHtml = `
+        <div id="ytplayer"></div>
+        <div id="fallback" style="display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;height:100%;color:#fef08a;font:600 12px/1.4 sans-serif;text-align:center;padding:12px;">
+          <div>Video playback unavailable for embed (<span id="errcode"></span>)</div>
+          <a href="https://www.youtube.com/watch?v=${rawId}" target="_blank" rel="noreferrer" style="padding:6px 12px;border-radius:99px;background:#dc2626;color:#fff;text-decoration:none;font-weight:800;">Open on YouTube ↗</a>
+        </div>
+        <script src="https://www.youtube.com/iframe_api"></script>
+        <script>
+          var player = null;
+          var startSec = ${startSec};
+          var shouldPlay = ${playing ? 'true' : 'false'};
+          var pendingSync = { sec: startSec, isPlaying: shouldPlay };
+          var appliedInitialSeek = false;
+          function applySync(sec, playFlag) {
+            if (!player || typeof player.seekTo !== 'function') return;
+            try {
+              var cur = typeof player.getCurrentTime === 'function' ? Number(player.getCurrentTime() || 0) : 0;
+              if (typeof sec === 'number' && Math.abs(cur - sec) > 2.2) {
+                player.seekTo(sec, true);
+              }
+              if (typeof playFlag === 'boolean') {
+                if (playFlag && typeof player.playVideo === 'function') player.playVideo();
+                if (!playFlag && typeof player.pauseVideo === 'function') player.pauseVideo();
+              }
+            } catch (e) {}
+          }
+          function onYouTubeIframeAPIReady() {
+            player = new YT.Player('ytplayer', {
+              width: '100%',
+              height: '100%',
+              videoId: '${rawId}',
+              playerVars: { autoplay: shouldPlay ? 1 : 0, playsinline: 1, rel: 0, modestbranding: 1, start: startSec, enablejsapi: 1 },
+              events: {
+                onReady: function(e) {
+                  if (pendingSync.sec > 1) e.target.seekTo(pendingSync.sec, true);
+                  if (pendingSync.isPlaying) e.target.playVideo();
+                  else e.target.pauseVideo();
+                  appliedInitialSeek = true;
+                  window.parent.postMessage({ type: 'ap_video_ready' }, '*');
+                },
+                onStateChange: function(e) {
+                  if (!appliedInitialSeek && pendingSync.sec > 1 && e.data === 1) {
+                    appliedInitialSeek = true;
+                    e.target.seekTo(pendingSync.sec, true);
+                  }
+                  window.parent.postMessage({ type: 'ap_yt_tick', currentTime: e.target.getCurrentTime(), state: e.data }, '*');
+                },
+                onError: function(e) {
+                  document.getElementById('ytplayer').style.display = 'none';
+                  var fb = document.getElementById('fallback');
+                  fb.style.display = 'flex';
+                  document.getElementById('errcode').textContent = 'code ' + e.data;
+                }
+              }
+            });
+            setInterval(function() {
+              if (player && typeof player.getCurrentTime === 'function' && typeof player.getPlayerState === 'function') {
+                window.parent.postMessage({ type: 'ap_yt_tick', currentTime: player.getCurrentTime(), state: player.getPlayerState() }, '*');
+              }
+            }, 1000);
+          }
+          window.addEventListener('message', function(ev) {
+            var d = ev.data;
+            if (!d || d.type !== 'ap_video_cmd') return;
+            pendingSync = { sec: typeof d.sec === 'number' ? d.sec : pendingSync.sec, isPlaying: typeof d.isPlaying === 'boolean' ? d.isPlaying : pendingSync.isPlaying };
+            applySync(pendingSync.sec, pendingSync.isPlaying);
+          });
+        </script>`;
+    } else if (provider === 'vimeo') {
+      playerHtml = `
+        <iframe id="vp" src="https://player.vimeo.com/video/${rawId}?autoplay=${playing ? 1 : 0}#t=${startSec}s" style="width:100%;height:100%;border:0;" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>
+        <script>
+          window.addEventListener('load', function(){ window.parent.postMessage({ type: 'ap_video_ready' }, '*'); });
+          window.addEventListener('message', function(ev){
+            var d = ev.data;
+            var f = document.getElementById('vp');
+            if (!d || d.type !== 'ap_video_cmd' || !f || !f.contentWindow) return;
+            if (typeof d.sec === 'number') f.contentWindow.postMessage(JSON.stringify({ method: 'setCurrentTime', value: d.sec }), '*');
+            if (typeof d.isPlaying === 'boolean') f.contentWindow.postMessage(JSON.stringify({ method: d.isPlaying ? 'play' : 'pause' }), '*');
+          });
+        </script>`;
+    } else if (provider === 'dailymotion') {
+      playerHtml = `<iframe src="https://www.dailymotion.com/embed/video/${rawId}?autoplay=${playing ? 1 : 0}&start=${startSec}" style="width:100%;height:100%;border:0;" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
+    } else {
+      playerHtml = `<iframe src="https://drive.google.com/file/d/${rawId}/preview" style="width:100%;height:100%;border:0;" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+    }
+
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.send(`<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,#ytplayer{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden;}</style></head><body>${playerHtml}</body></html>`);
+  });
+
   // Serve built Web App if present
   if (fs.existsSync(webDistPath)) {
     app.use(
@@ -173,7 +276,7 @@ export function createAppServer(configOverrides = {}) {
         },
       })
     );
-    app.get(/^(?!\/api\/|\/uploads\/|\/ws$|\/health$|\/privacy$|\/terms$|\/delete-account$).*/, (_req, res) => {
+    app.get(/^(?!\/api\/|\/uploads\/|\/embed\/|\/ws$|\/health$|\/privacy$|\/terms$|\/delete-account$).*/, (_req, res) => {
       res.setHeader('Cache-Control', 'no-store');
       res.sendFile(path.join(webDistPath, 'index.html'));
     });

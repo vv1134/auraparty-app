@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Hand, Lock, Mic, MicOff, Minimize2, Music, Pause, Play, Power, RefreshCw, Rocket, Send, Settings, Shield, Smile, Tv, Unlock, Upload, Users, Volume2 } from 'lucide-react';
-import { apiRequest, getWsUrl, nativeVibrate } from '../api';
+import { apiRequest, getServerBaseUrl, getWsUrl, isNativeAndroidApk, nativeVibrate } from '../api';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { GiftModal } from '../components/GiftModal';
 import { MiniGamesDrawer } from '../components/MiniGamesDrawer';
@@ -124,6 +124,27 @@ const RTC_CONFIG: RTCConfiguration = {
   iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
 };
 
+function buildVideoEmbedUrl(
+  provider: 'youtube' | 'vimeo' | 'dailymotion' | 'gdrive',
+  videoId: string,
+  startSec: number,
+  isPlaying: boolean
+): string {
+  const base = getServerBaseUrl().replace(/\/+$/, '');
+  const params = new URLSearchParams({
+    provider,
+    id: videoId,
+    start: String(Math.max(0, Math.floor(startSec))),
+    playing: isPlaying ? '1' : '0',
+  });
+  if (typeof window !== 'undefined' && window.location.protocol === 'https:' && base.startsWith('http://')) {
+    return `https://auraparty-app.onrender.com/embed/video?${params.toString()}`;
+  }
+  if (base) return `${base}/embed/video?${params.toString()}`;
+  if (isNativeAndroidApk()) return `https://auraparty-app.onrender.com/embed/video?${params.toString()}`;
+  return `/embed/video?${params.toString()}`;
+}
+
 export function RoomView({
   roomId,
   user,
@@ -201,6 +222,18 @@ export function RoomView({
   const directVideoRef = useRef<HTMLVideoElement | null>(null);
   const mountedVideoKeyRef = useRef('');
   const mountedStartSecRef = useRef(0);
+  const mountedPlayingRef = useRef(true);
+  const videoSyncAnchorRef = useRef<{ sec: number; atMs: number; isPlaying: boolean }>({
+    sec: 0,
+    atMs: 0,
+    isPlaying: true,
+  });
+  const roomVideoRef = useRef<typeof roomVideo>(null);
+  const isHostOrAdminRef = useRef(false);
+  const sendWsRef = useRef<(payload: Record<string, unknown>) => void>(() => {});
+  const lastVideoHeartbeatRef = useRef(0);
+  const suppressHeartbeatUntilRef = useRef(0);
+  const lastGuestResyncRef = useRef(0);
   const localPhoneVideoUrlRef = useRef('');
   const [videoModalVisible, setVideoModalVisible] = useState(false);
   const [videoUrlInput, setVideoUrlInput] = useState('');
@@ -281,6 +314,67 @@ export function RoomView({
   }, [roomVideo?.active, roomVideo?.isPlaying]);
 
   useEffect(() => {
+    const onMessage = (ev: MessageEvent) => {
+      const d = ev.data;
+      if (!d || typeof d !== 'object') return;
+      if (d.type === 'ap_video_ready') {
+        const anchor = videoSyncAnchorRef.current;
+        const elapsed =
+          anchor.isPlaying && anchor.atMs > 0 ? Math.max(0, (Date.now() - anchor.atMs) / 1000) : 0;
+        const liveSec = Math.max(0, Math.floor(anchor.sec + elapsed));
+        videoIframeRef.current?.contentWindow?.postMessage(
+          { type: 'ap_video_cmd', sec: liveSec, isPlaying: anchor.isPlaying },
+          '*'
+        );
+        return;
+      }
+      if (d.type === 'ap_yt_tick') {
+        const ytState = Number(d.state);
+        const ytTime = Math.max(0, Math.floor(Number(d.currentTime || 0)));
+        if (ytState === 1 || ytState === 2) {
+          setVideoClockSec(ytTime);
+        }
+        const curVideo = roomVideoRef.current;
+        if (!curVideo?.active) return;
+        const now = Date.now();
+        if (isHostOrAdminRef.current) {
+          if (ytState === 1 || ytState === 2) {
+            videoSyncAnchorRef.current = { sec: ytTime, atMs: now, isPlaying: ytState === 1 };
+          }
+          if (now < suppressHeartbeatUntilRef.current) return;
+          if (ytState !== 1 && ytState !== 2) return;
+          const nextPlaying = ytState === 1;
+          const prevPlaying = curVideo.isPlaying !== false;
+          const stateChanged = nextPlaying !== prevPlaying;
+          if (stateChanged || now - lastVideoHeartbeatRef.current >= 4000) {
+            lastVideoHeartbeatRef.current = now;
+            sendWsRef.current({
+              type: 'room_video_update',
+              action: 'heartbeat',
+              positionSec: ytTime,
+              isPlaying: nextPlaying,
+            });
+          }
+        } else if (ytState === 1 && now >= suppressHeartbeatUntilRef.current && now - lastGuestResyncRef.current >= 5000) {
+          const anchor = videoSyncAnchorRef.current;
+          if (anchor.isPlaying && anchor.atMs > 0) {
+            const expectedSec = Math.max(0, Math.floor(anchor.sec + (now - anchor.atMs) / 1000));
+            if (Math.abs(ytTime - expectedSec) > 4.5) {
+              lastGuestResyncRef.current = now;
+              videoIframeRef.current?.contentWindow?.postMessage(
+                { type: 'ap_video_cmd', sec: expectedSec, isPlaying: true },
+                '*'
+              );
+            }
+          }
+        }
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
+
+  useEffect(() => {
     const el = phoneAudioRef.current;
     if (el) el.volume = songVolume;
   }, [songVolume]);
@@ -295,7 +389,7 @@ export function RoomView({
           if (next === 0) {
             scroller.scrollTo({ left: 0, behavior: 'smooth' });
           } else {
-            scroller.scrollTo({ left: Math.max(0, next * 88 - 20), behavior: 'smooth' });
+            scroller.scrollTo({ left: next * 96, behavior: 'smooth' });
           }
         }
         return next;
@@ -329,6 +423,7 @@ export function RoomView({
       wsRef.current.send(JSON.stringify(payload));
     }
   }, []);
+  sendWsRef.current = sendWs;
 
   const syncConnectedCount = useCallback(() => {
     setConnectedPeersCount(peersRef.current.size);
@@ -803,35 +898,37 @@ export function RoomView({
           if (!data.video.active) {
             mountedVideoKeyRef.current = '';
             mountedStartSecRef.current = 0;
+            mountedPlayingRef.current = true;
+            videoSyncAnchorRef.current = { sec: 0, atMs: Date.now(), isPlaying: false };
             setRoomVideo(null);
             setVideoClockSec(0);
           } else {
             const v = data.video;
             const mediaKey = `${v.provider || 'youtube'}:${v.videoId}:${v.mediaUrl || ''}`;
             const sec = Math.max(0, Math.floor(Number(v.currentPositionSec || 0)));
+            const playing = v.isPlaying !== false;
+            videoSyncAnchorRef.current = { sec, atMs: Date.now(), isPlaying: playing };
             setVideoClockSec(sec);
             if (mountedVideoKeyRef.current !== mediaKey) {
               mountedVideoKeyRef.current = mediaKey;
               mountedStartSecRef.current = sec;
+              mountedPlayingRef.current = playing;
+              suppressHeartbeatUntilRef.current = Date.now() + 3500;
             } else {
-              // Sync already-mounted player seamlessly without flickering iframe
-              if ((v.provider || 'youtube') === 'youtube' && videoIframeRef.current?.contentWindow) {
-                const win = videoIframeRef.current.contentWindow;
-                win.postMessage(JSON.stringify({ event: 'command', func: 'seekTo', args: [sec, true] }), '*');
-                win.postMessage(
-                  JSON.stringify({ event: 'command', func: v.isPlaying === false ? 'pauseVideo' : 'playVideo', args: [] }),
-                  '*'
-                );
-              } else if (v.provider === 'vimeo' && videoIframeRef.current?.contentWindow) {
-                const win = videoIframeRef.current.contentWindow;
-                win.postMessage(JSON.stringify({ method: 'setCurrentTime', value: sec }), '*');
-                win.postMessage(JSON.stringify({ method: v.isPlaying === false ? 'pause' : 'play' }), '*');
-              } else if (v.provider === 'direct_video' && directVideoRef.current) {
-                if (Math.abs(directVideoRef.current.currentTime - sec) > 1.5) {
+              suppressHeartbeatUntilRef.current = Date.now() + 2000;
+              // Sync already-mounted player seamlessly without reloading iframe
+              const provider = v.provider || 'youtube';
+              if (provider === 'direct_video' && directVideoRef.current) {
+                if (Math.abs(directVideoRef.current.currentTime - sec) > 2.0) {
                   directVideoRef.current.currentTime = sec;
                 }
-                if (v.isPlaying === false) directVideoRef.current.pause();
+                if (!playing) directVideoRef.current.pause();
                 else directVideoRef.current.play().catch(() => {});
+              } else if (videoIframeRef.current?.contentWindow) {
+                videoIframeRef.current.contentWindow.postMessage(
+                  { type: 'ap_video_cmd', sec, isPlaying: playing },
+                  '*'
+                );
               }
             }
             setRoomVideo(v);
@@ -1080,6 +1177,8 @@ export function RoomView({
 
   const isRoomOwner = room?.host_id === user.id || user.role === 'admin' || user.role === 'super_admin';
   const isHostOrAdmin = isRoomOwner || roomAdmins.some((a) => a.user_id === user.id);
+  isHostOrAdminRef.current = isHostOrAdmin;
+  roomVideoRef.current = roomVideo;
 
   const handleKickSpeaker = async (seatNumber: number) => {
     try {
@@ -1308,17 +1407,19 @@ export function RoomView({
           >
             <Music size={14} />
           </button>
-          <button
-            onClick={() => setVideoModalVisible(true)}
-            style={{
-              ...ctrlBtnStyle,
-              background: roomVideo?.active ? 'linear-gradient(135deg, #dc2626, #f59e0b)' : 'rgba(255,255,255,0.14)',
-              border: roomVideo?.active ? '1px solid #fde047' : 'none',
-            }}
-            title="YouTube Video Mode"
-          >
-            <Tv size={14} />
-          </button>
+          {isHostOrAdmin ? (
+            <button
+              onClick={() => setVideoModalVisible(true)}
+              style={{
+                ...ctrlBtnStyle,
+                background: roomVideo?.active ? 'linear-gradient(135deg, #dc2626, #f59e0b)' : 'rgba(255,255,255,0.14)',
+                border: roomVideo?.active ? '1px solid #fde047' : 'none',
+              }}
+              title="Room Video Cinema (Host/Admin)"
+            >
+              <Tv size={14} />
+            </button>
+          ) : null}
           <button
             onClick={() => setRocketModalVisible(true)}
             style={{
@@ -1516,45 +1617,47 @@ export function RoomView({
                 {Math.floor(videoClockSec / 60)}:{String(videoClockSec % 60).padStart(2, '0')}
               </span>
             ) : null}
-            <button
-              type="button"
-              onClick={() => setVideoModalVisible(true)}
-              style={{
-                background: 'rgba(255,255,255,0.12)',
-                border: 'none',
-                borderRadius: 8,
-                color: '#e2e8f0',
-                fontSize: 9.5,
-                fontWeight: 800,
-                padding: '2px 7px',
-                cursor: 'pointer',
-              }}
-            >
-              Change
-            </button>
-            {(isHostOrAdmin || Boolean(mySeat) || Boolean(localPhoneVideo)) ? (
-              <button
-                type="button"
-                onClick={() => {
-                  if (localPhoneVideo) {
-                    URL.revokeObjectURL(localPhoneVideo.url);
-                    setLocalPhoneVideo(null);
-                  }
-                  if (roomVideo?.active) sendWs({ type: 'room_video_update', action: 'stop', active: false });
-                }}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: '#fca5a5',
-                  fontSize: 12,
-                  fontWeight: 900,
-                  cursor: 'pointer',
-                  padding: '0 2px',
-                }}
-                title="Close Video Mode"
-              >
-                ✕
-              </button>
+            {isHostOrAdmin ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setVideoModalVisible(true)}
+                  style={{
+                    background: 'rgba(255,255,255,0.12)',
+                    border: 'none',
+                    borderRadius: 8,
+                    color: '#e2e8f0',
+                    fontSize: 9.5,
+                    fontWeight: 800,
+                    padding: '2px 7px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Change
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (localPhoneVideo) {
+                      URL.revokeObjectURL(localPhoneVideo.url);
+                      setLocalPhoneVideo(null);
+                    }
+                    if (roomVideo?.active) sendWs({ type: 'room_video_update', action: 'stop', active: false });
+                  }}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: '#fca5a5',
+                    fontSize: 12,
+                    fontWeight: 900,
+                    cursor: 'pointer',
+                    padding: '0 2px',
+                  }}
+                  title="Close Video Mode"
+                >
+                  ✕
+                </button>
+              </>
             ) : null}
           </div>
 
@@ -1572,7 +1675,7 @@ export function RoomView({
                 key={roomVideo.mediaUrl}
                 ref={directVideoRef}
                 src={roomVideo.mediaUrl}
-                controls
+                controls={isHostOrAdmin}
                 autoPlay={roomVideo.isPlaying !== false}
                 playsInline
                 onLoadedMetadata={(e) => {
@@ -1582,21 +1685,59 @@ export function RoomView({
                   }
                   if (roomVideo.isPlaying === false) vid.pause();
                 }}
+                onPlay={(e) => {
+                  if (!isHostOrAdmin || Date.now() < suppressHeartbeatUntilRef.current) return;
+                  sendWs({
+                    type: 'room_video_update',
+                    action: 'play',
+                    positionSec: Math.floor(e.currentTarget.currentTime || 0),
+                  });
+                }}
+                onPause={(e) => {
+                  if (!isHostOrAdmin || Date.now() < suppressHeartbeatUntilRef.current) return;
+                  sendWs({
+                    type: 'room_video_update',
+                    action: 'pause',
+                    positionSec: Math.floor(e.currentTarget.currentTime || 0),
+                  });
+                }}
+                onSeeked={(e) => {
+                  if (!isHostOrAdmin || Date.now() < suppressHeartbeatUntilRef.current) return;
+                  sendWs({
+                    type: 'room_video_update',
+                    action: 'seek',
+                    positionSec: Math.floor(e.currentTarget.currentTime || 0),
+                  });
+                }}
+                onTimeUpdate={(e) => {
+                  const pos = Math.floor(e.currentTarget.currentTime || 0);
+                  setVideoClockSec(pos);
+                  if (!isHostOrAdmin || Date.now() < suppressHeartbeatUntilRef.current) return;
+                  const now = Date.now();
+                  if (now - lastVideoHeartbeatRef.current >= 4000) {
+                    lastVideoHeartbeatRef.current = now;
+                    sendWs({
+                      type: 'room_video_update',
+                      action: 'heartbeat',
+                      positionSec: pos,
+                      isPlaying: !e.currentTarget.paused,
+                    });
+                  }
+                }}
                 style={{ width: '100%', height: '100%', display: 'block', background: '#000' }}
               />
             ) : (
               <iframe
                 key={`${roomVideo?.provider || 'youtube'}:${roomVideo?.videoId}`}
                 ref={videoIframeRef}
-                src={
-                  roomVideo?.provider === 'vimeo'
-                    ? `https://player.vimeo.com/video/${roomVideo.videoId}?autoplay=1#t=${mountedStartSecRef.current}s`
-                    : roomVideo?.provider === 'dailymotion'
-                      ? `https://www.dailymotion.com/embed/video/${roomVideo.videoId}?autoplay=1&start=${mountedStartSecRef.current}`
-                      : roomVideo?.provider === 'gdrive'
-                        ? `https://drive.google.com/file/d/${roomVideo.videoId}/preview`
-                        : `https://www.youtube-nocookie.com/embed/${roomVideo?.videoId}?autoplay=1&playsinline=1&rel=0&enablejsapi=1&start=${mountedStartSecRef.current}&origin=${encodeURIComponent(window.location.origin)}`
-                }
+                src={buildVideoEmbedUrl(
+                  (roomVideo?.provider && roomVideo.provider !== 'direct_video'
+                    ? roomVideo.provider
+                    : 'youtube') as 'youtube' | 'vimeo' | 'dailymotion' | 'gdrive',
+                  roomVideo?.videoId || '',
+                  mountedStartSecRef.current,
+                  mountedPlayingRef.current
+                )}
                 title={roomVideo?.title || 'Room Video'}
                 allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
                 allowFullScreen
@@ -1605,7 +1746,7 @@ export function RoomView({
             )}
           </div>
 
-          {!localPhoneVideo && roomVideo?.active && (isHostOrAdmin || Boolean(mySeat)) ? (
+          {!localPhoneVideo && roomVideo?.active ? (
             <div
               style={{
                 display: 'flex',
@@ -1617,60 +1758,80 @@ export function RoomView({
                 borderTop: '1px solid rgba(255,255,255,0.08)',
               }}
             >
-              <button
-                type="button"
-                onClick={() =>
-                  sendWs({
-                    type: 'room_video_update',
-                    action: roomVideo.isPlaying === false ? 'play' : 'pause',
-                    positionSec:
-                      roomVideo.provider === 'direct_video' && directVideoRef.current
-                        ? Math.floor(directVideoRef.current.currentTime)
-                        : videoClockSec,
-                  })
-                }
-                style={{ ...chipStyle, padding: '2px 8px', fontSize: 10, cursor: 'pointer' }}
-              >
-                {roomVideo.isPlaying === false ? '▶ Play All' : '⏸ Pause All'}
-              </button>
-              <div style={{ display: 'flex', gap: 4 }}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const target = Math.max(0, (roomVideo.provider === 'direct_video' && directVideoRef.current ? Math.floor(directVideoRef.current.currentTime) : videoClockSec) - 15);
-                    sendWs({ type: 'room_video_update', action: 'seek', positionSec: target });
-                  }}
-                  style={{ ...chipStyle, padding: '2px 7px', fontSize: 10, cursor: 'pointer' }}
-                >
-                  ⏪ -15s
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const target = (roomVideo.provider === 'direct_video' && directVideoRef.current ? Math.floor(directVideoRef.current.currentTime) : videoClockSec) + 15;
-                    sendWs({ type: 'room_video_update', action: 'seek', positionSec: target });
-                  }}
-                  style={{ ...chipStyle, padding: '2px 7px', fontSize: 10, cursor: 'pointer' }}
-                >
-                  +15s ⏩
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    sendWs({
-                      type: 'room_video_update',
-                      action: 'sync',
-                      positionSec:
-                        roomVideo.provider === 'direct_video' && directVideoRef.current
-                          ? Math.floor(directVideoRef.current.currentTime)
-                          : videoClockSec,
-                    })
-                  }
-                  style={{ ...chipStyle, padding: '2px 7px', fontSize: 10, borderColor: '#34d399', color: '#6ee7b7', cursor: 'pointer' }}
-                >
-                  🔄 Sync Everyone
-                </button>
-              </div>
+              {isHostOrAdmin ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      sendWs({
+                        type: 'room_video_update',
+                        action: roomVideo.isPlaying === false ? 'play' : 'pause',
+                        positionSec:
+                          roomVideo.provider === 'direct_video' && directVideoRef.current
+                            ? Math.floor(directVideoRef.current.currentTime)
+                            : videoClockSec,
+                      })
+                    }
+                    style={{ ...chipStyle, padding: '2px 8px', fontSize: 10, cursor: 'pointer' }}
+                  >
+                    {roomVideo.isPlaying === false ? '▶ Play All' : '⏸ Pause All'}
+                  </button>
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = Math.max(0, (roomVideo.provider === 'direct_video' && directVideoRef.current ? Math.floor(directVideoRef.current.currentTime) : videoClockSec) - 15);
+                        sendWs({ type: 'room_video_update', action: 'seek', positionSec: target });
+                      }}
+                      style={{ ...chipStyle, padding: '2px 7px', fontSize: 10, cursor: 'pointer' }}
+                    >
+                      ⏪ -15s
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = (roomVideo.provider === 'direct_video' && directVideoRef.current ? Math.floor(directVideoRef.current.currentTime) : videoClockSec) + 15;
+                        sendWs({ type: 'room_video_update', action: 'seek', positionSec: target });
+                      }}
+                      style={{ ...chipStyle, padding: '2px 7px', fontSize: 10, cursor: 'pointer' }}
+                    >
+                      +15s ⏩
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        sendWs({
+                          type: 'room_video_update',
+                          action: 'sync',
+                          positionSec:
+                            roomVideo.provider === 'direct_video' && directVideoRef.current
+                              ? Math.floor(directVideoRef.current.currentTime)
+                              : videoClockSec,
+                        })
+                      }
+                      style={{ ...chipStyle, padding: '2px 7px', fontSize: 10, borderColor: '#34d399', color: '#6ee7b7', cursor: 'pointer' }}
+                    >
+                      🔄 Sync Everyone
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <span style={{ fontSize: 10, fontWeight: 700, color: '#cbd5e1' }}>
+                    👑 Host Cinema • {roomVideo.isPlaying === false ? '⏸ Paused' : '▶ Synced Live'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sendWs({ type: 'room_video_sync_req' });
+                      onToast('Syncing with Room Host playback...');
+                    }}
+                    style={{ ...chipStyle, padding: '2px 8px', fontSize: 10, borderColor: '#34d399', color: '#6ee7b7', cursor: 'pointer' }}
+                  >
+                    🔄 Re-sync
+                  </button>
+                </>
+              )}
             </div>
           ) : null}
         </div>
@@ -2211,7 +2372,7 @@ export function RoomView({
           </div>
         ) : null}
 
-        <div className="scroll-area" style={{ paddingRight: 2, paddingBottom: 6 }}>
+        <div className="scroll-area" style={{ paddingRight: promoVisible ? 110 : 2, paddingBottom: 6 }}>
           {displayedMessages.map((m) => {
             let meta: any = {};
             try {
@@ -2324,59 +2485,41 @@ export function RoomView({
           <div ref={chatEndRef} />
         </div>
 
-        {/* Horizontally Manually Scrollable + Auto-Gliding Game Banner Strip Above Bottom Controls */}
+        {/* Compact Bottom-Right Corner Horizontally Scrollable Game Widget */}
         {promoVisible ? (
           <div
             style={{
-              flexShrink: 0,
-              marginBottom: 4,
-              borderRadius: 12,
-              background: 'linear-gradient(135deg, rgba(15,23,42,0.88), rgba(46,16,74,0.88))',
-              border: '1px solid rgba(245, 194, 66, 0.45)',
-              padding: '4px 6px',
+              position: 'absolute',
+              right: 6,
+              bottom: 8,
+              zIndex: 10,
+              width: 102,
+              borderRadius: 14,
+              background: 'linear-gradient(145deg, rgba(15,23,42,0.92), rgba(46,16,74,0.92))',
+              border: '1.5px solid rgba(245, 194, 66, 0.72)',
+              boxShadow: '0 8px 20px rgba(0,0,0,0.45)',
+              padding: '5px 5px 6px',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-              <span style={{ fontSize: 9, fontWeight: 900, color: '#fde047', letterSpacing: 0.4 }}>
-                🎮 LIVE GAMES • Swipe to Pick
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 3 }}>
+              <span style={{ fontSize: 8.5, fontWeight: 900, color: '#fde047', letterSpacing: 0.3 }}>
+                🎮 GAMES
               </span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    promoPausedUntilRef.current = Date.now() + 8000;
-                    promoScrollRef.current?.scrollBy({ left: -140, behavior: 'smooth' });
-                  }}
-                  style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: 6, color: '#fff', width: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
-                  aria-label="Scroll games left"
-                >
-                  <ChevronLeft size={11} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    promoPausedUntilRef.current = Date.now() + 8000;
-                    promoScrollRef.current?.scrollBy({ left: 140, behavior: 'smooth' });
-                  }}
-                  style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: 6, color: '#fff', width: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
-                  aria-label="Scroll games right"
-                >
-                  <ChevronRight size={11} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPromoVisible(false)}
-                  style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.6)', fontSize: 11, lineHeight: 1, padding: '0 2px', cursor: 'pointer' }}
-                  title="Minimize game bar"
-                >
-                  ✕
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setPromoVisible(false)}
+                style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.65)', fontSize: 10.5, lineHeight: 1, padding: '0 2px', cursor: 'pointer' }}
+                title="Minimize game bar"
+              >
+                ✕
+              </button>
             </div>
             <div
               ref={promoScrollRef}
-              onScroll={() => {
+              onScroll={(e) => {
                 promoPausedUntilRef.current = Date.now() + 8000;
+                const idx = Math.min(ROOM_PROMO_GAMES.length - 1, Math.max(0, Math.round(e.currentTarget.scrollLeft / 96)));
+                if (idx !== promoGameIdx) setPromoGameIdx(idx);
               }}
               style={{
                 display: 'flex',
@@ -2403,26 +2546,27 @@ export function RoomView({
                     }}
                     style={{
                       flexShrink: 0,
-                      scrollSnapAlign: 'start',
-                      width: 84,
+                      scrollSnapAlign: 'center',
+                      width: 90,
                       borderRadius: 10,
                       padding: '4px 5px',
-                      background: active ? 'rgba(245,194,66,0.2)' : 'rgba(255,255,255,0.06)',
-                      border: `1px solid ${active ? '#fde047' : 'rgba(255,255,255,0.14)'}`,
+                      background: active ? 'rgba(245,194,66,0.22)' : 'rgba(255,255,255,0.06)',
+                      border: `1px solid ${active ? '#fde047' : 'rgba(255,255,255,0.16)'}`,
                       color: '#fff',
                       display: 'flex',
+                      flexDirection: 'column',
                       alignItems: 'center',
-                      gap: 5,
+                      gap: 2,
                       cursor: 'pointer',
-                      textAlign: 'left',
+                      textAlign: 'center',
                     }}
                   >
-                    <img src={g.thumb} alt={g.title} style={{ width: 24, height: 24, objectFit: 'contain', flexShrink: 0 }} />
-                    <div style={{ minWidth: 0 }}>
+                    <img src={g.thumb} alt={g.title} style={{ width: 32, height: 32, objectFit: 'contain', flexShrink: 0 }} />
+                    <div style={{ width: '100%', minWidth: 0 }}>
                       <div style={{ fontSize: 9.5, fontWeight: 900, color: '#fef08a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {g.title}
                       </div>
-                      <div style={{ fontSize: 8, fontWeight: 700, color: '#6ee7b7', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <div style={{ fontSize: 7.8, fontWeight: 700, color: '#6ee7b7', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {g.hook}
                       </div>
                     </div>
@@ -2430,26 +2574,56 @@ export function RoomView({
                 );
               })}
             </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 3 }}>
+              <button
+                type="button"
+                onClick={() => {
+                  promoPausedUntilRef.current = Date.now() + 8000;
+                  promoScrollRef.current?.scrollBy({ left: -96, behavior: 'smooth' });
+                }}
+                style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: 6, color: '#fff', width: 18, height: 16, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                aria-label="Previous game"
+              >
+                <ChevronLeft size={10} />
+              </button>
+              <span style={{ fontSize: 8.5, fontWeight: 800, color: 'rgba(255,255,255,0.75)' }}>
+                {promoGameIdx + 1}/{ROOM_PROMO_GAMES.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  promoPausedUntilRef.current = Date.now() + 8000;
+                  promoScrollRef.current?.scrollBy({ left: 96, behavior: 'smooth' });
+                }}
+                style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: 6, color: '#fff', width: 18, height: 16, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                aria-label="Next game"
+              >
+                <ChevronRight size={10} />
+              </button>
+            </div>
           </div>
         ) : (
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 4, flexShrink: 0 }}>
-            <button
-              type="button"
-              onClick={() => setPromoVisible(true)}
-              style={{
-                padding: '3px 10px',
-                borderRadius: 999,
-                background: 'linear-gradient(135deg, rgba(16,185,129,0.88), rgba(15,23,42,0.92))',
-                border: '1px solid #fde047',
-                color: '#fef08a',
-                fontSize: 9.5,
-                fontWeight: 900,
-                cursor: 'pointer',
-              }}
-            >
-              🎮 Show Game Bar
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setPromoVisible(true)}
+            style={{
+              position: 'absolute',
+              right: 8,
+              bottom: 8,
+              zIndex: 10,
+              padding: '4px 10px',
+              borderRadius: 999,
+              background: 'linear-gradient(135deg, rgba(16,185,129,0.9), rgba(15,23,42,0.94))',
+              border: '1px solid #fde047',
+              color: '#fef08a',
+              fontSize: 9.5,
+              fontWeight: 900,
+              cursor: 'pointer',
+              boxShadow: '0 4px 12px rgba(0,0,0,0.4)',
+            }}
+          >
+            🎮 Games
+          </button>
         )}
       </div>
 
@@ -3458,8 +3632,8 @@ export function RoomView({
         </div>
       ) : null}
 
-      {/* Room Synced Cinema Mode Modal (YouTube, Vimeo, Dailymotion, Drive, MP4 Links & Phone Videos) */}
-      {videoModalVisible ? (
+      {/* Room Synced Cinema Mode Modal (Host/Admin Only: YouTube, Vimeo, Dailymotion, Drive, MP4 Links & Phone Videos) */}
+      {isHostOrAdmin && videoModalVisible ? (
         <div className="modal-backdrop bottom" onClick={() => setVideoModalVisible(false)}>
           <div
             className="modal-sheet"

@@ -598,31 +598,80 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.equal(joinedVideo.videoId, 'jfKfPfyJRdk');
   assert.ok(joinedVideo.currentPositionSec >= 45);
   assert.equal(joinedVideo.isPlaying, true);
-  fanWs.close();
-
-  // Direct MP4 / external app URL also parses cleanly
-  const mp4Broadcast = new Promise((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error('Timeout waiting for direct_video')), 2000);
-    hostWs.on('message', (raw) => {
-      const ev = JSON.parse(String(raw));
-      if (ev.type === 'room_video_state' && ev.video?.provider === 'direct_video') {
-        clearTimeout(t);
-        resolve(ev.video);
-      }
-    });
+  // Demote fan back to regular guest, then verify non-admin fan CANNOT control video (strictly Admin / Host only)
+  const demoteRes = await api(srv.baseUrl, `/api/rooms/${roomId}/moderate`, {
+    method: 'POST',
+    token: hostToken,
+    body: { action: 'demote_admin', targetUserId: fanId },
   });
-  hostWs.send(
-    JSON.stringify({
-      type: 'room_video_update',
-      action: 'start',
-      active: true,
-      urlOrId: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
-      title: 'External MP4 Clip',
-    })
-  );
-  const mp4Video = await mp4Broadcast;
-  assert.equal(mp4Video.provider, 'direct_video');
-  hostWs.close();
+  assert.equal(demoteRes.status, 200);
+
+  try {
+    const errNotice = new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('Expected error_notice for non-admin video control')), 2000);
+      fanWs.on('message', (raw) => {
+        const ev = JSON.parse(String(raw));
+        if (ev.type === 'error_notice' && ev.error.includes('Admin')) {
+          clearTimeout(t);
+          resolve(ev);
+        }
+      });
+    });
+    fanWs.send(JSON.stringify({ type: 'room_video_update', action: 'pause' }));
+    await errNotice;
+
+    // Guest CAN request read-only sync
+    const syncReply = new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('Timeout waiting for room_video_sync_req reply')), 2000);
+      fanWs.on('message', (raw) => {
+        const ev = JSON.parse(String(raw));
+        if (ev.type === 'room_video_state' && ev.video?.active) {
+          clearTimeout(t);
+          resolve(ev.video);
+        }
+      });
+    });
+    fanWs.send(JSON.stringify({ type: 'room_video_sync_req' }));
+    const resynced = await syncReply;
+    assert.equal(resynced.videoId, 'jfKfPfyJRdk');
+  } finally {
+    fanWs.close();
+  }
+
+  // Host heartbeat updates timestamp & /embed/video returns YT.Player wrapper HTML
+  hostWs.send(JSON.stringify({ type: 'room_video_update', action: 'heartbeat', positionSec: 125, isPlaying: true }));
+  await new Promise((r) => setTimeout(r, 60));
+  const embedRes = await fetch(`${srv.baseUrl}/embed/video?provider=youtube&id=jfKfPfyJRdk&start=125&playing=1`);
+  assert.equal(embedRes.status, 200);
+  const embedHtml = await embedRes.text();
+  assert.ok(embedHtml.includes('YT.Player'));
+
+  // Direct MP4 / external app URL also parses cleanly (by Host)
+  try {
+    const mp4Broadcast = new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('Timeout waiting for direct_video')), 2000);
+      hostWs.on('message', (raw) => {
+        const ev = JSON.parse(String(raw));
+        if (ev.type === 'room_video_state' && ev.video?.provider === 'direct_video') {
+          clearTimeout(t);
+          resolve(ev.video);
+        }
+      });
+    });
+    hostWs.send(
+      JSON.stringify({
+        type: 'room_video_update',
+        action: 'start',
+        active: true,
+        urlOrId: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
+        title: 'External MP4 Clip',
+      })
+    );
+    const mp4Video = await mp4Broadcast;
+    assert.equal(mp4Video.provider, 'direct_video');
+  } finally {
+    hostWs.close();
+  }
 
   // Persistent SQLite Media Blobs + 1-to-1 Private DM Photo Verification
   const tinyPngB64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';

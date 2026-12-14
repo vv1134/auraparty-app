@@ -62,6 +62,7 @@ export function isNativeAndroidApk(): boolean {
   return (
     Boolean(window.AuraNative?.isNativeApp?.()) ||
     window.location.hostname === 'app.auraparty.local' ||
+    window.location.hostname === 'appassets.auraparty.local' ||
     window.location.protocol === 'file:'
   );
 }
