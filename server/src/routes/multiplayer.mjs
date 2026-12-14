@@ -484,55 +484,73 @@ function applySingleGameStep({ gameType, players, state, seatIdx, action, payloa
   throw Object.assign(new Error('Unsupported game'), { statusCode: 400 });
 }
 
-function advanceBotsIfNeeded({ gameType, players, state }) {
-  let curr = state;
-  let winnerId = null;
-  let draw = false;
-  for (let guard = 0; guard < 12; guard++) {
-    const bot = players[curr.turnIndex];
-    if (!bot || !bot.isBot || winnerId || draw) break;
+function computeSingleBotStep({ gameType, players, state }) {
+  const bot = players[state?.turnIndex];
+  if (!bot || !bot.isBot) return null;
 
-    if (gameType === 'ttt') {
-      const empties = curr.board.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
-      if (empties.length === 0) break;
-      const pick = empties.includes(4) ? 4 : empties[crypto.randomInt(empties.length)];
-      const res = applySingleGameStep({ gameType, players, state: curr, seatIdx: curr.turnIndex, action: 'ttt_move', payload: { cellIndex: pick } });
-      curr = res.nextState;
-      winnerId = res.winnerId;
-      draw = res.draw;
-    } else if (gameType === 'ludo') {
-      if (curr.phase === 'roll') {
-        const r1 = applySingleGameStep({ gameType, players, state: curr, seatIdx: curr.turnIndex, action: 'ludo_roll', payload: {} });
-        curr = r1.nextState;
-        winnerId = r1.winnerId;
-      } else {
-        const movable = getLudoMovableTokens(curr.tokens[curr.turnIndex], curr.dice);
-        if (movable.length === 0) break;
-        // Prefer furthest advanced piece
-        movable.sort((a, b) => curr.tokens[curr.turnIndex][b] - curr.tokens[curr.turnIndex][a]);
-        const r2 = applySingleGameStep({ gameType, players, state: curr, seatIdx: curr.turnIndex, action: 'ludo_move', payload: { tokenIndex: movable[0] } });
-        curr = r2.nextState;
-        winnerId = r2.winnerId;
-      }
-    } else if (gameType === 'carrom') {
-      const avail = curr.pucks.filter((p) => !p.pocketed && p.color !== 'queen');
-      const pocketedIds = avail.length > 0 && crypto.randomInt(100) < 62 ? [avail[0].id] : [];
-      const r = applySingleGameStep({ gameType, players, state: curr, seatIdx: curr.turnIndex, action: 'carrom_shot', payload: { pucks: curr.pucks, pocketedIds, strikerFouled: false } });
-      curr = r.nextState;
-      winnerId = r.winnerId;
-    } else if (gameType === 'cards') {
-      const hand = curr.hands[curr.turnIndex];
-      const top = curr.discardTop;
-      const validIdx = hand.findIndex((c) => c.color === 'wild' || c.color === curr.activeColor || c.value === top.value);
-      const r =
-        validIdx >= 0
-          ? applySingleGameStep({ gameType, players, state: curr, seatIdx: curr.turnIndex, action: 'cards_play', payload: { cardIndex: validIdx, chosenColor: CARD_COLORS[crypto.randomInt(4)] } })
-          : applySingleGameStep({ gameType, players, state: curr, seatIdx: curr.turnIndex, action: 'cards_draw', payload: {} });
-      curr = r.nextState;
-      winnerId = r.winnerId;
-    }
+  if (gameType === 'ttt') {
+    const empties = state.board.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
+    if (empties.length === 0) return null;
+    const pick = empties.includes(4) ? 4 : empties[crypto.randomInt(empties.length)];
+    return applySingleGameStep({ gameType, players, state, seatIdx: state.turnIndex, action: 'ttt_move', payload: { cellIndex: pick } });
   }
-  return { nextState: curr, winnerId, draw };
+
+  if (gameType === 'ludo') {
+    if (state.phase === 'roll') {
+      return applySingleGameStep({ gameType, players, state, seatIdx: state.turnIndex, action: 'ludo_roll', payload: {} });
+    }
+    const movable = getLudoMovableTokens(state.tokens[state.turnIndex], state.dice);
+    if (movable.length === 0) return null;
+    movable.sort((a, b) => state.tokens[state.turnIndex][b] - state.tokens[state.turnIndex][a]);
+    return applySingleGameStep({ gameType, players, state, seatIdx: state.turnIndex, action: 'ludo_move', payload: { tokenIndex: movable[0] } });
+  }
+
+  if (gameType === 'carrom') {
+    const avail = (state.pucks || []).filter((p) => !p.pocketed && p.color !== 'queen');
+    const target = avail.length > 0 ? avail[crypto.randomInt(avail.length)] : null;
+    const willPocket = Boolean(target) && crypto.randomInt(100) < 58;
+    const pocketedIds = willPocket && target ? [target.id] : [];
+    const nextPucks =
+      !willPocket && target
+        ? state.pucks.map((p) =>
+            p.id === target.id
+              ? {
+                  ...p,
+                  x: Math.max(58, Math.min(342, Math.round((p.x + crypto.randomInt(-18, 19)) * 10) / 10)),
+                  y: Math.max(58, Math.min(342, Math.round((p.y + crypto.randomInt(-18, 19)) * 10) / 10)),
+                }
+              : p
+          )
+        : state.pucks;
+    return applySingleGameStep({
+      gameType,
+      players,
+      state,
+      seatIdx: state.turnIndex,
+      action: 'carrom_shot',
+      payload: { pucks: nextPucks, pocketedIds, strikerFouled: false },
+    });
+  }
+
+  if (gameType === 'cards') {
+    const hand = state.hands[state.turnIndex] || [];
+    const top = state.discardTop;
+    const validIdx = hand.findIndex((c) => c.color === 'wild' || c.color === state.activeColor || c.value === top?.value);
+    if (validIdx >= 0) {
+      const freqColor = hand.find((c, i) => i !== validIdx && c.color !== 'wild')?.color || CARD_COLORS[crypto.randomInt(4)];
+      return applySingleGameStep({
+        gameType,
+        players,
+        state,
+        seatIdx: state.turnIndex,
+        action: 'cards_play',
+        payload: { cardIndex: validIdx, chosenColor: freqColor },
+      });
+    }
+    return applySingleGameStep({ gameType, players, state, seatIdx: state.turnIndex, action: 'cards_draw', payload: {} });
+  }
+
+  return null;
 }
 
 function sanitizeTableForViewer(row, viewerId) {
@@ -574,6 +592,15 @@ function sanitizeTableForViewer(row, viewerId) {
  */
 export function createMultiplayerRouter({ db, requireAuth, broadcastToRoom, notifyUser }) {
   const router = Router();
+  const botTimers = new Map();
+
+  function clearBotTimer(tableId) {
+    const timers = botTimers.get(tableId);
+    if (Array.isArray(timers)) {
+      for (const t of timers) clearTimeout(t);
+    }
+    botTimers.delete(tableId);
+  }
 
   function emitTableUpdate(row) {
     const players = JSON.parse(row.players_json || '[]');
@@ -589,6 +616,181 @@ export function createMultiplayerRouter({ db, requireAuth, broadcastToRoom, noti
     if (row.invited_user_id && !players.some((p) => p.id === row.invited_user_id)) {
       notifyUser?.(row.invited_user_id, { type: 'multiplayer_table', table: sanitizeTableForViewer(row, row.invited_user_id) });
     }
+  }
+
+  function emitLiveBotEvent(row, bot, event) {
+    const players = JSON.parse(row.players_json || '[]');
+    for (const p of players) {
+      if (!p.isBot) {
+        notifyUser?.(p.id, {
+          type: 'mp_live_event',
+          tableId: row.id,
+          fromUserId: bot.id,
+          fromName: bot.name,
+          event,
+        });
+      }
+    }
+  }
+
+  function commitStepResult(row, players, stepResult, now) {
+    const isFinished = Boolean(stepResult.winnerId) || stepResult.draw;
+    const potCoins = row.stake_coins * players.filter((p) => !p.isBot).length;
+
+    runInTransaction(db, () => {
+      db.prepare('UPDATE multiplayer_tables SET status = ?, state_json = ?, winner_id = ?, updated_at = ? WHERE id = ?').run(
+        isFinished ? 'finished' : 'playing',
+        JSON.stringify(stepResult.nextState),
+        stepResult.winnerId || '',
+        now,
+        row.id
+      );
+
+      if (isFinished) {
+        if (stepResult.draw && potCoins > 0) {
+          for (const p of players) {
+            if (!p.isBot) {
+              adjustBalance(db, {
+                userId: p.id,
+                currency: 'COIN',
+                delta: row.stake_coins,
+                txType: 'GAME_TABLE_REFUND',
+                referenceId: row.id,
+                note: `Draw refund (${row.game_type.toUpperCase()})`,
+              });
+            }
+          }
+        } else if (stepResult.winnerId && !String(stepResult.winnerId).startsWith('bot_')) {
+          if (potCoins > 0) {
+            adjustBalance(db, {
+              userId: stepResult.winnerId,
+              currency: 'COIN',
+              delta: potCoins,
+              txType: 'MULTIPLAYER_WIN',
+              referenceId: row.id,
+              note: `Won ${potCoins.toLocaleString()} Coins in ${row.game_type.toUpperCase()}`,
+            });
+          }
+          // Reward progression on real coin matches
+          if (row.stake_coins > 0) {
+            for (const p of players) {
+              if (!p.isBot) {
+                const winBonusXp = p.id === stepResult.winnerId ? Math.max(25, Math.floor(potCoins / 5)) : 10;
+                applyUserProgression(db, p.id, {
+                  addedXp: winBonusXp,
+                  wageredCoins: row.stake_coins,
+                  now,
+                });
+              }
+            }
+          }
+        }
+      }
+    });
+
+    const updated = db.prepare('SELECT * FROM multiplayer_tables WHERE id = ?').get(row.id);
+    emitTableUpdate(updated);
+    return updated;
+  }
+
+  function executeSingleBotStep(tableId) {
+    clearBotTimer(tableId);
+    let row;
+    try {
+      row = db.prepare('SELECT * FROM multiplayer_tables WHERE id = ?').get(tableId);
+    } catch {
+      return;
+    }
+    if (!row || row.status !== 'playing') return;
+
+    const players = JSON.parse(row.players_json || '[]');
+    const currentState = JSON.parse(row.state_json || '{}');
+    const stepResult = computeSingleBotStep({ gameType: row.game_type, players, state: currentState });
+    if (!stepResult) return;
+
+    const now = new Date().toISOString();
+    const updated = commitStepResult(row, players, stepResult, now);
+    if (updated && updated.status === 'playing') {
+      scheduleBotTurnIfNeeded(updated);
+    }
+  }
+
+  function scheduleBotTurnIfNeeded(rowOrId) {
+    let row = typeof rowOrId === 'string'
+      ? db.prepare('SELECT * FROM multiplayer_tables WHERE id = ?').get(rowOrId)
+      : rowOrId;
+    if (!row || row.status !== 'playing') return;
+    if (botTimers.has(row.id)) return;
+
+    const players = JSON.parse(row.players_json || '[]');
+    const state = JSON.parse(row.state_json || '{}');
+    const bot = players[state.turnIndex];
+    if (!bot || !bot.isBot) return;
+
+    const handles = [];
+    const reg = (fn, ms) => {
+      const t = setTimeout(fn, ms);
+      t.unref?.();
+      handles.push(t);
+      return t;
+    };
+
+    if (row.game_type === 'ludo') {
+      if (state.phase === 'roll') {
+        const humanHopMs = state.lastMove?.dice ? Math.min(1800, Math.max(1050, state.lastMove.dice * 135 + 480)) : 1100;
+        reg(() => {
+          try {
+            const fresh = db.prepare('SELECT * FROM multiplayer_tables WHERE id = ?').get(row.id);
+            if (fresh && fresh.status === 'playing') {
+              emitLiveBotEvent(fresh, bot, { kind: 'ludo_rolling' });
+            }
+          } catch {
+            // ignore if DB closed during shutdown
+          }
+        }, Math.max(300, humanHopMs - 420));
+        reg(() => executeSingleBotStep(row.id), humanHopMs);
+      } else {
+        reg(() => executeSingleBotStep(row.id), 900);
+      }
+    } else if (row.game_type === 'carrom') {
+      const avail = (state.pucks || []).filter((p) => !p.pocketed && p.color !== 'queen');
+      const target = avail.length > 0 ? avail[crypto.randomInt(avail.length)] : null;
+      const strikerY = state.turnIndex % 2 === 0 ? 319 : 81;
+      const strikerX = Math.max(104, Math.min(296, Math.round(target ? target.x : 200)));
+      const tx = target ? target.x : 200;
+      const ty = target ? target.y : 200;
+      const dx = tx - strikerX;
+      const dy = ty - strikerY;
+      const dist = Math.hypot(dx, dy) || 1;
+      const aimDrag = {
+        x: Math.round((strikerX - (dx / dist) * 56) * 10) / 10,
+        y: Math.round((strikerY - (dy / dist) * 56) * 10) / 10,
+      };
+      const vx = (dx / dist) * 15.5;
+      const vy = (dy / dist) * 15.5;
+
+      reg(() => {
+        try {
+          const fresh = db.prepare('SELECT * FROM multiplayer_tables WHERE id = ?').get(row.id);
+          if (fresh && fresh.status === 'playing') {
+            emitLiveBotEvent(fresh, bot, { kind: 'carrom_aim', strikerX, strikerY, aimDrag });
+          }
+        } catch {}
+      }, 900);
+      reg(() => {
+        try {
+          const fresh = db.prepare('SELECT * FROM multiplayer_tables WHERE id = ?').get(row.id);
+          if (fresh && fresh.status === 'playing') {
+            emitLiveBotEvent(fresh, bot, { kind: 'carrom_shoot', strikerX, strikerY, vx, vy });
+          }
+        } catch {}
+      }, 1450);
+      reg(() => executeSingleBotStep(row.id), 2700);
+    } else {
+      reg(() => executeSingleBotStep(row.id), 1050);
+    }
+
+    botTimers.set(row.id, handles);
   }
 
   function joinTableAtomic(row, joiningUser) {
@@ -671,6 +873,7 @@ export function createMultiplayerRouter({ db, requireAuth, broadcastToRoom, noti
   router.get('/tables/:id', requireAuth, (req, res) => {
     const row = db.prepare('SELECT * FROM multiplayer_tables WHERE id = ?').get(req.params.id);
     if (!row) return res.status(404).json({ error: 'Match table not found' });
+    scheduleBotTurnIfNeeded(row);
     res.json({ table: sanitizeTableForViewer(row, req.user.id) });
   });
 
@@ -856,6 +1059,7 @@ export function createMultiplayerRouter({ db, requireAuth, broadcastToRoom, noti
       row.id
     );
     const updated = db.prepare('SELECT * FROM multiplayer_tables WHERE id = ?').get(row.id);
+    clearBotTimer(row.id);
     emitTableUpdate(updated);
     res.json({ table: sanitizeTableForViewer(updated, req.user.id) });
   });
@@ -888,6 +1092,7 @@ export function createMultiplayerRouter({ db, requireAuth, broadcastToRoom, noti
       );
     });
     const updated = db.prepare('SELECT * FROM multiplayer_tables WHERE id = ?').get(row.id);
+    clearBotTimer(row.id);
     emitTableUpdate(updated);
     res.json({ table: sanitizeTableForViewer(updated, req.user.id) });
   });
@@ -924,74 +1129,17 @@ export function createMultiplayerRouter({ db, requireAuth, broadcastToRoom, noti
         action: parsed.data.action,
         payload: parsed.data.payload,
       });
-      if (!stepResult.winnerId && !stepResult.draw) {
-        stepResult = advanceBotsIfNeeded({
-          gameType: row.game_type,
-          players,
-          state: stepResult.nextState,
-        });
-      }
     } catch (err) {
       return res.status(err.statusCode || 400).json({ error: err.message });
     }
 
     const now = new Date().toISOString();
-    const isFinished = Boolean(stepResult.winnerId) || stepResult.draw;
-    const potCoins = row.stake_coins * players.filter((p) => !p.isBot).length;
+    clearBotTimer(row.id);
+    const updated = commitStepResult(row, players, stepResult, now);
+    if (updated && updated.status === 'playing') {
+      scheduleBotTurnIfNeeded(updated);
+    }
 
-    runInTransaction(db, () => {
-      db.prepare('UPDATE multiplayer_tables SET status = ?, state_json = ?, winner_id = ?, updated_at = ? WHERE id = ?').run(
-        isFinished ? 'finished' : 'playing',
-        JSON.stringify(stepResult.nextState),
-        stepResult.winnerId || '',
-        now,
-        row.id
-      );
-
-      if (isFinished) {
-        if (stepResult.draw && potCoins > 0) {
-          for (const p of players) {
-            if (!p.isBot) {
-              adjustBalance(db, {
-                userId: p.id,
-                currency: 'COIN',
-                delta: row.stake_coins,
-                txType: 'GAME_TABLE_REFUND',
-                referenceId: row.id,
-                note: `Draw refund (${row.game_type.toUpperCase()})`,
-              });
-            }
-          }
-        } else if (stepResult.winnerId && !String(stepResult.winnerId).startsWith('bot_')) {
-          if (potCoins > 0) {
-            adjustBalance(db, {
-              userId: stepResult.winnerId,
-              currency: 'COIN',
-              delta: potCoins,
-              txType: 'MULTIPLAYER_WIN',
-              referenceId: row.id,
-              note: `Won ${potCoins.toLocaleString()} Coins in ${row.game_type.toUpperCase()}`,
-            });
-          }
-          // Reward progression on real coin matches
-          if (row.stake_coins > 0) {
-            for (const p of players) {
-              if (!p.isBot) {
-                const winBonusXp = p.id === stepResult.winnerId ? Math.max(25, Math.floor(potCoins / 5)) : 10;
-                applyUserProgression(db, p.id, {
-                  addedXp: winBonusXp,
-                  wageredCoins: row.stake_coins,
-                  now,
-                });
-              }
-            }
-          }
-        }
-      }
-    });
-
-    const updated = db.prepare('SELECT * FROM multiplayer_tables WHERE id = ?').get(row.id);
-    emitTableUpdate(updated);
     const freshUser = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
     const badges = getUserBadges(db, req.user.id);
     res.json({

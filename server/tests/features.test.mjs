@@ -457,6 +457,12 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
         body: { action: 'cards_draw', payload: {} },
       });
       assert.equal(drawRes.status, 200);
+      // Bot waits on its own turn instead of stealing/playing synchronously in 0ms
+      assert.equal(drawRes.data.table.state.turnIndex, 1);
+      await new Promise((r) => setTimeout(r, 1250));
+      const afterBot = await api(srv.baseUrl, `/api/multiplayer/tables/${botMatch.data.table.id}`, { token: fanToken });
+      assert.equal(afterBot.status, 200);
+      assert.ok(afterBot.data.table.state.seq > drawRes.data.table.state.seq);
     } else if (gameType === 'carrom') {
       const shotRes = await api(srv.baseUrl, `/api/multiplayer/tables/${botMatch.data.table.id}/action`, {
         method: 'POST',

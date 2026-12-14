@@ -169,11 +169,12 @@ export function MultiplayerLobby({
     loadLobby().catch(() => {});
   }, [loadLobby]);
 
-  // Instant WebSocket event updates + light 2s fallback safety sync
+  // Instant WebSocket event updates + adaptive fallback safety sync
   useEffect(() => {
+    const intervalMs = activeTable?.status === 'playing' ? 1100 : 2500;
     const iv = window.setInterval(() => {
       loadLobby().catch(() => {});
-    }, 2000);
+    }, intervalMs);
 
     const onWsMp = (ev: Event) => {
       const detail = (ev as CustomEvent).detail;
@@ -190,7 +191,7 @@ export function MultiplayerLobby({
       window.clearInterval(iv);
       window.removeEventListener('auraparty_mp_event', onWsMp);
     };
-  }, [loadLobby, applyTableIfNewer]);
+  }, [loadLobby, applyTableIfNewer, activeTable?.status]);
 
   const handleCreate = async () => {
     if (busy) return;

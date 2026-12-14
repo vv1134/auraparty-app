@@ -1223,46 +1223,145 @@ function TeenPattiBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () => 
   );
 }
 
-/* 8. Interactive Ludo Royal Circuit with Gemini Crowned Pawn & Bot Lion */
+/* 8. Interactive Ludo Royal Circuit with Gemini Crowned Pawn & Alternating Lion Bot Turns */
 function LudoBoard({ busy, onReward }: { busy: boolean; onReward: (didWin: boolean) => Promise<any> }) {
   const [youPos, setYouPos] = useState(0);
   const [botPos, setBotPos] = useState(0);
+  const [turn, setTurn] = useState<'you' | 'bot'>('you');
   const [lastDice, setLastDice] = useState<number>(6);
   const [rolling, setRolling] = useState(false);
-  const [msg, setMsg] = useState('Roll Dice! Reach Crown Home Step 24 first to win!');
+  const [msg, setMsg] = useState('Your Turn! Roll Dice to reach Crown Home Step 24 first!');
   const GOAL = 24;
+  const timersRef = useRef<number[]>([]);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      for (const id of timersRef.current) window.clearTimeout(id);
+      timersRef.current = [];
+    };
+  }, []);
+
+  const schedule = (fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      if (mountedRef.current) fn();
+    }, ms);
+    timersRef.current.push(id);
+  };
+
+  const runBotTurn = (curYouPos: number, curBotPos: number, sixStreak = 0) => {
+    setTurn('bot');
+    setMsg(sixStreak > 0 ? '🤖 Lion Bot got a 6! Bonus roll...' : '⏳ Lion Bot is getting ready to roll...');
+    schedule(() => {
+      setRolling(true);
+      playGameFx('dice');
+      setMsg('🤖 Lion Bot rolling dice...');
+      schedule(async () => {
+        setRolling(false);
+        const botRoll = Math.floor(Math.random() * 6) + 1;
+        setLastDice(botRoll);
+        const nextBot = Math.min(GOAL, curBotPos + botRoll);
+        setBotPos(nextBot);
+        playGameFx('spin');
+
+        if (nextBot >= GOAL) {
+          await onReward(false);
+          if (!mountedRef.current) return;
+          playGameFx('lose');
+          setMsg('🤖 Lion Bot reached Home first! Tap Roll Dice to play again!');
+          setYouPos(0);
+          setBotPos(0);
+          setTurn('you');
+          return;
+        }
+
+        if (botRoll === 6 && sixStreak < 2) {
+          setMsg(`🤖 Lion Bot rolled 6 (Step ${nextBot}/${GOAL}) — Bot bonus roll!`);
+          runBotTurn(curYouPos, nextBot, sixStreak + 1);
+          return;
+        }
+
+        schedule(() => {
+          setTurn('you');
+          setMsg(`🤖 Lion Bot rolled ${botRoll} (Step ${nextBot}/${GOAL}) • Your Turn!`);
+        }, 550);
+      }, 420);
+    }, 650);
+  };
 
   const rollDice = async () => {
-    if (rolling || busy) return;
+    if (rolling || busy || turn !== 'you') return;
     setRolling(true);
     playGameFx('dice');
+    setMsg('🎲 Rolling your dice...');
 
-    setTimeout(async () => {
+    schedule(async () => {
       setRolling(false);
       const youRoll = Math.floor(Math.random() * 6) + 1;
-      const botRoll = Math.floor(Math.random() * 6) + 1;
       setLastDice(youRoll);
       const nextYou = Math.min(GOAL, youPos + youRoll);
-      const nextBot = nextYou >= GOAL ? botPos : Math.min(GOAL, botPos + botRoll);
       setYouPos(nextYou);
-      setBotPos(nextBot);
+      playGameFx('spin');
 
-      if (nextYou >= GOAL || nextBot >= GOAL) {
-        const won = nextYou >= GOAL;
-        await onReward(won);
-        if (won) playGameFx('win');
-        else playGameFx('lose');
-        setMsg(won ? 'YOU REACHED LUDO HOME FIRST! Reward Credited!' : 'Bot reached Home! Tap to play again!');
+      if (nextYou >= GOAL) {
+        await onReward(true);
+        if (!mountedRef.current) return;
+        playGameFx('win');
+        setMsg('👑 YOU REACHED LUDO HOME FIRST! Reward Credited!');
         setYouPos(0);
         setBotPos(0);
-      } else {
-        setMsg(`You rolled ${youRoll} (Step ${nextYou}/${GOAL}) • Lion Bot rolled ${botRoll} (Step ${nextBot}/${GOAL})`);
+        setTurn('you');
+        return;
       }
-    }, 360);
+
+      if (youRoll === 6) {
+        setMsg(`🎲 You rolled 6! (Step ${nextYou}/${GOAL}) — Bonus Roll, Your Turn!`);
+        setTurn('you');
+        return;
+      }
+
+      setMsg(`You rolled ${youRoll} (Step ${nextYou}/${GOAL}) — Passing turn to Lion Bot...`);
+      runBotTurn(nextYou, botPos, 0);
+    }, 380);
   };
 
   return (
     <div style={{ ...cardBox, border: '2px solid #eab308' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
+        <div
+          style={{
+            flex: 1,
+            padding: '5px 10px',
+            borderRadius: 12,
+            background: turn === 'you' ? 'rgba(16,185,129,0.28)' : 'rgba(255,255,255,0.06)',
+            border: turn === 'you' ? '1.5px solid #fde047' : '1px solid rgba(255,255,255,0.14)',
+            fontSize: 11,
+            fontWeight: 800,
+            color: '#fff',
+            textAlign: 'center',
+          }}
+        >
+          {turn === 'you' ? '🔥 YOU' : 'YOU'} • Step {youPos}/{GOAL}
+        </div>
+        <div
+          style={{
+            flex: 1,
+            padding: '5px 10px',
+            borderRadius: 12,
+            background: turn === 'bot' ? 'rgba(56,189,248,0.24)' : 'rgba(255,255,255,0.06)',
+            border: turn === 'bot' ? '1.5px solid #38bdf8' : '1px solid rgba(255,255,255,0.14)',
+            fontSize: 11,
+            fontWeight: 800,
+            color: '#fff',
+            textAlign: 'center',
+          }}
+        >
+          {turn === 'bot' ? '⏳ LION BOT' : 'LION BOT'} • Step {botPos}/{GOAL}
+        </div>
+      </div>
+
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 5, marginBottom: 12 }}>
         {Array.from({ length: 24 }, (_, idx) => {
           const step = idx + 1;
@@ -1316,8 +1415,12 @@ function LudoBoard({ busy, onReward }: { busy: boolean; onReward: (didWin: boole
         <span style={{ fontSize: 26, fontWeight: 900, color: '#fde047' }}>{rolling ? '...' : lastDice}</span>
       </div>
       <div style={statusLine}>{msg}</div>
-      <button disabled={rolling || busy} onClick={rollDice} className="gold-btn" style={{ width: '100%' }}>
-        {rolling ? 'Rolling Ivory Dice...' : '🎲 Roll Dice & Move Pawn'}
+      <button disabled={rolling || busy || turn !== 'you'} onClick={rollDice} className="gold-btn" style={{ width: '100%', opacity: turn !== 'you' ? 0.55 : 1 }}>
+        {turn !== 'you'
+          ? '⏳ Waiting for Lion Bot...'
+          : rolling
+          ? 'Rolling Ivory Dice...'
+          : '🎲 Your Turn — Roll Dice'}
       </button>
     </div>
   );
