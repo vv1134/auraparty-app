@@ -56,7 +56,7 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
   const [payoutDiamonds, setPayoutDiamonds] = useState('10000');
   const [payoutUpi, setPayoutUpi] = useState('');
   const [payoutBusy, setPayoutBusy] = useState(false);
-  const [exchangeDiamonds, setExchangeDiamonds] = useState('500');
+  const [exchangeDiamonds, setExchangeDiamonds] = useState('200');
   const [exchangeBusy, setExchangeBusy] = useState(false);
 
   const loadWallet = useCallback(async () => {
@@ -102,7 +102,7 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
     }
   };
 
-  const exchangeRate = wallet?.economy?.DIAMONDS_PER_EXCHANGE_COIN || 5;
+  const exchangeRate = wallet?.economy?.DIAMONDS_PER_EXCHANGE_COIN || 2;
   const parsedExchangeDiamonds = parseInt(exchangeDiamonds, 10) || 0;
   const convertedCoinsPreview = Math.floor(parsedExchangeDiamonds / exchangeRate);
 
@@ -187,7 +187,7 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
             >
               <div>
                 <div style={{ fontSize: 12, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 4 }}>
-                  <AuraIcon name="coin" size={16} /> Real Coins Balance (Tracked & Withdrawable Economy)
+                  <AuraIcon name="coin" size={16} /> Real Coins Balance (100 Coins = ₹1 • ₹100 = 10,000 Coins)
                 </div>
                 <div style={{ fontSize: 32, fontWeight: 900, color: '#fff', textShadow: '0 2px 6px rgba(0,0,0,0.4)' }}>
                   {(wallet?.coinBalance ?? 0).toLocaleString()}
@@ -220,7 +220,7 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
                 ) : null}
               </div>
               <p style={{ margin: '0 0 10px', fontSize: 12, color: '#cbd5e1', lineHeight: 1.45 }}>
-                Purchase <strong>Real Coins</strong> directly from our verified <strong>Official Merchants</strong> or Super Admin. Real Coins can gift creators (creating withdrawable Creator Diamonds) and are tracked in real time.
+                Official rate: <strong>₹100 = 10,000 Real Coins</strong> (100 Coins = ₹1 INR). Buy directly from verified <strong>Official Merchants</strong> — recharges automatically count toward your <strong>VIP 1–10</strong> progression!
               </p>
 
               {(wallet?.merchants || []).length === 0 ? (
@@ -314,11 +314,11 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
                 className="gold-btn"
                 style={{ width: '100%', padding: 12 }}
               >
-                Claim 1-Time +50,000 Fun Coins Bonus
+                Claim 1-Time +100,000 Fun Coins Bonus
               </button>
             ) : (
               <div className="card-white" style={{ textAlign: 'center', color: '#6ee7b7', fontWeight: 800, fontSize: 12 }}>
-                ✓ 1-Time +50,000 Fun Coins Welcome Bonus Claimed
+                ✓ 1-Time +100,000 Fun Coins Welcome Bonus Claimed
               </div>
             )}
           </>
@@ -336,13 +336,13 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
               }}
             >
               <div style={{ fontSize: 13, fontWeight: 700, color: '#e3efff' }}>
-                Creator Diamonds (Withdrawable Real Earnings):
+                Creator Diamonds (60% Gift Share • Withdrawable):
               </div>
               <div style={{ fontSize: 32, fontWeight: 900 }}>
                 {(wallet?.diamondBalance ?? 0).toLocaleString()}
               </div>
               <div style={{ fontSize: 12, fontWeight: 700, color: '#e3efff' }}>
-                ≈ ₹{((wallet?.diamondBalance ?? 0) / 100).toFixed(2)} INR (100 Diamonds = ₹1 • 10,000 = ₹100)
+                ≈ ₹{((wallet?.diamondBalance ?? 0) / 100).toFixed(2)} INR (100 💎 = ₹1 • 10,000 🪙 gift → 6,000 💎 = ₹60)
               </div>
             </div>
 
@@ -375,7 +375,7 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
                 Swap your Creator Diamonds instantly for Real Game & Gift Coins at the official {exchangeRate}:1 exchange rate.
               </div>
               <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
-                {[50, 250, 500, 2500].map((preset) => (
+                {[100, 500, 2000, 10000].map((preset) => (
                   <button
                     key={preset}
                     type="button"

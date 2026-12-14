@@ -29,7 +29,7 @@ export function WalletIntegrationModal({
 
   const handleClaimFreeCoins = async () => {
     if (funCoinsClaimed) {
-      onToast('50,000 Fun Coins welcome bonus can only be claimed once per account.');
+      onToast('100,000 Fun Coins welcome bonus can only be claimed once per account.');
       onClose();
       return;
     }
@@ -103,11 +103,11 @@ export function WalletIntegrationModal({
         </div>
 
         <h3 style={{ margin: '0 0 6px', fontSize: 18, color: 'var(--gold-light)' }}>
-          1-Time +50,000 Fun Play Coins!
+          1-Time +100,000 Fun Play Coins!
         </h3>
 
         <p style={{ margin: '0 0 12px', fontSize: 12, lineHeight: 1.5, color: '#cbd5e1' }}>
-          <strong style={{ color: '#38bdf8' }}>Fun Coins</strong> are for practice play in all 9 games (no withdrawal value). To gift creators or play for withdrawable Creator Diamonds, buy <strong style={{ color: '#fde047' }}>Real Coins</strong> from verified <strong>Official Merchants</strong>!
+          <strong style={{ color: '#38bdf8' }}>Fun Coins</strong> are for practice play in all 10 games (no withdrawal value). Real Coin rate: <strong style={{ color: '#fde047' }}>₹100 = 10,000 Real Coins</strong> (100 Coins = ₹1) via Official Merchants!
         </p>
 
         <div
@@ -152,11 +152,11 @@ export function WalletIntegrationModal({
             }}
           >
             <AuraIcon name="fun_coin" size={18} />
-            {busy ? 'Crediting Fun Wallet...' : 'Claim 1-Time +50,000 Fun Coins'}
+            {busy ? 'Crediting Fun Wallet...' : 'Claim 1-Time +100,000 Fun Coins'}
           </button>
         ) : (
           <div style={{ padding: '10px', borderRadius: 12, background: 'rgba(16,185,129,0.2)', border: '1px solid #34d399', color: '#6ee7b7', fontSize: 12, fontWeight: 800, marginBottom: 8 }}>
-            ✓ Welcome 50,000 Fun Coins Already Claimed
+            ✓ Welcome 100,000 Fun Coins Already Claimed
           </div>
         )}
 

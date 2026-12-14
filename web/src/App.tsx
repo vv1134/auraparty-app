@@ -37,6 +37,7 @@ import { GiftModal } from './components/GiftModal';
 import { AuraIcon } from './components/icons/AuraSvgIcons';
 import { getNotifyPrefs, playNotificationChime } from './utils/soundFx';
 import { AppThemeId, getAppTheme } from './utils/appTheme';
+import { setAppLanguage, tr, useAppLanguage } from './utils/i18n';
 
 type MainTab = 'party' | 'discover' | 'rewards' | 'message' | 'my';
 type Route =
@@ -83,6 +84,7 @@ export default function App() {
   const [activeRoom, setActiveRoom] = useState<{ id: string; title: string; avatar: string } | null>(null);
   const [roomMinimized, setRoomMinimized] = useState(false);
   const [minBubblePos, setMinBubblePos] = useState<{ right: number; bottom: number }>({ right: 12, bottom: 76 });
+  const lang = useAppLanguage();
   const dragRef = useRef<{ startX: number; startY: number; startRight: number; startBottom: number } | null>(null);
   const wasDraggedRef = useRef(false);
 
@@ -105,6 +107,9 @@ export default function App() {
       apiRequest<{ unreadCount: number }>('/api/messages/summary').catch(() => ({ unreadCount: 0 })),
     ]);
     setUser(meRes.user);
+    if (meRes.user.preferredLanguage) {
+      setAppLanguage(meRes.user.preferredLanguage);
+    }
     if (meRes.recoveryBlob) {
       setRecoveryBlob(meRes.recoveryBlob);
       saveAccountVaultEntry(meRes.user, meRes.recoveryBlob);
@@ -899,7 +904,7 @@ export default function App() {
                 className={`nav-item ${activeTab === 'party' ? 'active' : ''}`}
               >
                 <AuraIcon name="party" size={22} />
-                <span>Party</span>
+                <span>{tr('tabParty', lang)}</span>
               </button>
 
               <button
@@ -907,7 +912,7 @@ export default function App() {
                 className={`nav-item ${activeTab === 'discover' ? 'active' : ''}`}
               >
                 <AuraIcon name="discover" size={22} />
-                <span>Discover</span>
+                <span>{tr('tabDiscover', lang)}</span>
               </button>
 
               <button
@@ -925,7 +930,7 @@ export default function App() {
                 className={`nav-item ${activeTab === 'message' ? 'active' : ''}`}
               >
                 <AuraIcon name="message" size={22} />
-                <span>Message</span>
+                <span>{tr('tabMessage', lang)}</span>
                 {unreadNoticesCount > 0 ? (
                   <span className="nav-badge">{unreadNoticesCount > 99 ? '99+' : unreadNoticesCount}</span>
                 ) : null}
@@ -936,7 +941,7 @@ export default function App() {
                 className={`nav-item ${activeTab === 'my' ? 'active' : ''}`}
               >
                 <AuraIcon name="profile" size={22} />
-                <span>My</span>
+                <span>{tr('tabMy', lang)}</span>
               </button>
             </nav>
           </>

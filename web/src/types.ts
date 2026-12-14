@@ -47,6 +47,10 @@ export interface UserProfile {
   gemBalance: number;
   charmScore: number;
   vipLevel: number;
+  vipPoints?: number;
+  vipHideProfile?: boolean;
+  vipStealthMode?: boolean;
+  preferredLanguage?: 'en' | 'hi' | 'pa';
   userLevel: number;
   xp: number;
   totalWagered?: number;
@@ -88,6 +92,8 @@ export interface RoomRow {
   announcement: string;
   member_count: number;
   heat_score: number;
+  room_level?: number;
+  celebrity_seat_enabled?: number;
   is_featured: number;
 }
 
@@ -145,7 +151,8 @@ export interface StoreItem {
   id: string;
   name: string;
   category: string;
-  storeType: 'store' | 'love';
+  storeType: 'store' | 'love' | 'vip';
+  vipRequired?: number;
   tier: string;
   coinCost: number;
   days: number;

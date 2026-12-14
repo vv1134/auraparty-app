@@ -420,8 +420,8 @@ export function MiniGamesDrawer({
               className="input-sand"
               value={bagCoins}
               onChange={(e) => setBagCoins(Number(e.target.value))}
-              min={10}
-              max={50000}
+              min={100}
+              max={500000}
               style={{ margin: '4px 0 10px' }}
             />
             <label style={{ fontSize: 12, fontWeight: 700 }}>Number of Lucky Envelopes</label>

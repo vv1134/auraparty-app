@@ -43,6 +43,10 @@ function buildRecoveryBlob(db, user, jwtSecret) {
       gemBalance: user.gem_balance,
       charmScore: user.charm_score,
       vipLevel: user.vip_level,
+      vipPoints: user.vip_points || 0,
+      vipHideProfile: Boolean(user.vip_hide_profile),
+      vipStealthMode: Boolean(user.vip_stealth_mode),
+      preferredLanguage: user.preferred_language || 'en',
       userLevel: user.user_level,
       xp: user.xp,
       kycStatus: user.kyc_status,
@@ -141,12 +145,12 @@ function restoreUserFromSnap(db, snap) {
       `INSERT INTO users (
         id, uid, role, name, email, phone, password_hash, avatar_url, country_code,
         gender, age, bio, coin_balance, fun_coins, fun_coins_claimed, active_minutes,
-        diamond_balance, gem_balance, charm_score, vip_level, user_level, xp,
+        diamond_balance, gem_balance, charm_score, vip_level, vip_points, vip_hide_profile, vip_stealth_mode, preferred_language, user_level, xp,
         kyc_status, kyc_upi_id, invite_code, last_checkin_date, checkin_streak,
         custom_uid, equipped_frame, equipped_enter_effect, equipped_chat_bubble,
         equipped_mic_wave, equipped_chat_card, equipped_theme, equipped_badge,
         agency_id, host_points, noble_tier, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       snap.id,
       uidCandidate,
@@ -168,6 +172,10 @@ function restoreUserFromSnap(db, snap) {
       Number(snap.gemBalance || 0),
       Number(snap.charmScore || 0),
       Number(snap.vipLevel || 0),
+      Number(snap.vipPoints || 0),
+      snap.vipHideProfile ? 1 : 0,
+      snap.vipStealthMode ? 1 : 0,
+      snap.preferredLanguage || 'en',
       Number(snap.userLevel || 1),
       Number(snap.xp || 0),
       snap.kycStatus || 'unverified',
@@ -703,8 +711,44 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir, verifyGo
       .all(req.user.id, target.id);
 
     const relationships = getUserRelationships(db, target.id);
+    const isSelfOrAdmin = req.user.id === target.id || req.user.role === 'super_admin';
+    const isPrivacyLocked =
+      !isSelfOrAdmin &&
+      Number(target.vip_level || 0) >= 3 &&
+      Boolean(target.vip_hide_profile) &&
+      Number(req.user.vip_level || 0) < Number(target.vip_level || 0);
+
+    if (isPrivacyLocked) {
+      return res.json({
+        privacyProtected: true,
+        profile: {
+          ...sanitizeUser(target, false, badges),
+          bio: '🔒 Protected by VIP Profile Shield',
+        },
+        agency,
+        relationships: [],
+        followersCount,
+        followingCount,
+        isFollowing,
+        followsMe,
+        followers: [],
+        following: [],
+        giftSummary: {
+          totalReceivedQty: 0,
+          totalReceivedCoins: 0,
+          totalSentQty: 0,
+          totalSentCoins: 0,
+          sentByViewerQty: sentByViewer.total_qty,
+          sentByViewerCoins: sentByViewer.total_coins,
+          giftWall: [],
+          recentReceived: [],
+        },
+        posts: [],
+      });
+    }
 
     res.json({
+      privacyProtected: false,
       profile: sanitizeUser(target, target.id === req.user.id, badges),
       agency,
       relationships: relationships.active,
@@ -726,6 +770,42 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir, verifyGo
       },
       posts,
     });
+  });
+
+  // VIP 3+ Profile Privacy & App Language Preferences
+  router.patch('/privacy', requireAuth, (req, res) => {
+    const body = req.body || {};
+    const updates = [];
+    const params = [];
+
+    if (typeof body.vipHideProfile === 'boolean') {
+      if (body.vipHideProfile && Number(req.user.vip_level || 0) < 3 && req.user.role !== 'super_admin') {
+        return res.status(403).json({ error: 'VIP 3 or higher required to enable Profile Privacy Shield' });
+      }
+      updates.push('vip_hide_profile = ?');
+      params.push(body.vipHideProfile ? 1 : 0);
+    }
+
+    if (typeof body.vipStealthMode === 'boolean') {
+      if (body.vipStealthMode && Number(req.user.vip_level || 0) < 3 && req.user.role !== 'super_admin') {
+        return res.status(403).json({ error: 'VIP 3 or higher required to enable Stealth Room/Profile Mode' });
+      }
+      updates.push('vip_stealth_mode = ?');
+      params.push(body.vipStealthMode ? 1 : 0);
+    }
+
+    if (typeof body.preferredLanguage === 'string' && ['en', 'hi', 'pa'].includes(body.preferredLanguage)) {
+      updates.push('preferred_language = ?');
+      params.push(body.preferredLanguage);
+    }
+
+    if (updates.length > 0) {
+      params.push(req.user.id);
+      db.prepare(`UPDATE users SET ${updates.join(', ')} WHERE id = ?`).run(...params);
+    }
+
+    const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    res.json({ user: sanitizeUser(updated, true, getUserBadges(db, req.user.id)) });
   });
 
   // Play Store Data Safety: Self-service permanent account deletion endpoint

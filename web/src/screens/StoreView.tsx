@@ -73,6 +73,16 @@ export function StoreView({
   const handleBuy = async (item: StoreItem, recipientId?: string) => {
     setBusyId(item.id);
     try {
+      if (item.vipRequired && !recipientId) {
+        await apiRequest('/api/wallet/buy-vip', {
+          method: 'POST',
+          body: { level: item.vipRequired },
+        });
+        await loadStore();
+        onRefreshUser();
+        onToast(`👑 VIP ${item.vipRequired} & ${item.name} unlocked and equipped!`);
+        return;
+      }
       await apiRequest('/api/store/buy', {
         method: 'POST',
         body: { itemId: item.id, recipientId, autoEquip: !recipientId },
@@ -272,7 +282,7 @@ export function StoreView({
                 }}
               >
                 <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-                  Change (<AuraIcon name="coin" size={13} />350)
+                  Change (<AuraIcon name="coin" size={13} />3,500)
                 </span>
               </button>
               <button
@@ -281,7 +291,7 @@ export function StoreView({
                 className="emerald-btn"
               >
                 <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-                  Renew (<AuraIcon name="coin" size={13} />200)
+                  Renew (<AuraIcon name="coin" size={13} />2,000)
                 </span>
               </button>
             </div>
@@ -320,7 +330,7 @@ export function StoreView({
                         borderRadius: 8,
                       }}
                     >
-                      {item.tier}
+                      {item.vipRequired ? `VIP ${item.vipRequired}` : item.tier}
                     </span>
                     <button
                       onClick={() => setPreviewItem(item)}
@@ -368,25 +378,27 @@ export function StoreView({
                   </div>
                   <div style={{ fontSize: 11, color: '#fde047', fontWeight: 800, textAlign: 'center', marginBottom: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
                     <AuraIcon name="coin" size={13} />
-                    {item.coinCost} / {item.days}d
+                    {item.coinCost.toLocaleString()} / {item.days}d
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-                    <button
-                      onClick={() => setSendTargetItem(item)}
-                      style={{
-                        background: 'rgba(255,255,255,0.12)',
-                        border: 'none',
-                        borderRadius: 999,
-                        padding: '7px 4px',
-                        color: '#fff',
-                        fontSize: 11,
-                        fontWeight: 800,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Send
-                    </button>
+                  <div style={{ display: 'grid', gridTemplateColumns: item.vipRequired ? '1fr' : '1fr 1fr', gap: 6 }}>
+                    {!item.vipRequired ? (
+                      <button
+                        onClick={() => setSendTargetItem(item)}
+                        style={{
+                          background: 'rgba(255,255,255,0.12)',
+                          border: 'none',
+                          borderRadius: 999,
+                          padding: '7px 4px',
+                          color: '#fff',
+                          fontSize: 11,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Send
+                      </button>
+                    ) : null}
                     {isOwned ? (
                       <button
                         disabled={busyId === item.id}

@@ -207,6 +207,23 @@ export function UserProfileModal({
                 </div>
               </div>
 
+              {data?.privacyProtected ? (
+                <div
+                  style={{
+                    marginTop: 10,
+                    padding: '9px 12px',
+                    borderRadius: 12,
+                    background: 'rgba(16, 185, 129, 0.16)',
+                    border: '1px solid #34d399',
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    color: '#a7f3d0',
+                  }}
+                >
+                  🔒 <strong>VIP Profile Privacy Shield Active:</strong> Details, gift wall & followers are hidden from lower VIP levels.
+                </div>
+              ) : null}
+
               {p.bio ? (
                 <div style={{ fontSize: 12, color: '#e2e8f0', marginTop: 8, lineHeight: 1.4 }}>
                   {p.bio}

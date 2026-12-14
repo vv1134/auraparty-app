@@ -17,7 +17,7 @@ const playSchema = z.object({
     'teen_patti',
     'ludo',
   ]),
-  betAmount: z.number().int().min(10).max(5000000),
+  betAmount: z.number().int().min(100).max(50000000),
   currency: z.enum(['COIN', 'DIAMOND', 'FUN']).optional().default('COIN'),
   practice: z.boolean().optional().default(false),
   choice: z.any().optional(),

@@ -347,14 +347,14 @@ export function PartyView({
               {user.funCoinsClaimed ? 'OFFICIAL MERCHANTS + FUN PLAY WALLET' : '1-TIME WELCOME BONUS AVAILABLE'}
             </div>
             <div style={{ fontSize: 15, fontWeight: 900, color: 'var(--gold-light)', marginTop: 2 }}>
-              {user.funCoinsClaimed ? 'Real & Fun Wallets Ready!' : 'Claim 1-Time +50,000 Fun Coins!'}
+              {user.funCoinsClaimed ? 'Real & Fun Wallets Ready!' : 'Claim 1-Time +100,000 Fun Coins!'}
             </div>
             <div style={{ fontSize: 11, color: '#cbd5e1', marginTop: 2 }}>
               Real: {user.coinBalance.toLocaleString()} • Fun: {(user.funCoins || 0).toLocaleString()}
             </div>
           </div>
           <span className="gold-btn" style={{ padding: '6px 12px', fontSize: 11 }}>
-            {user.funCoinsClaimed ? 'Wallet ›' : 'Claim 50K'}
+            {user.funCoinsClaimed ? 'Wallet ›' : 'Claim 100K'}
           </span>
         </button>
 

@@ -3,7 +3,14 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { hashPassword } from './auth.mjs';
-import { BADGE_CATALOG, calculateLevelFromXp } from './config.mjs';
+import {
+  BADGE_CATALOG,
+  calculateLevelFromXp,
+  computeRoomLevelFromStats,
+  computeVipLevelFromPoints,
+  ECONOMY,
+  VIP_TIERS,
+} from './config.mjs';
 
 /**
  * Opens the SQLite database, initializes tables, and seeds initial rooms/content if empty.
@@ -485,12 +492,23 @@ function ensureRoleColumnAndAdmin(db, config) {
     ["merchant_parent_id", "TEXT DEFAULT ''"],
     ["google_sub", "TEXT DEFAULT ''"],
     ["total_wagered", "INTEGER NOT NULL DEFAULT 0"],
+    ["vip_points", "INTEGER NOT NULL DEFAULT 0"],
+    ["vip_hide_profile", "INTEGER NOT NULL DEFAULT 0"],
+    ["vip_stealth_mode", "INTEGER NOT NULL DEFAULT 0"],
+    ["preferred_language", "TEXT NOT NULL DEFAULT 'en'"],
   ];
   for (const [colName, colDef] of cosmeticCols) {
     if (!cols.some((c) => c.name === colName)) {
       db.exec(`ALTER TABLE users ADD COLUMN ${colName} ${colDef};`);
     }
   }
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS schema_meta (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+  `);
 
   const roomCols = db.prepare('PRAGMA table_info(rooms)').all();
   if (!roomCols.some((c) => c.name === 'logo_url')) {
@@ -503,6 +521,12 @@ function ensureRoleColumnAndAdmin(db, config) {
   }
   if (!roomCols.some((c) => c.name === 'peak_visitors')) {
     db.exec('ALTER TABLE rooms ADD COLUMN peak_visitors INTEGER NOT NULL DEFAULT 1;');
+  }
+  if (!roomCols.some((c) => c.name === 'room_level')) {
+    db.exec('ALTER TABLE rooms ADD COLUMN room_level INTEGER NOT NULL DEFAULT 1;');
+  }
+  if (!roomCols.some((c) => c.name === 'celebrity_seat_enabled')) {
+    db.exec('ALTER TABLE rooms ADD COLUMN celebrity_seat_enabled INTEGER NOT NULL DEFAULT 0;');
   }
 
   const dmCols = db.prepare('PRAGMA table_info(direct_messages)').all();
@@ -534,7 +558,7 @@ function ensureRoleColumnAndAdmin(db, config) {
   const adminPassword = config?.admin?.password;
   if (!adminEmail || !adminPassword) return;
 
-  const existing = db.prepare('SELECT id, role FROM users WHERE email = ?').get(adminEmail);
+  const existing = db.prepare('SELECT id, uid, role FROM users WHERE email = ?').get(adminEmail);
   let adminId = existing?.id;
   if (!existing) {
     const now = new Date().toISOString();
@@ -543,16 +567,63 @@ function ensureRoleColumnAndAdmin(db, config) {
       `INSERT INTO users (
         id, uid, role, name, email, phone, password_hash, avatar_url, country_code,
         gender, age, bio, coin_balance, diamond_balance, gem_balance, fun_coins, fun_coins_claimed,
-        charm_score, vip_level, user_level, xp, kyc_status, invite_code, equipped_badge, created_at
-      ) VALUES (?, ?, 'super_admin', 'AuraParty Super Admin', ?, '+919900000000', ?, '🛡️', 'IN', 'other', 28, 'Platform Owner & Compliance Admin', 0, 0, 0, 50000, 1, 0, 5, 25, 50000, 'verified', 'ADMIN00', 'super_admin', ?)`
-    ).run(adminId, generateUid(db), adminEmail, hashPassword(adminPassword), now);
-  } else if (existing.role !== 'super_admin') {
-    db.prepare("UPDATE users SET role = 'super_admin' WHERE id = ?").run(existing.id);
+        charm_score, vip_level, vip_points, user_level, xp, total_wagered, kyc_status, invite_code, equipped_badge, created_at
+      ) VALUES (?, '100', 'super_admin', 'AuraParty Super Admin', ?, '+919900000000', ?, '🛡️', 'IN', 'other', 28, 'Platform Owner & Compliance Admin', 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 'verified', 'ADMIN00', 'super_admin', ?)`
+    ).run(adminId, adminEmail, hashPassword(adminPassword), now);
+  } else {
+    if (existing.role !== 'super_admin') {
+      db.prepare("UPDATE users SET role = 'super_admin' WHERE id = ?").run(existing.id);
+    }
+    if (existing.uid !== '100') {
+      const clash = db.prepare('SELECT id FROM users WHERE uid = ? AND id != ?').get('100', existing.id);
+      if (clash) db.prepare('UPDATE users SET uid = ? WHERE id = ?').run(generateUid(db), clash.id);
+      db.prepare("UPDATE users SET uid = '100', custom_uid = '' WHERE id = ?").run(existing.id);
+    }
   }
 
-  // Ensure Super Admin holds official staff badges & Official Agency 7150 (with NO dummy users or dummy rooms)
+  // Ensure Super Admin holds official staff badges, Official Agency 7150, clean reset stats, and Room ID 100
   if (adminId) {
     const now = new Date().toISOString();
+    const resetDone = db.prepare("SELECT 1 FROM schema_meta WHERE key = 'admin_reset_v107_done'").get();
+    if (!resetDone) {
+      db.prepare(
+        `UPDATE users
+         SET uid = '100', custom_uid = '', charm_score = 0, xp = 0, user_level = 1,
+             vip_level = 0, vip_points = 0, coin_balance = 0, diamond_balance = 0, gem_balance = 0,
+             fun_coins = 0, fun_coins_claimed = 0, host_points = 0, total_wagered = 0,
+             active_minutes = 0, checkin_streak = 0, vip_hide_profile = 0, vip_stealth_mode = 0,
+             equipped_frame = '', equipped_enter_effect = '', equipped_chat_bubble = '',
+             equipped_mic_wave = '', equipped_chat_card = '', equipped_theme = ''
+         WHERE id = ?`
+      ).run(adminId);
+      db.prepare('DELETE FROM gift_history WHERE sender_id = ? OR recipient_id = ?').run(adminId, adminId);
+      db.prepare('DELETE FROM game_rounds WHERE user_id = ?').run(adminId);
+      db.prepare('DELETE FROM ledger_entries WHERE user_id = ?').run(adminId);
+      db.prepare('DELETE FROM user_inventory WHERE user_id = ?').run(adminId);
+
+      const clashRoom = db.prepare("SELECT id FROM rooms WHERE room_code = '100' AND host_id != ?").get(adminId);
+      if (clashRoom) {
+        db.prepare('UPDATE rooms SET room_code = ? WHERE id = ?').run(String(10000000 + crypto.randomInt(89999999)), clashRoom.id);
+      }
+      const adminRoom = db.prepare('SELECT id FROM rooms WHERE host_id = ? ORDER BY created_at ASC LIMIT 1').get(adminId);
+      if (adminRoom) {
+        db.prepare(
+          `UPDATE rooms SET room_code = '100', heat_score = 0, room_level = 1, member_count = 1, peak_visitors = 1, celebrity_seat_enabled = 0
+           WHERE id = ?`
+        ).run(adminRoom.id);
+        db.prepare('UPDATE room_seats SET charm_in_room = 0 WHERE room_id = ?').run(adminRoom.id);
+      } else {
+        const rId = `room_admin_100`;
+        db.prepare(
+          `INSERT OR IGNORE INTO rooms (id, room_code, title, host_id, theme_id, logo_url, rules, category, announcement, member_count, heat_score, peak_visitors, room_level, celebrity_seat_enabled, created_at)
+           VALUES (?, '100', 'AuraParty Official Lounge', ?, 'emerald_palace', 'crown_emerald', '1. Respect all room members. 2. Official Admin Support Room.', 'official', 'Welcome to Official AuraParty Lounge (Room ID: 100)!', 1, 0, 1, 1, 0, ?)`
+        ).run(rId, adminId, now);
+        const insSeat = db.prepare('INSERT OR IGNORE INTO room_seats (room_id, seat_number, user_id, charm_in_room, is_muted) VALUES (?, ?, ?, 0, 0)');
+        for (let s = 1; s <= 8; s++) insSeat.run(rId, s, s === 1 ? adminId : null);
+      }
+      db.prepare("INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('admin_reset_v107_done', ?)").run(now);
+    }
+
     for (const badgeId of ['super_admin', 'official_admin', 'official']) {
       db.prepare(
         `INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, granted_by, note, created_at)
@@ -572,6 +643,44 @@ function ensureRoleColumnAndAdmin(db, config) {
   }
 }
 
+export function syncUserVipAndFrames(db, userId, addedVipPoints = 0, minTargetLevel = 0, now = new Date().toISOString()) {
+  const row = db.prepare('SELECT vip_level, vip_points, equipped_frame FROM users WHERE id = ?').get(userId);
+  if (!row) return { vipLevel: 0, vipPoints: 0 };
+  const nextPoints = Math.max(0, Number(row.vip_points || 0) + Math.max(0, Math.floor(Number(addedVipPoints || 0))));
+  const levelByPoints = computeVipLevelFromPoints(nextPoints);
+  const nextVip = Math.max(Number(row.vip_level || 0), levelByPoints, minTargetLevel);
+  db.prepare('UPDATE users SET vip_level = ?, vip_points = ? WHERE id = ?').run(nextVip, nextPoints, userId);
+
+  const farExpiry = new Date(Date.now() + 3650 * 86400000).toISOString();
+  for (const t of VIP_TIERS) {
+    if (nextVip >= t.level) {
+      const existingInv = db
+        .prepare('SELECT id FROM user_inventory WHERE user_id = ? AND item_id = ?')
+        .get(userId, t.frameId);
+      if (existingInv) {
+        db.prepare('UPDATE user_inventory SET expires_at = ? WHERE id = ?').run(farExpiry, existingInv.id);
+      } else {
+        db.prepare(
+          `INSERT INTO user_inventory (id, user_id, item_id, category, expires_at, created_at)
+           VALUES (?, ?, ?, 'frames', ?, ?)`
+        ).run(`inv_vip_${crypto.randomUUID().slice(0, 8)}`, userId, t.frameId, farExpiry, now);
+      }
+    }
+  }
+  return { vipLevel: nextVip, vipPoints: nextPoints };
+}
+
+export function recomputeRoomLevel(db, roomId) {
+  const r = db.prepare('SELECT heat_score, peak_visitors, room_level FROM rooms WHERE id = ?').get(roomId);
+  if (!r) return 1;
+  const computed = computeRoomLevelFromStats(r.heat_score, r.peak_visitors);
+  const nextLevel = Math.max(Number(r.room_level || 1), computed);
+  if (nextLevel !== Number(r.room_level || 1)) {
+    db.prepare('UPDATE rooms SET room_level = ? WHERE id = ?').run(nextLevel, roomId);
+  }
+  return nextLevel;
+}
+
 export function getUserBadges(db, userId) {
   return db
     .prepare('SELECT badge_id, granted_by, note, created_at FROM user_badges WHERE user_id = ? ORDER BY created_at DESC')
@@ -588,19 +697,7 @@ export function applyUserProgression(db, userId, { addedXp = 0, wageredCoins = 0
   const nextXp = Number(row.xp || 0) + Math.max(0, Math.floor(Number(addedXp || 0)));
   const nextLevel = calculateLevelFromXp(nextXp);
   const nextWagered = Number(row.total_wagered || 0) + Math.max(0, Math.floor(Number(wageredCoins || 0)));
-  const computedVip =
-    nextXp >= 250000
-      ? 5
-      : nextXp >= 90000
-      ? 4
-      : nextXp >= 25000
-      ? 3
-      : nextXp >= 5000
-      ? 2
-      : nextXp >= 500
-      ? 1
-      : Number(row.vip_level || 0);
-  const nextVip = Math.max(Number(row.vip_level || 0), computedVip);
+  const nextVip = Number(row.vip_level || 0);
 
   db.prepare(
     'UPDATE users SET xp = ?, user_level = ?, total_wagered = ?, vip_level = ? WHERE id = ?'
@@ -710,7 +807,7 @@ function seedInitialData(db) {
   ).run(
     'ntc_safety_1',
     'Official Merchant Coins & Creator Withdrawals',
-    'Buy Real Coins safely from Official Merchants or Super Merchants on WhatsApp. Gifts credit 70% Creator Diamonds (100 Diamonds = ₹1 / 10,000 Diamonds = ₹100), withdrawable after KYC!',
+    `Buy Real Coins safely from Official Merchants or Super Merchants (₹100 = 10,000 Coins / 100 Coins per ₹1). Gifts credit ${Math.round((ECONOMY.CREATOR_SHARE_RATIO || 0.6) * 100)}% Creator Diamonds (100 Diamonds = ₹1), withdrawable after KYC!`,
     now
   );
   db.prepare(
@@ -718,8 +815,8 @@ function seedInitialData(db) {
      VALUES (?, NULL, ?, ?, 'game_reward', 'games', '{}', 0, ?)`
   ).run(
     'ntc_games_launch',
-    '🎮 Game Center Open: 9 Arcade & Social Games!',
-    'Claim your 1-time 50,000 Free Fun Coins for practice play or wager Real Coins across Greedy Cat (5x–45x), Dragon & Tiger, Crash & more!',
+    '🎮 Game Center Open: 10+ Arcade & Social Games!',
+    `Claim your 1-time ${(ECONOMY.FUN_BONUS_COINS || 100000).toLocaleString()} Free Fun Coins for practice play or wager Real Coins across Greedy Cat (5x–45x), Ludo, Carrom, Crash & more!`,
     now
   );
 }

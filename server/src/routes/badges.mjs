@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { BADGE_CATALOG } from '../config.mjs';
 import { sanitizeUser } from '../auth.mjs';
-import { adjustBalance, getUserBadges, runInTransaction } from '../db.mjs';
+import { adjustBalance, getUserBadges, runInTransaction, syncUserVipAndFrames } from '../db.mjs';
 
 const applyBadgeSchema = z.object({
   badgeId: z.string().min(1),
@@ -11,8 +11,8 @@ const applyBadgeSchema = z.object({
 });
 
 const merchantSellSchema = z.object({
-  buyerUid: z.string().trim().min(4).max(20),
-  amountCoins: z.number().int().min(10).max(5_000_000),
+  buyerUid: z.string().trim().min(3).max(20),
+  amountCoins: z.number().int().min(10).max(15_000_000),
   note: z.string().trim().max(120).optional().default('Official Merchant Coin Sale'),
 });
 
@@ -321,6 +321,9 @@ export function createBadgesRouter({ db, requireAuth, notifyUser }) {
           note: `Received ${amountCoins} Real Coins from Official Merchant ${req.user.name} (UID ${req.user.uid})`,
         });
 
+        // Accumulate cumulative recharged coins into buyer VIP 1-10 progression & auto-grant VIP frames
+        const vipState = syncUserVipAndFrames(db, buyer.id, amountCoins, 0, now);
+
         db.prepare(
           `INSERT INTO merchant_transfers (id, merchant_id, buyer_id, coins_amount, reference_note, created_at)
            VALUES (?, ?, ?, ?, ?, ?)`
@@ -333,11 +336,11 @@ export function createBadgesRouter({ db, requireAuth, notifyUser }) {
           `ntc_${crypto.randomUUID()}`,
           buyer.id,
           `🪙 +${amountCoins.toLocaleString()} Real Coins Received!`,
-          `Official Merchant ${req.user.name} (UID ${req.user.uid}) transferred ${amountCoins.toLocaleString()} Real Coins to your wallet.`,
+          `Official Merchant ${req.user.name} (UID ${req.user.uid}) transferred ${amountCoins.toLocaleString()} Real Coins to your wallet.${vipState.vipLevel > (buyer.vip_level || 0) ? ` 🎉 VIP ${vipState.vipLevel} Unlocked!` : ''}`,
           now
         );
 
-        return { txId, merchantCoinBalance, buyerCoinBalance };
+        return { txId, merchantCoinBalance, buyerCoinBalance, ...vipState };
       });
 
       notifyUser?.(buyer.id, {

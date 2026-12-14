@@ -65,7 +65,7 @@ const GAME_TITLES: Record<string, { title: string; icon: AuraIconName; bg: strin
   },
 };
 
-const WAGER_OPTIONS = [50, 100, 500, 1000, 5000];
+const WAGER_OPTIONS = [100, 500, 1000, 5000, 10000];
 
 const OLYMPUS_SPRITES: Record<string, string> = {
   '⚡': '/assets/games/sprites/sym_zeus_bolt.png',
@@ -95,7 +95,7 @@ export function ArcadeGameShell({
   onToast,
   onBack,
 }: ArcadeGameProps) {
-  const [useFunWallet, setUseFunWallet] = useState(user.coinBalance < 50);
+  const [useFunWallet, setUseFunWallet] = useState(user.coinBalance < 100);
   const [wager, setWager] = useState(100);
   const [busy, setBusy] = useState(false);
 

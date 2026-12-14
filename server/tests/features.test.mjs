@@ -55,8 +55,8 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   const hostId = hostRes.data.user.id;
   const fanId = fanRes.data.user.id;
 
-  // Give fan 5000 test coins in memory DB for lifecycle test
-  srv.db.prepare('UPDATE users SET coin_balance = 5000 WHERE id = ?').run(fanId);
+  // Give fan 100,000 test coins in memory DB for scaled economy lifecycle test
+  srv.db.prepare('UPDATE users SET coin_balance = 100000 WHERE id = ?').run(fanId);
 
   // 1. Store buy + equip + custom ID + New Gift & Welcome Mount catalogs
   const storeCatRes = await api(srv.baseUrl, '/api/store', { token: fanToken });
@@ -129,18 +129,61 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.equal(gamesSummary.status, 200);
   assert.equal(gamesSummary.data.games.length, 9);
 
-  // 3. Room + Lucky Bag + Tiered Gift + Rocket progression
+  // 3. Room Levels (Lv.1 locks -> Lv.3 Celebrity Seat & Lucky Bag -> Lv.5 Cinema) + Tiered Gift + Rocket progression
   const roomRes = await api(srv.baseUrl, '/api/rooms', {
     method: 'POST',
     token: hostToken,
     body: { title: 'Yuzi Royal Mic' },
   });
   const roomId = roomRes.data.room.id;
+  assert.equal(roomRes.data.room.room_level, 1);
+
+  // Starter Lv.1 room blocks Lv.2 theme & Lv.3 lucky bag until room levels up
+  const blockedTheme = await api(srv.baseUrl, `/api/rooms/${roomId}/theme`, {
+    method: 'PATCH',
+    token: hostToken,
+    body: { themeId: 'royal_gold' },
+  });
+  assert.equal(blockedTheme.status, 403);
+
+  const blockedBag = await api(srv.baseUrl, `/api/rooms/${roomId}/lucky-bag`, {
+    method: 'POST',
+    token: fanToken,
+    body: { totalCoins: 1000, totalSlots: 3 },
+  });
+  assert.equal(blockedBag.status, 403);
+
+  // Send Royal Gift -> levels up room via real gifting heat!
+  const giftRes = await api(srv.baseUrl, '/api/gifts/send', {
+    method: 'POST',
+    token: fanToken,
+    body: { roomId, recipientId: hostId, giftId: 'gift_crown', quantity: 5 },
+  });
+  assert.equal(giftRes.status, 201);
+  assert.equal(giftRes.data.giftTier, 'S');
+  assert.ok(giftRes.data.rocket.progress_coins >= 25000);
+  assert.ok(giftRes.data.roomLevel >= 3);
+
+  // Lv.3 unlocked Lucky Bag, Theme, and Celebrity Seat (#8)
+  const unlockedTheme = await api(srv.baseUrl, `/api/rooms/${roomId}/theme`, {
+    method: 'PATCH',
+    token: hostToken,
+    body: { themeId: 'royal_gold' },
+  });
+  assert.equal(unlockedTheme.status, 200);
+
+  const celebRes = await api(srv.baseUrl, `/api/rooms/${roomId}/seat-control`, {
+    method: 'POST',
+    token: hostToken,
+    body: { action: 'toggle_celebrity' },
+  });
+  assert.equal(celebRes.status, 200);
+  assert.equal(celebRes.data.celebritySeatEnabled, true);
 
   const bagRes = await api(srv.baseUrl, `/api/rooms/${roomId}/lucky-bag`, {
     method: 'POST',
     token: fanToken,
-    body: { totalCoins: 100, totalSlots: 3 },
+    body: { totalCoins: 1000, totalSlots: 3 },
   });
   assert.equal(bagRes.status, 201);
 
@@ -150,15 +193,6 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   });
   assert.equal(openBagRes.status, 200);
   assert.ok(openBagRes.data.coinsWon >= 1);
-
-  const giftRes = await api(srv.baseUrl, '/api/gifts/send', {
-    method: 'POST',
-    token: fanToken,
-    body: { roomId, recipientId: hostId, giftId: 'gift_crown', quantity: 1 },
-  });
-  assert.equal(giftRes.status, 201);
-  assert.equal(giftRes.data.giftTier, 'A');
-  assert.ok(giftRes.data.rocket.progress_coins >= 500);
 
   // 4. Host Kendra & Agency (Aapka Apna Pariwar 7150)
   const joinAg = await api(srv.baseUrl, '/api/agency/join', {
@@ -181,8 +215,8 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
 
   const funClaim = await api(srv.baseUrl, '/api/wallet/claim-fun-coins', { method: 'POST', token: fanToken });
   assert.equal(funClaim.status, 201);
-  assert.equal(funClaim.data.granted, 50000);
-  assert.equal(funClaim.data.funCoins, 50000);
+  assert.equal(funClaim.data.granted, 100000);
+  assert.equal(funClaim.data.funCoins, 100000);
 
   // Second Fun Coins claim MUST be blocked (1-time per account!)
   const secondFunClaim = await api(srv.baseUrl, '/api/wallet/claim-fun-coins', { method: 'POST', token: fanToken });
@@ -216,7 +250,15 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
     body: { email: 'admin@auraparty.app', password: 'Admin@Aura2026', asAdmin: true },
   });
   assert.equal(adminLogin.status, 200);
+  assert.equal(adminLogin.data.user.uid, '100');
+  assert.equal(adminLogin.data.user.charmScore, 0);
+  assert.equal(adminLogin.data.user.coinBalance, 0);
+  assert.equal(adminLogin.data.user.vipLevel, 0);
+  assert.equal(adminLogin.data.user.userLevel, 1);
   const adminToken = adminLogin.data.token;
+  const adminRooms = await api(srv.baseUrl, '/api/rooms?tab=mine', { token: adminToken });
+  assert.equal(adminRooms.status, 200);
+  assert.ok(adminRooms.data.rooms.some((r) => r.room_code === '100' && r.room_level === 1));
 
   const appApprove = await api(srv.baseUrl, `/api/admin/badges/applications/${badgeApply.data.application.id}`, {
     method: 'POST',
@@ -233,15 +275,17 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.equal(grantOfficial.status, 200);
   assert.ok(grantOfficial.data.badges.some((b) => b.badge_id === 'official'));
 
-  // Merchant sells 500 Real Coins to Host by UID
+  // Merchant sells 100,000 Real Coins to Host by UID -> Auto-unlocks VIP 1 & VIP 1 Frame!
+  srv.db.prepare('UPDATE users SET coin_balance = coin_balance + 150000 WHERE id = ?').run(fanId);
   const hostMeBefore = await api(srv.baseUrl, '/api/auth/me', { token: hostToken });
   const merchantSell = await api(srv.baseUrl, '/api/badges/merchant-sell', {
     method: 'POST',
     token: fanToken,
-    body: { buyerUid: hostMeBefore.data.user.uid, amountCoins: 500, note: 'Test purchase' },
+    body: { buyerUid: hostMeBefore.data.user.uid, amountCoins: 100000, note: 'Test VIP1 recharge purchase' },
   });
   assert.equal(merchantSell.status, 201);
-  assert.equal(merchantSell.data.buyerCoinBalance, hostMeBefore.data.user.coinBalance + 500);
+  assert.equal(merchantSell.data.buyerCoinBalance, hostMeBefore.data.user.coinBalance + 100000);
+  assert.equal(merchantSell.data.buyer.vipLevel, 1);
 
   // Admin real-time ledger records Merchant transfer
   const adminLedger = await api(srv.baseUrl, '/api/admin/ledger', { token: adminToken });
@@ -368,8 +412,8 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   });
   assert.equal(appointMerchant.status, 201);
 
-  // CP relationship proposal (10,000 Coins) -> Host proposes to Fan -> Fan accepts -> Visible on both profiles
-  srv.db.prepare('UPDATE users SET coin_balance = coin_balance + 12000 WHERE id = ?').run(hostId);
+  // CP relationship proposal (100,000 Coins = ₹1,000) -> Host proposes to Fan -> Fan accepts
+  srv.db.prepare('UPDATE users SET coin_balance = coin_balance + 120000 WHERE id = ?').run(hostId);
   const cpPropose = await api(srv.baseUrl, '/api/relationships/propose', {
     method: 'POST',
     token: hostToken,
@@ -405,7 +449,39 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   });
   assert.equal(banOwnerFail.status, 403);
 
-  // 10. v9.0.0: High-rate Diamond -> Real Coin exchange (5 Diamonds = 1 Coin)
+  // Direct VIP 3 Purchase (700,000 Coins) + VIP 3 Profile Privacy + VIP 10 Anti-Kick
+  srv.db.prepare('UPDATE users SET coin_balance = 800000 WHERE id = ?').run(hostId);
+  const buyVip3 = await api(srv.baseUrl, '/api/wallet/buy-vip', {
+    method: 'POST',
+    token: hostToken,
+    body: { level: 3 },
+  });
+  assert.equal(buyVip3.status, 201);
+  assert.equal(buyVip3.data.vipLevel, 3);
+  assert.equal(buyVip3.data.user.equippedFrame, 'vip_frame_3');
+
+  const privEnable = await api(srv.baseUrl, '/api/auth/privacy', {
+    method: 'PATCH',
+    token: hostToken,
+    body: { vipHideProfile: true, preferredLanguage: 'hi' },
+  });
+  assert.equal(privEnable.status, 200);
+  assert.equal(privEnable.data.user.vipHideProfile, true);
+  assert.equal(privEnable.data.user.preferredLanguage, 'hi');
+
+  // Lower-VIP fan gets privacyProtected stub for Host, then unlock privacy for downstream tests
+  const shieldedProfile = await api(srv.baseUrl, `/api/auth/profile/${hostId}`, { token: fanToken });
+  assert.equal(shieldedProfile.status, 200);
+  assert.equal(shieldedProfile.data.privacyProtected, true);
+  assert.equal(shieldedProfile.data.posts.length, 0);
+
+  await api(srv.baseUrl, '/api/auth/privacy', {
+    method: 'PATCH',
+    token: hostToken,
+    body: { vipHideProfile: false },
+  });
+
+  // 10. Sustainable Diamond -> Real Coin exchange (2 Diamonds = 1 Coin)
   srv.db.prepare('UPDATE users SET diamond_balance = 500, coin_balance = 100 WHERE id = ?').run(fanId);
   const exchRes = await api(srv.baseUrl, '/api/wallet/exchange-diamonds', {
     method: 'POST',
@@ -414,19 +490,19 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   });
   assert.equal(exchRes.status, 201);
   assert.equal(exchRes.data.diamondsSpent, 250);
-  assert.equal(exchRes.data.coinsAdded, 50);
+  assert.equal(exchRes.data.coinsAdded, 125);
   assert.equal(exchRes.data.diamondBalance, 250);
-  assert.equal(exchRes.data.coinBalance, 150);
+  assert.equal(exchRes.data.coinBalance, 225);
 
-  // 11. v9.0.0: Staggered XP leveling & Gamer Badges auto-unlock
+  // 11. v9.0.0: Staggered XP leveling & Gamer Badges auto-unlock (1,000+ Real Coins wagered)
   srv.db.prepare('UPDATE users SET xp = 0, user_level = 1, total_wagered = 0, coin_balance = 5000 WHERE id = ?').run(hostId);
   const wagerPlay = await api(srv.baseUrl, '/api/games/play', {
     method: 'POST',
     token: hostToken,
-    body: { gameId: 'greedy_cat', betAmount: 150, currency: 'COIN', practice: false, choice: { stakes: { tomato: 150 } } },
+    body: { gameId: 'greedy_cat', betAmount: 1100, currency: 'COIN', practice: false, choice: { stakes: { tomato: 1100 } } },
   });
   assert.equal(wagerPlay.status, 201);
-  assert.ok(wagerPlay.data.user.totalWagered >= 150);
+  assert.ok(wagerPlay.data.user.totalWagered >= 1100);
   assert.ok(wagerPlay.data.user.badges.some((b) => b.badge_id === 'gamer_noob'));
   assert.ok(wagerPlay.data.user.userLevel < 5, 'Staggered curve prevents overnight level jumps');
 
@@ -540,7 +616,24 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
     .all(roomId);
   assert.ok(roomMsgs.some((m) => m.content.includes('LUDO')));
 
-  // Synced YouTube / Video Cinema Mode via WebSocket broadcast + joiner sync
+  // VIP 10 Anti-Kick test: upgrade Fan to VIP 10 & verify Host cannot kick/ban Fan
+  srv.db.prepare('UPDATE users SET coin_balance = 10000000 WHERE id = ?').run(fanId);
+  const buyVip10 = await api(srv.baseUrl, '/api/wallet/buy-vip', {
+    method: 'POST',
+    token: fanToken,
+    body: { level: 10 },
+  });
+  assert.equal(buyVip10.status, 201);
+  assert.equal(buyVip10.data.vipLevel, 10);
+  const antiKickTry = await api(srv.baseUrl, `/api/rooms/${roomId}/moderate`, {
+    method: 'POST',
+    token: hostToken,
+    body: { action: 'kick_room', targetUserId: fanId },
+  });
+  assert.equal(antiKickTry.status, 403);
+  srv.db.prepare('UPDATE users SET vip_level = 0, vip_points = 0 WHERE id = ?').run(fanId);
+
+  // Synced YouTube / Video Cinema Mode requires Room Level 5 (Highest Room Level)
   const wsUrl = `${srv.baseUrl.replace('http://', 'ws://')}/ws?token=${encodeURIComponent(hostToken)}`;
   const hostWs = new WebSocket(wsUrl);
   await new Promise((res, rej) => {
@@ -549,6 +642,23 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   });
   hostWs.send(JSON.stringify({ type: 'join_room', roomId }));
   await new Promise((r) => setTimeout(r, 60));
+
+  // Before Lv.5, room_video_update returns Room Level 5 lock notice
+  const lockedVidNotice = new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('Expected room level 5 lock notice')), 2000);
+    hostWs.on('message', (raw) => {
+      const ev = JSON.parse(String(raw));
+      if (ev.type === 'error_notice' && ev.error.includes('Level 5')) {
+        clearTimeout(t);
+        resolve(ev);
+      }
+    });
+  });
+  hostWs.send(JSON.stringify({ type: 'room_video_update', action: 'start', active: true, urlOrId: 'https://youtu.be/jfKfPfyJRdk' }));
+  await lockedVidNotice;
+
+  // Room reaches Lv.5 (25,000+ Heat) -> Synced Video Cinema unlocks!
+  srv.db.prepare('UPDATE rooms SET heat_score = 26000, room_level = 5 WHERE id = ?').run(roomId);
 
   const videoBroadcast = new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new Error('Timeout waiting for room_video_state')), 2000);

@@ -195,7 +195,7 @@ export function createStoreRouter({ db, requireAuth, notifyUser }) {
       .get(customUid, customUid, req.user.id);
     if (dup) return res.status(409).json({ error: 'That Custom ID is already claimed' });
 
-    const cost = renew ? 200 : 350;
+    const cost = renew ? 2000 : 3500;
     try {
       const coinBalance = runInTransaction(db, () => {
         const bal = adjustBalance(db, {

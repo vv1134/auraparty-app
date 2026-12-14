@@ -4,8 +4,8 @@ import path from 'node:path';
 import { Router } from 'express';
 import { z } from 'zod';
 import { saveMediaDataUrl } from '../mediaStore.mjs';
-import { ROCKET_LEVEL_THRESHOLDS, ROOM_LOGOS, ROOM_THEMES } from '../config.mjs';
-import { adjustBalance, runInTransaction } from '../db.mjs';
+import { ROCKET_LEVEL_THRESHOLDS, ROOM_LEVEL_THRESHOLDS, ROOM_LOGOS, ROOM_THEMES } from '../config.mjs';
+import { adjustBalance, recomputeRoomLevel, runInTransaction } from '../db.mjs';
 
 const createRoomSchema = z.object({
   title: z.string().trim().min(3).max(50),
@@ -142,8 +142,8 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
 
     const room = runInTransaction(db, () => {
       db.prepare(
-        `INSERT INTO rooms (id, room_code, title, host_id, theme_id, logo_url, rules, category, announcement, member_count, heat_score, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'new', ?, 1, 50, ?)`
+        `INSERT INTO rooms (id, room_code, title, host_id, theme_id, logo_url, rules, category, announcement, member_count, heat_score, room_level, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'new', ?, 1, 0, 1, ?)`
       ).run(roomId, roomCode, title, req.user.id, validTheme, resolvedLogo, rules, announcement, now);
 
       const insertSeat = db.prepare(
@@ -252,12 +252,16 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
       )
       .get(req.user.id, roomId);
 
+    const effectiveRoomLevel = recomputeRoomLevel(db, roomId);
+    room.room_level = effectiveRoomLevel;
+
     res.json({
       room,
       seats,
       messages,
       themes: ROOM_THEMES,
       roomLogos: ROOM_LOGOS,
+      roomLevels: ROOM_LEVEL_THRESHOLDS,
       roomAdmins,
       bannedUsers,
       isRoomAdmin: isRoomController(db, room, req.user),
@@ -352,73 +356,6 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     res.json({ seats });
   });
 
-  // Room Owner / Admin full room moderation: promote_admin, demote_admin, kick_room, ban_room, unban_room
-  router.post('/:roomId/moderate', requireAuth, (req, res) => {
-    const { roomId } = req.params;
-    const action = String(req.body?.action || '');
-    const targetUserId = String(req.body?.targetUserId || '');
-    const reason = String(req.body?.reason || '').trim().slice(0, 120);
-
-    const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(roomId);
-    if (!room) return res.status(404).json({ error: 'Room not found' });
-    if (!targetUserId) return res.status(400).json({ error: 'targetUserId is required' });
-    if (targetUserId === room.host_id && action !== 'unban_room') {
-      return res.status(403).json({ error: 'Room Owner cannot be kicked, banned, or demoted' });
-    }
-
-    const isOwnerOrStaff =
-      room.host_id === req.user.id || req.user.role === 'admin' || req.user.role === 'super_admin';
-    if ((action === 'promote_admin' || action === 'demote_admin') && !isOwnerOrStaff) {
-      return res.status(403).json({ error: 'Only the Room Owner can promote or demote Room Admins' });
-    }
-    if (!isRoomController(db, room, req.user)) {
-      return res.status(403).json({ error: 'Only Room Owner or Room Admins can moderate' });
-    }
-
-    const now = new Date().toISOString();
-    if (action === 'promote_admin') {
-      db.prepare(
-        'INSERT OR IGNORE INTO room_admins (room_id, user_id, granted_by, created_at) VALUES (?, ?, ?, ?)'
-      ).run(roomId, targetUserId, req.user.id, now);
-    } else if (action === 'demote_admin') {
-      db.prepare('DELETE FROM room_admins WHERE room_id = ? AND user_id = ?').run(roomId, targetUserId);
-    } else if (action === 'kick_room') {
-      db.prepare('UPDATE room_seats SET user_id = NULL, is_muted = 0 WHERE room_id = ? AND user_id = ?').run(roomId, targetUserId);
-      broadcastToRoom?.(roomId, { type: 'kicked_from_room', roomId, targetUserId, banned: false });
-      notifyUser?.(targetUserId, { type: 'kicked_from_room', roomId, banned: false });
-    } else if (action === 'ban_room') {
-      db.prepare('UPDATE room_seats SET user_id = NULL, is_muted = 0 WHERE room_id = ? AND user_id = ?').run(roomId, targetUserId);
-      db.prepare('DELETE FROM room_admins WHERE room_id = ? AND user_id = ?').run(roomId, targetUserId);
-      db.prepare(
-        'INSERT OR REPLACE INTO room_bans (room_id, user_id, banned_by, reason, created_at) VALUES (?, ?, ?, ?, ?)'
-      ).run(roomId, targetUserId, req.user.id, reason || 'Removed by Host/Admin', now);
-      broadcastToRoom?.(roomId, { type: 'kicked_from_room', roomId, targetUserId, banned: true });
-      notifyUser?.(targetUserId, { type: 'kicked_from_room', roomId, banned: true });
-    } else if (action === 'unban_room') {
-      db.prepare('DELETE FROM room_bans WHERE room_id = ? AND user_id = ?').run(roomId, targetUserId);
-    } else {
-      return res.status(400).json({ error: 'Invalid moderation action' });
-    }
-
-    const seats = db
-      .prepare(
-        `SELECT rs.seat_number, rs.user_id, rs.charm_in_room, rs.is_muted, rs.is_locked,
-                u.name, u.uid, u.avatar_url, u.vip_level, u.user_level,
-                u.equipped_frame, u.equipped_mic_wave, u.equipped_badge
-         FROM room_seats rs LEFT JOIN users u ON u.id = rs.user_id
-         WHERE rs.room_id = ? ORDER BY rs.seat_number ASC`
-      )
-      .all(roomId);
-    const roomAdmins = db
-      .prepare(
-        `SELECT ra.user_id, u.name, u.uid, u.avatar_url, ra.created_at
-         FROM room_admins ra JOIN users u ON u.id = ra.user_id WHERE ra.room_id = ?`
-      )
-      .all(roomId);
-    broadcastToRoom?.(roomId, { type: 'seats_updated', roomId, seats, roomAdmins });
-    res.json({ ok: true, seats, roomAdmins });
-  });
-
   router.patch('/:roomId/theme', requireAuth, (req, res) => {
     const { roomId } = req.params;
     const parsed = themeUpdateSchema.safeParse(req.body);
@@ -429,6 +366,12 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     if (!room) return res.status(404).json({ error: 'Room not found' });
     if (!isRoomController(db, room, req.user)) {
       return res.status(403).json({ error: 'Only host or room admin can change room theme' });
+    }
+    const roomLevel = recomputeRoomLevel(db, roomId);
+    if (roomLevel < 2 && parsed.data.themeId !== 'emerald_palace') {
+      return res.status(403).json({
+        error: `Custom Room Themes unlock at Room Level 2 (500+ Room Heat). Current: Lv.${roomLevel}`,
+      });
     }
     if (!ROOM_THEMES.some((t) => t.id === parsed.data.themeId)) {
       return res.status(400).json({ error: 'Unknown theme' });
@@ -454,11 +397,18 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     const nextTitle = parsed.data.title ?? room.title;
     const nextAnnouncement = parsed.data.announcement ?? room.announcement;
     const nextRules = parsed.data.rules ?? room.rules;
+    const roomLevel = recomputeRoomLevel(db, roomId);
+    if (parsed.data.themeId && parsed.data.themeId !== room.theme_id && roomLevel < 2) {
+      return res.status(403).json({ error: 'Custom Room Themes unlock at Room Level 2 (500+ Room Heat)' });
+    }
     const nextTheme = parsed.data.themeId && ROOM_THEMES.some((t) => t.id === parsed.data.themeId)
       ? parsed.data.themeId
       : room.theme_id;
     let nextLogo = room.logo_url || 'crown_emerald';
     if (parsed.data.logoUrl !== undefined) {
+      if (parsed.data.logoUrl.startsWith('data:image/') && roomLevel < 4) {
+        return res.status(403).json({ error: 'Custom Cover Photo Upload unlocks at Room Level 4 (10,000+ Room Heat)' });
+      }
       try {
         nextLogo = resolveRoomLogoValue(db, parsed.data.logoUrl, roomId, uploadsDir);
       } catch (err) {
@@ -498,7 +448,7 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     res.json({ announcement });
   });
 
-  // Host or Room Admin: Kick/vacate a speaker seat
+  // Host or Room Admin: Kick/vacate a speaker seat (protected for VIP 10 Supreme Emperor)
   router.post('/:roomId/kick-seat', requireAuth, (req, res) => {
     const { roomId } = req.params;
     const seatNumber = Number(req.body?.seatNumber);
@@ -516,6 +466,12 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
       .get(roomId, seatNumber);
     if (prevSeat?.user_id === room.host_id) {
       return res.status(403).json({ error: 'Cannot remove the Room Owner' });
+    }
+    if (prevSeat?.user_id && req.user.role !== 'super_admin') {
+      const targetUser = db.prepare('SELECT vip_level FROM users WHERE id = ?').get(prevSeat.user_id);
+      if (Number(targetUser?.vip_level || 0) >= 10) {
+        return res.status(403).json({ error: 'VIP 10 Supreme Emperor has Anti-Kick immunity!' });
+      }
     }
     db.prepare('UPDATE room_seats SET user_id = NULL, is_muted = 0 WHERE room_id = ? AND seat_number = ?').run(
       roomId,
@@ -540,7 +496,7 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     res.json({ seats });
   });
 
-  // Host / Admin Advanced Mic Stage Control: lock, unlock, mute_all, unmute_all, assign_user
+  // Host / Admin Advanced Mic Stage Control: lock, unlock, mute_all, unmute_all, assign_user, toggle_celebrity
   router.post('/:roomId/seat-control', requireAuth, (req, res) => {
     const { roomId } = req.params;
     const action = String(req.body?.action || '');
@@ -551,6 +507,23 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     if (!room) return res.status(404).json({ error: 'Room not found' });
     if (!isRoomController(db, room, req.user)) {
       return res.status(403).json({ error: 'Only Room Owner or Room Admin can control mic stage' });
+    }
+
+    if (action === 'toggle_celebrity') {
+      const roomLevel = recomputeRoomLevel(db, roomId);
+      if (roomLevel < 3) {
+        return res.status(403).json({ error: 'Celebrity Seat (#8) unlocks at Room Level 3 (2,500+ Room Heat)!' });
+      }
+      const nextVal = room.celebrity_seat_enabled ? 0 : 1;
+      db.prepare('UPDATE rooms SET celebrity_seat_enabled = ? WHERE id = ?').run(nextVal, roomId);
+      const updatedRoom = db
+        .prepare(
+          `SELECT r.*, u.name AS host_name, u.avatar_url AS host_avatar, u.vip_level AS host_vip
+           FROM rooms r JOIN users u ON u.id = r.host_id WHERE r.id = ?`
+        )
+        .get(roomId);
+      broadcastToRoom?.(roomId, { type: 'room_settings_updated', roomId, room: updatedRoom });
+      return res.json({ room: updatedRoom, celebritySeatEnabled: Boolean(nextVal) });
     }
 
     if (action === 'lock' && seatNumber >= 2 && seatNumber <= 8) {
@@ -583,7 +556,7 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     res.json({ seats });
   });
 
-  // Room Owner / Admin full room moderation: promote_admin, demote_admin, kick_room, ban_room, unban_room
+  // Room Owner / Admin full room moderation (respecting VIP 10 Anti-Kick immunity)
   router.post('/:roomId/moderate', requireAuth, (req, res) => {
     const { roomId } = req.params;
     const action = String(req.body?.action || '');
@@ -604,6 +577,13 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     }
     if (!isRoomController(db, room, req.user)) {
       return res.status(403).json({ error: 'Only Room Owner or Room Admins can moderate' });
+    }
+
+    if ((action === 'kick_room' || action === 'ban_room') && req.user.role !== 'super_admin') {
+      const targetUser = db.prepare('SELECT vip_level FROM users WHERE id = ?').get(targetUserId);
+      if (Number(targetUser?.vip_level || 0) >= 10) {
+        return res.status(403).json({ error: 'VIP 10 Supreme Emperor members have Anti-Kick room protection!' });
+      }
     }
 
     const now = new Date().toISOString();
@@ -650,15 +630,21 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     res.json({ ok: true, seats, roomAdmins });
   });
 
-  // Drop a Lucky Bag in Room (Screenshot #5)
+  // Drop a Lucky Bag in Room (Unlocks at Room Level 3)
   router.post('/:roomId/lucky-bag', requireAuth, (req, res) => {
     const { roomId } = req.params;
-    const totalCoins = Math.max(10, Math.min(50000, Math.floor(Number(req.body?.totalCoins || 100))));
+    const totalCoins = Math.max(100, Math.min(500000, Math.floor(Number(req.body?.totalCoins || 1000))));
     const totalSlots = Math.max(2, Math.min(20, Math.floor(Number(req.body?.totalSlots || 5))));
     const message = String(req.body?.message || 'sent you a lucky bag').trim().slice(0, 80);
 
     const room = db.prepare('SELECT id, title FROM rooms WHERE id = ?').get(roomId);
     if (!room) return res.status(404).json({ error: 'Room not found' });
+    const roomLevel = recomputeRoomLevel(db, roomId);
+    if (roomLevel < 3) {
+      return res.status(403).json({
+        error: `Lucky Bags unlock at Room Level 3 (2,500+ Room Heat)! Current Room Level: Lv.${roomLevel}`,
+      });
+    }
 
     const bagId = `bag_${crypto.randomUUID()}`;
     const now = new Date().toISOString();

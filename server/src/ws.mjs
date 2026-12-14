@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import { verifyToken } from './auth.mjs';
 import { QUIZ_BANK, WORD_PUZZLES } from './config.mjs';
+import { recomputeRoomLevel } from './db.mjs';
 
 function checkTttWinner(board) {
   const lines = [
@@ -279,7 +280,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
         const room = db.prepare('SELECT id, host_id FROM rooms WHERE id = ?').get(msg.roomId);
         if (!room) return;
         const isBanned = db.prepare('SELECT 1 FROM room_bans WHERE room_id = ? AND user_id = ?').get(room.id, user.id);
-        if (isBanned && room.host_id !== user.id && user.role !== 'admin' && user.role !== 'super_admin') {
+        if (isBanned && room.host_id !== user.id && user.role !== 'admin' && user.role !== 'super_admin' && Number(user.vip_level || 0) < 10) {
           ws.send(JSON.stringify({ type: 'kicked_from_room', roomId: room.id, targetUserId: user.id, banned: true }));
           return;
         }
@@ -344,7 +345,8 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
            WHERE id = ?`
         ).run(visitorCount, visitorCount, visitorHeatBonus, room.id);
 
-        const roomStats = db.prepare('SELECT heat_score, member_count, peak_visitors FROM rooms WHERE id = ?').get(room.id);
+        const roomLevel = recomputeRoomLevel(db, room.id);
+        const roomStats = db.prepare('SELECT heat_score, member_count, peak_visitors, room_level FROM rooms WHERE id = ?').get(room.id);
 
         broadcastToRoom(room.id, {
           type: 'room_visitors',
@@ -356,6 +358,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
             type: 'room_stats_updated',
             roomId: room.id,
             ...roomStats,
+            room_level: roomLevel,
           });
         }
 
@@ -765,6 +768,14 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
           sendJson(ws, {
             type: 'error_notice',
             error: 'Paste a valid YouTube, Vimeo, Dailymotion, Google Drive, or HTTPS MP4 video link',
+          });
+          return;
+        }
+        const effectiveRoomLevel = recomputeRoomLevel(db, roomId);
+        if (effectiveRoomLevel < 5) {
+          sendJson(ws, {
+            type: 'error_notice',
+            error: `Room Video Cinema unlocks at Room Level 5 (Highest Level — 25,000+ Room Heat)! Current Room Level: Lv.${effectiveRoomLevel}`,
           });
           return;
         }

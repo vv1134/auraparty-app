@@ -1,8 +1,9 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
-import { COIN_PACKAGES, ECONOMY } from '../config.mjs';
-import { adjustBalance, runInTransaction } from '../db.mjs';
+import { COIN_PACKAGES, ECONOMY, VIP_TIERS } from '../config.mjs';
+import { adjustBalance, getUserBadges, runInTransaction, syncUserVipAndFrames } from '../db.mjs';
+import { sanitizeUser } from '../auth.mjs';
 import {
   createCashfreeOrder,
   initiateCashfreePayout,
@@ -66,12 +67,8 @@ function fulfillOrderOnce(db, orderId, paymentMethod = 'UPI') {
       note: `Cashfree ${paymentMethod} recharge ₹${order.amount_inr} (+${order.coins_total} Coins)`,
     });
 
-    // Update VIP level transparently based on lifetime paid INR
-    const totalSpent = db
-      .prepare("SELECT COALESCE(SUM(amount_inr), 0) AS total FROM wallet_orders WHERE user_id = ? AND status = 'PAID'")
-      .get(order.user_id).total;
-    const vipLevel = totalSpent >= 10000 ? 4 : totalSpent >= 3000 ? 3 : totalSpent >= 1000 ? 2 : totalSpent >= 110 ? 1 : 0;
-    db.prepare('UPDATE users SET vip_level = ? WHERE id = ?').run(vipLevel, order.user_id);
+    // Auto-unlock VIP 1-10 & corresponding VIP Frames based on cumulative recharged Coins
+    syncUserVipAndFrames(db, order.user_id, order.coins_total, 0, now);
 
     db.prepare(
       `INSERT INTO notices (id, user_id, title, body, category, is_read, created_at)
@@ -125,6 +122,9 @@ export function createWalletRouter({ db, config, requireAuth }) {
       kycUpiId: req.user.kyc_upi_id,
       packages: COIN_PACKAGES,
       economy: ECONOMY,
+      vipTiers: VIP_TIERS,
+      vipLevel: req.user.vip_level || 0,
+      vipPoints: req.user.vip_points || 0,
       cashfreeMode: config.cashfree.clientId ? config.cashfree.env : 'sandbox_local',
       merchants,
       orders,
@@ -390,9 +390,9 @@ export function createWalletRouter({ db, config, requireAuth }) {
     }
   });
 
-  // One-time +50,000 Free Fun Coins into dedicated FUN wallet (strictly separated from Real Coins & Diamonds)
+  // One-time Free Fun Coins into dedicated FUN wallet (strictly separated from Real Coins & Diamonds)
   router.post('/claim-fun-coins', requireAuth, (req, res) => {
-    const grantCoins = ECONOMY.FUN_BONUS_COINS || 50000;
+    const grantCoins = ECONOMY.FUN_BONUS_COINS || 100000;
     const now = new Date().toISOString();
 
     try {
@@ -404,7 +404,7 @@ export function createWalletRouter({ db, config, requireAuth }) {
           .prepare("SELECT 1 FROM ledger_entries WHERE user_id = ? AND tx_type = 'FREE_FUN_BONUS'")
           .get(req.user.id);
         if (fresh?.fun_coins_claimed || alreadyInLedger) {
-          const err = new Error('Free 50,000 Fun Coins bonus has already been claimed on this account');
+          const err = new Error(`Free ${grantCoins.toLocaleString()} Fun Coins bonus has already been claimed on this account`);
           err.statusCode = 409;
           throw err;
         }
@@ -416,7 +416,7 @@ export function createWalletRouter({ db, config, requireAuth }) {
           delta: grantCoins,
           txType: 'FREE_FUN_BONUS',
           referenceId: `fun_once_${req.user.id}`,
-          note: 'One-time Welcome Fun Play Bonus (+50,000 Fun Coins — practice games only)',
+          note: `One-time Welcome Fun Play Bonus (+${grantCoins.toLocaleString()} Fun Coins — practice games only)`,
         });
         db.prepare(
           `INSERT INTO notices (id, user_id, title, body, category, action_route, meta_json, is_read, created_at)
@@ -424,8 +424,8 @@ export function createWalletRouter({ db, config, requireAuth }) {
         ).run(
           `ntc_${crypto.randomUUID()}`,
           req.user.id,
-          '🪙 +50,000 Fun Coins Added!',
-          'Your 1-time 50,000 Fun Coins bonus is ready in your Fun Play Wallet. For Real Coins & Withdrawals, recharge via Official Merchants!',
+          `🪙 +${grantCoins.toLocaleString()} Fun Coins Added!`,
+          `Your 1-time ${grantCoins.toLocaleString()} Fun Coins bonus is ready in your Fun Play Wallet. For Real Coins & Withdrawals, recharge via Official Merchants!`,
           now
         );
         return bal;
@@ -484,6 +484,56 @@ export function createWalletRouter({ db, config, requireAuth }) {
       });
     } catch (err) {
       res.status(err.statusCode || 400).json({ error: err.message });
+    }
+  });
+
+  // Direct VIP 1-10 Purchase using Real Coins (unlocks VIP level + corresponding VIP frame)
+  router.post('/buy-vip', requireAuth, (req, res) => {
+    const targetLevel = Number(req.body?.level || 0);
+    const tier = VIP_TIERS.find((t) => t.level === targetLevel);
+    if (!tier) {
+      return res.status(400).json({ error: 'Select a valid VIP tier (1 to 10)' });
+    }
+    if ((req.user.vip_level || 0) >= tier.level) {
+      return res.status(409).json({ error: `You already hold VIP ${req.user.vip_level}` });
+    }
+    const now = new Date().toISOString();
+    const refId = `vip_${tier.level}_${Date.now()}`;
+
+    try {
+      const outcome = runInTransaction(db, () => {
+        const coinBalance = adjustBalance(db, {
+          userId: req.user.id,
+          currency: 'COIN',
+          delta: -tier.coinThreshold,
+          txType: 'VIP_PURCHASE',
+          referenceId: refId,
+          note: `Unlocked ${tier.name} directly with ${tier.coinThreshold.toLocaleString()} Real Coins`,
+        });
+        const pointsNeeded = Math.max(0, tier.coinThreshold - Number(req.user.vip_points || 0));
+        const vipState = syncUserVipAndFrames(db, req.user.id, pointsNeeded, tier.level, now);
+        db.prepare('UPDATE users SET equipped_frame = ? WHERE id = ?').run(tier.frameId, req.user.id);
+        db.prepare(
+          `INSERT INTO notices (id, user_id, title, body, category, action_route, meta_json, is_read, created_at)
+           VALUES (?, ?, ?, ?, 'reward', 'profile', ?, 0, ?)`
+        ).run(
+          `ntc_${crypto.randomUUID()}`,
+          req.user.id,
+          `👑 Unlocked ${tier.name}!`,
+          `Exclusive ${tier.frameId} & VIP ${tier.level} perks activated and equipped.`,
+          JSON.stringify({ vipLevel: tier.level, frameId: tier.frameId }),
+          now
+        );
+        return { coinBalance, ...vipState };
+      });
+      const updatedUser = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+      return res.status(201).json({
+        ...outcome,
+        tier,
+        user: sanitizeUser(updatedUser, true, getUserBadges(db, req.user.id)),
+      });
+    } catch (err) {
+      return res.status(err.statusCode || 400).json({ error: err.message });
     }
   });
 

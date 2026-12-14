@@ -18,6 +18,8 @@ import { UserProfile } from '../types';
 import { resizeImageToDataUrl } from '../utils/imageResize';
 import { computeAuraProfile } from '../utils/profileTier';
 import { AppThemeId, getAppTheme, setAppTheme } from '../utils/appTheme';
+import { AppLanguage, clearAppCacheSafe, setAppLanguage, tr, useAppLanguage } from '../utils/i18n';
+import { VIP_TIERS } from '../utils/vipTiers';
 
 interface ProfileViewProps {
   user: UserProfile;
@@ -65,7 +67,11 @@ export function ProfileView({
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [auraModalVisible, setAuraModalVisible] = useState(false);
+  const lang = useAppLanguage();
   const [previewSvipTier, setPreviewSvipTier] = useState(Math.max(1, user.vipLevel || 1));
+  const [vipBuyBusy, setVipBuyBusy] = useState(false);
+  const [privacyBusy, setPrivacyBusy] = useState(false);
+  const [cacheNotice, setCacheNotice] = useState('');
   const [serverUrlInput, setServerUrlInput] = useState(getServerBaseUrl() || DEFAULT_CLOUD_SERVER);
   const [relData, setRelData] = useState<{ active: any[]; incoming: any[] }>({ active: [], incoming: [] });
 
@@ -192,12 +198,13 @@ export function ProfileView({
     },
     {
       icon: '⚙️',
-      label: 'Server URL & Native Permissions',
+      label: tr('settingsTitle', lang),
+      badge: lang.toUpperCase(),
       onPress: () => setInfoModal('server'),
     },
     {
-      icon: '🛡️',
-      label: 'Privacy, Terms & Account Deletion',
+      icon: '🗑️',
+      label: tr('deleteAccountBtn', lang),
       onPress: () => {
         setDeleteConfirmText('');
         setInfoModal('privacy');
@@ -212,7 +219,27 @@ export function ProfileView({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--bg-light)', position: 'relative' }}>
       <LiveStageCanvas variant="gold" density={22} />
-      <OrnateHeader title="Me • Profile Hub" />
+      <OrnateHeader
+        title={tr('meHeader', lang)}
+        rightElement={
+          <button
+            type="button"
+            onClick={() => setInfoModal('server')}
+            style={{
+              background: 'rgba(255,255,255,0.16)',
+              border: '1px solid var(--gold-primary)',
+              color: '#fde047',
+              borderRadius: 999,
+              padding: '4px 10px',
+              fontSize: 11,
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            ⚙️ Settings
+          </button>
+        }
+      />
 
       <PullToRefresh
         onRefresh={async () => {
@@ -827,84 +854,142 @@ export function ProfileView({
               </>
             ) : infoModal === 'vip' || infoModal === 'noble' ? (
               (() => {
-                const svipPalettes: Record<number, { name: string; color: string; glow: string; reward: string }> = {
-                  1: { name: 'SVIP 1 • Emerald Crest', color: '#10b981', glow: 'rgba(16,185,129,0.45)', reward: '100K' },
-                  2: { name: 'SVIP 2 • Cobalt Wings', color: '#38bdf8', glow: 'rgba(56,189,248,0.45)', reward: '500K' },
-                  3: { name: 'SVIP 3 • Ruby Noble', color: '#f43f5e', glow: 'rgba(244,63,94,0.45)', reward: '2M' },
-                  4: { name: 'SVIP 4 • Mystic Sovereign', color: '#a855f7', glow: 'rgba(168,85,247,0.5)', reward: '11M' },
-                  5: { name: 'SVIP 5 • Imperial Gold', color: '#facc15', glow: 'rgba(250,204,21,0.6)', reward: '22M' },
-                };
-                const cur = svipPalettes[previewSvipTier] || svipPalettes[1];
+                const cur = VIP_TIERS.find((t) => t.level === previewSvipTier) || VIP_TIERS[0];
+                const curPoints = user.vipPoints || 0;
+                const unlocked = (user.vipLevel || 0) >= cur.level;
+                const progressPct = Math.min(100, Math.round((curPoints / cur.coinThreshold) * 100));
                 return (
-                  <div style={{ textAlign: 'center' }}>
-                    <div style={{ display: 'flex', justifyContent: 'center', gap: 5, marginBottom: 12 }}>
-                      {[1, 2, 3, 4, 5].map((tierNum) => (
+                  <div style={{ textAlign: 'center', maxHeight: '72vh', overflowY: 'auto' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 5, marginBottom: 10 }}>
+                      {VIP_TIERS.map((tier) => (
                         <button
-                          key={tierNum}
+                          key={tier.level}
                           type="button"
-                          onClick={() => setPreviewSvipTier(tierNum)}
+                          onClick={() => setPreviewSvipTier(tier.level)}
                           style={{
-                            padding: '4px 9px',
+                            padding: '4px 4px',
                             borderRadius: 999,
-                            border: previewSvipTier === tierNum ? '1.5px solid #fff' : '1px solid rgba(255,255,255,0.16)',
-                            background: previewSvipTier === tierNum ? svipPalettes[tierNum].color : 'rgba(255,255,255,0.08)',
-                            color: previewSvipTier === tierNum && tierNum === 5 ? '#1c1917' : '#fff',
+                            border: previewSvipTier === tier.level ? '1.5px solid #fff' : '1px solid rgba(255,255,255,0.16)',
+                            background: previewSvipTier === tier.level ? tier.color : (user.vipLevel || 0) >= tier.level ? 'rgba(16,185,129,0.28)' : 'rgba(255,255,255,0.08)',
+                            color: previewSvipTier === tier.level && tier.level >= 7 ? '#1c1917' : '#fff',
                             fontSize: 10,
                             fontWeight: 900,
                             cursor: 'pointer',
                           }}
                         >
-                          SVIP{tierNum}
+                          VIP{tier.level}
                         </button>
                       ))}
                     </div>
 
-                    {/* Rotating Wing Pedestal Showcase */}
+                    {/* Live VIP Frame + Crown Pedestal */}
                     <div
                       style={{
                         position: 'relative',
-                        padding: '16px 10px',
+                        padding: '14px 10px',
                         borderRadius: 18,
                         background: `radial-gradient(circle at top, ${cur.glow}, rgba(10,12,26,0.96) 75%)`,
                         border: `1.5px solid ${cur.color}`,
-                        marginBottom: 12,
+                        marginBottom: 10,
                       }}
                     >
-                      <div className="winner-roar-pop" style={{ fontSize: 42, filter: `drop-shadow(0 0 14px ${cur.color})` }}>
-                        {previewSvipTier >= 5 ? '👑' : previewSvipTier >= 3 ? '🦅' : '🛡️'}
+                      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 6 }}>
+                        <AvatarDisplay
+                          avatarUrl={user.avatarUrl}
+                          size={66}
+                          frameId={cur.frameId}
+                          userLevel={user.userLevel}
+                        />
                       </div>
-                      <div style={{ fontSize: 16, fontWeight: 900, color: cur.color, marginTop: 4 }}>{cur.name}</div>
+                      <div style={{ fontSize: 15, fontWeight: 900, color: cur.color }}>{cur.name}</div>
                       <div style={{ fontSize: 11, color: '#cbd5e1', marginTop: 2 }}>
-                        Your Status: <strong>VIP {user.vipLevel}</strong> ({user.xp.toLocaleString()} XP)
+                        Your Tier: <strong>VIP {user.vipLevel}</strong> • Recharged: <strong>{curPoints.toLocaleString()}</strong> / {cur.coinThreshold.toLocaleString()} 🪙 ({cur.shortLabel})
+                      </div>
+                      <div style={{ height: 6, borderRadius: 999, background: 'rgba(255,255,255,0.12)', marginTop: 8, overflow: 'hidden' }}>
+                        <div style={{ width: `${progressPct}%`, height: '100%', background: cur.color }} />
                       </div>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 6 }}>
-                      {[
-                        { icon: '🎖️', title: 'Wealth Crest' },
-                        { icon: '🪙', title: `${cur.reward} Target` },
-                        { icon: '💬', title: 'Chat Bubble' },
-                        { icon: '🎙️', title: 'Mic EQ Wave' },
-                        { icon: '🚀', title: 'Float Banner' },
-                        { icon: '🖼️', title: 'SVIP Frame' },
-                      ].map((perk) => (
+                    <div style={{ textAlign: 'left', marginBottom: 10, display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      {cur.perks.map((perk) => (
                         <div
-                          key={perk.title}
+                          key={perk}
                           style={{
                             background: 'rgba(255,255,255,0.06)',
                             border: '1px solid rgba(255,255,255,0.12)',
                             borderRadius: 10,
-                            padding: '8px 4px',
-                            fontSize: 10,
-                            fontWeight: 800,
+                            padding: '7px 10px',
+                            fontSize: 11,
+                            fontWeight: 700,
                             color: '#e2e8f0',
                           }}
                         >
-                          <div style={{ fontSize: 18, marginBottom: 2 }}>{perk.icon}</div>
-                          {perk.title}
+                          ✨ {perk}
                         </div>
                       ))}
                     </div>
+
+                    {unlocked ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setInfoModal(null);
+                          onOpenStore('backpack');
+                        }}
+                        className="emerald-btn"
+                        style={{ width: '100%', marginBottom: 6 }}
+                      >
+                        ✓ VIP {cur.level} Unlocked — Equip VIP {cur.level} Frame
+                      </button>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        <button
+                          type="button"
+                          disabled={vipBuyBusy}
+                          onClick={async () => {
+                            setVipBuyBusy(true);
+                            try {
+                              await apiRequest('/api/wallet/buy-vip', {
+                                method: 'POST',
+                                body: { level: cur.level },
+                              });
+                              onRefreshUser();
+                              onToast(`👑 Unlocked ${cur.name} & equipped VIP ${cur.level} Frame!`);
+                            } catch (err: any) {
+                              onToast(err.message || 'Not enough Real Coins for direct unlock');
+                            } finally {
+                              setVipBuyBusy(false);
+                            }
+                          }}
+                          className="gold-btn"
+                          style={{ width: '100%' }}
+                        >
+                          {vipBuyBusy
+                            ? 'Unlocking...'
+                            : `👑 Unlock VIP ${cur.level} Now (${cur.coinThreshold.toLocaleString()} Coins)`}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setInfoModal(null);
+                            onOpenWallet();
+                          }}
+                          style={{
+                            width: '100%',
+                            padding: '8px 12px',
+                            borderRadius: 14,
+                            border: '1px solid rgba(52,211,153,0.5)',
+                            background: 'rgba(16,185,129,0.16)',
+                            color: '#6ee7b7',
+                            fontSize: 11,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Or Recharge {cur.coinThreshold.toLocaleString()} Coins (₹{(cur.coinThreshold / 100).toLocaleString()}) via Merchants →
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })()
@@ -1003,10 +1088,182 @@ export function ProfileView({
                 </div>
               </div>
             ) : (
-              <>
-                <h3 style={{ margin: '0 0 8px' }}>🎨 App Theme & Settings</h3>
+              <div style={{ maxHeight: '72vh', overflowY: 'auto' }}>
+                <h3 style={{ margin: '0 0 10px' }}>⚙️ {tr('settingsTitle', lang)}</h3>
+
+                {/* 1. App Language Switcher */}
+                <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 6 }}>🌐 {tr('languageLabel', lang)}</div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 12 }}>
+                  {(
+                    [
+                      { id: 'en', label: 'English' },
+                      { id: 'hi', label: 'हिन्दी' },
+                      { id: 'pa', label: 'ਪੰਜਾਬੀ' },
+                    ] as Array<{ id: AppLanguage; label: string }>
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={async () => {
+                        setAppLanguage(opt.id);
+                        try {
+                          await apiRequest('/api/auth/privacy', { method: 'PATCH', body: { preferredLanguage: opt.id } });
+                          onRefreshUser();
+                        } catch {
+                          // Local switch still succeeds cleanly
+                        }
+                        onToast(`Language changed to ${opt.label}`);
+                      }}
+                      style={{
+                        padding: '8px 6px',
+                        borderRadius: 12,
+                        border: lang === opt.id ? '2px solid #fde047' : '1px solid rgba(255,255,255,0.2)',
+                        background: lang === opt.id ? 'rgba(245,194,66,0.22)' : 'rgba(255,255,255,0.06)',
+                        color: lang === opt.id ? '#fde047' : '#fff',
+                        fontSize: 12,
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* 2. VIP 3+ & VIP 10 Privacy Toggles */}
+                <div style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(16,185,129,0.35)', borderRadius: 12, padding: 10, marginBottom: 12 }}>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: '#6ee7b7', marginBottom: 6 }}>
+                    🛡️ VIP Privacy Controls {(user.vipLevel || 0) >= 3 ? `(VIP ${user.vipLevel} Unlocked)` : '(Unlocks at VIP 3)'}
+                  </div>
+                  {(user.vipLevel || 0) >= 10 ? (
+                    <div style={{ fontSize: 11, color: '#fde047', fontWeight: 800, marginBottom: 6 }}>
+                      👑 VIP 10 Anti-Kick Protection is Active automatically in all rooms!
+                    </div>
+                  ) : null}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <button
+                      type="button"
+                      disabled={privacyBusy || (user.vipLevel || 0) < 3}
+                      onClick={async () => {
+                        setPrivacyBusy(true);
+                        try {
+                          await apiRequest('/api/auth/privacy', {
+                            method: 'PATCH',
+                            body: { vipHideProfile: !user.vipHideProfile },
+                          });
+                          onRefreshUser();
+                          onToast(!user.vipHideProfile ? '🔒 VIP Profile Privacy Enabled!' : 'Profile visible publicly');
+                        } catch (err: any) {
+                          onToast(err.message);
+                        } finally {
+                          setPrivacyBusy(false);
+                        }
+                      }}
+                      style={{
+                        padding: '7px 10px',
+                        borderRadius: 10,
+                        border: '1px solid rgba(255,255,255,0.18)',
+                        background: user.vipHideProfile ? 'rgba(16,185,129,0.25)' : 'rgba(0,0,0,0.28)',
+                        color: '#fff',
+                        fontSize: 11,
+                        fontWeight: 800,
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        cursor: (user.vipLevel || 0) >= 3 ? 'pointer' : 'not-allowed',
+                        opacity: (user.vipLevel || 0) >= 3 ? 1 : 0.55,
+                      }}
+                    >
+                      <span>Hide Profile from Lower VIPs</span>
+                      <span>{user.vipHideProfile ? 'ON ✓' : 'OFF'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={privacyBusy || (user.vipLevel || 0) < 3}
+                      onClick={async () => {
+                        setPrivacyBusy(true);
+                        try {
+                          await apiRequest('/api/auth/privacy', {
+                            method: 'PATCH',
+                            body: { vipStealthMode: !user.vipStealthMode },
+                          });
+                          onRefreshUser();
+                          onToast(!user.vipStealthMode ? '🕶️ Stealth Visit Mode Enabled!' : 'Stealth Mode OFF');
+                        } catch (err: any) {
+                          onToast(err.message);
+                        } finally {
+                          setPrivacyBusy(false);
+                        }
+                      }}
+                      style={{
+                        padding: '7px 10px',
+                        borderRadius: 10,
+                        border: '1px solid rgba(255,255,255,0.18)',
+                        background: user.vipStealthMode ? 'rgba(168,85,247,0.28)' : 'rgba(0,0,0,0.28)',
+                        color: '#fff',
+                        fontSize: 11,
+                        fontWeight: 800,
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        cursor: (user.vipLevel || 0) >= 3 ? 'pointer' : 'not-allowed',
+                        opacity: (user.vipLevel || 0) >= 3 ? 1 : 0.55,
+                      }}
+                    >
+                      <span>Stealth Profile & Room Mode</span>
+                      <span>{user.vipStealthMode ? 'ON ✓' : 'OFF'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* 3. Clear App Cache & Account Deletion */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const res = clearAppCacheSafe();
+                      const kb = Math.max(1, Math.round(res.freedBytes / 1024));
+                      setCacheNotice(`Cleared ${res.clearedKeys} cached entries (~${kb} KB freed)`);
+                      onToast(`🧹 App Cache Cleared (~${kb} KB freed)`);
+                    }}
+                    style={{
+                      padding: '9px 8px',
+                      borderRadius: 12,
+                      border: '1px solid #38bdf8',
+                      background: 'rgba(56,189,248,0.16)',
+                      color: '#bae6fd',
+                      fontSize: 11,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    🧹 {tr('clearCacheBtn', lang)}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeleteConfirmText('');
+                      setInfoModal('privacy');
+                    }}
+                    style={{
+                      padding: '9px 8px',
+                      borderRadius: 12,
+                      border: '1px solid #ef4444',
+                      background: 'rgba(239,68,68,0.18)',
+                      color: '#fca5a5',
+                      fontSize: 11,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    🗑️ {tr('deleteAccountBtn', lang)}
+                  </button>
+                </div>
+                {cacheNotice ? (
+                  <div style={{ fontSize: 11, color: '#6ee7b7', marginBottom: 10, fontWeight: 700 }}>{cacheNotice}</div>
+                ) : null}
+
+                {/* 4. App Look Theme */}
                 <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 6, fontWeight: 700 }}>
-                  Choose App Look (Ludo & Carrom keep their Rosewood Baroque boards in both themes):
+                  🎨 App Theme Look:
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 14 }}>
                   {(
@@ -1042,7 +1299,7 @@ export function ProfileView({
                   })}
                 </div>
 
-                <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 6 }}>⚙️ Server URL & App Permissions</div>
+                <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 6 }}>🔗 Server URL & App Permissions</div>
                 <input
                   className="input-sand"
                   value={serverUrlInput}
@@ -1050,7 +1307,7 @@ export function ProfileView({
                   placeholder={DEFAULT_CLOUD_SERVER}
                   style={{ marginBottom: 10 }}
                 />
-                <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+                <div style={{ display: 'flex', gap: 8, marginBottom: 4 }}>
                   <button
                     className="emerald-btn"
                     style={{ flex: 1 }}
@@ -1072,7 +1329,7 @@ export function ProfileView({
                     🔔 Permissions
                   </button>
                 </div>
-              </>
+              </div>
             )}
             <button onClick={() => setInfoModal(null)} className="gold-btn" style={{ width: '100%', marginTop: 10 }}>
               Close

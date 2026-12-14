@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { ECONOMY, GIFT_CATALOG, getGiftAnimationTier, ROCKET_LEVEL_THRESHOLDS } from '../config.mjs';
-import { adjustBalance, applyUserProgression, runInTransaction } from '../db.mjs';
+import { adjustBalance, applyUserProgression, recomputeRoomLevel, runInTransaction } from '../db.mjs';
 
 const sendGiftSchema = z.object({
   roomId: z.string().optional().default('direct'),
@@ -83,7 +83,8 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
           note: `Received ${quantity}x ${gift.name} from ${req.user.name} (+${creatorDiamonds} Diamonds)`,
         });
 
-        // Record 30% Platform Commission transparently in platform_ledger
+        // Record Platform Commission transparently in platform_ledger
+        const platformPct = Math.round((1 - ECONOMY.CREATOR_SHARE_RATIO) * 100);
         db.prepare(
           `INSERT INTO platform_ledger (id, entry_type, coins_amount, amount_inr, reference_id, actor_user_id, note, created_at)
            VALUES (?, 'GIFT_COMMISSION', ?, ?, ?, ?, ?, ?)`
@@ -93,7 +94,7 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
           platformCommissionInr,
           refId,
           req.user.id,
-          `30% platform share from ${quantity}x ${gift.name} (${totalCoins} Coins)`,
+          `${platformPct}% platform share from ${quantity}x ${gift.name} (${totalCoins} Coins)`,
           now
         );
 
@@ -120,14 +121,18 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
           totalCoins,
           recipient.id
         );
+        let nextRoomLevel = 1;
+        let updatedHeatScore = 0;
         if (isRoomGift) {
           db.prepare(
             'UPDATE room_seats SET charm_in_room = charm_in_room + ? WHERE room_id = ? AND user_id = ?'
           ).run(totalCoins, roomId, recipient.id);
           db.prepare('UPDATE rooms SET heat_score = heat_score + ? WHERE id = ?').run(
-            Math.max(5, Math.floor(totalCoins / 10)),
+            Math.max(10, Math.floor(totalCoins / 10)),
             roomId
           );
+          nextRoomLevel = recomputeRoomLevel(db, roomId);
+          updatedHeatScore = db.prepare('SELECT heat_score FROM rooms WHERE id = ?').get(roomId)?.heat_score || 0;
         }
 
         const { userLevel: nextLevel, vipLevel: nextVip } = applyUserProgression(db, req.user.id, {
@@ -215,6 +220,8 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
           totalCoins,
           creatorDiamonds,
           giftTier,
+          roomLevel: nextRoomLevel,
+          roomHeatScore: updatedHeatScore,
           senderLevel: nextLevel,
           senderVip: Math.max(req.user.vip_level, nextVip),
           rocket: rocket
@@ -262,6 +269,8 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
         message: txResult.message,
         seats: updatedSeats,
         rocket: txResult.rocket,
+        roomLevel: txResult.roomLevel,
+        roomHeatScore: txResult.roomHeatScore,
         gift: {
           id: gift.id,
           name: gift.name,

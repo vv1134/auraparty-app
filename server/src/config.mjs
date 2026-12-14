@@ -70,21 +70,61 @@ export function getConfig(overrides = {}) {
 }
 
 /**
- * Transparent exchange rates:
- * - Recharge rate: 10 Coins = ₹1 INR (plus package bonus)
- * - Creator gifting share: 70% of gift Coins become Creator Diamonds
+ * Transparent exchange rates (₹1 INR = 100 Coins):
+ * - Recharge / Merchant rate: 100 Coins = ₹1 INR (₹100 = 10,000 Coins)
+ * - Creator gifting share: 60% of gift Coins become Creator Diamonds (zero-arbitrage)
  * - Payout rate: 100 Diamonds = ₹1 INR (₹0.01 per Diamond), min ₹100 (10,000 Diamonds)
+ * - Diamond -> Coin exchange: 2 Diamonds = 1 Coin (₹0.02 -> ₹0.01 worth of Coins)
  */
 export const ECONOMY = {
-  COINS_PER_INR: 10,
-  CREATOR_SHARE_RATIO: 0.7,
+  COINS_PER_INR: 100,
+  CREATOR_SHARE_RATIO: 0.6,
   DIAMONDS_PER_INR: 100,
-  DIAMONDS_PER_EXCHANGE_COIN: 5,
+  DIAMONDS_PER_EXCHANGE_COIN: 2,
   MIN_PAYOUT_DIAMONDS: 10000,
   INVITE_REWARD_GEMS: 150,
   DAILY_CHECKIN_GEMS: [25, 40, 60, 80, 100, 140, 250],
-  FUN_BONUS_COINS: 50000,
+  FUN_BONUS_COINS: 100000,
 };
+
+export const VIP_TIERS = [
+  { level: 1, name: 'VIP 1 • Bronze Crown', coinThreshold: 100000, frameId: 'vip_frame_1', color: '#d97706', perks: ['VIP 1 Bronze Crown Frame', 'VIP Badge on Profile & Chat', 'Priority Room Entry Banner'] },
+  { level: 2, name: 'VIP 2 • Silver Wing', coinThreshold: 500000, frameId: 'vip_frame_2', color: '#cbd5e1', perks: ['VIP 2 Silver Wing Frame', 'Sparkling Room Nameplate', 'Priority Mic Request Queue'] },
+  { level: 3, name: 'VIP 3 • Emerald Shield', coinThreshold: 700000, frameId: 'vip_frame_3', color: '#10b981', perks: ['VIP 3 Emerald Laurel Frame', 'Stealth Profile Viewer (View anyone while hiding your profile)', 'Privacy Lock Toggle'] },
+  { level: 4, name: 'VIP 4 • Sapphire Aura', coinThreshold: 1200000, frameId: 'vip_frame_4', color: '#38bdf8', perks: ['VIP 4 Sapphire Frame', 'Royal Coloured Chat Tag', 'All VIP 1-3 Privacy Perks'] },
+  { level: 5, name: 'VIP 5 • Amethyst Phoenix', coinThreshold: 2000000, frameId: 'vip_frame_5', color: '#a855f7', perks: ['VIP 5 Amethyst Phoenix Frame', 'Stealth Room Visit Privacy', 'Highlighted Top-Supporter Tag'] },
+  { level: 6, name: 'VIP 6 • Ruby Dragon', coinThreshold: 3200000, frameId: 'vip_frame_6', color: '#f43f5e', perks: ['VIP 6 Ruby Dragon Frame', 'Priority Global Gift Spotlight', 'Exclusive Soundwave Rim'] },
+  { level: 7, name: 'VIP 7 • Platinum Crest', coinThreshold: 4500000, frameId: 'vip_frame_7', color: '#e2e8f0', perks: ['VIP 7 Platinum Crown Frame', 'Custom Entry Fanfare Boost', 'Hide Wealth & Gift Wall'] },
+  { level: 8, name: 'VIP 8 • Celestial Lion', coinThreshold: 6000000, frameId: 'vip_frame_8', color: '#facc15', perks: ['VIP 8 Celestial Lion Frame', 'Sovereign Room Spotlight', 'Elite Donor Halo'] },
+  { level: 9, name: 'VIP 9 • Imperial Damask', coinThreshold: 8000000, frameId: 'vip_frame_9', color: '#fb7185', perks: ['VIP 9 Imperial Damask Frame', 'Supreme Room Entry Showcase', 'Extended Profile Shield'] },
+  { level: 10, name: 'VIP 10 • Supreme Emperor', coinThreshold: 10000000, frameId: 'vip_frame_10', color: '#fde047', perks: ['VIP 10 Supreme Emperor Frame', 'Anti-Kick Room Immunity (Cannot be kicked/banned by room hosts)', 'Full Ghost Mode & Max Privacy'] },
+];
+
+export function computeVipLevelFromPoints(points = 0) {
+  const p = Math.max(0, Number(points || 0));
+  let lv = 0;
+  for (const t of VIP_TIERS) {
+    if (p >= t.coinThreshold) lv = t.level;
+  }
+  return lv;
+}
+
+export const ROOM_LEVEL_THRESHOLDS = [
+  { level: 1, minScore: 0, title: 'Lv.1 Starter Room', unlocks: ['Voice Chat (8 Mics + Throne)', 'Room Gifting', 'Kick & Moderation'] },
+  { level: 2, minScore: 500, title: 'Lv.2 Lively Club', unlocks: ['Room Music Player & Phone Songs', 'Custom Room Themes'] },
+  { level: 3, minScore: 2500, title: 'Lv.3 Celebrity Stage', unlocks: ['Celebrity Spotlight Seat (#8)', 'Lucky Bag & Room Rocket Boosts'] },
+  { level: 4, minScore: 10000, title: 'Lv.4 Royal Arena', unlocks: ['Room Cover & Full Customization', 'Live Room Ludo/Carrom Arena Tables'] },
+  { level: 5, minScore: 25000, title: 'Lv.5 Grand Cinema Palace', unlocks: ['Synced YouTube & Video Cinema Stage'] },
+];
+
+export function computeRoomLevelFromStats(heatScore = 0, peakVisitors = 1) {
+  const score = Math.max(0, Number(heatScore || 0)) + Math.max(0, Number(peakVisitors || 1) - 1) * 50;
+  let lv = 1;
+  for (const tier of ROOM_LEVEL_THRESHOLDS) {
+    if (score >= tier.minScore) lv = tier.level;
+  }
+  return lv;
+}
 
 /**
  * Staggered progressive XP-to-Level curve:
@@ -101,10 +141,10 @@ export function calculateLevelFromXp(xp) {
 }
 
 export const RELATIONSHIP_TYPES = {
-  cp: { id: 'cp', label: 'CP (Couple)', coinCost: 10000 },
-  brother: { id: 'brother', label: 'Brother', coinCost: 5000 },
-  sister: { id: 'sister', label: 'Sister', coinCost: 5000 },
-  friend: { id: 'friend', label: 'Best Friend', coinCost: 15000 },
+  cp: { id: 'cp', label: 'CP (Couple)', coinCost: 100000 },
+  brother: { id: 'brother', label: 'Brother', coinCost: 50000 },
+  sister: { id: 'sister', label: 'Sister', coinCost: 50000 },
+  friend: { id: 'friend', label: 'Best Friend', coinCost: 150000 },
 };
 
 export const BADGE_CATALOG = [
@@ -156,7 +196,7 @@ export const BADGE_CATALOG = [
     id: 'merchant',
     name: 'Official Merchant',
     category: 'commerce',
-    coinFee: 1000,
+    coinFee: 10000,
     minMinutes: 0,
     autoUnlock: false,
     adminOnly: false,
@@ -167,7 +207,7 @@ export const BADGE_CATALOG = [
     id: 'official_host',
     name: 'Official Host',
     category: 'creator',
-    coinFee: 300,
+    coinFee: 3000,
     minMinutes: 0,
     autoUnlock: false,
     adminOnly: false,
@@ -178,7 +218,7 @@ export const BADGE_CATALOG = [
     id: 'vip_partner',
     name: 'Royal Partner',
     category: 'prestige',
-    coinFee: 2500,
+    coinFee: 25000,
     minMinutes: 0,
     autoUnlock: false,
     adminOnly: false,
@@ -224,11 +264,11 @@ export const BADGE_CATALOG = [
     category: 'gamer',
     coinFee: 0,
     minMinutes: 0,
-    minWagered: 100,
+    minWagered: 1000,
     autoUnlock: false,
     autoGamer: true,
     adminOnly: false,
-    desc: 'Auto-unlock after wagering 100+ Real Coins in Games',
+    desc: 'Auto-unlock after wagering 1,000+ Real Coins in Games',
     color: '#34d399',
   },
   {
@@ -237,11 +277,11 @@ export const BADGE_CATALOG = [
     category: 'gamer',
     coinFee: 0,
     minMinutes: 0,
-    minWagered: 10000,
+    minWagered: 100000,
     autoUnlock: false,
     autoGamer: true,
     adminOnly: false,
-    desc: 'Auto-unlock after wagering 10,000+ Real Coins in Games',
+    desc: 'Auto-unlock after wagering 100,000+ Real Coins in Games',
     color: '#38bdf8',
   },
   {
@@ -250,11 +290,11 @@ export const BADGE_CATALOG = [
     category: 'gamer',
     coinFee: 0,
     minMinutes: 0,
-    minWagered: 50000,
+    minWagered: 500000,
     autoUnlock: false,
     autoGamer: true,
     adminOnly: false,
-    desc: 'Auto-unlock after wagering 50,000+ Real Coins in Games',
+    desc: 'Auto-unlock after wagering 500,000+ Real Coins in Games',
     color: '#a855f7',
   },
   {
@@ -263,11 +303,11 @@ export const BADGE_CATALOG = [
     category: 'gamer',
     coinFee: 0,
     minMinutes: 0,
-    minWagered: 250000,
+    minWagered: 2500000,
     autoUnlock: false,
     autoGamer: true,
     adminOnly: false,
-    desc: 'Auto-unlock after wagering 250,000+ Real Coins in Games',
+    desc: 'Auto-unlock after wagering 2,500,000+ Real Coins in Games',
     color: '#facc15',
   },
 ];
@@ -283,50 +323,58 @@ export const ROOM_LOGOS = [
 
 export const COIN_PACKAGES = [
   {
+    id: 'pkg_100',
+    amountInr: 100,
+    coinsBase: 10000,
+    coinsBonus: 0,
+    badge: 'Standard ₹100',
+    bonusPercent: '100/₹1',
+  },
+  {
     id: 'pkg_110',
     amountInr: 110,
-    coinsBase: 1100,
-    coinsBonus: 110,
+    coinsBase: 11000,
+    coinsBonus: 1100,
     badge: 'First recharge',
     bonusPercent: '10.0%',
   },
   {
     id: 'pkg_550',
     amountInr: 550,
-    coinsBase: 5500,
-    coinsBonus: 220,
+    coinsBase: 55000,
+    coinsBonus: 2200,
     badge: '+4.0%',
     bonusPercent: '4.0%',
   },
   {
     id: 'pkg_1100',
     amountInr: 1100,
-    coinsBase: 11000,
-    coinsBonus: 660,
+    coinsBase: 110000,
+    coinsBonus: 6600,
     badge: '+6.0%',
     bonusPercent: '6.0%',
   },
   {
     id: 'pkg_2200',
     amountInr: 2200,
-    coinsBase: 22000,
-    coinsBonus: 1540,
+    coinsBase: 220000,
+    coinsBonus: 15400,
     badge: '+7.0%',
     bonusPercent: '7.0%',
   },
   {
     id: 'pkg_5500',
     amountInr: 5500,
-    coinsBase: 55000,
-    coinsBonus: 4125,
+    coinsBase: 550000,
+    coinsBonus: 41250,
     badge: '+7.5%',
     bonusPercent: '7.5%',
   },
   {
     id: 'pkg_11000',
     amountInr: 11000,
-    coinsBase: 110000,
-    coinsBonus: 8800,
+    coinsBase: 1100000,
+    coinsBonus: 88000,
     badge: '+8.0%',
     bonusPercent: '8.0%',
   },
@@ -334,82 +382,82 @@ export const COIN_PACKAGES = [
 
 export const GIFT_CATALOG = [
   // Classic (10)
-  { id: 'gift_heart', name: 'Emerald Heart', icon: '💚', coinCost: 5, category: 'Classic' },
-  { id: 'gift_clap', name: 'Golden Clap', icon: '👏', coinCost: 10, category: 'Classic' },
-  { id: 'gift_rose', name: 'Golden Rose', icon: '🌹', coinCost: 20, category: 'Classic' },
-  { id: 'gift_tulip', name: 'Spring Tulip', icon: '🌷', coinCost: 25, category: 'Classic' },
-  { id: 'gift_hibiscus', name: 'Royal Hibiscus', icon: '🌺', coinCost: 30, category: 'Classic' },
-  { id: 'gift_sunflower', name: 'Sunbeam Bloom', icon: '🌻', coinCost: 40, category: 'Classic' },
-  { id: 'gift_bouquet', name: 'Velvet Bouquet', icon: '💐', coinCost: 60, category: 'Classic' },
-  { id: 'gift_butterfly', name: 'Silk Butterfly', icon: '🦋', coinCost: 75, category: 'Classic' },
-  { id: 'gift_teddy', name: 'Cuddle Bear', icon: '🧸', coinCost: 90, category: 'Classic' },
-  { id: 'gift_dove', name: 'Peace Dove', icon: '🕊️', coinCost: 110, category: 'Classic' },
+  { id: 'gift_heart', name: 'Emerald Heart', icon: '💚', coinCost: 50, category: 'Classic' },
+  { id: 'gift_clap', name: 'Golden Clap', icon: '👏', coinCost: 100, category: 'Classic' },
+  { id: 'gift_rose', name: 'Golden Rose', icon: '🌹', coinCost: 200, category: 'Classic' },
+  { id: 'gift_tulip', name: 'Spring Tulip', icon: '🌷', coinCost: 250, category: 'Classic' },
+  { id: 'gift_hibiscus', name: 'Royal Hibiscus', icon: '🌺', coinCost: 300, category: 'Classic' },
+  { id: 'gift_sunflower', name: 'Sunbeam Bloom', icon: '🌻', coinCost: 400, category: 'Classic' },
+  { id: 'gift_bouquet', name: 'Velvet Bouquet', icon: '💐', coinCost: 600, category: 'Classic' },
+  { id: 'gift_butterfly', name: 'Silk Butterfly', icon: '🦋', coinCost: 750, category: 'Classic' },
+  { id: 'gift_teddy', name: 'Cuddle Bear', icon: '🧸', coinCost: 900, category: 'Classic' },
+  { id: 'gift_dove', name: 'Peace Dove', icon: '🕊️', coinCost: 1100, category: 'Classic' },
 
   // Treats & Chai (9)
-  { id: 'gift_candy', name: 'Sweet Candy', icon: '🍬', coinCost: 10, category: 'Treats' },
-  { id: 'gift_lollipop', name: 'Lollipop', icon: '🍭', coinCost: 15, category: 'Treats' },
-  { id: 'gift_tea', name: 'Royal Chai', icon: '☕', coinCost: 50, category: 'Treats' },
-  { id: 'gift_donut', name: 'Glazed Donut', icon: '🍩', coinCost: 55, category: 'Treats' },
-  { id: 'gift_cupcake', name: 'Gold Cupcake', icon: '🧁', coinCost: 65, category: 'Treats' },
-  { id: 'gift_icecream', name: 'Gelato Cone', icon: '🍨', coinCost: 70, category: 'Treats' },
-  { id: 'gift_pizza', name: 'Party Pizza', icon: '🍕', coinCost: 85, category: 'Treats' },
-  { id: 'gift_cake', name: 'Celebration Cake', icon: '🎂', coinCost: 120, category: 'Treats' },
-  { id: 'gift_feast', name: 'Biryani Feast', icon: '🍛', coinCost: 180, category: 'Treats' },
+  { id: 'gift_candy', name: 'Sweet Candy', icon: '🍬', coinCost: 100, category: 'Treats' },
+  { id: 'gift_lollipop', name: 'Lollipop', icon: '🍭', coinCost: 150, category: 'Treats' },
+  { id: 'gift_tea', name: 'Royal Chai', icon: '☕', coinCost: 500, category: 'Treats' },
+  { id: 'gift_donut', name: 'Glazed Donut', icon: '🍩', coinCost: 550, category: 'Treats' },
+  { id: 'gift_cupcake', name: 'Gold Cupcake', icon: '🧁', coinCost: 650, category: 'Treats' },
+  { id: 'gift_icecream', name: 'Gelato Cone', icon: '🍨', coinCost: 700, category: 'Treats' },
+  { id: 'gift_pizza', name: 'Party Pizza', icon: '🍕', coinCost: 850, category: 'Treats' },
+  { id: 'gift_cake', name: 'Celebration Cake', icon: '🎂', coinCost: 1200, category: 'Treats' },
+  { id: 'gift_feast', name: 'Biryani Feast', icon: '🍛', coinCost: 1800, category: 'Treats' },
 
   // Music & Party (9)
-  { id: 'gift_mic', name: 'Golden Mic', icon: '🎙️', coinCost: 80, category: 'Party' },
-  { id: 'gift_headphones', name: 'Studio Beats', icon: '🎧', coinCost: 100, category: 'Party' },
-  { id: 'gift_guitar', name: 'Rock Guitar', icon: '🎸', coinCost: 140, category: 'Party' },
-  { id: 'gift_drum', name: 'Dholak Beat', icon: '🥁', coinCost: 160, category: 'Party' },
-  { id: 'gift_disco', name: 'Disco Spark', icon: '🪩', coinCost: 220, category: 'Party' },
-  { id: 'gift_confetti', name: 'Party Popper', icon: '🎉', coinCost: 250, category: 'Party' },
-  { id: 'gift_balloon', name: 'Festive Balloon', icon: '🎈', coinCost: 45, category: 'Party' },
-  { id: 'gift_fireworks', name: 'Sky Fireworks', icon: '🎆', coinCost: 350, category: 'Party' },
-  { id: 'gift_sparkler', name: 'Diwali Sparkler', icon: '🎇', coinCost: 400, category: 'Party' },
+  { id: 'gift_mic', name: 'Golden Mic', icon: '🎙️', coinCost: 800, category: 'Party' },
+  { id: 'gift_headphones', name: 'Studio Beats', icon: '🎧', coinCost: 1000, category: 'Party' },
+  { id: 'gift_guitar', name: 'Rock Guitar', icon: '🎸', coinCost: 1400, category: 'Party' },
+  { id: 'gift_drum', name: 'Dholak Beat', icon: '🥁', coinCost: 1600, category: 'Party' },
+  { id: 'gift_disco', name: 'Disco Spark', icon: '🪩', coinCost: 2200, category: 'Party' },
+  { id: 'gift_confetti', name: 'Party Popper', icon: '🎉', coinCost: 2500, category: 'Party' },
+  { id: 'gift_balloon', name: 'Festive Balloon', icon: '🎈', coinCost: 450, category: 'Party' },
+  { id: 'gift_fireworks', name: 'Sky Fireworks', icon: '🎆', coinCost: 3500, category: 'Party' },
+  { id: 'gift_sparkler', name: 'Diwali Sparkler', icon: '🎇', coinCost: 4000, category: 'Party' },
 
   // Royal (9)
-  { id: 'gift_lantern', name: 'Emerald Lantern', icon: '🏮', coinCost: 150, category: 'Royal' },
-  { id: 'gift_diya', name: 'Sacred Diya', icon: '🪔', coinCost: 175, category: 'Royal' },
-  { id: 'gift_crescent', name: 'Moonlit Crescent', icon: '🌙', coinCost: 200, category: 'Royal' },
-  { id: 'gift_peacock', name: 'Royal Peacock', icon: '🦚', coinCost: 300, category: 'Royal' },
-  { id: 'gift_tiger', name: 'Bengal Tiger', icon: '🐯', coinCost: 420, category: 'Royal' },
-  { id: 'gift_lion', name: 'Sovereign Lion', icon: '🦁', coinCost: 480, category: 'Royal' },
-  { id: 'gift_crown', name: 'Maharaja Crown', icon: '👑', coinCost: 500, category: 'Royal' },
-  { id: 'gift_trophy', name: 'Champion Trophy', icon: '🏆', coinCost: 650, category: 'Royal' },
-  { id: 'gift_medal', name: 'Honor Medal', icon: '🥇', coinCost: 750, category: 'Royal' },
+  { id: 'gift_lantern', name: 'Emerald Lantern', icon: '🏮', coinCost: 1500, category: 'Royal' },
+  { id: 'gift_diya', name: 'Sacred Diya', icon: '🪔', coinCost: 1750, category: 'Royal' },
+  { id: 'gift_crescent', name: 'Moonlit Crescent', icon: '🌙', coinCost: 2000, category: 'Royal' },
+  { id: 'gift_peacock', name: 'Royal Peacock', icon: '🦚', coinCost: 3000, category: 'Royal' },
+  { id: 'gift_tiger', name: 'Bengal Tiger', icon: '🐯', coinCost: 4200, category: 'Royal' },
+  { id: 'gift_lion', name: 'Sovereign Lion', icon: '🦁', coinCost: 4800, category: 'Royal' },
+  { id: 'gift_crown', name: 'Maharaja Crown', icon: '👑', coinCost: 5000, category: 'Royal' },
+  { id: 'gift_trophy', name: 'Champion Trophy', icon: '🏆', coinCost: 6500, category: 'Royal' },
+  { id: 'gift_medal', name: 'Honor Medal', icon: '🥇', coinCost: 7500, category: 'Royal' },
 
   // Luxury (9)
-  { id: 'gift_perfume', name: 'Royal Attar', icon: '🧴', coinCost: 550, category: 'Luxury' },
-  { id: 'gift_watch', name: 'Gold Chronos', icon: '⌚', coinCost: 850, category: 'Luxury' },
-  { id: 'gift_bag', name: 'Designer Bag', icon: '👜', coinCost: 950, category: 'Luxury' },
-  { id: 'gift_gem', name: 'Emerald Gem', icon: '💎', coinCost: 1000, category: 'Luxury' },
-  { id: 'gift_ring', name: 'Kohinoor Ring', icon: '💍', coinCost: 1200, category: 'Luxury' },
-  { id: 'gift_necklace', name: 'Pearl Necklace', icon: '📿', coinCost: 1500, category: 'Luxury' },
-  { id: 'gift_villa', name: 'Royal Villa', icon: '🏡', coinCost: 2400, category: 'Luxury' },
-  { id: 'gift_palace', name: 'Golden Palace', icon: '🕌', coinCost: 3000, category: 'Luxury' },
-  { id: 'gift_castle', name: 'Emperor Castle', icon: '🏰', coinCost: 5000, category: 'Luxury' },
+  { id: 'gift_perfume', name: 'Royal Attar', icon: '🧴', coinCost: 5500, category: 'Luxury' },
+  { id: 'gift_watch', name: 'Gold Chronos', icon: '⌚', coinCost: 8500, category: 'Luxury' },
+  { id: 'gift_bag', name: 'Designer Bag', icon: '👜', coinCost: 9500, category: 'Luxury' },
+  { id: 'gift_gem', name: 'Emerald Gem', icon: '💎', coinCost: 10000, category: 'Luxury' },
+  { id: 'gift_ring', name: 'Kohinoor Ring', icon: '💍', coinCost: 12000, category: 'Luxury' },
+  { id: 'gift_necklace', name: 'Pearl Necklace', icon: '📿', coinCost: 15000, category: 'Luxury' },
+  { id: 'gift_villa', name: 'Royal Villa', icon: '🏡', coinCost: 24000, category: 'Luxury' },
+  { id: 'gift_palace', name: 'Golden Palace', icon: '🕌', coinCost: 30000, category: 'Luxury' },
+  { id: 'gift_castle', name: 'Emperor Castle', icon: '🏰', coinCost: 50000, category: 'Luxury' },
 
   // Signature Animated Showcases: Kiss, Magic, Lucky & Popular (4)
-  { id: 'gift_kiss', name: 'Velvet Flying Kiss', icon: '💋', coinCost: 650, category: 'Classic' },
-  { id: 'gift_lucky_clover', name: 'Fortune Lucky Chest', icon: '🍀', coinCost: 900, category: 'Lucky' },
-  { id: 'gift_magic_wand', name: 'Arcane Aura Wand', icon: '🪄', coinCost: 1600, category: 'Magic' },
-  { id: 'gift_ferris_wheel', name: 'Royal Ferris Wheel', icon: '🎡', coinCost: 2800, category: 'Popular' },
+  { id: 'gift_kiss', name: 'Velvet Flying Kiss', icon: '💋', coinCost: 6500, category: 'Classic' },
+  { id: 'gift_lucky_clover', name: 'Fortune Lucky Chest', icon: '🍀', coinCost: 9000, category: 'Lucky' },
+  { id: 'gift_magic_wand', name: 'Arcane Aura Wand', icon: '🪄', coinCost: 16000, category: 'Magic' },
+  { id: 'gift_ferris_wheel', name: 'Royal Ferris Wheel', icon: '🎡', coinCost: 28000, category: 'Popular' },
 
   // Vehicles & Grand (8)
-  { id: 'gift_bike', name: 'Superbike', icon: '🏍️', coinCost: 1100, category: 'Grand' },
-  { id: 'gift_sportscar', name: 'Hypercar', icon: '🏎️', coinCost: 1800, category: 'Grand' },
-  { id: 'gift_suv', name: 'Royal Limo', icon: '🚘', coinCost: 2200, category: 'Grand' },
-  { id: 'gift_yacht', name: 'Luxury Yacht', icon: '🛥️', coinCost: 3500, category: 'Grand' },
-  { id: 'gift_cruiser', name: 'Ocean Cruise', icon: '🛳️', coinCost: 4500, category: 'Grand' },
-  { id: 'gift_chopper', name: 'VIP Chopper', icon: '🚁', coinCost: 6000, category: 'Grand' },
-  { id: 'gift_jet', name: 'Private Jet', icon: '🛩️', coinCost: 8000, category: 'Grand' },
-  { id: 'gift_rocket', name: 'Galaxy Rocket', icon: '🚀', coinCost: 10000, category: 'Grand' },
+  { id: 'gift_bike', name: 'Superbike', icon: '🏍️', coinCost: 11000, category: 'Grand' },
+  { id: 'gift_sportscar', name: 'Hypercar', icon: '🏎️', coinCost: 18000, category: 'Grand' },
+  { id: 'gift_suv', name: 'Royal Limo', icon: '🚘', coinCost: 22000, category: 'Grand' },
+  { id: 'gift_yacht', name: 'Luxury Yacht', icon: '🛥️', coinCost: 35000, category: 'Grand' },
+  { id: 'gift_cruiser', name: 'Ocean Cruise', icon: '🛳️', coinCost: 45000, category: 'Grand' },
+  { id: 'gift_chopper', name: 'VIP Chopper', icon: '🚁', coinCost: 60000, category: 'Grand' },
+  { id: 'gift_jet', name: 'Private Jet', icon: '🛩️', coinCost: 80000, category: 'Grand' },
+  { id: 'gift_rocket', name: 'Galaxy Rocket', icon: '🚀', coinCost: 100000, category: 'Grand' },
 
   // Prank / Teasing Interactive Gifts (4)
-  { id: 'gift_tomato', name: 'Velvet Tomato', icon: '🍅', coinCost: 150, category: 'Prank', tier: 'B' },
-  { id: 'gift_slipper', name: 'Golden Chappal', icon: '🩴', coinCost: 200, category: 'Prank', tier: 'A' },
-  { id: 'gift_water_splash', name: 'Crystal Splash', icon: '💦', coinCost: 250, category: 'Prank', tier: 'A' },
-  { id: 'gift_egg_splat', name: 'Golden Egg Splat', icon: '🥚', coinCost: 300, category: 'Prank', tier: 'S' },
+  { id: 'gift_tomato', name: 'Velvet Tomato', icon: '🍅', coinCost: 1500, category: 'Prank', tier: 'B' },
+  { id: 'gift_slipper', name: 'Golden Chappal', icon: '🩴', coinCost: 2000, category: 'Prank', tier: 'A' },
+  { id: 'gift_water_splash', name: 'Crystal Splash', icon: '💦', coinCost: 2500, category: 'Prank', tier: 'A' },
+  { id: 'gift_egg_splat', name: 'Golden Egg Splat', icon: '🥚', coinCost: 3000, category: 'Prank', tier: 'S' },
 ];
 
 export const ROOM_THEMES = [
@@ -476,66 +524,78 @@ export const WORD_PUZZLES = [
  */
 export function getGiftAnimationTier(coinCost, quantity = 1) {
   const total = Number(coinCost || 0) * Math.max(1, Number(quantity || 1));
-  if (total >= 4000 || Number(coinCost) >= 4000) return 'SS';
-  if (total >= 1500 || Number(coinCost) >= 1500) return 'S';
-  if (total >= 450 || Number(coinCost) >= 450) return 'A';
-  if (total >= 100 || Number(coinCost) >= 100) return 'B';
+  if (total >= 40000 || Number(coinCost) >= 40000) return 'SS';
+  if (total >= 15000 || Number(coinCost) >= 15000) return 'S';
+  if (total >= 4500 || Number(coinCost) >= 4500) return 'A';
+  if (total >= 1000 || Number(coinCost) >= 1000) return 'B';
   return 'standard';
 }
 
 export const STORE_CATALOG = [
-  // Avatar Frames (Screenshot #10)
-  { id: 'frame_royal_wings', name: 'Imperial Wings Halo', category: 'frames', storeType: 'store', tier: 'SS', coinCost: 1600, days: 7, previewEmoji: '🦅', primaryColor: '#a855f7', secondaryColor: '#f5c242' },
-  { id: 'frame_frost_crown', name: 'Cryo Sapphire Crown', category: 'frames', storeType: 'store', tier: 'S', coinCost: 800, days: 7, previewEmoji: '❄️', primaryColor: '#38bdf8', secondaryColor: '#fef08a' },
-  { id: 'frame_speed_racer', name: 'Speed Hypercar Crest', category: 'frames', storeType: 'store', tier: 'A', coinCost: 250, days: 7, previewEmoji: '🏎️', primaryColor: '#f97316', secondaryColor: '#60a5fa' },
-  { id: 'frame_crescent_eid', name: 'Crescent Night Frame', category: 'frames', storeType: 'store', tier: 'A', coinCost: 300, days: 7, previewEmoji: '🌙', primaryColor: '#2563eb', secondaryColor: '#2ec96b' },
-  { id: 'frame_golden_laurel', name: 'Maharaja Flame Halo', category: 'frames', storeType: 'store', tier: 'B', coinCost: 90, days: 7, previewEmoji: '👑', primaryColor: '#f5c242', secondaryColor: '#ef4444' },
-  { id: 'frame_cyber_matrix', name: 'Emerald Cyber Tech', category: 'frames', storeType: 'store', tier: 'A', coinCost: 180, days: 7, previewEmoji: '💠', primaryColor: '#10b981', secondaryColor: '#22d3ee' },
-  { id: 'frame_love_rose', name: 'Soulmate Rose Ring', category: 'frames', storeType: 'love', tier: 'A', coinCost: 150, days: 7, previewEmoji: '💖', primaryColor: '#ec4899', secondaryColor: '#fde047' },
+  // VIP Tier Exclusive Frames (VIP 1 - VIP 10, unlocked automatically on VIP rank or direct purchase)
+  { id: 'vip_frame_1', name: 'VIP 1 Bronze Sovereign Halo', category: 'frames', storeType: 'vip', vipRequired: 1, tier: 'B', coinCost: 100000, days: 365, previewEmoji: '🥉', primaryColor: '#d97706', secondaryColor: '#fef08a' },
+  { id: 'vip_frame_2', name: 'VIP 2 Silver Winged Crest', category: 'frames', storeType: 'vip', vipRequired: 2, tier: 'B', coinCost: 500000, days: 365, previewEmoji: '🥈', primaryColor: '#cbd5e1', secondaryColor: '#f8fafc' },
+  { id: 'vip_frame_3', name: 'VIP 3 Emerald Royal Laurel', category: 'frames', storeType: 'vip', vipRequired: 3, tier: 'A', coinCost: 700000, days: 365, previewEmoji: '💚', primaryColor: '#10b981', secondaryColor: '#fde047' },
+  { id: 'vip_frame_4', name: 'VIP 4 Sapphire Storm Halo', category: 'frames', storeType: 'vip', vipRequired: 4, tier: 'A', coinCost: 1200000, days: 365, previewEmoji: '💠', primaryColor: '#38bdf8', secondaryColor: '#e0f2fe' },
+  { id: 'vip_frame_5', name: 'VIP 5 Amethyst Phoenix Ring', category: 'frames', storeType: 'vip', vipRequired: 5, tier: 'S', coinCost: 2000000, days: 365, previewEmoji: '🔮', primaryColor: '#a855f7', secondaryColor: '#f5c242' },
+  { id: 'vip_frame_6', name: 'VIP 6 Ruby Dragon Crest', category: 'frames', storeType: 'vip', vipRequired: 6, tier: 'S', coinCost: 3200000, days: 365, previewEmoji: '🐉', primaryColor: '#f43f5e', secondaryColor: '#fde047' },
+  { id: 'vip_frame_7', name: 'VIP 7 Platinum Crown Frame', category: 'frames', storeType: 'vip', vipRequired: 7, tier: 'S', coinCost: 4500000, days: 365, previewEmoji: '🪙', primaryColor: '#e2e8f0', secondaryColor: '#38bdf8' },
+  { id: 'vip_frame_8', name: 'VIP 8 Celestial Gold Lion', category: 'frames', storeType: 'vip', vipRequired: 8, tier: 'SS', coinCost: 6000000, days: 365, previewEmoji: '🦁', primaryColor: '#facc15', secondaryColor: '#f97316' },
+  { id: 'vip_frame_9', name: 'VIP 9 Imperial Crimson Damask', category: 'frames', storeType: 'vip', vipRequired: 9, tier: 'SS', coinCost: 8000000, days: 365, previewEmoji: '🏰', primaryColor: '#be123c', secondaryColor: '#fde047' },
+  { id: 'vip_frame_10', name: 'VIP 10 Supreme Emperor Halo', category: 'frames', storeType: 'vip', vipRequired: 10, tier: 'SS', coinCost: 10000000, days: 365, previewEmoji: '👑', primaryColor: '#fde047', secondaryColor: '#22d3ee' },
+
+  // Avatar Frames (Store & Love)
+  { id: 'frame_royal_wings', name: 'Imperial Wings Halo', category: 'frames', storeType: 'store', tier: 'SS', coinCost: 16000, days: 7, previewEmoji: '🦅', primaryColor: '#a855f7', secondaryColor: '#f5c242' },
+  { id: 'frame_frost_crown', name: 'Cryo Sapphire Crown', category: 'frames', storeType: 'store', tier: 'S', coinCost: 8000, days: 7, previewEmoji: '❄️', primaryColor: '#38bdf8', secondaryColor: '#fef08a' },
+  { id: 'frame_speed_racer', name: 'Speed Hypercar Crest', category: 'frames', storeType: 'store', tier: 'A', coinCost: 2500, days: 7, previewEmoji: '🏎️', primaryColor: '#f97316', secondaryColor: '#60a5fa' },
+  { id: 'frame_crescent_eid', name: 'Crescent Night Frame', category: 'frames', storeType: 'store', tier: 'A', coinCost: 3000, days: 7, previewEmoji: '🌙', primaryColor: '#2563eb', secondaryColor: '#2ec96b' },
+  { id: 'frame_golden_laurel', name: 'Maharaja Flame Halo', category: 'frames', storeType: 'store', tier: 'B', coinCost: 900, days: 7, previewEmoji: '👑', primaryColor: '#f5c242', secondaryColor: '#ef4444' },
+  { id: 'frame_cyber_matrix', name: 'Emerald Cyber Tech', category: 'frames', storeType: 'store', tier: 'A', coinCost: 1800, days: 7, previewEmoji: '💠', primaryColor: '#10b981', secondaryColor: '#22d3ee' },
+  { id: 'frame_love_rose', name: 'Soulmate Rose Ring', category: 'frames', storeType: 'love', tier: 'A', coinCost: 1500, days: 7, previewEmoji: '💖', primaryColor: '#ec4899', secondaryColor: '#fde047' },
 
   // Enter & Welcome Admission Effects (9)
-  { id: 'enter_golden_knight', name: 'Golden Lion Knight', category: 'enter_effect', storeType: 'store', tier: 'SS', coinCost: 1800, days: 7, previewEmoji: '🛡️', primaryColor: '#f59e0b', secondaryColor: '#fef08a' },
-  { id: 'enter_neon_phoenix', name: 'Cosmic Aura Phoenix', category: 'enter_effect', storeType: 'store', tier: 'SS', coinCost: 2800, days: 7, previewEmoji: '🦅', primaryColor: '#9333ea', secondaryColor: '#fbbf24' },
-  { id: 'enter_royal_chariot', name: 'Golden Winged Chariot', category: 'enter_effect', storeType: 'store', tier: 'SS', coinCost: 2200, days: 7, previewEmoji: '🐎', primaryColor: '#d97706', secondaryColor: '#fef08a' },
-  { id: 'enter_butterfly', name: 'Monarch Aura Butterfly', category: 'enter_effect', storeType: 'store', tier: 'S', coinCost: 650, days: 7, previewEmoji: '🦋', primaryColor: '#10b981', secondaryColor: '#fde047' },
-  { id: 'enter_love_car', name: 'Velvet Love Roadster', category: 'enter_effect', storeType: 'love', tier: 'S', coinCost: 750, days: 7, previewEmoji: '💖', primaryColor: '#ec4899', secondaryColor: '#fde047' },
-  { id: 'enter_hypercar', name: 'Carbon Hypercar Arrival', category: 'enter_effect', storeType: 'store', tier: 'A', coinCost: 450, days: 7, previewEmoji: '🏎️', primaryColor: '#ef4444', secondaryColor: '#fbbf24' },
-  { id: 'enter_balloon_car', name: 'Love Balloon Roadster', category: 'enter_effect', storeType: 'love', tier: 'A', coinCost: 350, days: 7, previewEmoji: '🎈', primaryColor: '#ec4899', secondaryColor: '#60a5fa' },
-  { id: 'enter_fire_bike', name: 'Inferno Superbike', category: 'enter_effect', storeType: 'store', tier: 'B', coinCost: 200, days: 7, previewEmoji: '🏍️', primaryColor: '#f97316', secondaryColor: '#38bdf8' },
-  { id: 'enter_ice_wolf', name: 'Frost Spirit Wolf', category: 'enter_effect', storeType: 'store', tier: 'B', coinCost: 180, days: 7, previewEmoji: '🐺', primaryColor: '#38bdf8', secondaryColor: '#e0f2fe' },
+  { id: 'enter_golden_knight', name: 'Golden Lion Knight', category: 'enter_effect', storeType: 'store', tier: 'SS', coinCost: 18000, days: 7, previewEmoji: '🛡️', primaryColor: '#f59e0b', secondaryColor: '#fef08a' },
+  { id: 'enter_neon_phoenix', name: 'Cosmic Aura Phoenix', category: 'enter_effect', storeType: 'store', tier: 'SS', coinCost: 28000, days: 7, previewEmoji: '🦅', primaryColor: '#9333ea', secondaryColor: '#fbbf24' },
+  { id: 'enter_royal_chariot', name: 'Golden Winged Chariot', category: 'enter_effect', storeType: 'store', tier: 'SS', coinCost: 22000, days: 7, previewEmoji: '🐎', primaryColor: '#d97706', secondaryColor: '#fef08a' },
+  { id: 'enter_butterfly', name: 'Monarch Aura Butterfly', category: 'enter_effect', storeType: 'store', tier: 'S', coinCost: 6500, days: 7, previewEmoji: '🦋', primaryColor: '#10b981', secondaryColor: '#fde047' },
+  { id: 'enter_love_car', name: 'Velvet Love Roadster', category: 'enter_effect', storeType: 'love', tier: 'S', coinCost: 7500, days: 7, previewEmoji: '💖', primaryColor: '#ec4899', secondaryColor: '#fde047' },
+  { id: 'enter_hypercar', name: 'Carbon Hypercar Arrival', category: 'enter_effect', storeType: 'store', tier: 'A', coinCost: 4500, days: 7, previewEmoji: '🏎️', primaryColor: '#ef4444', secondaryColor: '#fbbf24' },
+  { id: 'enter_balloon_car', name: 'Love Balloon Roadster', category: 'enter_effect', storeType: 'love', tier: 'A', coinCost: 3500, days: 7, previewEmoji: '🎈', primaryColor: '#ec4899', secondaryColor: '#60a5fa' },
+  { id: 'enter_fire_bike', name: 'Inferno Superbike', category: 'enter_effect', storeType: 'store', tier: 'B', coinCost: 2000, days: 7, previewEmoji: '🏍️', primaryColor: '#f97316', secondaryColor: '#38bdf8' },
+  { id: 'enter_ice_wolf', name: 'Frost Spirit Wolf', category: 'enter_effect', storeType: 'store', tier: 'B', coinCost: 1800, days: 7, previewEmoji: '🐺', primaryColor: '#38bdf8', secondaryColor: '#e0f2fe' },
 
   // Chat Information Cards (Screenshot #4)
-  { id: 'card_phantom_ss', name: 'Imperial Phantom Card', category: 'chat_card', storeType: 'store', tier: 'SS', coinCost: 1200, days: 7, previewEmoji: '🎴', primaryColor: '#6d28d9', secondaryColor: '#f5c242' },
-  { id: 'card_abyss_blue', name: 'Deep Emerald Crest Card', category: 'chat_card', storeType: 'store', tier: 'A', coinCost: 320, days: 7, previewEmoji: '🪪', primaryColor: '#0f766e', secondaryColor: '#38bdf8' },
-  { id: 'card_velvet_cp', name: 'Velvet Rose Couple Card', category: 'chat_card', storeType: 'love', tier: 'A', coinCost: 260, days: 7, previewEmoji: '💌', primaryColor: '#be185d', secondaryColor: '#fda4af' },
+  { id: 'card_phantom_ss', name: 'Imperial Phantom Card', category: 'chat_card', storeType: 'store', tier: 'SS', coinCost: 12000, days: 7, previewEmoji: '🎴', primaryColor: '#6d28d9', secondaryColor: '#f5c242' },
+  { id: 'card_abyss_blue', name: 'Deep Emerald Crest Card', category: 'chat_card', storeType: 'store', tier: 'A', coinCost: 3200, days: 7, previewEmoji: '🪪', primaryColor: '#0f766e', secondaryColor: '#38bdf8' },
+  { id: 'card_velvet_cp', name: 'Velvet Rose Couple Card', category: 'chat_card', storeType: 'love', tier: 'A', coinCost: 2600, days: 7, previewEmoji: '💌', primaryColor: '#be185d', secondaryColor: '#fda4af' },
 
   // Chat Bubbles (Screenshot #2)
-  { id: 'bubble_hayi_cyan', name: 'Aura Tech Prism Bubble', category: 'chat_bubble', storeType: 'store', tier: 'B', coinCost: 80, days: 7, previewEmoji: '💬', primaryColor: '#0284c7', secondaryColor: '#67e8f9' },
-  { id: 'bubble_royal_gold', name: 'Maharaja Gold Scroll', category: 'chat_bubble', storeType: 'store', tier: 'A', coinCost: 160, days: 7, previewEmoji: '📜', primaryColor: '#b45309', secondaryColor: '#fde047' },
-  { id: 'bubble_emerald_vip', name: 'Emerald Flame Bubble', category: 'chat_bubble', storeType: 'store', tier: 'A', coinCost: 140, days: 7, previewEmoji: '💚', primaryColor: '#047857', secondaryColor: '#6ee7b7' },
-  { id: 'bubble_love_heart', name: 'Sweetheart Wing Bubble', category: 'chat_bubble', storeType: 'love', tier: 'B', coinCost: 90, days: 7, previewEmoji: '💕', primaryColor: '#db2777', secondaryColor: '#fbcfe8' },
+  { id: 'bubble_hayi_cyan', name: 'Aura Tech Prism Bubble', category: 'chat_bubble', storeType: 'store', tier: 'B', coinCost: 800, days: 7, previewEmoji: '💬', primaryColor: '#0284c7', secondaryColor: '#67e8f9' },
+  { id: 'bubble_royal_gold', name: 'Maharaja Gold Scroll', category: 'chat_bubble', storeType: 'store', tier: 'A', coinCost: 1600, days: 7, previewEmoji: '📜', primaryColor: '#b45309', secondaryColor: '#fde047' },
+  { id: 'bubble_emerald_vip', name: 'Emerald Flame Bubble', category: 'chat_bubble', storeType: 'store', tier: 'A', coinCost: 1400, days: 7, previewEmoji: '💚', primaryColor: '#047857', secondaryColor: '#6ee7b7' },
+  { id: 'bubble_love_heart', name: 'Sweetheart Wing Bubble', category: 'chat_bubble', storeType: 'love', tier: 'B', coinCost: 900, days: 7, previewEmoji: '💕', primaryColor: '#db2777', secondaryColor: '#fbcfe8' },
 
   // Mic Voice Waves (Screenshot #12)
-  { id: 'mic_ss_violet', name: 'SS Cosmic Eq Wave', category: 'mic_voice', storeType: 'store', tier: 'SS', coinCost: 1400, days: 7, previewEmoji: '🟣', primaryColor: '#9333ea', secondaryColor: '#f472b6' },
-  { id: 'mic_hex_neon', name: 'A Hexagon Sonic Ring', category: 'mic_voice', storeType: 'store', tier: 'A', coinCost: 300, days: 7, previewEmoji: '🔷', primaryColor: '#2563eb', secondaryColor: '#67e8f9' },
-  { id: 'mic_cyan_arc', name: 'A Hydro Pulse Ring', category: 'mic_voice', storeType: 'store', tier: 'A', coinCost: 240, days: 7, previewEmoji: '🌀', primaryColor: '#0ea5e9', secondaryColor: '#bae6fd' },
-  { id: 'mic_solar_fire', name: 'B Eclipse Flame Wave', category: 'mic_voice', storeType: 'store', tier: 'B', coinCost: 120, days: 7, previewEmoji: '🔥', primaryColor: '#ea580c', secondaryColor: '#fde047' },
-  { id: 'mic_gold_orbit', name: 'B Royal Gold Radar', category: 'mic_voice', storeType: 'store', tier: 'B', coinCost: 60, days: 7, previewEmoji: '✨', primaryColor: '#eab308', secondaryColor: '#fef9c3' },
+  { id: 'mic_ss_violet', name: 'SS Cosmic Eq Wave', category: 'mic_voice', storeType: 'store', tier: 'SS', coinCost: 14000, days: 7, previewEmoji: '🟣', primaryColor: '#9333ea', secondaryColor: '#f472b6' },
+  { id: 'mic_hex_neon', name: 'A Hexagon Sonic Ring', category: 'mic_voice', storeType: 'store', tier: 'A', coinCost: 3000, days: 7, previewEmoji: '🔷', primaryColor: '#2563eb', secondaryColor: '#67e8f9' },
+  { id: 'mic_cyan_arc', name: 'A Hydro Pulse Ring', category: 'mic_voice', storeType: 'store', tier: 'A', coinCost: 2400, days: 7, previewEmoji: '🌀', primaryColor: '#0ea5e9', secondaryColor: '#bae6fd' },
+  { id: 'mic_solar_fire', name: 'B Eclipse Flame Wave', category: 'mic_voice', storeType: 'store', tier: 'B', coinCost: 1200, days: 7, previewEmoji: '🔥', primaryColor: '#ea580c', secondaryColor: '#fde047' },
+  { id: 'mic_gold_orbit', name: 'B Royal Gold Radar', category: 'mic_voice', storeType: 'store', tier: 'B', coinCost: 600, days: 7, previewEmoji: '✨', primaryColor: '#eab308', secondaryColor: '#fef9c3' },
 
   // Room Themes (Screenshot #3)
-  { id: 'theme_royal_empress', name: 'Golden Empress Throne', category: 'themes', storeType: 'store', tier: 'S', coinCost: 500, days: 7, previewEmoji: '👸', primaryColor: '#7c2d12', secondaryColor: '#fbbf24' },
-  { id: 'theme_royal_emperor', name: 'Golden Emperor Throne', category: 'themes', storeType: 'store', tier: 'S', coinCost: 500, days: 7, previewEmoji: '🤴', primaryColor: '#451a03', secondaryColor: '#f59e0b' },
-  { id: 'theme_sunset_highway', name: 'Forest Horizon Route', category: 'themes', storeType: 'store', tier: 'A', coinCost: 220, days: 7, previewEmoji: '🛣️', primaryColor: '#1e3a8a', secondaryColor: '#34d399' },
-  { id: 'theme_blossom_beach', name: 'Blossom Ocean Bay', category: 'themes', storeType: 'love', tier: 'A', coinCost: 220, days: 7, previewEmoji: '🏖️', primaryColor: '#0369a1', secondaryColor: '#f472b6' },
-  { id: 'theme_treasure_crimson', name: 'Ruby Treasure Vault', category: 'themes', storeType: 'store', tier: 'B', coinCost: 150, days: 7, previewEmoji: '🪙', primaryColor: '#7f1d1d', secondaryColor: '#facc15' },
-  { id: 'theme_treasure_violet', name: 'Mystic Violet Vault', category: 'themes', storeType: 'store', tier: 'B', coinCost: 150, days: 7, previewEmoji: '🔮', primaryColor: '#4c1d95', secondaryColor: '#fbbf24' },
-  { id: 'theme_obsidian_lounge', name: 'Obsidian Gold Lounge', category: 'themes', storeType: 'store', tier: 'SS', coinCost: 600, days: 7, previewEmoji: '🖤', primaryColor: '#18181b', secondaryColor: '#f59e0b' },
-  { id: 'theme_cyber_neon', name: 'Cyber Emerald Club', category: 'themes', storeType: 'store', tier: 'S', coinCost: 350, days: 7, previewEmoji: '⚡', primaryColor: '#042f2e', secondaryColor: '#22d3ee' },
-  { id: 'theme_celestial_jade', name: 'Celestial Jade Pavilion', category: 'themes', storeType: 'store', tier: 'A', coinCost: 260, days: 7, previewEmoji: '🪷', primaryColor: '#064e3b', secondaryColor: '#fde047' },
-  { id: 'theme_diamond_gala', name: 'Diamond Crystal Gala', category: 'themes', storeType: 'love', tier: 'S', coinCost: 420, days: 7, previewEmoji: '💠', primaryColor: '#1e1b4b', secondaryColor: '#93c5fd' },
+  { id: 'theme_royal_empress', name: 'Golden Empress Throne', category: 'themes', storeType: 'store', tier: 'S', coinCost: 5000, days: 7, previewEmoji: '👸', primaryColor: '#7c2d12', secondaryColor: '#fbbf24' },
+  { id: 'theme_royal_emperor', name: 'Golden Emperor Throne', category: 'themes', storeType: 'store', tier: 'S', coinCost: 5000, days: 7, previewEmoji: '🤴', primaryColor: '#451a03', secondaryColor: '#f59e0b' },
+  { id: 'theme_sunset_highway', name: 'Forest Horizon Route', category: 'themes', storeType: 'store', tier: 'A', coinCost: 2200, days: 7, previewEmoji: '🛣️', primaryColor: '#1e3a8a', secondaryColor: '#34d399' },
+  { id: 'theme_blossom_beach', name: 'Blossom Ocean Bay', category: 'themes', storeType: 'love', tier: 'A', coinCost: 2200, days: 7, previewEmoji: '🏖️', primaryColor: '#0369a1', secondaryColor: '#f472b6' },
+  { id: 'theme_treasure_crimson', name: 'Ruby Treasure Vault', category: 'themes', storeType: 'store', tier: 'B', coinCost: 1500, days: 7, previewEmoji: '🪙', primaryColor: '#7f1d1d', secondaryColor: '#facc15' },
+  { id: 'theme_treasure_violet', name: 'Mystic Violet Vault', category: 'themes', storeType: 'store', tier: 'B', coinCost: 1500, days: 7, previewEmoji: '🔮', primaryColor: '#4c1d95', secondaryColor: '#fbbf24' },
+  { id: 'theme_obsidian_lounge', name: 'Obsidian Gold Lounge', category: 'themes', storeType: 'store', tier: 'SS', coinCost: 6000, days: 7, previewEmoji: '🖤', primaryColor: '#18181b', secondaryColor: '#f59e0b' },
+  { id: 'theme_cyber_neon', name: 'Cyber Emerald Club', category: 'themes', storeType: 'store', tier: 'S', coinCost: 3500, days: 7, previewEmoji: '⚡', primaryColor: '#042f2e', secondaryColor: '#22d3ee' },
+  { id: 'theme_celestial_jade', name: 'Celestial Jade Pavilion', category: 'themes', storeType: 'store', tier: 'A', coinCost: 2600, days: 7, previewEmoji: '🪷', primaryColor: '#064e3b', secondaryColor: '#fde047' },
+  { id: 'theme_diamond_gala', name: 'Diamond Crystal Gala', category: 'themes', storeType: 'love', tier: 'S', coinCost: 4200, days: 7, previewEmoji: '💠', primaryColor: '#1e1b4b', secondaryColor: '#93c5fd' },
 
   // Custom VIP ID (Screenshot #9)
-  { id: 'id_vip_gold_8', name: 'VIP Golden 8-Digit ID', category: 'custom_id', storeType: 'store', tier: 'S', coinCost: 350, days: 30, previewEmoji: '🆔', primaryColor: '#d97706', secondaryColor: '#fef08a' },
+  { id: 'id_vip_gold_8', name: 'VIP Golden 8-Digit ID', category: 'custom_id', storeType: 'store', tier: 'S', coinCost: 3500, days: 30, previewEmoji: '🆔', primaryColor: '#d97706', secondaryColor: '#fef08a' },
 ];
 
 export const GREEDY_CAT_ITEMS = [
@@ -562,9 +622,9 @@ export const GAMES_CATALOG = [
 ];
 
 export const ROCKET_LEVEL_THRESHOLDS = [
-  { level: 1, targetCoins: 1000, rewardCoins: 150, rewardXp: 250, label: 'LV.1 Silver Rocket' },
-  { level: 2, targetCoins: 3000, rewardCoins: 450, rewardXp: 600, label: 'LV.2 Azure Rocket' },
-  { level: 3, targetCoins: 7500, rewardCoins: 1200, rewardXp: 1500, label: 'LV.3 Plasma Rocket' },
-  { level: 4, targetCoins: 15000, rewardCoins: 3000, rewardXp: 3500, label: 'LV.4 Inferno Rocket' },
-  { level: 5, targetCoins: 30000, rewardCoins: 8000, rewardXp: 10000, label: 'LV.5 Sovereign Gold Rocket' },
+  { level: 1, targetCoins: 10000, rewardCoins: 1500, rewardXp: 250, label: 'LV.1 Silver Rocket' },
+  { level: 2, targetCoins: 30000, rewardCoins: 4500, rewardXp: 600, label: 'LV.2 Azure Rocket' },
+  { level: 3, targetCoins: 75000, rewardCoins: 12000, rewardXp: 1500, label: 'LV.3 Plasma Rocket' },
+  { level: 4, targetCoins: 150000, rewardCoins: 30000, rewardXp: 3500, label: 'LV.4 Inferno Rocket' },
+  { level: 5, targetCoins: 300000, rewardCoins: 80000, rewardXp: 10000, label: 'LV.5 Sovereign Gold Rocket' },
 ];

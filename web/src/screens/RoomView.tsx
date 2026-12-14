@@ -12,7 +12,8 @@ import { BadgeChip } from '../components/badges/BadgeChip';
 import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
 import { resizeImageToDataUrl } from '../utils/imageResize';
 import { AppThemeId, getAppTheme } from '../utils/appTheme';
-import { computeRoomAuraLevel, getRoomThroneTier } from '../utils/profileTier';
+import { computeRoomLevel, ROOM_LEVEL_SPECS } from '../utils/vipTiers';
+import { getRoomThroneTier } from '../utils/profileTier';
 
 const ROOM_LOGO_PRESETS: Array<{ id: string; label: string; icon: AuraIconName }> = [
   { id: 'crown_emerald', label: 'Crown', icon: 'crown' },
@@ -77,6 +78,8 @@ interface RoomDetail {
   heat_score: number;
   member_count?: number;
   peak_visitors?: number;
+  room_level?: number;
+  celebrity_seat_enabled?: number | boolean;
 }
 
 interface VisitorMember {
@@ -180,6 +183,7 @@ export function RoomView({
   const [drawerTableId, setDrawerTableId] = useState('');
   const [roomMpTable, setRoomMpTable] = useState<any | null>(null);
   const [themeModalVisible, setThemeModalVisible] = useState(false);
+  const [roomLevelModalVisible, setRoomLevelModalVisible] = useState(false);
   const [checkinVisible, setCheckinVisible] = useState(false);
   const [selectedOwnSeat, setSelectedOwnSeat] = useState<SeatMember | null>(null);
   const [selectedSpeakerSeat, setSelectedSpeakerSeat] = useState<SeatMember | null>(null);
@@ -694,6 +698,10 @@ export function RoomView({
         setThemeModalVisible(false);
         return true;
       }
+      if (roomLevelModalVisible) {
+        setRoomLevelModalVisible(false);
+        return true;
+      }
       if (visitorsModalVisible) {
         setVisitorsModalVisible(false);
         return true;
@@ -707,7 +715,7 @@ export function RoomView({
     return () => {
       delete (window as any).__AURAPARTY_ROOM_BACK__;
     };
-  }, [gamesVisible, giftModalVisible, settingsModalVisible, themeModalVisible, visitorsModalVisible]);
+  }, [gamesVisible, giftModalVisible, roomLevelModalVisible, settingsModalVisible, themeModalVisible, visitorsModalVisible]);
 
   const loadRoom = useCallback(async () => {
     const [roomRes, giftsRes] = await Promise.all([
@@ -792,6 +800,17 @@ export function RoomView({
           if (data.message) setMessages((prev) => [...prev.slice(-79), data.message]);
           if (data.seats) setSeats(data.seats);
           if (data.rocket) setRocket(data.rocket);
+          if (data.roomLevel || data.roomHeatScore !== undefined) {
+            setRoom((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    heat_score: Number(data.roomHeatScore ?? prev.heat_score),
+                    room_level: Number(data.roomLevel ?? prev.room_level ?? 1),
+                  }
+                : prev
+            );
+          }
           if (data.gift) {
             if (giftBannerTimerRef.current) window.clearTimeout(giftBannerTimerRef.current);
             setGiftBanner(
@@ -945,6 +964,7 @@ export function RoomView({
                   heat_score: Number(data.heat_score ?? prev.heat_score),
                   member_count: Number(data.member_count ?? prev.member_count ?? 1),
                   peak_visitors: Number(data.peak_visitors ?? prev.peak_visitors ?? 1),
+                  room_level: Number(data.room_level ?? prev.room_level ?? 1),
                 }
               : prev
           );
@@ -1139,20 +1159,27 @@ export function RoomView({
 
   const handleSeatControl = async (
     seatNumber: number,
-    action: 'lock' | 'unlock' | 'mute_all' | 'unmute_all' | 'assign_user',
+    action: 'lock' | 'unlock' | 'mute_all' | 'unmute_all' | 'assign_user' | 'toggle_celebrity',
     targetUserId?: string
   ) => {
     try {
-      const res = await apiRequest<{ seats: SeatMember[] }>(`/api/rooms/${roomId}/seat-control`, {
-        method: 'POST',
-        body: { seatNumber, action, targetUserId },
-      });
-      setSeats(res.seats);
+      const res = await apiRequest<{ seats?: SeatMember[]; room?: RoomDetail; celebritySeatEnabled?: boolean }>(
+        `/api/rooms/${roomId}/seat-control`,
+        {
+          method: 'POST',
+          body: { seatNumber, action, targetUserId },
+        }
+      );
+      if (res.seats) setSeats(res.seats);
+      if (res.room) setRoom(res.room);
       if (action === 'lock') onToast(`Seat #${seatNumber} locked`);
       else if (action === 'unlock') onToast(`Seat #${seatNumber} unlocked`);
       else if (action === 'mute_all') onToast('All guest mics muted');
       else if (action === 'unmute_all') onToast('All guest mics unmuted');
       else if (action === 'assign_user') onToast(`Assigned seat #${seatNumber}`);
+      else if (action === 'toggle_celebrity') {
+        onToast(res.celebritySeatEnabled ? '⭐ Celebrity Seat (#8) Spotlight ON!' : 'Celebrity Seat (#8) Spotlight OFF');
+      }
     } catch (err: any) {
       onToast(err.message || 'Seat control failed');
     }
@@ -1161,6 +1188,12 @@ export function RoomView({
   const handleUploadRoomPhoto = async (ev: React.ChangeEvent<HTMLInputElement>) => {
     const f = ev.target.files?.[0];
     if (!f) return;
+    if (roomLevel < 4) {
+      ev.target.value = '';
+      setRoomLevelModalVisible(true);
+      onToast('🔒 Custom Cover Photo unlocks at Room Level 4 (10,000+ Score)!');
+      return;
+    }
     try {
       const dataUrl = await resizeImageToDataUrl(f);
       const res = await apiRequest<{ room: RoomDetail }>(`/api/rooms/${roomId}/settings`, {
@@ -1263,6 +1296,10 @@ export function RoomView({
 
   const displayedMessages =
     chatFilter === 'chat' ? messages.filter((m) => m.type === 'chat') : messages;
+
+  const peakVisitorCount = Math.max(visitors.length, Number(room?.peak_visitors || 1));
+  const roomScore = Math.max(0, Number(room?.heat_score || 0)) + Math.max(0, peakVisitorCount - 1) * 50;
+  const roomLevel = computeRoomLevel(room?.heat_score, peakVisitorCount, room?.room_level);
 
   return (
     <div
@@ -1397,27 +1434,52 @@ export function RoomView({
 
         <div style={{ display: 'flex', gap: 4, position: 'relative', zIndex: 2, flexShrink: 0 }}>
           <button
-            onClick={() => setMusicModalVisible(true)}
+            onClick={() => {
+              if (roomLevel < 2 && !musicOn && !songPlaying) {
+                setRoomLevelModalVisible(true);
+                onToast('🔒 Room Music unlocks at Room Level 2 (500+ Heat & Visitors)!');
+                return;
+              }
+              setMusicModalVisible(true);
+            }}
             style={{
               ...ctrlBtnStyle,
-              background: musicOn || songPlaying ? 'rgba(52, 211, 153, 0.35)' : 'rgba(255,255,255,0.14)',
+              position: 'relative',
+              background: musicOn || songPlaying ? 'rgba(52, 211, 153, 0.35)' : roomLevel < 2 ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.14)',
               border: musicOn || songPlaying ? '1px solid #34d399' : 'none',
+              opacity: roomLevel < 2 && !musicOn && !songPlaying ? 0.72 : 1,
             }}
-            title="Room Music & Phone Songs"
+            title={roomLevel < 2 ? 'Room Music (Unlocks at Lv.2)' : 'Room Music & Phone Songs'}
           >
             <Music size={14} />
           </button>
           {isHostOrAdmin ? (
             <button
-              onClick={() => setVideoModalVisible(true)}
+              onClick={() => {
+                if (roomLevel < 5 && !roomVideo?.active) {
+                  setRoomLevelModalVisible(true);
+                  onToast('🔒 Synced Video Cinema unlocks at Room Level 5 (25,000+ Heat & Visitors)!');
+                  return;
+                }
+                setVideoModalVisible(true);
+              }}
               style={{
                 ...ctrlBtnStyle,
-                background: roomVideo?.active ? 'linear-gradient(135deg, #dc2626, #f59e0b)' : 'rgba(255,255,255,0.14)',
+                position: 'relative',
+                background: roomVideo?.active
+                  ? 'linear-gradient(135deg, #dc2626, #f59e0b)'
+                  : roomLevel < 5
+                  ? 'rgba(255,255,255,0.08)'
+                  : 'rgba(255,255,255,0.14)',
                 border: roomVideo?.active ? '1px solid #fde047' : 'none',
+                opacity: roomLevel < 5 && !roomVideo?.active ? 0.72 : 1,
               }}
-              title="Room Video Cinema (Host/Admin)"
+              title={roomLevel < 5 ? 'Video Cinema (Unlocks at Room Lv.5)' : 'Room Video Cinema (Host/Admin)'}
             >
               <Tv size={14} />
+              {roomLevel < 5 && !roomVideo?.active ? (
+                <span style={{ position: 'absolute', bottom: -2, right: -2, fontSize: 8 }}>🔒</span>
+              ) : null}
             </button>
           ) : null}
           <button
@@ -1463,18 +1525,16 @@ export function RoomView({
         </div>
       </div>
 
-      {/* Ultra-Slim Single-Line Top Info Strip (Aura, Coins, Online, Seat Hand) */}
+      {/* Ultra-Slim Single-Line Top Info Strip (Room Level, Coins, Online, Seat Hand) */}
       {(() => {
-        const roomAura = computeRoomAuraLevel(room?.heat_score);
+        const curLevelSpec = ROOM_LEVEL_SPECS.find((s) => s.level === roomLevel) || ROOM_LEVEL_SPECS[0];
+        const nextLevelSpec = ROOM_LEVEL_SPECS.find((s) => s.level === roomLevel + 1);
         return (
           <div style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '2px 10px 4px', flexWrap: 'nowrap', overflowX: 'auto', flexShrink: 0 }}>
             <button
               type="button"
-              onClick={() =>
-                onToast(
-                  `✨ Room Aura Lv.${roomAura.level} (${roomAura.label}) • Next Surge at ${roomAura.nextAt.toLocaleString()} Aura!`
-                )
-              }
+              onClick={() => setRoomLevelModalVisible(true)}
+              title={`${curLevelSpec.title}${nextLevelSpec ? ` • Next Lv.${nextLevelSpec.level} at ${nextLevelSpec.minScore.toLocaleString()}` : ' • MAX LEVEL'}`}
               style={{
                 ...chipStyle,
                 display: 'inline-flex',
@@ -1483,11 +1543,11 @@ export function RoomView({
                 cursor: 'pointer',
                 whiteSpace: 'nowrap',
                 flexShrink: 0,
-                background: 'linear-gradient(135deg, rgba(168,85,247,0.32), rgba(245,194,66,0.24))',
+                background: 'linear-gradient(135deg, rgba(168,85,247,0.34), rgba(245,194,66,0.26))',
                 borderColor: '#fde047',
               }}
             >
-              <span>✨ Lv.{roomAura.level}</span>
+              <span>🏰 Room Lv.{roomLevel}</span>
               <span style={{ color: '#fde047' }}>• {(room?.heat_score || 0).toLocaleString()}</span>
             </button>
             <button
@@ -1940,6 +2000,7 @@ export function RoomView({
                 const isSpeaking = Boolean(seat.user_id && speakingUsers[seat.user_id]);
                 const isGiftTarget = Boolean(seat.user_id && giftAnim?.recipientId && seat.user_id === giftAnim.recipientId);
                 const seatIsRoomAdmin = Boolean(seat.user_id && roomAdmins.some((a) => a.user_id === seat.user_id));
+                const isCelebSeat = Boolean(room?.celebrity_seat_enabled) && seat.seat_number === 8 && roomLevel >= 3;
                 return (
                   <button
                     key={seat.seat_number}
@@ -1967,6 +2028,8 @@ export function RoomView({
                             ? '#fde047'
                             : isSpeaking
                             ? '#4eff9f'
+                            : isCelebSeat
+                            ? '#e879f9'
                             : seatIsRoomAdmin
                             ? '#38bdf8'
                             : occupied
@@ -1977,10 +2040,14 @@ export function RoomView({
                           ? '0 0 24px #fde047, 0 0 40px rgba(245,194,66,0.85)'
                           : isSpeaking
                           ? '0 0 14px rgba(78, 255, 159, 0.85)'
+                          : isCelebSeat
+                          ? '0 0 18px rgba(217,70,239,0.85), inset 0 0 8px rgba(253,224,71,0.45)'
                           : isDamaskMode
                           ? 'inset 0 0 0 2px rgba(255,224,140,0.2), 0 4px 10px rgba(0,0,0,0.45)'
                           : 'none',
-                        background: occupied
+                        background: isCelebSeat
+                          ? 'radial-gradient(circle, #7e22ce, #3b0764)'
+                          : occupied
                           ? isDamaskMode
                             ? 'radial-gradient(circle, #7a1026, #420612)'
                             : 'rgba(25,156,77,0.32)'
@@ -2010,9 +2077,30 @@ export function RoomView({
                         />
                       ) : seat.is_locked ? (
                         <Lock size={18} color="#fbbf24" />
+                      ) : isCelebSeat ? (
+                        <span style={{ fontSize: 19 }}>👑</span>
                       ) : (
                         <span style={{ fontSize: 18 }}>🪑</span>
                       )}
+                      {isCelebSeat ? (
+                        <span
+                          style={{
+                            position: 'absolute',
+                            top: -5,
+                            left: -6,
+                            background: 'linear-gradient(135deg, #a855f7, #f59e0b)',
+                            color: '#fff',
+                            borderRadius: 8,
+                            fontSize: 7.5,
+                            fontWeight: 900,
+                            padding: '1px 4px',
+                            border: '1px solid #fde047',
+                            boxShadow: '0 2px 6px rgba(0,0,0,0.5)',
+                          }}
+                        >
+                          ⭐ CELEB
+                        </span>
+                      ) : null}
                       {occupied && seat.is_muted ? (
                         <span
                           style={{
@@ -2056,9 +2144,10 @@ export function RoomView({
                         whiteSpace: 'nowrap',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
+                        color: isCelebSeat ? '#f5d0fe' : undefined,
                       }}
                     >
-                      {occupied ? seat.name : `No.${seat.seat_number}`}
+                      {occupied ? seat.name : isCelebSeat ? 'Celeb #8' : `No.${seat.seat_number}`}
                     </div>
                     {occupied && seat.equipped_badge ? <BadgeChip badgeId={seat.equipped_badge} compact /> : null}
                     <div style={{ fontSize: 10, color: '#f3b7d8' }}>♡ {seat.charm_in_room}</div>
@@ -2298,16 +2387,21 @@ export function RoomView({
             </button>
             <button
               onClick={() => {
+                if (roomLevel < 2) {
+                  setRoomLevelModalVisible(true);
+                  onToast('🔒 Room Themes unlock at Room Level 2 (500+ Score)!');
+                  return;
+                }
                 setThemeModalVisible(true);
                 setRoomToolsOpen(false);
               }}
               className="room-damask-pill"
               style={{
-                background: 'rgba(245,194,66,0.2)',
-                border: '1px solid var(--gold-primary)',
+                background: roomLevel < 2 ? 'rgba(255,255,255,0.08)' : 'rgba(245,194,66,0.2)',
+                border: `1px solid ${roomLevel < 2 ? 'rgba(255,255,255,0.25)' : 'var(--gold-primary)'}`,
                 borderRadius: 12,
                 padding: '4px 8px',
-                color: 'var(--gold-light)',
+                color: roomLevel < 2 ? '#cbd5e1' : 'var(--gold-light)',
                 fontSize: 10,
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -2315,7 +2409,33 @@ export function RoomView({
                 flexShrink: 0,
               }}
             >
-              🎨 Theme
+              {roomLevel < 2 ? '🔒 Theme (Lv.2)' : '🎨 Theme'}
+            </button>
+            <button
+              onClick={() => {
+                if (roomLevel < 3) {
+                  setRoomLevelModalVisible(true);
+                  onToast('🔒 Celebrity Seat (#8) unlocks at Room Level 3 (2,500+ Score)!');
+                  return;
+                }
+                handleSeatControl(8, 'toggle_celebrity');
+                setRoomToolsOpen(false);
+              }}
+              className="room-damask-pill"
+              style={{
+                background: room?.celebrity_seat_enabled ? 'linear-gradient(135deg, #7e22ce, #db2777)' : 'rgba(168,85,247,0.22)',
+                border: `1px solid ${roomLevel < 3 ? 'rgba(255,255,255,0.25)' : '#e879f9'}`,
+                borderRadius: 12,
+                padding: '4px 8px',
+                color: '#f5d0fe',
+                fontSize: 10,
+                fontWeight: 800,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+              }}
+            >
+              {roomLevel < 3 ? '🔒 Celeb #8 (Lv.3)' : room?.celebrity_seat_enabled ? '⭐ Celeb #8 ON' : '⭐ Celeb #8 OFF'}
             </button>
           </div>
         ) : null}
@@ -3290,12 +3410,30 @@ export function RoomView({
                   {preset.label}
                 </button>
               ))}
-              <label style={{ padding: '5px 8px', borderRadius: 10, border: '1px dashed var(--gold-primary)', fontSize: 10, fontWeight: 800, color: '#fde047', cursor: 'pointer' }}>
-                📷 Custom Image
+              <label
+                onClick={(e) => {
+                  if (roomLevel < 4) {
+                    e.preventDefault();
+                    setRoomLevelModalVisible(true);
+                    onToast('🔒 Custom Cover Photo unlocks at Room Level 4 (10,000+ Score)!');
+                  }
+                }}
+                style={{
+                  padding: '5px 8px',
+                  borderRadius: 10,
+                  border: `1px dashed ${roomLevel < 4 ? 'rgba(255,255,255,0.35)' : 'var(--gold-primary)'}`,
+                  fontSize: 10,
+                  fontWeight: 800,
+                  color: roomLevel < 4 ? '#cbd5e1' : '#fde047',
+                  cursor: 'pointer',
+                }}
+              >
+                {roomLevel < 4 ? '🔒 Cover Image (Lv.4)' : '📷 Custom Image'}
                 <input
                   type="file"
                   accept="image/*"
                   style={{ display: 'none' }}
+                  disabled={roomLevel < 4}
                   onChange={async (ev) => {
                     const f = ev.target.files?.[0];
                     if (f) {
@@ -3785,6 +3923,81 @@ export function RoomView({
                   Stop Video
                 </button>
               ) : null}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Room Level Progression & Progressive Unlocks Modal */}
+      {roomLevelModalVisible ? (
+        <div className="modal-backdrop bottom" onClick={() => setRoomLevelModalVisible(false)}>
+          <div
+            className="modal-sheet"
+            style={{ background: '#0b1024', color: '#fff', maxHeight: '78vh', display: 'flex', flexDirection: 'column' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <strong style={{ fontSize: 16, color: '#fde047' }}>🏰 Room Level {roomLevel} • Power & Unlocks</strong>
+              <button
+                type="button"
+                onClick={() => setRoomLevelModalVisible(false)}
+                style={{ background: 'none', border: 'none', color: '#94a3b8', fontSize: 18, cursor: 'pointer' }}
+              >
+                ✕
+              </button>
+            </div>
+            <div
+              style={{
+                background: 'linear-gradient(135deg, rgba(126,34,206,0.32), rgba(245,158,11,0.22))',
+                border: '1px solid rgba(250,204,21,0.45)',
+                borderRadius: 12,
+                padding: '9px 12px',
+                marginBottom: 10,
+                fontSize: 11.5,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800 }}>
+                <span>Current Score: {roomScore.toLocaleString()}</span>
+                <span style={{ color: '#6ee7b7' }}>Heat {(room?.heat_score || 0).toLocaleString()} + {peakVisitorCount} Peak Visitors</span>
+              </div>
+              <div style={{ fontSize: 10.5, color: '#e2e8f0', marginTop: 4 }}>
+                Grow your room via Gifts (+Heat) & Visitors (+50/visitor) to unlock Music, Celebrity Seat #8, Arena Tables, and Cinema!
+              </div>
+            </div>
+            <div className="scroll-area" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {ROOM_LEVEL_SPECS.map((spec) => {
+                const unlocked = roomLevel >= spec.level;
+                return (
+                  <div
+                    key={spec.level}
+                    style={{
+                      borderRadius: 12,
+                      padding: '9px 11px',
+                      background: unlocked ? 'rgba(16,185,129,0.14)' : 'rgba(255,255,255,0.05)',
+                      border: `1.5px solid ${unlocked ? '#34d399' : 'rgba(255,255,255,0.14)'}`,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                      <strong style={{ fontSize: 13, color: unlocked ? '#6ee7b7' : '#fde047' }}>{spec.title}</strong>
+                      <span
+                        style={{
+                          fontSize: 10,
+                          fontWeight: 900,
+                          padding: '2px 7px',
+                          borderRadius: 999,
+                          background: unlocked ? '#10b981' : 'rgba(245,158,11,0.25)',
+                          color: unlocked ? '#062c1e' : '#fde047',
+                        }}
+                      >
+                        {unlocked ? '✓ UNLOCKED' : `🔒 ${spec.minScore.toLocaleString()} Score`}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 11, color: '#cbd5e1', lineHeight: 1.45 }}>
+                      {spec.unlocks.map((u) => `• ${u}`).join('   ')}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

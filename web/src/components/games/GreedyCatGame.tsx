@@ -28,7 +28,7 @@ const ITEMS: GreedyItem[] = [
   { id: 'corn', name: 'Royal Corn', iconName: 'corn', spriteUrl: '/assets/games/sprites/food_corn.png', multiplier: 5, group: 'salad', angle: 315 },
 ];
 
-const WAGERS = [10, 100, 1000, 10000, 50000];
+const WAGERS = [100, 500, 1000, 10000, 50000];
 const VEG_IDS = ['tomato', 'pepper', 'carrot', 'corn'];
 const NONVEG_IDS = ['shrimp', 'meat', 'fish', 'chicken'];
 
@@ -53,7 +53,7 @@ export function GreedyCatGame({
   onToast,
   onBack,
 }: GreedyCatGameProps) {
-  const [useFunWallet, setUseFunWallet] = useState(user.coinBalance < 10);
+  const [useFunWallet, setUseFunWallet] = useState(user.coinBalance < 100);
   const [stakes, setStakes] = useState<Record<string, number>>({ tomato: 100 });
   const [chip, setChip] = useState<number>(100);
   const [spinning, setSpinning] = useState(false);
