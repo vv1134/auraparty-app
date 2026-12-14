@@ -3,6 +3,7 @@ import {
   apiRequest,
   DEFAULT_CLOUD_SERVER,
   getServerBaseUrl,
+  removeAccountVaultEntry,
   requestNativePermissions,
   setServerBaseUrl,
 } from '../api';
@@ -60,7 +61,9 @@ export function ProfileView({
   const [editProfileVisible, setEditProfileVisible] = useState(false);
   const [editName, setEditName] = useState(user.name);
   const [editBio, setEditBio] = useState(user.bio || '');
-  const [infoModal, setInfoModal] = useState<'vip' | 'noble' | 'level' | 'server' | null>(null);
+  const [infoModal, setInfoModal] = useState<'vip' | 'noble' | 'level' | 'server' | 'privacy' | null>(null);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const [auraModalVisible, setAuraModalVisible] = useState(false);
   const [previewSvipTier, setPreviewSvipTier] = useState(Math.max(1, user.vipLevel || 1));
   const [serverUrlInput, setServerUrlInput] = useState(getServerBaseUrl() || DEFAULT_CLOUD_SERVER);
@@ -191,6 +194,14 @@ export function ProfileView({
       icon: '⚙️',
       label: 'Server URL & Native Permissions',
       onPress: () => setInfoModal('server'),
+    },
+    {
+      icon: '🛡️',
+      label: 'Privacy, Terms & Account Deletion',
+      onPress: () => {
+        setDeleteConfirmText('');
+        setInfoModal('privacy');
+      },
     },
   ];
 
@@ -897,6 +908,100 @@ export function ProfileView({
                   </div>
                 );
               })()
+            ) : infoModal === 'privacy' ? (
+              <div style={{ marginTop: 4 }}>
+                <h3 style={{ margin: '0 0 6px' }}>🛡️ Privacy Policy & Account Safety</h3>
+                <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '0 0 10px', lineHeight: 1.5 }}>
+                  All connections use encrypted HTTPS (TLS). Microphone access is used strictly during active live voice seats, and optional uploads are stored securely.
+                </p>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
+                  <a
+                    href={`${getServerBaseUrl() || DEFAULT_CLOUD_SERVER}/privacy`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="emerald-btn"
+                    style={{ textDecoration: 'none', padding: '7px 12px', fontSize: 11 }}
+                  >
+                    Privacy Policy
+                  </a>
+                  <a
+                    href={`${getServerBaseUrl() || DEFAULT_CLOUD_SERVER}/terms`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="gold-btn"
+                    style={{ textDecoration: 'none', padding: '7px 12px', fontSize: 11 }}
+                  >
+                    Terms of Service
+                  </a>
+                  <a
+                    href={`${getServerBaseUrl() || DEFAULT_CLOUD_SERVER}/delete-account`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      padding: '7px 12px',
+                      borderRadius: 14,
+                      background: 'rgba(255,255,255,0.1)',
+                      border: '1px solid rgba(255,255,255,0.2)',
+                      color: '#e2e8f0',
+                      fontSize: 11,
+                      fontWeight: 700,
+                      textDecoration: 'none',
+                    }}
+                  >
+                    Deletion Guide
+                  </a>
+                </div>
+                <div
+                  style={{
+                    borderTop: '1px solid rgba(255,255,255,0.12)',
+                    paddingTop: 10,
+                  }}
+                >
+                  <div style={{ fontSize: 12, fontWeight: 800, color: '#fca5a5', marginBottom: 4 }}>
+                    🗑️ Delete Account Permanently
+                  </div>
+                  <div style={{ fontSize: 11, color: '#cbd5e1', marginBottom: 8 }}>
+                    Type <strong>DELETE</strong> below to erase your profile, balances, messages, and sessions permanently.
+                  </div>
+                  <input
+                    className="input-sand"
+                    value={deleteConfirmText}
+                    onChange={(e) => setDeleteConfirmText(e.target.value)}
+                    placeholder="Type DELETE to confirm"
+                    style={{ marginBottom: 8 }}
+                  />
+                  <button
+                    type="button"
+                    disabled={deleteBusy || deleteConfirmText.trim().toUpperCase() !== 'DELETE'}
+                    onClick={async () => {
+                      setDeleteBusy(true);
+                      try {
+                        await apiRequest('/api/auth/account', { method: 'DELETE' });
+                        removeAccountVaultEntry(user.email);
+                        onToast('Account permanently deleted.');
+                        setInfoModal(null);
+                        onLogout();
+                      } catch (err: any) {
+                        onToast(err.message || 'Could not delete account');
+                      } finally {
+                        setDeleteBusy(false);
+                      }
+                    }}
+                    style={{
+                      width: '100%',
+                      padding: '9px 14px',
+                      borderRadius: 14,
+                      border: '1px solid #ef4444',
+                      background: deleteConfirmText.trim().toUpperCase() === 'DELETE' ? '#dc2626' : 'rgba(220,38,38,0.2)',
+                      color: '#fff',
+                      fontWeight: 800,
+                      cursor: deleteConfirmText.trim().toUpperCase() === 'DELETE' ? 'pointer' : 'not-allowed',
+                    }}
+                  >
+                    {deleteBusy ? 'Deleting...' : 'Permanently Delete My Account'}
+                  </button>
+                </div>
+              </div>
             ) : (
               <>
                 <h3 style={{ margin: '0 0 8px' }}>🎨 App Theme & Settings</h3>

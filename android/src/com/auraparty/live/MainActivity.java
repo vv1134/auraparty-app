@@ -1,4 +1,4 @@
-package com.auraparty.app;
+package com.auraparty.live;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
@@ -27,20 +27,20 @@ import android.view.Gravity;
 import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
-import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebViewClient;
-import android.widget.Toast;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.widget.Toast;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -70,26 +70,37 @@ public class MainActivity extends Activity {
         launchTimeMs = System.currentTimeMillis();
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            getWindow().setStatusBarColor(Color.parseColor("#070a14"));
+            getWindow().setStatusBarColor(Color.parseColor("#04120e"));
         }
 
         createNotificationChannel();
         ensureAudioMode();
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.parseColor("#070a14"));
+        root.setBackgroundColor(Color.parseColor("#04120e"));
+
+        // Never enable remote WebView inspector in release builds
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+            WebView.setWebContentsDebuggingEnabled(false);
+        }
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#070a14"));
+        webView.setBackgroundColor(Color.parseColor("#04120e"));
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
-        settings.setAllowFileAccess(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(true);
+        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowUniversalAccessFromFileURLs(false);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+            settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            settings.setSafeBrowsingEnabled(true);
         }
 
         webView.addJavascriptInterface(new AuraNativeBridge(), "AuraNative");
@@ -113,29 +124,46 @@ public class MainActivity extends Activity {
     }
 
     private View buildNativeSplashView() {
+        FrameLayout wrapper = new FrameLayout(this);
+        wrapper.setBackgroundColor(Color.parseColor("#04120e"));
+
+        // Full-bleed Gemini royal sanctuary splash artwork
+        ImageView backdrop = new ImageView(this);
+        backdrop.setImageResource(R.drawable.splash_royal_bg);
+        backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        wrapper.addView(backdrop, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+
+        View scrim = new View(this);
+        GradientDrawable scrimGrad = new GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[] {
+                Color.parseColor("#5504120e"),
+                Color.parseColor("#8804120e"),
+                Color.parseColor("#cc04120e")
+            }
+        );
+        scrim.setBackground(scrimGrad);
+        wrapper.addView(scrim, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
 
-        GradientDrawable bg = new GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            new int[] {
-                Color.parseColor("#1b1240"),
-                Color.parseColor("#070a14"),
-                Color.parseColor("#041b14")
-            }
-        );
-        box.setBackground(bg);
-
         float dp = getResources().getDisplayMetrics().density;
 
         TextView vipPill = new TextView(this);
-        vipPill.setText("AURAPARTY VIP • v9.9.1");
+        vipPill.setText("AURAPARTY VIP • v10.0");
         vipPill.setTextColor(Color.parseColor("#fde047"));
         vipPill.setTextSize(10);
         vipPill.setTypeface(Typeface.DEFAULT_BOLD);
         GradientDrawable pillBg = new GradientDrawable();
-        pillBg.setColor(Color.parseColor("#26f5c242"));
+        pillBg.setColor(Color.parseColor("#55041a13"));
         pillBg.setStroke((int) (1 * dp), Color.parseColor("#f5c242"));
         pillBg.setCornerRadius(40 * dp);
         vipPill.setBackground(pillBg);
@@ -149,21 +177,29 @@ public class MainActivity extends Activity {
 
         FrameLayout crestFrame = new FrameLayout(this);
         GradientDrawable halo = new GradientDrawable();
-        halo.setShape(GradientDrawable.OVAL);
-        halo.setColor(Color.parseColor("#1ef5c242"));
-        halo.setStroke((int) (3 * dp), Color.parseColor("#f5c242"));
+        halo.setCornerRadius(34 * dp);
+        halo.setColor(Color.parseColor("#082821"));
+        halo.setStroke((int) (2.5f * dp), Color.parseColor("#f5c242"));
         crestFrame.setBackground(halo);
-        int haloSize = (int) (152 * dp);
-        FrameLayout.LayoutParams logoParams = new FrameLayout.LayoutParams((int) (124 * dp), (int) (124 * dp));
-        logoParams.gravity = Gravity.CENTER;
+        crestFrame.setPadding((int) (4 * dp), (int) (4 * dp), (int) (4 * dp), (int) (4 * dp));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            crestFrame.setClipToOutline(true);
+        }
+
+        int frameSize = (int) (140 * dp);
+        FrameLayout.LayoutParams logoParams = new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        );
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.mipmap.ic_launcher);
+        logo.setScaleType(ImageView.ScaleType.CENTER_CROP);
         crestFrame.addView(logo, logoParams);
-        crestFrame.setScaleX(0.84f);
-        crestFrame.setScaleY(0.84f);
+        crestFrame.setScaleX(0.86f);
+        crestFrame.setScaleY(0.86f);
         crestFrame.animate().scaleX(1.0f).scaleY(1.0f).setDuration(680).start();
 
-        LinearLayout.LayoutParams frameParams = new LinearLayout.LayoutParams(haloSize, haloSize);
+        LinearLayout.LayoutParams frameParams = new LinearLayout.LayoutParams(frameSize, frameSize);
         frameParams.bottomMargin = (int) (20 * dp);
         box.addView(crestFrame, frameParams);
 
@@ -194,7 +230,7 @@ public class MainActivity extends Activity {
         box.addView(spinner);
 
         TextView foot = new TextView(this);
-        foot.setText("Syncing encrypted account & wallet...");
+        foot.setText("Connecting securely via HTTPS...");
         foot.setTextColor(Color.parseColor("#cbd5e1"));
         foot.setTextSize(11);
         foot.setGravity(Gravity.CENTER);
@@ -205,13 +241,18 @@ public class MainActivity extends Activity {
         footParams.topMargin = (int) (12 * dp);
         box.addView(foot, footParams);
 
-        return box;
+        wrapper.addView(box, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+
+        return wrapper;
     }
 
     private void hideNativeSplash() {
         if (nativeSplash == null || nativeSplash.getVisibility() != View.VISIBLE) return;
         long elapsed = System.currentTimeMillis() - launchTimeMs;
-        long delay = Math.max(0, 1500 - elapsed);
+        long delay = Math.max(0, 1400 - elapsed);
         new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
             @Override
             public void run() {
@@ -385,9 +426,9 @@ public class MainActivity extends Activity {
                 Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
                 if (v == null || !v.hasVibrator()) return;
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    v.vibrate(VibrationEffect.createOneShot(Math.max(15, ms), VibrationEffect.DEFAULT_AMPLITUDE));
+                    v.vibrate(VibrationEffect.createOneShot(Math.max(15, Math.min(400, ms)), VibrationEffect.DEFAULT_AMPLITUDE));
                 } else {
-                    v.vibrate(Math.max(15, ms));
+                    v.vibrate(Math.max(15, Math.min(400, ms)));
                 }
             } catch (Exception ignored) {
             }
@@ -431,6 +472,11 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
+                    Uri origin = request.getOrigin();
+                    if (origin == null || !VIRTUAL_HOST.equals(origin.getHost())) {
+                        request.deny();
+                        return;
+                    }
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
                         && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                         pendingWebPermission = request;
@@ -474,6 +520,27 @@ public class MainActivity extends Activity {
         }
 
         @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            Uri uri = request.getUrl();
+            if (uri == null) return true;
+            String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase() : "";
+            if ("https".equals(scheme) && VIRTUAL_HOST.equals(uri.getHost())) {
+                return false;
+            }
+            if ("https".equals(scheme) || "http".equals(scheme) || "mailto".equals(scheme)) {
+                try {
+                    Intent ext = new Intent(Intent.ACTION_VIEW, uri);
+                    ext.addCategory(Intent.CATEGORY_BROWSABLE);
+                    startActivity(ext);
+                } catch (Exception ignored) {
+                }
+                return true;
+            }
+            // Block file://, javascript:, content:// navigation attempts
+            return true;
+        }
+
+        @Override
         public boolean onRenderProcessGone(final WebView view, RenderProcessGoneDetail detail) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
                 return false;
@@ -497,7 +564,7 @@ public class MainActivity extends Activity {
                             webView = null;
                         }
                     } catch (Throwable ignored) {}
-                    Toast.makeText(MainActivity.this, "Recovering game display...", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this, "Recovering display...", Toast.LENGTH_SHORT).show();
                     recreate();
                 }
             });
@@ -514,6 +581,9 @@ public class MainActivity extends Activity {
             if (path == null || path.equals("/") || path.isEmpty()) {
                 path = "/index.html";
             }
+            if (path.contains("..") || path.contains("\\")) {
+                return new WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden", null, null);
+            }
             if (path.startsWith("/")) {
                 path = path.substring(1);
             }
@@ -526,7 +596,7 @@ public class MainActivity extends Activity {
                 String mime = guessMime(path);
                 String encoding = isTextMime(mime) ? "UTF-8" : null;
                 Map<String, String> headers = new HashMap<>();
-                headers.put("Access-Control-Allow-Origin", "*");
+                headers.put("Access-Control-Allow-Origin", "https://" + VIRTUAL_HOST);
                 return new WebResourceResponse(mime, encoding, 200, "OK", headers, stream);
             } catch (IOException e) {
                 try {

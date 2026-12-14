@@ -19,6 +19,11 @@ web/dist/
 mobile/.expo/
 mobile/dist/
 android/build/
-android/debug.keystore
+android/.gradle/
+android/app/build/
+android/app/src/main/assets/www/
+android/*.keystore
+android/*.jks
+android/.keystore.env
 .DS_Store
 *.log

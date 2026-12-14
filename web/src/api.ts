@@ -178,6 +178,14 @@ export function findSavedAccountVaultEntryByEmail(email: string): SavedAccountEn
   return listSavedAccountVaultEntries().find((e) => e.email.toLowerCase() === normalized);
 }
 
+export function removeAccountVaultEntry(email: string) {
+  const normalized = email.trim().toLowerCase();
+  const filtered = listSavedAccountVaultEntries().filter(
+    (entry) => entry.email.toLowerCase() !== normalized
+  );
+  writePersistent(ACCOUNTS_VAULT_KEY, filtered.length > 0 ? JSON.stringify(filtered) : '');
+}
+
 export function getWsUrl(): string {
   const base = getServerBaseUrl();
   if (base) {

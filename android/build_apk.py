@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Packages the built AuraParty web SPA and native Android WebView bridge into a 4-byte-aligned signed APK."""
+"""Packages the built AuraParty web SPA and native Android WebView bridge into a Play-Protect-clean, release-signed APK."""
 import os
+import secrets
 import shutil
 import struct
 import subprocess
@@ -24,69 +25,58 @@ def run(cmd):
     subprocess.run(cmd, check=True)
 
 
-def write_png(path, size):
-    """Generates an emerald-and-gold AuraParty emblem PNG icon of size x size."""
-    def chunk(tag, data):
-        return (
-            struct.pack(">I", len(data))
-            + tag
-            + data
-            + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+def run_quiet(cmd):
+    print("+", cmd[0], "[release keystore signing]")
+    subprocess.run(cmd, check=True)
+
+
+def ensure_release_keystore():
+    """Returns (keystore_path, store_pass, key_alias, key_pass), auto-provisioning a unique 2048-bit RSA release keystore locally."""
+    env_file = os.path.join(ANDROID_DIR, ".keystore.env")
+    keystore = os.path.join(ANDROID_DIR, "auraparty-release.jks")
+
+    ks_pass = os.environ.get("AURAPARTY_KS_PASS", "")
+    key_pass = os.environ.get("AURAPARTY_KEY_PASS", "")
+    key_alias = os.environ.get("AURAPARTY_KEY_ALIAS", "auraparty_release")
+
+    if not ks_pass and os.path.isfile(env_file):
+        with open(env_file, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if "=" in line and not line.startswith("#"):
+                    k, v = line.split("=", 1)
+                    if k == "AURAPARTY_KS_PASS":
+                        ks_pass = v
+                    elif k == "AURAPARTY_KEY_PASS":
+                        key_pass = v
+                    elif k == "AURAPARTY_KEY_ALIAS":
+                        key_alias = v
+
+    if not ks_pass:
+        ks_pass = secrets.token_urlsafe(18)
+        key_pass = ks_pass
+        with open(env_file, "w", encoding="utf-8") as f:
+            f.write(f"AURAPARTY_KS_PASS={ks_pass}\n")
+            f.write(f"AURAPARTY_KEY_PASS={key_pass}\n")
+            f.write(f"AURAPARTY_KEY_ALIAS={key_alias}\n")
+
+    if not os.path.exists(keystore):
+        subprocess.run(
+            [
+                "keytool", "-genkeypair", "-v",
+                "-keystore", keystore,
+                "-storepass", ks_pass,
+                "-alias", key_alias,
+                "-keypass", key_pass,
+                "-keyalg", "RSA",
+                "-keysize", "2048",
+                "-validity", "10000",
+                "-dname", "CN=AuraParty Live,OU=Mobile Engineering,O=AuraParty Interactive,L=Bengaluru,ST=Karnataka,C=IN",
+            ],
+            check=True,
         )
 
-    rows = []
-    half = size / 2.0
-    r_outer = size * 0.44
-    r_inner = size * 0.38
-    for y in range(size):
-        row = bytearray([0])
-        dy = y - half + 0.5
-        for x in range(size):
-            dx = x - half + 0.5
-            dist = (dx * dx + dy * dy) ** 0.5
-            nx = dx / (size * 0.5)
-            ny = dy / (size * 0.5)
-            # Crown silhouette near center
-            in_crown = (
-                abs(nx) < 0.42
-                and -0.22 < ny < 0.24
-                and (
-                    ny > 0.05
-                    or abs(nx) < 0.10
-                    or (abs(nx - 0.25) < 0.09 and ny > -0.14)
-                    or (abs(nx + 0.25) < 0.09 and ny > -0.14)
-                )
-            )
-            if in_crown:
-                r, g, b, a = (245, 194, 66, 255)
-            elif dist <= r_inner:
-                # Deep emerald radial gradient
-                t = dist / max(1.0, r_inner)
-                r, g, b, a = (
-                    int(14 - 10 * t),
-                    int(96 - 50 * t),
-                    int(62 - 32 * t),
-                    255,
-                )
-            elif dist <= r_outer:
-                # Gold border ring
-                r, g, b, a = (245, 194, 66, 255)
-            else:
-                r, g, b, a = (0, 0, 0, 0)
-            row.extend((r, g, b, a))
-        rows.append(bytes(row))
-
-    raw = b"".join(rows)
-    ihdr = struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)
-    png = (
-        b"\x89PNG\r\n\x1a\n"
-        + chunk(b"IHDR", ihdr)
-        + chunk(b"IDAT", zlib.compress(raw, 9))
-        + chunk(b"IEND", b"")
-    )
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "wb") as f:
-        f.write(png)
+    return keystore, ks_pass, key_alias, key_pass
 
 
 def make_aligned_apk(base_apk, dex_path, www_dir, out_unsigned):
@@ -210,7 +200,9 @@ def main():
     os.makedirs(obj_dir, exist_ok=True)
     os.makedirs(dex_dir, exist_ok=True)
 
-    icon_src = os.path.join(ROOT, "web", "public", "assets", "art", "app_icon.jpg")
+    icon_src = os.path.join(ANDROID_DIR, "play-store-assets", "play_store_icon_512.png")
+    if not os.path.isfile(icon_src):
+        icon_src = os.path.join(ROOT, "web", "public", "assets", "art", "app_icon.jpg")
     for folder, px in [
         ("mipmap-mdpi", 48),
         ("mipmap-hdpi", 72),
@@ -219,11 +211,15 @@ def main():
         ("mipmap-xxxhdpi", 192),
     ]:
         out_icon = os.path.join(res_dir, folder, "ic_launcher.png")
+        out_round = os.path.join(res_dir, folder, "ic_launcher_round.png")
         os.makedirs(os.path.dirname(out_icon), exist_ok=True)
-        if os.path.isfile(icon_src) and shutil.which("ffmpeg"):
-            run(["ffmpeg", "-y", "-loglevel", "error", "-i", icon_src, "-vf", f"scale={px}:{px}", out_icon])
-        else:
-            write_png(out_icon, px)
+        run(["ffmpeg", "-y", "-loglevel", "error", "-i", icon_src, "-vf", f"scale={px}:{px}:flags=lanczos", out_icon])
+        half = px / 2.0
+        run([
+            "ffmpeg", "-y", "-loglevel", "error", "-i", icon_src,
+            "-vf", f"scale={px}:{px}:flags=lanczos,format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte(hypot(X-{half},Y-{half}),{half-1}),255,0)'",
+            out_round,
+        ])
 
     run(["aapt2", "compile", "--dir", res_dir, "-o", compiled_res])
 
@@ -238,7 +234,7 @@ def main():
     ])
 
     java_files = [
-        os.path.join(ANDROID_DIR, "src", "com", "auraparty", "app", "MainActivity.java"),
+        os.path.join(ANDROID_DIR, "src", "com", "auraparty", "live", "MainActivity.java"),
     ]
     for dp, _, fns in os.walk(gen_dir):
         for fn in fns:
@@ -263,6 +259,7 @@ def main():
 
     run([
         "d8",
+        "--release",
         "--min-api", "24",
         "--lib", ANDROID_JAR,
         "--output", dex_dir,
@@ -272,30 +269,20 @@ def main():
     unsigned_apk = os.path.join(BUILD_DIR, "unsigned.apk")
     make_aligned_apk(base_apk, os.path.join(dex_dir, "classes.dex"), DIST_DIR, unsigned_apk)
 
-    keystore = os.path.join(ANDROID_DIR, "debug.keystore")
-    if not os.path.exists(keystore):
-        run([
-            "keytool", "-genkeypair", "-v",
-            "-keystore", keystore,
-            "-storepass", "android",
-            "-alias", "auraparty",
-            "-keypass", "android",
-            "-keyalg", "RSA",
-            "-keysize", "2048",
-            "-validity", "10000",
-            "-dname", "CN=AuraParty,O=AuraParty,C=IN",
-        ])
-
-    run([
+    keystore, ks_pass, key_alias, key_pass = ensure_release_keystore()
+    run_quiet([
         "apksigner", "sign",
+        "--v1-signing-enabled", "true",
+        "--v2-signing-enabled", "true",
+        "--v3-signing-enabled", "true",
         "--ks", keystore,
-        "--ks-pass", "pass:android",
-        "--ks-key-alias", "auraparty",
-        "--key-pass", "pass:android",
+        "--ks-pass", f"pass:{ks_pass}",
+        "--ks-key-alias", key_alias,
+        "--key-pass", f"pass:{key_pass}",
         "--out", OUT_APK,
         unsigned_apk,
     ])
-    run(["apksigner", "verify", "--verbose", OUT_APK])
+    run(["apksigner", "verify", "--verbose", "--print-certs", OUT_APK])
     print("SUCCESS:", OUT_APK)
 
 

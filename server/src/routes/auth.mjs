@@ -728,5 +728,21 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir, verifyGo
     });
   });
 
+  // Play Store Data Safety: Self-service permanent account deletion endpoint
+  router.delete('/account', requireAuth, (req, res) => {
+    if (req.user.role === 'super_admin') {
+      return res.status(400).json({ error: 'Platform Super Admin cannot self-delete via this panel' });
+    }
+    const uid = req.user.id;
+    runInTransaction(db, () => {
+      db.prepare('UPDATE room_seats SET user_id = NULL, charm_in_room = 0, is_muted = 0 WHERE user_id = ?').run(uid);
+      db.prepare('DELETE FROM notices WHERE user_id = ?').run(uid);
+      db.prepare('DELETE FROM room_tasks WHERE user_id = ?').run(uid);
+      db.prepare("DELETE FROM multiplayer_tables WHERE host_id = ? AND status = 'waiting'").run(uid);
+      db.prepare('DELETE FROM users WHERE id = ?').run(uid);
+    });
+    res.json({ deleted: true, message: 'Account and associated personal records permanently deleted.' });
+  });
+
   return router;
 }

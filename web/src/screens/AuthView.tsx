@@ -191,20 +191,13 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
     >
       <LiveStageCanvas variant="gold" density={26} />
       <div style={{ textAlign: 'center', marginBottom: 20, position: 'relative', zIndex: 1 }}>
-        <div style={{ position: 'relative', width: 108, height: 108, margin: '0 auto 8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <img
-            src="/assets/store/aura_core_emblem.png"
-            alt=""
-            className="spin-slow"
+        <div style={{ position: 'relative', width: 96, height: 96, margin: '0 auto 10px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div
             style={{
               position: 'absolute',
               inset: -10,
-              width: 128,
-              height: 128,
-              borderRadius: '50%',
-              objectFit: 'contain',
-              mixBlendMode: 'screen',
-              opacity: 0.75,
+              borderRadius: 28,
+              background: 'radial-gradient(circle, rgba(245,194,66,0.34) 0%, rgba(16,185,129,0.12) 60%, rgba(0,0,0,0) 80%)',
               pointerEvents: 'none',
             }}
           />
@@ -214,11 +207,11 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
             style={{
               position: 'relative',
               zIndex: 2,
-              width: 82,
-              height: 82,
-              borderRadius: 22,
+              width: 90,
+              height: 90,
+              borderRadius: 24,
               border: '2px solid #f5c242',
-              boxShadow: '0 0 28px rgba(245, 194, 66, 0.5)',
+              boxShadow: '0 10px 28px rgba(0,0,0,0.6), 0 0 22px rgba(245, 194, 66, 0.45)',
               objectFit: 'cover',
             }}
           />
@@ -591,6 +584,28 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
               </div>
             </div>
           ) : null}
+        </div>
+
+        <div style={{ marginTop: 12, textAlign: 'center', fontSize: 10.5, color: '#94a3b8', lineHeight: 1.5 }}>
+          By continuing, you confirm you are 18+ and agree to our{' '}
+          <a
+            href={`${getServerBaseUrl() || ''}/privacy`}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ color: '#6ee7b7', fontWeight: 700, textDecoration: 'underline' }}
+          >
+            Privacy Policy
+          </a>{' '}
+          &amp;{' '}
+          <a
+            href={`${getServerBaseUrl() || ''}/terms`}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ color: '#6ee7b7', fontWeight: 700, textDecoration: 'underline' }}
+          >
+            Terms of Service
+          </a>
+          .
         </div>
       </form>
     </div>

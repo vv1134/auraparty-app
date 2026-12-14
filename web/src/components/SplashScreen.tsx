@@ -23,9 +23,9 @@ export function SplashScreen({ statusText, slowNotice, onRetryNow }: SplashScree
         padding: 24,
       }}
     >
-      {/* Atmospheric Palace Art Layer */}
+      {/* Full-bleed Gemini 9:16 Luxury Palace Splash Artwork */}
       <img
-        src="/assets/art/theme_emperor.jpg"
+        src="/assets/art/splash_royal.jpg"
         alt=""
         style={{
           position: 'absolute',
@@ -33,7 +33,6 @@ export function SplashScreen({ statusText, slowNotice, onRetryNow }: SplashScree
           width: '100%',
           height: '100%',
           objectFit: 'cover',
-          opacity: 0.16,
           pointerEvents: 'none',
         }}
       />
@@ -41,7 +40,7 @@ export function SplashScreen({ statusText, slowNotice, onRetryNow }: SplashScree
         style={{
           position: 'absolute',
           inset: 0,
-          background: 'radial-gradient(circle at center, rgba(11,58,40,0.35) 0%, rgba(7,10,20,0.92) 72%)',
+          background: 'linear-gradient(180deg, rgba(4,18,14,0.34) 0%, rgba(4,18,14,0.58) 52%, rgba(4,14,12,0.88) 100%)',
           pointerEvents: 'none',
         }}
       />
@@ -78,55 +77,28 @@ export function SplashScreen({ statusText, slowNotice, onRetryNow }: SplashScree
           }}
         >
           <AuraIcon name="crown" size={14} />
-          AURAPARTY VIP • v9.9.1
+          AURAPARTY VIP • v10.0
         </div>
 
-        {/* Triple Orbiting Living Aura Halo + App Icon */}
+        {/* Sculpted Gemini 3D App Crest */}
         <div
           style={{
             position: 'relative',
-            width: 176,
-            height: 176,
+            width: 148,
+            height: 148,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             marginBottom: 22,
           }}
         >
-          <img
-            src="/assets/store/aura_core_emblem.png"
-            alt=""
-            className="spin-slow"
+          <div
             style={{
               position: 'absolute',
-              inset: -12,
-              width: 200,
-              height: 200,
-              borderRadius: '50%',
-              objectFit: 'contain',
-              mixBlendMode: 'screen',
-              opacity: 0.78,
+              inset: -14,
+              borderRadius: 42,
+              background: 'radial-gradient(circle, rgba(245,194,66,0.35) 0%, rgba(16,185,129,0.12) 55%, rgba(0,0,0,0) 76%)',
               pointerEvents: 'none',
-            }}
-          />
-          <div
-            className="spin-slow"
-            style={{
-              position: 'absolute',
-              inset: 0,
-              borderRadius: '50%',
-              border: '2px dashed rgba(245, 194, 66, 0.72)',
-              boxShadow: '0 0 42px rgba(245, 194, 66, 0.3)',
-            }}
-          />
-          <div
-            className="spin-slow"
-            style={{
-              position: 'absolute',
-              inset: 12,
-              borderRadius: '50%',
-              border: '2px solid rgba(52, 211, 153, 0.45)',
-              animationDirection: 'reverse',
             }}
           />
           <img
@@ -135,11 +107,11 @@ export function SplashScreen({ statusText, slowNotice, onRetryNow }: SplashScree
             style={{
               position: 'relative',
               zIndex: 2,
-              width: 124,
-              height: 124,
-              borderRadius: 32,
-              border: '3px solid #fde047',
-              boxShadow: '0 0 38px rgba(245, 194, 66, 0.72)',
+              width: 136,
+              height: 136,
+              borderRadius: 34,
+              border: '2.5px solid #f5c242',
+              boxShadow: '0 14px 40px rgba(0,0,0,0.65), 0 0 28px rgba(245, 194, 66, 0.45)',
               objectFit: 'cover',
             }}
           />

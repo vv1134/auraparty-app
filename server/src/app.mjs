@@ -24,6 +24,7 @@ import { createMultiplayerRouter } from './routes/multiplayer.mjs';
 import { createAgencyRouter } from './routes/agency.mjs';
 import { createBadgesRouter } from './routes/badges.mjs';
 import { createRelationshipsRouter } from './routes/relationships.mjs';
+import { createLegalRouter } from './routes/legal.mjs';
 
 /**
  * Builds the Express app, SQLite database, and HTTP + WebSocket server.
@@ -159,6 +160,7 @@ export function createAppServer(configOverrides = {}) {
   app.use('/api/agency', createAgencyRouter({ db, requireAuth, notifyUser }));
   app.use('/api/badges', createBadgesRouter({ db, requireAuth, notifyUser }));
   app.use('/api/relationships', createRelationshipsRouter({ db, requireAuth, notifyUser }));
+  app.use(createLegalRouter());
 
   // Serve built Web App if present
   if (fs.existsSync(webDistPath)) {
@@ -171,7 +173,7 @@ export function createAppServer(configOverrides = {}) {
         },
       })
     );
-    app.get(/^(?!\/api\/|\/uploads\/|\/ws$|\/health$).*/, (_req, res) => {
+    app.get(/^(?!\/api\/|\/uploads\/|\/ws$|\/health$|\/privacy$|\/terms$|\/delete-account$).*/, (_req, res) => {
       res.setHeader('Cache-Control', 'no-store');
       res.sendFile(path.join(webDistPath, 'index.html'));
     });

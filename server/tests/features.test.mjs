@@ -535,4 +535,23 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.equal(avFetch.status, 200);
   const dmFetch = await fetch(`${srv.baseUrl}${dmPhotoRes.data.message.image_url}`);
   assert.equal(dmFetch.status, 200);
+
+  // Play Store Legal Routes + Self-Service Permanent Account Deletion
+  const privRes = await fetch(`${srv.baseUrl}/privacy`);
+  assert.equal(privRes.status, 200);
+  const privHtml = await privRes.text();
+  assert.ok(privHtml.includes('com.auraparty.live'));
+  const termsRes = await fetch(`${srv.baseUrl}/terms`);
+  assert.equal(termsRes.status, 200);
+  const delGuideRes = await fetch(`${srv.baseUrl}/delete-account`);
+  assert.equal(delGuideRes.status, 200);
+
+  const delAccRes = await api(srv.baseUrl, '/api/auth/account', {
+    method: 'DELETE',
+    token: fanToken,
+  });
+  assert.equal(delAccRes.status, 200);
+  assert.equal(delAccRes.data.deleted, true);
+  const meAfterDel = await api(srv.baseUrl, '/api/auth/me', { token: fanToken });
+  assert.equal(meAfterDel.status, 401);
 });
