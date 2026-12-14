@@ -203,13 +203,17 @@ export interface GiftAnimEvent {
   tier: GiftTier;
   quantity: number;
   totalCoins: number;
+  senderId?: string;
   senderName: string;
   senderAvatar?: string;
   senderLevel: number;
   senderVip: number;
+  recipientId?: string;
   recipientName: string;
   recipientAvatar?: string;
   creatorDiamonds: number;
+  sourcePoint?: { x: number; y: number };
+  targetPoint?: { x: number; y: number };
 }
 
 export interface EntranceEvent {

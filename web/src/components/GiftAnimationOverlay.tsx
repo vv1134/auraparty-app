@@ -264,16 +264,24 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
         })()
       ) : null}
 
-      {/* Gift-Matched Full-Screen Studio Artwork Shower & Stage Reveal */}
+      {/* Recipient-Targeted Studio Artwork Flight + Localized Profile Impact */}
       {giftEvent ? (
         (() => {
           const tier = giftEvent.tier || 'standard';
           const aura = getLevelAura(giftEvent.senderLevel, giftEvent.senderVip);
           const vis = TIER_VISUAL[tier] || TIER_VISUAL.standard;
           const choreo = resolveGiftChoreography(giftEvent.giftId, vis.animName);
-          const isGrand = tier === 'S' || tier === 'SS' || tier === 'A';
+          const isGrand = tier === 'S' || tier === 'SS';
+          const isMedium = tier === 'A' || isGrand;
           const isVehicle = ['gift_sportscar', 'gift_suv', 'gift_bike', 'gift_yacht', 'gift_cruiser', 'gift_chopper', 'gift_jet'].includes(giftEvent.giftId);
-          const particleCount = Math.min(34, aura.particleCount + (tier === 'SS' ? 14 : tier === 'S' ? 8 : 6));
+
+          const sx = giftEvent.sourcePoint?.x ?? 290;
+          const sy = giftEvent.sourcePoint?.y ?? 620;
+          const tx = giftEvent.targetPoint?.x ?? 195;
+          const ty = giftEvent.targetPoint?.y ?? 210;
+          const heroSize = isVehicle ? 92 : isGrand ? 84 : 72;
+          const swarmCount = Math.min(8, isGrand ? 7 : isMedium ? 5 : 4);
+          const labelX = Math.max(115, Math.min(245, tx));
 
           return (
             <div
@@ -282,161 +290,218 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
               style={{
                 position: 'absolute',
                 inset: 0,
-                background: aura.bg,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
+                background: isGrand
+                  ? aura.bg
+                  : `radial-gradient(circle at ${tx}px ${ty}px, ${vis.accent}2e 0%, rgba(7,10,20,0.22) 48%, transparent 78%)`,
               }}
             >
-              {/* Spinning Conic Starburst Light Rays */}
+              {/* Localized Shockwave & Starburst Directly Around Recipient Seat */}
               <div
-                className="spin-slow"
                 style={{
                   position: 'absolute',
-                  width: tier === 'SS' ? 370 : isGrand ? 300 : 230,
-                  height: tier === 'SS' ? 370 : isGrand ? 300 : 230,
-                  borderRadius: '50%',
-                  background: `conic-gradient(from 0deg, transparent 0deg, ${vis.accent}44 20deg, transparent 45deg, ${aura.border}44 90deg, transparent 130deg, ${vis.accent}44 180deg, transparent 225deg, ${aura.border}44 270deg, transparent 320deg)`,
-                  filter: 'blur(5px)',
-                }}
-              />
-
-              {/* Full-Screen Shower Using the EXACT Real Sent Gemini Gift Artwork */}
-              {Array.from({ length: particleCount }).map((_, idx) => {
-                const pSize = 28 + ((idx * 9) % 24);
-                const leftPct = (idx * 29 + 5) % 92;
-                const dur = 1.6 + ((idx % 5) * 0.34);
-                const delay = (idx % 8) * 0.09;
-                return (
-                  <span
-                    key={idx}
-                    style={{
-                      position: 'absolute',
-                      top: -36,
-                      left: `${leftPct}%`,
-                      display: 'inline-flex',
-                      animation: `confettiDrop ${dur}s ease-in ${delay}s forwards`,
-                    }}
-                  >
-                    <LuxuryGiftArt
-                      giftId={idx % 6 === 5 && choreo.particleMode === 'royal_shower' ? 'gift_gem' : giftEvent.giftId}
-                      size={pSize}
-                    />
-                  </span>
-                );
-              })}
-
-              {/* Shockwave Halo Rings on A / S / SS */}
-              {isGrand ? (
-                <>
-                  <div
-                    style={{
-                      position: 'absolute',
-                      width: 170,
-                      height: 170,
-                      borderRadius: '50%',
-                      border: `4px solid ${aura.border}`,
-                      boxShadow: aura.glow,
-                      animation: 'shockwaveRing 1.3s ease-out infinite',
-                    }}
-                  />
-                  <div
-                    style={{
-                      position: 'absolute',
-                      width: 120,
-                      height: 120,
-                      borderRadius: '50%',
-                      border: `3px solid ${vis.accent}`,
-                      animation: 'shockwaveRing 1.3s ease-out 0.45s infinite',
-                    }}
-                  />
-                </>
-              ) : null}
-
-              {/* Center Hero Stage Reveal */}
-              <div
-                style={{
-                  position: 'relative',
-                  zIndex: 2,
-                  animation: `${choreo.anim} ${choreo.duration} cubic-bezier(0.2, 0.85, 0.3, 1) forwards`,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  textAlign: 'center',
+                  left: tx,
+                  top: ty,
+                  width: 1,
+                  height: 1,
+                  pointerEvents: 'none',
                 }}
               >
                 <div
+                  className="spin-slow"
                   style={{
-                    filter: `drop-shadow(0 0 28px ${vis.accent}) drop-shadow(0 12px 24px rgba(0,0,0,0.8))`,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
+                    position: 'absolute',
+                    left: -76,
+                    top: -76,
+                    width: 152,
+                    height: 152,
+                    borderRadius: '50%',
+                    background: `conic-gradient(from 0deg, transparent 0deg, ${vis.accent}66 25deg, transparent 55deg, ${aura.border}66 110deg, transparent 150deg, ${vis.accent}66 210deg, transparent 250deg, ${aura.border}66 310deg, transparent 360deg)`,
+                    animation: 'targetProfileBurst 2.4s ease-out forwards',
                   }}
-                >
-                  <LuxuryGiftArt
-                    giftId={giftEvent.giftId}
-                    size={
-                      isVehicle
-                        ? tier === 'SS'
-                          ? 230
-                          : 195
-                        : tier === 'SS'
-                        ? 162
-                        : tier === 'S'
-                        ? 144
-                        : tier === 'A'
-                        ? 130
-                        : 118
-                    }
-                  />
-                </div>
-
+                />
                 <div
                   style={{
-                    marginTop: 10,
-                    padding: '9px 18px',
-                    borderRadius: 18,
-                    background: 'linear-gradient(135deg, rgba(46,7,18,0.94), rgba(14,16,32,0.97))',
-                    border: `2px solid ${aura.border}`,
+                    position: 'absolute',
+                    left: -48,
+                    top: -48,
+                    width: 96,
+                    height: 96,
+                    borderRadius: '50%',
+                    border: `3.5px solid ${aura.border}`,
                     boxShadow: aura.glow,
-                    color: '#fff',
+                    animation: 'shockwaveRing 1.15s ease-out infinite',
+                  }}
+                />
+                {isMedium ? (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      left: -62,
+                      top: -62,
+                      width: 124,
+                      height: 124,
+                      borderRadius: '50%',
+                      border: `2.5px solid ${vis.accent}`,
+                      animation: 'shockwaveRing 1.15s ease-out 0.35s infinite',
+                    }}
+                  />
+                ) : null}
+
+                {/* Floating +Diamonds Pill Rising From Recipient Avatar */}
+                <div
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    top: -28,
+                    whiteSpace: 'nowrap',
+                    padding: '4px 10px',
+                    borderRadius: 999,
+                    background: 'linear-gradient(135deg, rgba(6,78,59,0.95), rgba(15,23,42,0.95))',
+                    border: '1.5px solid #fde047',
+                    boxShadow: '0 4px 14px rgba(0,0,0,0.65)',
+                    fontSize: 11,
+                    fontWeight: 900,
+                    color: '#6ee7b7',
+                    animation: 'diamondFloatUp 2.6s ease-out 0.45s both',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, marginBottom: 4, flexWrap: 'wrap' }}>
-                    <span
-                      style={{
-                        background: vis.accent,
-                        color: '#111',
-                        fontSize: 9,
-                        fontWeight: 900,
-                        padding: '2px 8px',
-                        borderRadius: 999,
-                      }}
-                    >
-                      {vis.label} • {choreo.motifLabel}
-                    </span>
-                    <span
-                      style={{
-                        background: 'rgba(255,255,255,0.14)',
-                        color: 'var(--gold-light)',
-                        fontSize: 9,
-                        fontWeight: 800,
-                        padding: '2px 8px',
-                        borderRadius: 999,
-                      }}
-                    >
-                      Lv.{giftEvent.senderLevel} • {aura.title}
-                      {giftEvent.senderVip > 0 ? ` • VIP${giftEvent.senderVip}` : ''}
-                    </span>
-                  </div>
+                  +{giftEvent.creatorDiamonds.toLocaleString()} 💎
+                </div>
+              </div>
 
-                  <div style={{ fontSize: 13, fontWeight: 900, color: 'var(--gold-light)' }}>
-                    {giftEvent.senderName} → {giftEvent.recipientName}
+              {/* Swarm of Gift Sprites Flying Curved Trajectory Toward Recipient Seat */}
+              {Array.from({ length: swarmCount }).map((_, idx) => {
+                const angle = ((idx * (360 / swarmCount)) * Math.PI) / 180;
+                const radius = 34 + (idx % 2) * 18;
+                const ox = Math.round(Math.cos(angle) * radius);
+                const oy = Math.round(Math.sin(angle) * radius);
+                const pSize = 26 + ((idx * 5) % 12);
+                const delay = 0.08 + idx * 0.09;
+                return (
+                  <div
+                    key={idx}
+                    style={
+                      {
+                        position: 'absolute',
+                        left: -pSize / 2,
+                        top: -pSize / 2,
+                        width: pSize,
+                        height: pSize,
+                        '--gx0': `${sx}px`,
+                        '--gy0': `${sy}px`,
+                        '--gx1': `${tx}px`,
+                        '--gy1': `${ty}px`,
+                        '--ox': `${ox}px`,
+                        '--oy': `${oy}px`,
+                        animation: `giftSwarmFlight 1.95s cubic-bezier(0.22, 0.85, 0.36, 1) ${delay}s both`,
+                      } as React.CSSProperties
+                    }
+                  >
+                    <LuxuryGiftArt
+                      giftId={idx % 3 === 2 && choreo.particleMode === 'royal_shower' ? 'gift_gem' : giftEvent.giftId}
+                      size={pSize}
+                    />
                   </div>
-                  <div style={{ fontSize: 11, color: '#6ee7b7', marginTop: 2 }}>
-                    Sent {giftEvent.quantity}x {giftEvent.giftName} (+{giftEvent.creatorDiamonds.toLocaleString()} 💎)
+                );
+              })}
+
+              {/* Primary Hero Gift Flying Straight From Sender -> Recipient Profile */}
+              <div
+                style={
+                  {
+                    position: 'absolute',
+                    left: -heroSize / 2,
+                    top: -heroSize / 2,
+                    width: heroSize,
+                    height: heroSize,
+                    zIndex: 4,
+                    '--gx0': `${sx}px`,
+                    '--gy0': `${sy}px`,
+                    '--gx1': `${tx}px`,
+                    '--gy1': `${ty}px`,
+                    animation: `giftFlyToTarget ${isGrand ? '2.8s' : '2.35s'} cubic-bezier(0.2, 0.88, 0.32, 1) both`,
+                  } as React.CSSProperties
+                }
+              >
+                <LuxuryGiftArt giftId={giftEvent.giftId} size={heroSize} />
+              </div>
+
+              {/* Grand S / SS Showcase Hero (Kept for Hypercars, Dragons, Castles) */}
+              {isGrand ? (
+                <div
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    pointerEvents: 'none',
+                  }}
+                >
+                  <div
+                    style={{
+                      animation: `${choreo.anim} ${choreo.duration} cubic-bezier(0.2, 0.85, 0.3, 1) forwards`,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <LuxuryGiftArt giftId={giftEvent.giftId} size={isVehicle ? 190 : 148} />
                   </div>
+                </div>
+              ) : null}
+
+              {/* Crisp Compact Toast Banner Anchored Near Recipient Side */}
+              <div
+                style={{
+                  position: 'absolute',
+                  left: labelX,
+                  top: Math.min(ty + 54, 480),
+                  transform: 'translateX(-50%)',
+                  zIndex: 5,
+                  padding: '7px 14px',
+                  borderRadius: 16,
+                  background: 'linear-gradient(135deg, rgba(46,7,18,0.92), rgba(14,16,32,0.96))',
+                  border: `1.5px solid ${aura.border}`,
+                  boxShadow: aura.glow,
+                  color: '#fff',
+                  textAlign: 'center',
+                  maxWidth: 225,
+                  animation: 'giftPopIn 2.5s ease-out both',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, marginBottom: 3, flexWrap: 'wrap' }}>
+                  <span
+                    style={{
+                      background: vis.accent,
+                      color: '#111',
+                      fontSize: 8.5,
+                      fontWeight: 900,
+                      padding: '1.5px 7px',
+                      borderRadius: 999,
+                    }}
+                  >
+                    {vis.label}
+                  </span>
+                  <span
+                    style={{
+                      background: 'rgba(255,255,255,0.14)',
+                      color: 'var(--gold-light)',
+                      fontSize: 8.5,
+                      fontWeight: 800,
+                      padding: '1.5px 7px',
+                      borderRadius: 999,
+                    }}
+                  >
+                    Lv.{giftEvent.senderLevel}
+                    {giftEvent.senderVip > 0 ? ` • VIP${giftEvent.senderVip}` : ''}
+                  </span>
+                </div>
+                <div style={{ fontSize: 12, fontWeight: 900, color: 'var(--gold-light)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {giftEvent.senderName} → {giftEvent.recipientName}
+                </div>
+                <div style={{ fontSize: 10, color: '#6ee7b7', marginTop: 1 }}>
+                  {giftEvent.quantity}x {giftEvent.giftName} (+{giftEvent.creatorDiamonds.toLocaleString()} 💎)
                 </div>
               </div>
             </div>

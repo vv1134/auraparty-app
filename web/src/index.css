@@ -658,6 +658,65 @@ html, body, #root {
   100% { transform: rotateX(64deg) rotateZ(360deg); }
 }
 
+@keyframes giftFlyToTarget {
+  0% {
+    transform: translate3d(var(--gx0), var(--gy0), 0) scale(0.38) rotate(-14deg);
+    opacity: 0;
+  }
+  14% {
+    transform: translate3d(calc(var(--gx0) + (var(--gx1) - var(--gx0)) * 0.22), calc(var(--gy0) + (var(--gy1) - var(--gy0)) * 0.22 - 36px), 0) scale(1.16) rotate(6deg);
+    opacity: 1;
+  }
+  52% {
+    transform: translate3d(var(--gx1), var(--gy1), 0) scale(1.34) rotate(-3deg);
+    opacity: 1;
+  }
+  72% {
+    transform: translate3d(var(--gx1), calc(var(--gy1) - 6px), 0) scale(1.18) rotate(2deg);
+    opacity: 1;
+  }
+  88% {
+    transform: translate3d(var(--gx1), var(--gy1), 0) scale(1.25) rotate(0deg);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate3d(var(--gx1), calc(var(--gy1) - 18px), 0) scale(0.7) rotate(0deg);
+    opacity: 0;
+  }
+}
+
+@keyframes giftSwarmFlight {
+  0% {
+    transform: translate3d(var(--gx0), var(--gy0), 0) scale(0.3);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  65% {
+    transform: translate3d(calc(var(--gx1) + var(--ox, 0px)), calc(var(--gy1) + var(--oy, 0px)), 0) scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(calc(var(--gx1) + var(--ox, 0px) * 1.4), calc(var(--gy1) + var(--oy, 0px) * 1.4 - 16px), 0) scale(0.45);
+    opacity: 0;
+  }
+}
+
+@keyframes targetProfileBurst {
+  0% { transform: scale(0.45); opacity: 0; }
+  25% { transform: scale(1.15); opacity: 1; }
+  75% { transform: scale(1); opacity: 0.9; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+
+@keyframes diamondFloatUp {
+  0% { transform: translate(-50%, 6px) scale(0.75); opacity: 0; }
+  18% { transform: translate(-50%, -18px) scale(1.06); opacity: 1; }
+  75% { transform: translate(-50%, -36px) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -58px) scale(0.92); opacity: 0; }
+}
+
 /* =========================================================
    SECONDARY THEME: IMPERIAL DAMASK (CRIMSON & BAROQUE GOLD)
    ========================================================= */

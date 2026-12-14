@@ -117,6 +117,7 @@ export function RoomView({
   onOpenProfile,
   onToast,
 }: RoomViewProps) {
+  const roomContainerRef = useRef<HTMLDivElement | null>(null);
   const [room, setRoom] = useState<RoomDetail | null>(null);
   const [seats, setSeats] = useState<SeatMember[]>([]);
   const [messages, setMessages] = useState<RoomMessage[]>([]);
@@ -567,6 +568,38 @@ export function RoomView({
               const sVip = Number(data.gift.senderVip || 0);
               playGiftFanfare(tier, sVip, data.gift.id);
               nativeVibrate(tier === 'SS' || tier === 'S' ? 120 : 45);
+
+              let sourcePoint: { x: number; y: number } | undefined;
+              let targetPoint: { x: number; y: number } | undefined;
+              const containerEl = roomContainerRef.current;
+              if (containerEl) {
+                const cr = containerEl.getBoundingClientRect();
+                const findSeatPoint = (uid?: string) => {
+                  if (!uid) return undefined;
+                  const el = Array.from(containerEl.querySelectorAll('[data-seat-user]')).find(
+                    (node) => node.getAttribute('data-seat-user') === uid
+                  ) as HTMLElement | undefined;
+                  if (!el) return undefined;
+                  const r = el.getBoundingClientRect();
+                  if (r.width === 0 || r.height === 0) return undefined;
+                  return {
+                    x: Math.round(r.left - cr.left + r.width / 2),
+                    y: Math.round(r.top - cr.top + Math.min(r.height * 0.44, 34)),
+                  };
+                };
+
+                targetPoint =
+                  findSeatPoint(data.gift.recipientId) || {
+                    x: Math.round(cr.width * 0.5),
+                    y: Math.round(Math.min(210, cr.height * 0.28)),
+                  };
+                sourcePoint =
+                  findSeatPoint(data.gift.senderId) ||
+                  (data.gift.senderId === user.id
+                    ? { x: Math.round(cr.width * 0.85), y: Math.round(Math.max(120, cr.height - 34)) }
+                    : { x: Math.round(cr.width * 0.22), y: Math.round(Math.max(120, cr.height - 62)) });
+              }
+
               setGiftAnim({
                 id: `${Date.now()}_${Math.random()}`,
                 giftId: data.gift.id,
@@ -575,13 +608,17 @@ export function RoomView({
                 tier,
                 quantity: Number(data.gift.quantity || 1),
                 totalCoins: Number(data.gift.totalCoins || 0),
+                senderId: data.gift.senderId,
                 senderName: data.gift.senderName,
                 senderAvatar: data.gift.senderAvatar,
                 senderLevel: sLevel,
                 senderVip: sVip,
+                recipientId: data.gift.recipientId,
                 recipientName: data.gift.recipientName,
                 recipientAvatar: data.gift.recipientAvatar,
                 creatorDiamonds: Number(data.gift.creatorDiamonds || 0),
+                sourcePoint,
+                targetPoint,
               });
               setTimeout(() => setGiftAnim(null), tier === 'SS' ? 4500 : tier === 'S' ? 3900 : 2800);
             }
@@ -939,6 +976,7 @@ export function RoomView({
 
   return (
     <div
+      ref={roomContainerRef}
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -1340,6 +1378,7 @@ export function RoomView({
             {throneSeat ? (
               <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 8 }}>
                 <button
+                  data-seat-user={throneOccupied ? throneSeat.user_id || '' : room?.host_id || ''}
                   onClick={() => handleSeatTap(throneSeat)}
                   className="damask-gold-frame"
                   style={{
@@ -1348,7 +1387,13 @@ export function RoomView({
                       : isDamaskMode
                       ? 'linear-gradient(135deg, rgba(112,16,38,0.92), rgba(52,6,17,0.94))'
                       : throneTier.throneBg,
-                    border: `2px solid ${throneSpeaking ? '#4eff9f' : throneTier.throneBorder}`,
+                    border: `2px solid ${
+                      giftAnim?.recipientId && (giftAnim.recipientId === throneSeat.user_id || (!throneOccupied && giftAnim.recipientId === room?.host_id))
+                        ? '#fde047'
+                        : throneSpeaking
+                        ? '#4eff9f'
+                        : throneTier.throneBorder
+                    }`,
                     borderRadius: 20,
                     padding: '6px 14px',
                     color: '#fff',
@@ -1356,7 +1401,12 @@ export function RoomView({
                     alignItems: 'center',
                     gap: 10,
                     cursor: 'pointer',
-                    boxShadow: throneSpeaking ? '0 0 20px rgba(78,255,159,0.6)' : throneTier.seatGlow,
+                    boxShadow:
+                      giftAnim?.recipientId && (giftAnim.recipientId === throneSeat.user_id || (!throneOccupied && giftAnim.recipientId === room?.host_id))
+                        ? '0 0 26px #fde047, 0 0 44px rgba(245,194,66,0.8)'
+                        : throneSpeaking
+                        ? '0 0 20px rgba(78,255,159,0.6)'
+                        : throneTier.seatGlow,
                   }}
                 >
                   {throneTier.throneImage ? (
@@ -1407,10 +1457,12 @@ export function RoomView({
               {guestSeats.map((seat) => {
                 const occupied = Boolean(seat.user_id);
                 const isSpeaking = Boolean(seat.user_id && speakingUsers[seat.user_id]);
+                const isGiftTarget = Boolean(seat.user_id && giftAnim?.recipientId && seat.user_id === giftAnim.recipientId);
                 const seatIsRoomAdmin = Boolean(seat.user_id && roomAdmins.some((a) => a.user_id === seat.user_id));
                 return (
                   <button
                     key={seat.seat_number}
+                    data-seat-user={seat.user_id || ''}
                     onClick={() => handleSeatTap(seat)}
                     style={{
                       width: '22%',
@@ -1430,7 +1482,9 @@ export function RoomView({
                         height: 54,
                         borderRadius: '50%',
                         border: `2px solid ${
-                          isSpeaking
+                          isGiftTarget
+                            ? '#fde047'
+                            : isSpeaking
                             ? '#4eff9f'
                             : seatIsRoomAdmin
                             ? '#38bdf8'
@@ -1440,7 +1494,9 @@ export function RoomView({
                             ? '#2ec96b'
                             : 'rgba(229,184,66,0.45)'
                         }`,
-                        boxShadow: isSpeaking
+                        boxShadow: isGiftTarget
+                          ? '0 0 24px #fde047, 0 0 40px rgba(245,194,66,0.85)'
+                          : isSpeaking
                           ? '0 0 14px rgba(78, 255, 159, 0.85)'
                           : throneTier.level >= 2
                           ? throneTier.seatGlow

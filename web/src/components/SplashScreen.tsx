@@ -77,7 +77,7 @@ export function SplashScreen({ statusText, slowNotice, onRetryNow }: SplashScree
           }}
         >
           <AuraIcon name="crown" size={14} />
-          AURAPARTY VIP • v10.0
+          AURAPARTY VIP • v10.0.1
         </div>
 
         {/* Sculpted Gemini 3D App Crest */}
