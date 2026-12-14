@@ -51,8 +51,13 @@ export function createStoreRouter({ db, requireAuth, notifyUser }) {
       .prepare('SELECT id, uid, name, avatar_url FROM users WHERE id != ? ORDER BY charm_score DESC LIMIT 20')
       .all(req.user.id);
 
+    const visibleCatalog =
+      req.user.role === 'super_admin'
+        ? STORE_CATALOG
+        : STORE_CATALOG.filter((item) => item.storeType !== 'admin');
+
     res.json({
-      catalog: STORE_CATALOG,
+      catalog: visibleCatalog,
       inventory,
       friends,
       equipped: {
@@ -75,6 +80,9 @@ export function createStoreRouter({ db, requireAuth, notifyUser }) {
     const { itemId, recipientId, autoEquip } = parsed.data;
     const item = STORE_CATALOG.find((x) => x.id === itemId);
     if (!item) return res.status(404).json({ error: 'Store item not found' });
+    if (item.storeType === 'admin' && req.user.role !== 'super_admin') {
+      return res.status(403).json({ error: 'Exclusive Super Admin item cannot be purchased' });
+    }
 
     const targetUserId = recipientId && recipientId !== req.user.id ? recipientId : req.user.id;
     const targetUser = db.prepare('SELECT id, name FROM users WHERE id = ?').get(targetUserId);

@@ -1,7 +1,7 @@
 /**
- * Resizes and compresses a user-selected image file to a <= 320px JPEG data URL.
+ * Resizes and compresses a user-selected image file to a JPEG data URL.
  */
-export function resizeImageToDataUrl(file: File): Promise<string> {
+export function resizeImageToDataUrl(file: File, maxSide = 320, quality = 0.85): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('Could not read image file'));
@@ -9,7 +9,6 @@ export function resizeImageToDataUrl(file: File): Promise<string> {
       const img = new Image();
       img.onerror = () => reject(new Error('Invalid image file'));
       img.onload = () => {
-        const maxSide = 320;
         const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
         const width = Math.max(1, Math.round(img.width * scale));
         const height = Math.max(1, Math.round(img.height * scale));
@@ -22,7 +21,7 @@ export function resizeImageToDataUrl(file: File): Promise<string> {
           return;
         }
         ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', 0.85));
+        resolve(canvas.toDataURL('image/jpeg', quality));
       };
       img.src = String(reader.result);
     };

@@ -35,6 +35,7 @@ export interface UserProfile {
   email: string;
   phone: string;
   avatarUrl: string;
+  coverUrl?: string;
   countryCode: string;
   gender: string;
   age: number;
@@ -85,6 +86,7 @@ export interface RoomRow {
   host_name: string;
   host_avatar: string;
   host_vip: number;
+  host_role?: string;
   host_badge?: string;
   theme_id: string;
   logo_url?: string;
@@ -102,6 +104,7 @@ export interface SeatMember {
   user_id: string | null;
   name?: string;
   uid?: string;
+  role?: string;
   avatar_url?: string;
   vip_level?: number;
   user_level?: number;
@@ -119,6 +122,7 @@ export interface RoomMessage {
   sender_name: string;
   sender_avatar?: string;
   sender_vip?: number;
+  sender_role?: string;
   sender_level?: number;
   sender_frame?: string;
   sender_badge?: string;
@@ -227,6 +231,8 @@ export interface EntranceEvent {
   id: string;
   userName: string;
   userAvatar?: string;
+  role?: string;
+  equippedFrame?: string;
   vipLevel: number;
   userLevel: number;
   enterEffectId: string;

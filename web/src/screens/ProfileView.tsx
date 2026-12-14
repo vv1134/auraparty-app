@@ -5,10 +5,12 @@ import {
   getServerBaseUrl,
   removeAccountVaultEntry,
   requestNativePermissions,
+  resolveMediaUrl,
   setServerBaseUrl,
 } from '../api';
 import { OrnateHeader } from '../components/OrnateHeader';
 import { AvatarDisplay } from '../components/AvatarDisplay';
+import { VipName } from '../components/VipName';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
 import { PullToRefresh } from '../components/PullToRefresh';
 import { BadgeChip } from '../components/badges/BadgeChip';
@@ -19,7 +21,7 @@ import { resizeImageToDataUrl } from '../utils/imageResize';
 import { computeAuraProfile } from '../utils/profileTier';
 import { AppThemeId, getAppTheme, setAppTheme } from '../utils/appTheme';
 import { AppLanguage, clearAppCacheSafe, setAppLanguage, tr, useAppLanguage } from '../utils/i18n';
-import { VIP_TIERS } from '../utils/vipTiers';
+import { COVER_PRESETS, SUPER_ADMIN_COVER_URL, VIP_TIERS } from '../utils/vipTiers';
 
 interface ProfileViewProps {
   user: UserProfile;
@@ -60,6 +62,8 @@ export function ProfileView({
   const [kycBusy, setKycBusy] = useState(false);
   const [kycError, setKycError] = useState('');
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [coverModalVisible, setCoverModalVisible] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
   const [editProfileVisible, setEditProfileVisible] = useState(false);
   const [editName, setEditName] = useState(user.name);
   const [editBio, setEditBio] = useState(user.bio || '');
@@ -118,6 +122,43 @@ export function ProfileView({
       onToast(err.message || 'Could not upload photo');
     } finally {
       setUploadingPhoto(false);
+    }
+  };
+
+  const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingCover(true);
+    try {
+      const imageDataUrl = await resizeImageToDataUrl(file, 960, 0.86);
+      await apiRequest('/api/auth/cover', {
+        method: 'POST',
+        body: { imageDataUrl },
+      });
+      onRefreshUser();
+      setCoverModalVisible(false);
+      onToast('Profile Cover Art updated!');
+    } catch (err: any) {
+      onToast(err.message || 'Could not update cover art');
+    } finally {
+      setUploadingCover(false);
+    }
+  };
+
+  const handleCoverPreset = async (presetUrl: string) => {
+    setUploadingCover(true);
+    try {
+      await apiRequest('/api/auth/cover', {
+        method: 'POST',
+        body: { presetUrl },
+      });
+      onRefreshUser();
+      setCoverModalVisible(false);
+      onToast('Profile Cover preset applied!');
+    } catch (err: any) {
+      onToast(err.message || 'Could not update cover preset');
+    } finally {
+      setUploadingCover(false);
     }
   };
 
@@ -213,20 +254,36 @@ export function ProfileView({
   ];
 
   const auraTier = computeAuraProfile(user);
+  const isSuperAdmin = user.role === 'super_admin' || String(user.uid) === '100';
+  const activeCoverUrl = user.coverUrl
+    ? resolveMediaUrl(user.coverUrl)
+    : isSuperAdmin
+    ? SUPER_ADMIN_COVER_URL
+    : '/assets/art/cover_emerald_penthouse.jpg';
   const xpSpan = Math.max(1, auraTier.nextLevelXp - auraTier.currentLevelXp);
   const xpProgressPct = Math.max(4, Math.min(100, Math.round(((user.xp - auraTier.currentLevelXp) / xpSpan) * 100)));
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--bg-light)', position: 'relative' }}>
-      <LiveStageCanvas variant="gold" density={22} />
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        height: '100%',
+        background: isSuperAdmin
+          ? 'linear-gradient(180deg, #0b0714 0%, #051611 50%, #070914 100%)'
+          : 'var(--bg-light)',
+        position: 'relative',
+      }}
+    >
+      <LiveStageCanvas variant={isSuperAdmin ? 'cosmic' : 'gold'} density={24} />
       <OrnateHeader
-        title={tr('meHeader', lang)}
+        title={isSuperAdmin ? `👑 Overlord • ${tr('meHeader', lang)}` : tr('meHeader', lang)}
         rightElement={
           <button
             type="button"
             onClick={() => setInfoModal('server')}
             style={{
-              background: 'rgba(255,255,255,0.16)',
+              background: isSuperAdmin ? 'linear-gradient(135deg, rgba(6,78,59,0.85), rgba(88,28,135,0.85))' : 'rgba(255,255,255,0.16)',
               border: '1px solid var(--gold-primary)',
               color: '#fde047',
               borderRadius: 999,
@@ -248,36 +305,73 @@ export function ProfileView({
         }}
         style={{ position: 'relative', zIndex: 1, padding: '12px 14px 86px' }}
       >
-        {/* Dynamic Level-Evolving Profile Header Card */}
+        {/* Dynamic Cover Art + Level-Evolving Profile Header Card */}
         <div
-          className="shimmer-card"
+          className={`shimmer-card ${isSuperAdmin ? 'super-admin-obsidian-card' : ''}`}
           style={{
-            backgroundImage: `${auraTier.cardOverlay}, url('/assets/art/banner_dragon.jpg')`,
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
+            background: isSuperAdmin
+              ? undefined
+              : `linear-gradient(180deg, rgba(16,22,46,0.96), rgba(9,13,26,0.98))`,
             borderRadius: 18,
-            border: `2px solid ${auraTier.borderColor}`,
-            boxShadow: auraTier.boxShadow,
-            padding: 14,
+            border: isSuperAdmin ? undefined : `2px solid ${auraTier.borderColor}`,
+            boxShadow: isSuperAdmin ? undefined : auraTier.boxShadow,
+            overflow: 'hidden',
             color: '#fff',
             marginBottom: 12,
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+          {/* Full-Bleed Profile Cover Banner */}
+          <div
+            style={{
+              position: 'relative',
+              height: 118,
+              backgroundImage: `linear-gradient(180deg, rgba(6,8,16,0.16) 0%, rgba(10,14,28,0.88) 100%), url('${activeCoverUrl}')`,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+              borderBottom: `1.5px solid ${isSuperAdmin ? '#e5b842' : auraTier.borderColor}`,
+              padding: '9px 12px',
+              display: 'flex',
+              alignItems: 'flex-start',
+              justifyContent: 'space-between',
+            }}
+          >
             <span
               style={{
-                background: auraTier.pillBg,
+                background: isSuperAdmin
+                  ? 'linear-gradient(135deg, #064e3b, #6b21a8, #b45309)'
+                  : auraTier.pillBg,
                 color: '#fff',
                 fontSize: 10,
                 fontWeight: 900,
-                padding: '2px 9px',
+                padding: '3px 9px',
                 borderRadius: 999,
-                boxShadow: '0 2px 8px rgba(0,0,0,0.4)',
+                border: isSuperAdmin ? '1px solid #fde047' : undefined,
+                boxShadow: '0 2px 10px rgba(0,0,0,0.55)',
               }}
             >
-              {auraTier.tierIcon} {auraTier.tierName}
+              {isSuperAdmin ? '👑 IMPERIAL OVERLORD • UID 100' : `${auraTier.tierIcon} ${auraTier.tierName}`}
             </span>
-            <span style={{ fontSize: 10, fontWeight: 800, color: auraTier.accentColor }}>
+            <button
+              type="button"
+              onClick={() => setCoverModalVisible(true)}
+              style={{
+                background: 'rgba(0,0,0,0.62)',
+                border: '1px solid #fde047',
+                borderRadius: 999,
+                padding: '3px 9px',
+                color: '#fde047',
+                fontSize: 10,
+                fontWeight: 900,
+                cursor: 'pointer',
+              }}
+            >
+              🖼️ Cover Art
+            </button>
+          </div>
+
+          <div style={{ padding: '0 14px 14px', marginTop: -26 }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 4 }}>
+            <span style={{ fontSize: 10, fontWeight: 800, color: isSuperAdmin ? '#6ee7b7' : auraTier.accentColor }}>
               {user.xp.toLocaleString()} / {auraTier.nextLevelXp.toLocaleString()} XP
             </span>
           </div>
@@ -285,8 +379,8 @@ export function ProfileView({
             <label style={{ cursor: 'pointer', position: 'relative', flexShrink: 0 }}>
               <AvatarDisplay
                 avatarUrl={user.avatarUrl}
-                size={68}
-                frameId={user.equippedFrame || undefined}
+                size={72}
+                frameId={user.equippedFrame || (isSuperAdmin ? 'vip_frame_super_admin' : undefined)}
                 micWaveId={user.equippedMicWave}
                 userLevel={user.userLevel}
               />
@@ -322,7 +416,7 @@ export function ProfileView({
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flexWrap: 'wrap' }}>
                   <span style={{ fontSize: 18, fontWeight: 900, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {user.name} 🇮🇳
+                    <VipName name={user.name} vipLevel={user.vipLevel} role={user.role} uid={user.uid} showBadge /> 🇮🇳
                   </span>
                   <BadgeChip badgeId={user.equippedBadge || user.badges?.[0]?.badge_id} compact />
                 </div>
@@ -446,6 +540,7 @@ export function ProfileView({
               View My Full Public Profile, Gifts Wall & Photos ›
             </button>
           ) : null}
+          </div>
         </div>
 
         {/* Linked Relationships Dual-DP Showcase & Incoming Bond Invites */}
@@ -904,6 +999,16 @@ export function ProfileView({
                       <div style={{ fontSize: 15, fontWeight: 900, color: cur.color }}>{cur.name}</div>
                       <div style={{ fontSize: 11, color: '#cbd5e1', marginTop: 2 }}>
                         Your Tier: <strong>VIP {user.vipLevel}</strong> • Recharged: <strong>{curPoints.toLocaleString()}</strong> / {cur.coinThreshold.toLocaleString()} 🪙 ({cur.shortLabel})
+                      </div>
+                      <div style={{ marginTop: 8, padding: '6px 8px', borderRadius: 12, background: 'rgba(0,0,0,0.42)', border: `1px solid ${cur.color}55` }}>
+                        <div style={{ fontSize: 9.5, fontWeight: 900, color: '#fde047', marginBottom: 4 }}>
+                          🏎️ EXCLUSIVE VIP {cur.level} ANIMATED ENTRY RIDE
+                        </div>
+                        <img
+                          src={`/assets/store/${cur.enterEffectId}.png`}
+                          alt=""
+                          style={{ height: 48, width: 'auto', maxWidth: '100%', objectFit: 'contain', filter: `drop-shadow(0 4px 12px ${cur.glow})` }}
+                        />
                       </div>
                       <div style={{ height: 6, borderRadius: 999, background: 'rgba(255,255,255,0.12)', marginTop: 8, overflow: 'hidden' }}>
                         <div style={{ width: `${progressPct}%`, height: '100%', background: cur.color }} />
@@ -1378,6 +1483,56 @@ export function ProfileView({
               </button>
             </div>
           </form>
+        </div>
+      ) : null}
+
+      {coverModalVisible ? (
+        <div className="modal-backdrop bottom" onClick={() => setCoverModalVisible(false)}>
+          <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '78vh', display: 'flex', flexDirection: 'column' }}>
+            <h3 style={{ margin: '0 0 6px', color: '#fde047' }}>🖼️ Profile Cover Art</h3>
+            <p style={{ fontSize: 11.5, color: '#cbd5e1', margin: '0 0 10px' }}>
+              Upload a wide cover photo from your phone or choose a royal AuraParty sanctuary theme.
+            </p>
+            <label
+              className="emerald-btn"
+              style={{ width: '100%', textAlign: 'center', marginBottom: 10, cursor: 'pointer', display: 'block' }}
+            >
+              {uploadingCover ? 'Uploading Cover Art...' : '📷 Upload Cover Photo from Phone'}
+              <input type="file" accept="image/*" onChange={handleCoverUpload} disabled={uploadingCover} style={{ display: 'none' }} />
+            </label>
+            <div className="scroll-area" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
+              {[
+                ...(isSuperAdmin
+                  ? [{ id: 'overlord', name: 'Overlord Sanctuary (Exclusive)', url: SUPER_ADMIN_COVER_URL, tag: 'Overlord' }]
+                  : []),
+                ...COVER_PRESETS,
+              ].map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  disabled={uploadingCover}
+                  onClick={() => handleCoverPreset(preset.url)}
+                  style={{
+                    borderRadius: 12,
+                    overflow: 'hidden',
+                    border: `2px solid ${user.coverUrl === preset.url ? '#34d399' : 'rgba(245,194,66,0.45)'}`,
+                    background: '#0b1022',
+                    padding: 0,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                  }}
+                >
+                  <img src={preset.url} alt={preset.name} style={{ width: '100%', height: 68, objectFit: 'cover', display: 'block' }} />
+                  <div style={{ padding: '5px 7px', fontSize: 10.5, fontWeight: 800, color: '#fde047' }}>
+                    {preset.name}
+                  </div>
+                </button>
+              ))}
+            </div>
+            <button type="button" onClick={() => setCoverModalVisible(false)} className="gold-btn" style={{ width: '100%' }}>
+              Done
+            </button>
+          </div>
         </div>
       ) : null}
 

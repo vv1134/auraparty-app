@@ -112,6 +112,11 @@ const avatarSchema = z.object({
   imageDataUrl: z.string().min(20).max(3_500_000),
 });
 
+const coverSchema = z.object({
+  imageDataUrl: z.string().max(3_500_000).optional(),
+  presetUrl: z.string().max(240).optional(),
+});
+
 const profileUpdateSchema = z.object({
   name: z.string().trim().min(2).max(30).optional(),
   bio: z.string().trim().max(180).optional(),
@@ -143,14 +148,14 @@ function restoreUserFromSnap(db, snap) {
 
     db.prepare(
       `INSERT INTO users (
-        id, uid, role, name, email, phone, password_hash, avatar_url, country_code,
+        id, uid, role, name, email, phone, password_hash, avatar_url, cover_url, country_code,
         gender, age, bio, coin_balance, fun_coins, fun_coins_claimed, active_minutes,
         diamond_balance, gem_balance, charm_score, vip_level, vip_points, vip_hide_profile, vip_stealth_mode, preferred_language, user_level, xp,
         kyc_status, kyc_upi_id, invite_code, last_checkin_date, checkin_streak,
         custom_uid, equipped_frame, equipped_enter_effect, equipped_chat_bubble,
         equipped_mic_wave, equipped_chat_card, equipped_theme, equipped_badge,
         agency_id, host_points, noble_tier, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       snap.id,
       uidCandidate,
@@ -160,6 +165,7 @@ function restoreUserFromSnap(db, snap) {
       snap.phone || '+910000000000',
       snap.passwordHash,
       snap.avatarUrl || '👑',
+      snap.coverUrl || '',
       snap.countryCode || 'IN',
       snap.gender || 'other',
       Number(snap.age || 22),
@@ -508,6 +514,48 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir, verifyGo
     }
   });
 
+  router.post('/cover', requireAuth, (req, res) => {
+    const parsed = coverSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Invalid cover art payload' });
+    }
+    const ALLOWED_PRESETS = new Set([
+      '',
+      '/assets/art/cover_cyber_rooftop.jpg',
+      '/assets/art/cover_emerald_penthouse.jpg',
+      '/assets/art/cover_cosmic_aurora.jpg',
+      '/assets/art/cover_rose_villa.jpg',
+    ]);
+    if (req.user.role === 'super_admin') {
+      ALLOWED_PRESETS.add('/assets/art/cover_super_admin_sovereign.jpg');
+    }
+    try {
+      let nextCover = '';
+      if (typeof parsed.data.presetUrl === 'string') {
+        if (!ALLOWED_PRESETS.has(parsed.data.presetUrl)) {
+          return res.status(400).json({ error: 'Invalid cover preset selected' });
+        }
+        nextCover = parsed.data.presetUrl;
+      } else if (parsed.data.imageDataUrl) {
+        nextCover = saveMediaDataUrl({
+          db,
+          uploadsDir,
+          dataUrl: parsed.data.imageDataUrl,
+          prefix: 'cover',
+          suffix: req.user.id,
+          errorLabel: 'Profile cover art',
+        });
+      } else {
+        return res.status(400).json({ error: 'Provide an image upload or preset cover' });
+      }
+      db.prepare('UPDATE users SET cover_url = ? WHERE id = ?').run(nextCover, req.user.id);
+      const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+      res.json({ user: sanitizeUser(updated, true, getUserBadges(db, req.user.id)), coverUrl: nextCover });
+    } catch (err) {
+      res.status(err.statusCode || 400).json({ error: err.message });
+    }
+  });
+
   router.patch('/profile', requireAuth, (req, res) => {
     const parsed = profileUpdateSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -585,7 +633,7 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir, verifyGo
     const likeQ = `%${q}%`;
     const users = db
       .prepare(
-        `SELECT id, uid, custom_uid, name, avatar_url, bio, vip_level, user_level, charm_score,
+        `SELECT id, uid, custom_uid, role, name, avatar_url, bio, vip_level, user_level, charm_score,
                 equipped_frame, equipped_badge, agency_id
          FROM users
          WHERE is_banned = 0 AND (uid = ? OR custom_uid = ? OR uid LIKE ? OR custom_uid LIKE ? OR LOWER(name) LIKE LOWER(?))

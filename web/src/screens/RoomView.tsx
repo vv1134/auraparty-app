@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Hand, Lock, Mic, MicOff, Minimize2, Music, Pause, Play, Power, RefreshCw, Rocket, Send, Settings, Shield, Smile, Tv, Unlock, Upload, Users, Volume2 } from 'lucide-react';
 import { apiRequest, getServerBaseUrl, getWsUrl, isNativeAndroidApk, nativeVibrate } from '../api';
 import { AvatarDisplay } from '../components/AvatarDisplay';
+import { VipName } from '../components/VipName';
 import { GiftModal } from '../components/GiftModal';
 import { MiniGamesDrawer } from '../components/MiniGamesDrawer';
 import { DailyCheckinModal } from '../components/DailyCheckinModal';
@@ -901,6 +902,8 @@ export function RoomView({
               id: `${Date.now()}_${data.userId}`,
               userName: data.userName,
               userAvatar: data.userAvatar,
+              role: data.role,
+              equippedFrame: data.equippedFrame,
               vipLevel: Number(data.vipLevel || 0),
               userLevel: Number(data.userLevel || 1),
               enterEffectId: enterId,
@@ -1977,7 +1980,13 @@ export function RoomView({
                       {throneTier.level >= 2 ? throneTier.title.toUpperCase() : 'OWNER THRONE'}
                     </div>
                     <div style={{ fontSize: 13, fontWeight: 900 }}>
-                      {throneOccupied ? throneSeat.name : room?.host_name || 'Host Throne'}
+                      <VipName
+                        name={throneOccupied ? throneSeat.name : room?.host_name}
+                        vipLevel={throneOccupied ? throneSeat.vip_level : 0}
+                        role={throneOccupied ? throneSeat.role : undefined}
+                        uid={throneOccupied ? throneSeat.uid : undefined}
+                        fallback="Host Throne"
+                      />
                     </div>
                     <div style={{ fontSize: 10, color: '#6ee7b7', fontWeight: 700 }}>
                       {throneOccupied ? `Mic Active • ♡ ${throneSeat.charm_in_room}` : 'Tap (Host Only)'}
@@ -2147,7 +2156,13 @@ export function RoomView({
                         color: isCelebSeat ? '#f5d0fe' : undefined,
                       }}
                     >
-                      {occupied ? seat.name : isCelebSeat ? 'Celeb #8' : `No.${seat.seat_number}`}
+                      {occupied ? (
+                        <VipName name={seat.name} vipLevel={seat.vip_level} role={seat.role} uid={seat.uid} />
+                      ) : isCelebSeat ? (
+                        'Celeb #8'
+                      ) : (
+                        `No.${seat.seat_number}`
+                      )}
                     </div>
                     {occupied && seat.equipped_badge ? <BadgeChip badgeId={seat.equipped_badge} compact /> : null}
                     <div style={{ fontSize: 10, color: '#f3b7d8' }}>♡ {seat.charm_in_room}</div>
@@ -2577,7 +2592,7 @@ export function RoomView({
                   ) : null}
                   {meta.userLevel ? `[Lv.${meta.userLevel}]` : ''}
                   {m.sender_badge ? <BadgeChip badgeId={m.sender_badge} compact /> : null}
-                  <span>{m.sender_name}:</span>
+                  <span><VipName name={m.sender_name} vipLevel={m.sender_vip} role={m.sender_role} />:</span>
                 </button>
                 {m.content}
                 {meta.tableId ? (

@@ -4,6 +4,7 @@ import { apiRequest, resolveMediaUrl } from '../api';
 import { resizeImageToDataUrl } from '../utils/imageResize';
 import { OrnateHeader } from '../components/OrnateHeader';
 import { AvatarDisplay } from '../components/AvatarDisplay';
+import { VipName } from '../components/VipName';
 import { PullToRefresh } from '../components/PullToRefresh';
 import { UserProfile } from '../types';
 import { getNotifyPrefs, NotifyPrefs, saveNotifyPrefs } from '../utils/soundFx';
@@ -387,7 +388,9 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
                         }
                         style={{ flex: 1, minWidth: 0, background: 'none', border: 'none', textAlign: 'left', color: '#fff', padding: 0, cursor: 'pointer' }}
                       >
-                        <div style={{ fontSize: 14, fontWeight: 800 }}>{c.peer_name}</div>
+                        <div style={{ fontSize: 14, fontWeight: 800 }}>
+                          <VipName name={c.peer_name} vipLevel={c.peer_vip} uid={c.peer_uid} />
+                        </div>
                         <div style={{ fontSize: 11, color: '#94a3b8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {c.last_content}
                         </div>
@@ -468,7 +471,9 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
                 onClick={() => onOpenProfile?.(f.id)}
                 style={{ flex: 1, background: 'none', border: 'none', textAlign: 'left', color: 'inherit', padding: 0, cursor: 'pointer' }}
               >
-                <div style={{ fontSize: 16, fontWeight: 800 }}>{f.name}</div>
+                <div style={{ fontSize: 16, fontWeight: 800 }}>
+                  <VipName name={f.name} vipLevel={f.vip_level} uid={f.uid} />
+                </div>
                 <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                   UID: {f.uid} • Lv.{f.user_level} • VIP {f.vip_level}
                 </div>

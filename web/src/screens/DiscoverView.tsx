@@ -4,6 +4,7 @@ import { apiRequest, resolveMediaUrl } from '../api';
 import { OrnateHeader } from '../components/OrnateHeader';
 import { DailyCheckinModal } from '../components/DailyCheckinModal';
 import { AvatarDisplay } from '../components/AvatarDisplay';
+import { VipName } from '../components/VipName';
 import { BadgeChip } from '../components/badges/BadgeChip';
 import { PullToRefresh } from '../components/PullToRefresh';
 import { resizeImageToDataUrl } from '../utils/imageResize';
@@ -298,7 +299,9 @@ export function DiscoverView({
               >
                 <AvatarDisplay avatarUrl={su.avatar_url} size={32} frameId={su.equipped_frame} userLevel={su.user_level} />
                 <div style={{ textAlign: 'left' }}>
-                  <div style={{ fontSize: 12, fontWeight: 800 }}>{su.name}</div>
+                  <div style={{ fontSize: 12, fontWeight: 800 }}>
+                    <VipName name={su.name} vipLevel={su.vip_level} uid={su.uid} />
+                  </div>
                   <div style={{ fontSize: 10, color: '#a6dec1' }}>UID: {su.custom_uid || su.uid}</div>
                 </div>
               </button>
@@ -328,7 +331,7 @@ export function DiscoverView({
                 style={{ flex: 1, background: 'none', border: 'none', textAlign: 'left', padding: 0, color: 'inherit', cursor: 'pointer' }}
               >
                 <div style={{ fontSize: 15, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                  <span>{post.author_name}</span>
+                  <VipName name={post.author_name} vipLevel={post.author_vip} uid={post.author_uid} />
                   {post.author_badge ? <BadgeChip badgeId={post.author_badge} compact /> : null}
                 </div>
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 2 }}>

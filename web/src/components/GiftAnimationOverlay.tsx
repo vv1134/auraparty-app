@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { EntranceEvent, GiftAnimEvent } from '../types';
 import { AvatarDisplay } from './AvatarDisplay';
+import { VipName } from './VipName';
 import { AuraIcon, AuraIconName } from './icons/AuraSvgIcons';
 import { LuxuryGiftArt } from './gifts/LuxuryGiftArt';
 
@@ -46,19 +47,30 @@ function getLevelAura(userLevel: number, vipLevel: number) {
   };
 }
 
-const ENTER_META: Record<
-  string,
-  {
-    label: string;
-    svgIcon: AuraIconName;
-    png: string;
-    isCar?: boolean;
-    isCarpet?: boolean;
-    animName: string;
-    gradient: string;
-    aura: string;
-  }
-> = {
+interface WheelSpec {
+  cxPct: number;
+  cyPct: number;
+  sizePct: number;
+}
+
+interface EnterVisualMeta {
+  label: string;
+  svgIcon: AuraIconName;
+  png: string;
+  rimPng?: string;
+  isCar?: boolean;
+  isCarpet?: boolean;
+  animName: string;
+  gradient: string;
+  aura: string;
+  flameColor?: string;
+  beamColor?: string;
+  rearWheel?: WheelSpec;
+  frontWheel?: WheelSpec;
+  cockpit?: { cxPct: number; cyPct: number };
+}
+
+const ENTER_META: Record<string, EnterVisualMeta> = {
   welcome_aura_carpet: {
     label: 'Aura Stage Welcome!',
     svgIcon: 'crown',
@@ -67,6 +79,171 @@ const ENTER_META: Record<
     animName: 'welcomeCarpetUnroll',
     gradient: 'linear-gradient(135deg, #065f46 0%, #0f766e 50%, #f59e0b 100%)',
     aura: '#34d399',
+  },
+  vip_enter_1: {
+    label: 'VIP 1 Bronze Vintage Roadster Arrives!',
+    svgIcon: 'sportscar',
+    png: '/assets/store/vip_enter_1.png',
+    rimPng: '/assets/store/vip_enter_1_rim.png',
+    isCar: true,
+    animName: 'hypercarDriveIn',
+    gradient: 'linear-gradient(135deg, #78350f 0%, #d97706 55%, #fef08a 100%)',
+    aura: '#f59e0b',
+    flameColor: '#fb923c',
+    beamColor: '#fef08a',
+    rearWheel: { cxPct: 24, cyPct: 68.8, sizePct: 13.8 },
+    frontWheel: { cxPct: 85.8, cyPct: 68.8, sizePct: 13.8 },
+    cockpit: { cxPct: 39, cyPct: 14 },
+  },
+  vip_enter_2: {
+    label: 'VIP 2 Silver Turbo Spyder Roars In!',
+    svgIcon: 'sportscar',
+    png: '/assets/store/vip_enter_2.png',
+    rimPng: '/assets/store/vip_enter_2_rim.png',
+    isCar: true,
+    animName: 'hypercarDriveIn',
+    gradient: 'linear-gradient(135deg, #334155 0%, #94a3b8 55%, #38bdf8 100%)',
+    aura: '#bae6fd',
+    flameColor: '#38bdf8',
+    beamColor: '#e0f2fe',
+    rearWheel: { cxPct: 17.7, cyPct: 64.1, sizePct: 13.7 },
+    frontWheel: { cxPct: 78.3, cyPct: 66.2, sizePct: 13.7 },
+    cockpit: { cxPct: 49, cyPct: 8 },
+  },
+  vip_enter_3: {
+    label: 'VIP 3 Emerald GT Convertible Cruises In!',
+    svgIcon: 'sportscar',
+    png: '/assets/store/vip_enter_3.png',
+    rimPng: '/assets/store/vip_enter_3_rim.png',
+    isCar: true,
+    animName: 'hypercarDriveIn',
+    gradient: 'linear-gradient(135deg, #064e3b 0%, #10b981 55%, #fde047 100%)',
+    aura: '#34d399',
+    flameColor: '#6ee7b7',
+    beamColor: '#fef08a',
+    rearWheel: { cxPct: 21.7, cyPct: 69.9, sizePct: 13.1 },
+    frontWheel: { cxPct: 83.1, cyPct: 69.9, sizePct: 13.1 },
+    cockpit: { cxPct: 40, cyPct: 11 },
+  },
+  vip_enter_4: {
+    label: 'VIP 4 Sapphire Hyper-Speedster Blazes In!',
+    svgIcon: 'sportscar',
+    png: '/assets/store/vip_enter_4.png',
+    rimPng: '/assets/store/vip_enter_4_rim.png',
+    isCar: true,
+    animName: 'hypercarDriveIn',
+    gradient: 'linear-gradient(135deg, #1e3a8a 0%, #2563eb 55%, #38bdf8 100%)',
+    aura: '#38bdf8',
+    flameColor: '#38bdf8',
+    beamColor: '#7dd3fc',
+    rearWheel: { cxPct: 18.7, cyPct: 65.7, sizePct: 13.7 },
+    frontWheel: { cxPct: 78.8, cyPct: 65, sizePct: 13.7 },
+    cockpit: { cxPct: 48, cyPct: 9 },
+  },
+  vip_enter_5: {
+    label: 'VIP 5 Amethyst Phoenix Roadster Arrives!',
+    svgIcon: 'sportscar',
+    png: '/assets/store/vip_enter_5.png',
+    rimPng: '/assets/store/vip_enter_5_rim.png',
+    isCar: true,
+    animName: 'hypercarDriveIn',
+    gradient: 'linear-gradient(135deg, #581c87 0%, #9333ea 55%, #facc15 100%)',
+    aura: '#c084fc',
+    flameColor: '#e879f9',
+    beamColor: '#fde047',
+    rearWheel: { cxPct: 17.3, cyPct: 63.4, sizePct: 13.3 },
+    frontWheel: { cxPct: 77.7, cyPct: 65.7, sizePct: 13.3 },
+    cockpit: { cxPct: 48, cyPct: 10 },
+  },
+  vip_enter_6: {
+    label: 'VIP 6 Ruby Carbon Formula Streaks In!',
+    svgIcon: 'sportscar',
+    png: '/assets/store/vip_enter_6.png',
+    rimPng: '/assets/store/vip_enter_6_rim.png',
+    isCar: true,
+    animName: 'hypercarDriveIn',
+    gradient: 'linear-gradient(135deg, #881337 0%, #e11d48 55%, #fb923c 100%)',
+    aura: '#fb7185',
+    flameColor: '#f97316',
+    beamColor: '#fde047',
+    rearWheel: { cxPct: 16.9, cyPct: 65.2, sizePct: 12.7 },
+    frontWheel: { cxPct: 77.5, cyPct: 65.2, sizePct: 12.7 },
+    cockpit: { cxPct: 45, cyPct: 11 },
+  },
+  vip_enter_7: {
+    label: 'VIP 7 Platinum Landaulet Limousine Arrived!',
+    svgIcon: 'sportscar',
+    png: '/assets/store/vip_enter_7.png',
+    rimPng: '/assets/store/vip_enter_7_rim.png',
+    isCar: true,
+    animName: 'hypercarDriveIn',
+    gradient: 'linear-gradient(135deg, #475569 0%, #cbd5e1 55%, #38bdf8 100%)',
+    aura: '#e2e8f0',
+    flameColor: '#67e8f9',
+    beamColor: '#ffffff',
+    rearWheel: { cxPct: 22.1, cyPct: 69.7, sizePct: 12.7 },
+    frontWheel: { cxPct: 85.2, cyPct: 70.4, sizePct: 12.7 },
+    cockpit: { cxPct: 29, cyPct: 11 },
+  },
+  vip_enter_8: {
+    label: 'VIP 8 24K Solid Gold Convertible Shines In!',
+    svgIcon: 'crown',
+    png: '/assets/store/vip_enter_8.png',
+    rimPng: '/assets/store/vip_enter_8_rim.png',
+    isCar: true,
+    animName: 'hypercarDriveIn',
+    gradient: 'linear-gradient(135deg, #92400e 0%, #f59e0b 55%, #fef08a 100%)',
+    aura: '#facc15',
+    flameColor: '#f59e0b',
+    beamColor: '#fef9c3',
+    rearWheel: { cxPct: 22.3, cyPct: 67.3, sizePct: 13.7 },
+    frontWheel: { cxPct: 83.3, cyPct: 67.3, sizePct: 13.7 },
+    cockpit: { cxPct: 45, cyPct: 12 },
+  },
+  vip_enter_9: {
+    label: 'VIP 9 Imperial Crimson Maharaja GT Arrives!',
+    svgIcon: 'crown',
+    png: '/assets/store/vip_enter_9.png',
+    rimPng: '/assets/store/vip_enter_9_rim.png',
+    isCar: true,
+    animName: 'hypercarDriveIn',
+    gradient: 'linear-gradient(135deg, #7f1d1d 0%, #be123c 55%, #fde047 100%)',
+    aura: '#fb7185',
+    flameColor: '#fde047',
+    beamColor: '#fef08a',
+    rearWheel: { cxPct: 19.9, cyPct: 69.2, sizePct: 14 },
+    frontWheel: { cxPct: 81.6, cyPct: 66.4, sizePct: 14 },
+    cockpit: { cxPct: 44, cyPct: 11 },
+  },
+  vip_enter_10: {
+    label: 'VIP 10 Supreme Holographic Hypercar Enters!',
+    svgIcon: 'crown',
+    png: '/assets/store/vip_enter_10.png',
+    rimPng: '/assets/store/vip_enter_10_rim.png',
+    isCar: true,
+    animName: 'hypercarDriveIn',
+    gradient: 'linear-gradient(135deg, #0e7490 0%, #9333ea 52%, #fde047 100%)',
+    aura: '#22d3ee',
+    flameColor: '#67e8f9',
+    beamColor: '#e0f2fe',
+    rearWheel: { cxPct: 18, cyPct: 66.9, sizePct: 13.4 },
+    frontWheel: { cxPct: 78.8, cyPct: 66.9, sizePct: 13.4 },
+    cockpit: { cxPct: 46, cyPct: 8 },
+  },
+  vip_enter_super_admin: {
+    label: 'OVERLORD Twin-Dragon Obsidian Supercar Arrives!',
+    svgIcon: 'lion',
+    png: '/assets/store/vip_enter_super_admin.png',
+    rimPng: '/assets/store/vip_enter_super_admin_rim.png',
+    isCar: true,
+    animName: 'hypercarDriveIn',
+    gradient: 'linear-gradient(135deg, #064e3b 0%, #581c87 52%, #f59e0b 100%)',
+    aura: '#34d399',
+    flameColor: '#a855f7',
+    beamColor: '#6ee7b7',
+    rearWheel: { cxPct: 19, cyPct: 69.7, sizePct: 13.4 },
+    frontWheel: { cxPct: 80, cyPct: 70.3, sizePct: 13.4 },
+    cockpit: { cxPct: 42, cyPct: 10 },
   },
   enter_butterfly: {
     label: 'Monarch Aura Butterfly Glides In!',
@@ -84,21 +261,26 @@ const ENTER_META: Record<
     animName: 'chariotGallopIn',
     gradient: 'linear-gradient(135deg, #7f1d1d 0%, #d97706 55%, #fde047 100%)',
     aura: '#f59e0b',
+    flameColor: '#fbbf24',
+    beamColor: '#fef08a',
   },
   enter_love_car: {
     label: 'Velvet Love Roadster Cruised In!',
     svgIcon: 'sportscar',
     png: '/assets/store/enter_love_car.png',
+    rimPng: '/assets/store/vip_wheel_gold.png',
     isCar: true,
     animName: 'hypercarDriveIn',
     gradient: 'linear-gradient(135deg, #9d174d 0%, #ec4899 55%, #fde047 100%)',
     aura: '#f472b6',
+    flameColor: '#f472b6',
+    beamColor: '#fbcfe8',
+    cockpit: { cxPct: 46, cyPct: 14 },
   },
   enter_neon_phoenix: {
     label: 'Cosmic Aura Phoenix Soars In!',
     svgIcon: 'rocket',
     png: '/assets/store/enter_neon_phoenix.png',
-    isCar: true,
     animName: 'phoenixSoarIn',
     gradient: 'linear-gradient(135deg, #581c87 0%, #9333ea 55%, #f59e0b 100%)',
     aura: '#c084fc',
@@ -115,28 +297,40 @@ const ENTER_META: Record<
     label: 'Crimson Carbon Hypercar Roars In!',
     svgIcon: 'sportscar',
     png: '/assets/store/enter_hypercar.png',
+    rimPng: '/assets/store/vip_wheel_gold.png',
     isCar: true,
     animName: 'hypercarDriveIn',
     gradient: 'linear-gradient(135deg, #991b1b 0%, #ef4444 55%, #f59e0b 100%)',
     aura: '#ef4444',
+    flameColor: '#f97316',
+    beamColor: '#fef08a',
+    cockpit: { cxPct: 48, cyPct: 16 },
   },
   enter_balloon_car: {
     label: 'Rose Balloon Roadster Arrived!',
     svgIcon: 'sportscar',
     png: '/assets/store/enter_balloon_car.png',
+    rimPng: '/assets/store/vip_wheel_gold.png',
     isCar: true,
     animName: 'hypercarDriveIn',
     gradient: 'linear-gradient(135deg, #be185d 0%, #f472b6 55%, #60a5fa 100%)',
     aura: '#f472b6',
+    flameColor: '#f472b6',
+    beamColor: '#e0f2fe',
+    cockpit: { cxPct: 45, cyPct: 14 },
   },
   enter_fire_bike: {
     label: 'Inferno Superbike Entrance!',
     svgIcon: 'rocket',
     png: '/assets/store/enter_fire_bike.png',
+    rimPng: '/assets/store/vip_wheel_gold.png',
     isCar: true,
     animName: 'hypercarDriveIn',
     gradient: 'linear-gradient(135deg, #c2410c 0%, #fb923c 55%, #38bdf8 100%)',
     aura: '#fb923c',
+    flameColor: '#fb923c',
+    beamColor: '#7dd3fc',
+    cockpit: { cxPct: 44, cyPct: 12 },
   },
   enter_ice_wolf: {
     label: 'Frost Spirit Wolf Appeared!',
@@ -336,9 +530,10 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
               >
                 <AvatarDisplay avatarUrl={entranceEvent.userAvatar} size={34} />
                 <div style={{ color: '#fff' }}>
-                  <div style={{ fontSize: 12, fontWeight: 900, textShadow: '0 1px 2px rgba(0,0,0,0.6)' }}>
-                    {entranceEvent.userName} • Lv.{entranceEvent.userLevel}
-                    {entranceEvent.vipLevel > 0 ? ` • VIP${entranceEvent.vipLevel}` : ''}
+                  <div style={{ fontSize: 12, fontWeight: 900, textShadow: '0 1px 2px rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', gap: 5 }}>
+                    <VipName name={entranceEvent.userName} vipLevel={entranceEvent.vipLevel} role={entranceEvent.role} showBadge />
+                    <span>• Lv.{entranceEvent.userLevel}</span>
+                    {entranceEvent.vipLevel > 0 ? <span>• VIP{entranceEvent.vipLevel}</span> : null}
                   </div>
                   <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.95 }}>{meta.label}</div>
                 </div>
@@ -381,18 +576,161 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
                   }}
                 >
                   {!enterErr ? (
-                    <img
-                      src={meta.png}
-                      alt=""
-                      onError={() => setFailedEnterId(entranceEvent.id)}
-                      style={{
-                        width: meta.isCar ? 265 : 215,
-                        height: 'auto',
-                        maxHeight: 195,
-                        objectFit: 'contain',
-                        filter: `drop-shadow(0 14px 26px rgba(0,0,0,0.88)) drop-shadow(0 0 22px ${meta.aura}aa)`,
-                      }}
-                    />
+                    meta.isCar ? (
+                      <div
+                        style={{
+                          position: 'relative',
+                          width: 295,
+                          animation: 'vehicleSuspension 0.42s ease-in-out infinite',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        {/* Neon Asphalt Underglow Strip */}
+                        <div
+                          style={{
+                            position: 'absolute',
+                            bottom: -4,
+                            left: '14%',
+                            right: '14%',
+                            height: 12,
+                            borderRadius: '50%',
+                            background: `radial-gradient(ellipse at center, ${meta.aura}cc 0%, transparent 72%)`,
+                            filter: 'blur(5px)',
+                            pointerEvents: 'none',
+                          }}
+                        />
+
+                        {/* Blazing Turbo Exhaust Flame Jet */}
+                        <div
+                          style={{
+                            position: 'absolute',
+                            left: -34,
+                            bottom: '16%',
+                            width: 48,
+                            height: 18,
+                            borderRadius: '999px 0 0 999px',
+                            background: `linear-gradient(90deg, transparent 0%, ${meta.flameColor || meta.aura}cc 48%, #ffffff 96%)`,
+                            filter: `blur(1.5px) drop-shadow(0 0 10px ${meta.flameColor || meta.aura})`,
+                            transformOrigin: 'right center',
+                            animation: 'exhaustFlameJet 0.16s ease-in-out infinite',
+                            pointerEvents: 'none',
+                            zIndex: 1,
+                          }}
+                        />
+
+                        {/* Sweeping Volumetric Headlight Beam */}
+                        <div
+                          style={{
+                            position: 'absolute',
+                            right: -54,
+                            bottom: '22%',
+                            width: 68,
+                            height: 36,
+                            clipPath: 'polygon(0% 38%, 100% 0%, 100% 100%, 0% 62%)',
+                            background: `linear-gradient(90deg, ${meta.beamColor || '#fef08a'}aa 0%, transparent 95%)`,
+                            filter: 'blur(3px)',
+                            transformOrigin: 'left center',
+                            animation: 'headlightBeamPulse 0.9s ease-in-out infinite',
+                            pointerEvents: 'none',
+                            zIndex: 1,
+                          }}
+                        />
+
+                        {/* Seated VIP Rider Inside Open Cockpit */}
+                        {meta.cockpit ? (
+                          <div
+                            style={{
+                              position: 'absolute',
+                              left: `${meta.cockpit.cxPct}%`,
+                              top: `${meta.cockpit.cyPct}%`,
+                              transform: 'translate(-50%, -46%)',
+                              zIndex: 1,
+                              pointerEvents: 'none',
+                              filter: `drop-shadow(0 3px 10px ${meta.aura})`,
+                            }}
+                          >
+                            <AvatarDisplay
+                              avatarUrl={entranceEvent.userAvatar}
+                              size={36}
+                              frameId={
+                                entranceEvent.equippedFrame ||
+                                (entranceEvent.role === 'super_admin'
+                                  ? 'vip_frame_super_admin'
+                                  : entranceEvent.vipLevel > 0
+                                  ? `vip_frame_${Math.min(10, entranceEvent.vipLevel)}`
+                                  : undefined)
+                              }
+                            />
+                          </div>
+                        ) : null}
+
+                        {/* Vehicle Body Sprite */}
+                        <img
+                          src={meta.png}
+                          alt=""
+                          onError={() => setFailedEnterId(entranceEvent.id)}
+                          style={{
+                            position: 'relative',
+                            zIndex: 2,
+                            width: '100%',
+                            height: 'auto',
+                            objectFit: 'contain',
+                            filter: `drop-shadow(0 12px 22px rgba(0,0,0,0.88)) drop-shadow(0 0 18px ${meta.aura}88)`,
+                          }}
+                        />
+
+                        {/* Dual 60fps Spinning Factory Alloy Wheel Hubs */}
+                        {meta.rimPng && meta.rearWheel ? (
+                          <img
+                            src={meta.rimPng}
+                            alt=""
+                            style={{
+                              position: 'absolute',
+                              left: `${meta.rearWheel.cxPct}%`,
+                              top: `${meta.rearWheel.cyPct}%`,
+                              width: `${meta.rearWheel.sizePct}%`,
+                              aspectRatio: '1 / 1',
+                              borderRadius: '50%',
+                              pointerEvents: 'none',
+                              zIndex: 3,
+                              animation: 'wheelSpinFast 0.34s linear infinite',
+                            }}
+                          />
+                        ) : null}
+                        {meta.rimPng && meta.frontWheel ? (
+                          <img
+                            src={meta.rimPng}
+                            alt=""
+                            style={{
+                              position: 'absolute',
+                              left: `${meta.frontWheel.cxPct}%`,
+                              top: `${meta.frontWheel.cyPct}%`,
+                              width: `${meta.frontWheel.sizePct}%`,
+                              aspectRatio: '1 / 1',
+                              borderRadius: '50%',
+                              pointerEvents: 'none',
+                              zIndex: 3,
+                              animation: 'wheelSpinFast 0.34s linear infinite',
+                            }}
+                          />
+                        ) : null}
+                      </div>
+                    ) : (
+                      <img
+                        src={meta.png}
+                        alt=""
+                        onError={() => setFailedEnterId(entranceEvent.id)}
+                        style={{
+                          width: 215,
+                          height: 'auto',
+                          maxHeight: 195,
+                          objectFit: 'contain',
+                          filter: `drop-shadow(0 14px 26px rgba(0,0,0,0.88)) drop-shadow(0 0 22px ${meta.aura}aa)`,
+                        }}
+                      />
+                    )
                   ) : (
                     <AuraIcon name={meta.svgIcon} size={108} />
                   )}
@@ -637,7 +975,7 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
                   </span>
                 </div>
                 <div style={{ fontSize: 12, fontWeight: 900, color: 'var(--gold-light)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {giftEvent.senderName} → {giftEvent.recipientName}
+                  <VipName name={giftEvent.senderName} vipLevel={giftEvent.senderVip} /> → {giftEvent.recipientName}
                 </div>
                 <div style={{ fontSize: 10, color: '#6ee7b7', marginTop: 1 }}>
                   {giftEvent.quantity}x {giftEvent.giftName} (+{giftEvent.creatorDiamonds.toLocaleString()} 💎)

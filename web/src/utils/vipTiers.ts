@@ -4,10 +4,20 @@ export interface VipTierMeta {
   shortLabel: string;
   coinThreshold: number;
   frameId: string;
+  enterEffectId: string;
   color: string;
   glow: string;
   perks: string[];
 }
+
+export const COVER_PRESETS: Array<{ id: string; name: string; url: string; tag: string }> = [
+  { id: 'cyber', name: 'Neon Rooftop Lounge', url: '/assets/art/cover_cyber_rooftop.jpg', tag: 'Urban' },
+  { id: 'penthouse', name: 'Emerald Arabian Penthouse', url: '/assets/art/cover_emerald_penthouse.jpg', tag: 'Royal' },
+  { id: 'aurora', name: 'Cosmic Aurora Castle', url: '/assets/art/cover_cosmic_aurora.jpg', tag: 'Mystic' },
+  { id: 'rose', name: 'Rose-Gold Velvet Villa', url: '/assets/art/cover_rose_villa.jpg', tag: 'Luxury' },
+];
+
+export const SUPER_ADMIN_COVER_URL = '/assets/art/cover_super_admin_sovereign.jpg';
 
 export const VIP_TIERS: VipTierMeta[] = [
   {
@@ -16,6 +26,7 @@ export const VIP_TIERS: VipTierMeta[] = [
     shortLabel: '1 Lakh',
     coinThreshold: 100000,
     frameId: 'vip_frame_1',
+    enterEffectId: 'vip_enter_1',
     color: '#d97706',
     glow: 'rgba(217, 119, 6, 0.45)',
     perks: ['VIP 1 Bronze Sovereign Halo Frame', 'VIP Badge on Profile & Chat', 'Priority Room Entry Banner'],
@@ -26,6 +37,7 @@ export const VIP_TIERS: VipTierMeta[] = [
     shortLabel: '5 Lakh',
     coinThreshold: 500000,
     frameId: 'vip_frame_2',
+    enterEffectId: 'vip_enter_2',
     color: '#cbd5e1',
     glow: 'rgba(203, 213, 225, 0.45)',
     perks: ['VIP 2 Silver Winged Crest Frame', 'Sparkling Room Nameplate', 'Priority Mic Request Queue'],
@@ -36,6 +48,7 @@ export const VIP_TIERS: VipTierMeta[] = [
     shortLabel: '7 Lakh',
     coinThreshold: 700000,
     frameId: 'vip_frame_3',
+    enterEffectId: 'vip_enter_3',
     color: '#10b981',
     glow: 'rgba(16, 185, 129, 0.5)',
     perks: [
@@ -50,6 +63,7 @@ export const VIP_TIERS: VipTierMeta[] = [
     shortLabel: '12 Lakh',
     coinThreshold: 1200000,
     frameId: 'vip_frame_4',
+    enterEffectId: 'vip_enter_4',
     color: '#38bdf8',
     glow: 'rgba(56, 189, 248, 0.5)',
     perks: ['VIP 4 Sapphire Storm Halo Frame', 'Coloured Royal Chat Bubble Tag', 'Includes VIP 1-3 Perks'],
@@ -60,6 +74,7 @@ export const VIP_TIERS: VipTierMeta[] = [
     shortLabel: '20 Lakh',
     coinThreshold: 2000000,
     frameId: 'vip_frame_5',
+    enterEffectId: 'vip_enter_5',
     color: '#a855f7',
     glow: 'rgba(168, 85, 247, 0.5)',
     perks: ['VIP 5 Amethyst Phoenix Ring Frame', 'Stealth Room Visit Privacy', 'Top Supporter Spotlight'],
@@ -70,6 +85,7 @@ export const VIP_TIERS: VipTierMeta[] = [
     shortLabel: '32 Lakh',
     coinThreshold: 3200000,
     frameId: 'vip_frame_6',
+    enterEffectId: 'vip_enter_6',
     color: '#f43f5e',
     glow: 'rgba(244, 63, 94, 0.55)',
     perks: ['VIP 6 Ruby Dragon Crest Frame', 'Priority Global Gift Ticker', 'Exclusive Soundwave Halo'],
@@ -80,6 +96,7 @@ export const VIP_TIERS: VipTierMeta[] = [
     shortLabel: '45 Lakh',
     coinThreshold: 4500000,
     frameId: 'vip_frame_7',
+    enterEffectId: 'vip_enter_7',
     color: '#e2e8f0',
     glow: 'rgba(226, 232, 240, 0.55)',
     perks: ['VIP 7 Platinum Crown Frame', 'Custom Entry Fanfare Boost', 'Hide Wealth & Gift History'],
@@ -90,6 +107,7 @@ export const VIP_TIERS: VipTierMeta[] = [
     shortLabel: '60 Lakh',
     coinThreshold: 6000000,
     frameId: 'vip_frame_8',
+    enterEffectId: 'vip_enter_8',
     color: '#facc15',
     glow: 'rgba(250, 204, 21, 0.55)',
     perks: ['VIP 8 Celestial Gold Lion Frame', 'Sovereign Room Spotlight', 'Elite Donor Halo'],
@@ -100,6 +118,7 @@ export const VIP_TIERS: VipTierMeta[] = [
     shortLabel: '80 Lakh',
     coinThreshold: 8000000,
     frameId: 'vip_frame_9',
+    enterEffectId: 'vip_enter_9',
     color: '#fb7185',
     glow: 'rgba(251, 113, 133, 0.6)',
     perks: ['VIP 9 Imperial Crimson Damask Frame', 'Supreme Entry Showcase', 'Extended Privacy Shield'],
@@ -110,6 +129,7 @@ export const VIP_TIERS: VipTierMeta[] = [
     shortLabel: '1 Crore (10M)',
     coinThreshold: 10000000,
     frameId: 'vip_frame_10',
+    enterEffectId: 'vip_enter_10',
     color: '#fde047',
     glow: 'rgba(253, 224, 71, 0.72)',
     perks: [

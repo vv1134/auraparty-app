@@ -5,6 +5,8 @@ import { getAppTheme, toggleAppTheme } from '../utils/appTheme';
 import { OrnateHeader } from '../components/OrnateHeader';
 import { DailyCheckinModal } from '../components/DailyCheckinModal';
 import { AvatarDisplay } from '../components/AvatarDisplay';
+import { VipName } from '../components/VipName';
+import { SUPER_ADMIN_COVER_URL } from '../utils/vipTiers';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
 import { PullToRefresh } from '../components/PullToRefresh';
 import { BadgeChip } from '../components/badges/BadgeChip';
@@ -282,7 +284,9 @@ export function PartyView({
                 >
                   <AvatarDisplay avatarUrl={su.avatar_url} size={34} userLevel={su.user_level} />
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 13, fontWeight: 800 }}>{su.name}</div>
+                    <div style={{ fontSize: 13, fontWeight: 800 }}>
+                      <VipName name={su.name} vipLevel={su.vip_level} uid={su.uid} />
+                    </div>
                     <div style={{ fontSize: 10, color: '#a6dec1' }}>User UID: {su.custom_uid || su.uid} • Lv.{su.user_level}</div>
                   </div>
                   <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--gold-light)' }}>Profile ›</span>
@@ -319,6 +323,45 @@ export function PartyView({
             </div>
           ) : null}
         </div>
+
+        {/* Super Admin Exclusive Command Sanctuary Strip OR VIP Premium Dashboard Summary */}
+        {user.role === 'super_admin' || String(user.uid) === '100' ? (
+          <div
+            className="shimmer-card super-admin-obsidian-card"
+            style={{
+              backgroundImage: `linear-gradient(90deg, rgba(8,5,18,0.92) 0%, rgba(6,44,32,0.72) 60%, rgba(12,8,24,0.88) 100%), url('${SUPER_ADMIN_COVER_URL}')`,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+              borderRadius: 16,
+              padding: '11px 14px',
+              marginBottom: 10,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+              <AvatarDisplay avatarUrl={user.avatarUrl} size={42} frameId={user.equippedFrame || 'vip_frame_super_admin'} />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 12.5, fontWeight: 900 }}>
+                  <VipName name={user.name} vipLevel={user.vipLevel} role={user.role} uid={user.uid} showBadge />
+                </div>
+                <div style={{ fontSize: 10, color: '#6ee7b7', marginTop: 2 }}>
+                  👑 Overlord Authority • Room ID: 100
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onOpenProfile?.(user.id)}
+              className="gold-btn"
+              style={{ padding: '5px 10px', fontSize: 10.5, flexShrink: 0 }}
+            >
+              Sanctuary ›
+            </button>
+          </div>
+        ) : null}
 
         {/* Hero Wallet Banner: Fun Coins (1-time Claim) + Real Coins Overview */}
         <button
@@ -578,7 +621,7 @@ export function PartyView({
                   🇮🇳 {room.title}
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginTop: 4 }}>
-                  <span>{room.host_name}</span>
+                  <VipName name={room.host_name} vipLevel={room.host_vip} role={room.host_role} />
                   <span style={{ color: 'var(--gold-light)', fontWeight: 800 }}>📊 {room.member_count}</span>
                 </div>
               </button>
@@ -638,7 +681,7 @@ export function PartyView({
                 🇮🇳 {room.title}
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 3, display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span>Host: {room.host_name}</span>
+                <span>Host: <VipName name={room.host_name} vipLevel={room.host_vip} role={room.host_role} /></span>
                 <BadgeChip badgeId={room.host_badge} compact />
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>

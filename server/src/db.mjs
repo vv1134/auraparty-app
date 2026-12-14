@@ -496,6 +496,7 @@ function ensureRoleColumnAndAdmin(db, config) {
     ["vip_hide_profile", "INTEGER NOT NULL DEFAULT 0"],
     ["vip_stealth_mode", "INTEGER NOT NULL DEFAULT 0"],
     ["preferred_language", "TEXT NOT NULL DEFAULT 'en'"],
+    ["cover_url", "TEXT DEFAULT ''"],
   ];
   for (const [colName, colDef] of cosmeticCols) {
     if (!cols.some((c) => c.name === colName)) {
@@ -624,6 +625,26 @@ function ensureRoleColumnAndAdmin(db, config) {
       db.prepare("INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('admin_reset_v107_done', ?)").run(now);
     }
 
+    const adminFarExpiry = new Date(Date.now() + 3650 * 86400000).toISOString();
+    const ensureAdminInv = (itemId, cat) => {
+      const ex = db.prepare('SELECT id FROM user_inventory WHERE user_id = ? AND item_id = ?').get(adminId, itemId);
+      if (!ex) {
+        db.prepare(
+          `INSERT INTO user_inventory (id, user_id, item_id, category, expires_at, created_at)
+           VALUES (?, ?, ?, ?, ?, ?)`
+        ).run(`inv_adm_${crypto.randomUUID().slice(0, 8)}`, adminId, itemId, cat, adminFarExpiry, now);
+      }
+    };
+    ensureAdminInv('vip_frame_super_admin', 'frames');
+    ensureAdminInv('vip_enter_super_admin', 'enter_effect');
+    db.prepare(
+      `UPDATE users
+       SET cover_url = CASE WHEN cover_url IS NULL OR cover_url = '' THEN '/assets/art/cover_super_admin_sovereign.jpg' ELSE cover_url END,
+           equipped_frame = CASE WHEN equipped_frame IS NULL OR equipped_frame = '' THEN 'vip_frame_super_admin' ELSE equipped_frame END,
+           equipped_enter_effect = CASE WHEN equipped_enter_effect IS NULL OR equipped_enter_effect = '' THEN 'vip_enter_super_admin' ELSE equipped_enter_effect END
+       WHERE id = ?`
+    ).run(adminId);
+
     for (const badgeId of ['super_admin', 'official_admin', 'official']) {
       db.prepare(
         `INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, granted_by, note, created_at)
@@ -644,26 +665,47 @@ function ensureRoleColumnAndAdmin(db, config) {
 }
 
 export function syncUserVipAndFrames(db, userId, addedVipPoints = 0, minTargetLevel = 0, now = new Date().toISOString()) {
-  const row = db.prepare('SELECT vip_level, vip_points, equipped_frame FROM users WHERE id = ?').get(userId);
+  const row = db
+    .prepare('SELECT vip_level, vip_points, equipped_frame, equipped_enter_effect FROM users WHERE id = ?')
+    .get(userId);
   if (!row) return { vipLevel: 0, vipPoints: 0 };
+  const oldVip = Number(row.vip_level || 0);
   const nextPoints = Math.max(0, Number(row.vip_points || 0) + Math.max(0, Math.floor(Number(addedVipPoints || 0))));
   const levelByPoints = computeVipLevelFromPoints(nextPoints);
-  const nextVip = Math.max(Number(row.vip_level || 0), levelByPoints, minTargetLevel);
+  const nextVip = Math.max(oldVip, levelByPoints, minTargetLevel);
   db.prepare('UPDATE users SET vip_level = ?, vip_points = ? WHERE id = ?').run(nextVip, nextPoints, userId);
 
   const farExpiry = new Date(Date.now() + 3650 * 86400000).toISOString();
+  const upsertVipItem = (itemId, category) => {
+    if (!itemId) return;
+    const existingInv = db
+      .prepare('SELECT id FROM user_inventory WHERE user_id = ? AND item_id = ?')
+      .get(userId, itemId);
+    if (existingInv) {
+      db.prepare('UPDATE user_inventory SET expires_at = ? WHERE id = ?').run(farExpiry, existingInv.id);
+    } else {
+      db.prepare(
+        `INSERT INTO user_inventory (id, user_id, item_id, category, expires_at, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      ).run(`inv_vip_${crypto.randomUUID().slice(0, 8)}`, userId, itemId, category, farExpiry, now);
+    }
+  };
   for (const t of VIP_TIERS) {
     if (nextVip >= t.level) {
-      const existingInv = db
-        .prepare('SELECT id FROM user_inventory WHERE user_id = ? AND item_id = ?')
-        .get(userId, t.frameId);
-      if (existingInv) {
-        db.prepare('UPDATE user_inventory SET expires_at = ? WHERE id = ?').run(farExpiry, existingInv.id);
-      } else {
-        db.prepare(
-          `INSERT INTO user_inventory (id, user_id, item_id, category, expires_at, created_at)
-           VALUES (?, ?, ?, 'frames', ?, ?)`
-        ).run(`inv_vip_${crypto.randomUUID().slice(0, 8)}`, userId, t.frameId, farExpiry, now);
+      upsertVipItem(t.frameId, 'frames');
+      upsertVipItem(t.enterEffectId, 'enter_effect');
+    }
+  }
+  if (nextVip > oldVip) {
+    const newTier = VIP_TIERS.find((t) => t.level === nextVip);
+    if (newTier) {
+      const curFrame = String(row.equipped_frame || '');
+      const curEnter = String(row.equipped_enter_effect || '');
+      if (!curFrame || curFrame.startsWith('vip_frame_')) {
+        db.prepare('UPDATE users SET equipped_frame = ? WHERE id = ?').run(newTier.frameId, userId);
+      }
+      if (!curEnter || curEnter.startsWith('vip_enter_')) {
+        db.prepare('UPDATE users SET equipped_enter_effect = ? WHERE id = ?').run(newTier.enterEffectId, userId);
       }
     }
   }

@@ -990,4 +990,46 @@ html, body, #root {
   animation: auraBreathe 2.6s ease-in-out infinite;
 }
 
+@keyframes vipNameShimmer {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.vip-name-shimmer {
+  animation: vipNameShimmer 3.2s linear infinite;
+}
+
+@keyframes wheelSpinFast {
+  0% { transform: translate(-50%, -50%) rotate(0deg); }
+  100% { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+@keyframes vehicleSuspension {
+  0%, 100% { transform: translateY(0px); }
+  25% { transform: translateY(-2px); }
+  50% { transform: translateY(0.5px); }
+  75% { transform: translateY(-1.5px); }
+}
+
+@keyframes exhaustFlameJet {
+  0%, 100% { transform: scaleX(0.92) scaleY(0.95); opacity: 0.85; }
+  50% { transform: scaleX(1.38) scaleY(1.16); opacity: 1; }
+}
+
+@keyframes headlightBeamPulse {
+  0%, 100% { opacity: 0.45; transform: scaleX(0.96); }
+  50% { opacity: 0.88; transform: scaleX(1.12); }
+}
+
+.super-admin-obsidian-card {
+  background:
+    linear-gradient(145deg, rgba(16, 12, 32, 0.96) 0%, rgba(7, 28, 22, 0.96) 55%, rgba(18, 9, 28, 0.98) 100%);
+  border: 1.5px solid #e5b842;
+  box-shadow:
+    inset 0 0 0 1px rgba(16, 185, 129, 0.35),
+    0 12px 32px rgba(0, 0, 0, 0.65),
+    0 0 22px rgba(168, 85, 247, 0.32);
+}
+
 

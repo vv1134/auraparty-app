@@ -195,10 +195,12 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
         seen.set(client.user.id, {
           id: client.user.id,
           uid: client.user.uid,
+          role: client.user.role || 'user',
           name: client.user.name,
           avatar_url: client.user.avatar_url,
           vip_level: client.user.vip_level || 0,
           user_level: client.user.user_level || 1,
+          equipped_frame: client.user.equipped_frame || '',
           equipped_badge: client.user.equipped_badge || '',
         });
       }
@@ -252,7 +254,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
     }
     const user = db
       .prepare(
-        `SELECT id, uid, name, avatar_url, vip_level, user_level, is_banned, can_chat, can_speak,
+        `SELECT id, uid, role, name, avatar_url, vip_level, user_level, is_banned, can_chat, can_speak,
                 equipped_frame, equipped_enter_effect, equipped_chat_bubble, equipped_mic_wave, equipped_badge
          FROM users WHERE id = ?`
       )
@@ -323,7 +325,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
 
         const freshJoinUser = db
           .prepare(
-            `SELECT name, avatar_url, vip_level, user_level, equipped_enter_effect, equipped_chat_bubble, equipped_frame, equipped_badge
+            `SELECT role, name, avatar_url, vip_level, user_level, equipped_enter_effect, equipped_chat_bubble, equipped_frame, equipped_badge
              FROM users WHERE id = ?`
           )
           .get(user.id) || user;
@@ -369,6 +371,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
           sender_name: ws.user.name,
           sender_avatar: ws.user.avatar_url,
           sender_vip: ws.user.vip_level,
+          sender_role: ws.user.role || 'user',
           sender_level: ws.user.user_level,
           sender_frame: ws.user.equipped_frame || '',
           sender_badge: ws.user.equipped_badge || '',
@@ -380,13 +383,19 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
 
         const enterEffectId =
           ws.user.equipped_enter_effect ||
-          (ws.user.vip_level > 0 ? 'enter_golden_knight' : 'welcome_aura_carpet');
+          (ws.user.vip_level > 0
+            ? `vip_enter_${Math.min(10, Number(ws.user.vip_level))}`
+            : ws.user.role === 'super_admin'
+            ? 'vip_enter_super_admin'
+            : 'welcome_aura_carpet');
         broadcastToRoom(room.id, {
           type: 'room_entrance',
           roomId: room.id,
           userId: user.id,
+          role: ws.user.role || 'user',
           userName: ws.user.name,
           userAvatar: ws.user.avatar_url,
+          equippedFrame: ws.user.equipped_frame || '',
           vipLevel: ws.user.vip_level || 0,
           userLevel: ws.user.user_level || 1,
           enterEffectId,
@@ -455,6 +464,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
             sender_name: ws.user.name,
             sender_avatar: ws.user.avatar_url,
             sender_vip: freshPerms.vip_level,
+            sender_role: ws.user.role || 'user',
             sender_level: freshPerms.user_level || 1,
             sender_badge: freshPerms.equipped_badge || '',
             meta_json: meta,

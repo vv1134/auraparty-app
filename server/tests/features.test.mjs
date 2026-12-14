@@ -255,6 +255,9 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.equal(adminLogin.data.user.coinBalance, 0);
   assert.equal(adminLogin.data.user.vipLevel, 0);
   assert.equal(adminLogin.data.user.userLevel, 1);
+  assert.equal(adminLogin.data.user.equippedFrame, 'vip_frame_super_admin');
+  assert.equal(adminLogin.data.user.equippedEnterEffect, 'vip_enter_super_admin');
+  assert.equal(adminLogin.data.user.coverUrl, '/assets/art/cover_super_admin_sovereign.jpg');
   const adminToken = adminLogin.data.token;
   const adminRooms = await api(srv.baseUrl, '/api/rooms?tab=mine', { token: adminToken });
   assert.equal(adminRooms.status, 200);
@@ -794,6 +797,30 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   });
   assert.equal(avRes.status, 200);
   assert.ok(avRes.data.avatarUrl.startsWith('/uploads/'));
+
+  // Cover Art Preset, Exclusive Super Admin Cover Guard & Custom Upload Persistence
+  const forbiddenAdminCover = await api(srv.baseUrl, '/api/auth/cover', {
+    method: 'POST',
+    token: fanToken,
+    body: { presetUrl: '/assets/art/cover_super_admin_sovereign.jpg' },
+  });
+  assert.equal(forbiddenAdminCover.status, 400);
+
+  const presetCover = await api(srv.baseUrl, '/api/auth/cover', {
+    method: 'POST',
+    token: fanToken,
+    body: { presetUrl: '/assets/art/cover_cyber_rooftop.jpg' },
+  });
+  assert.equal(presetCover.status, 200);
+  assert.equal(presetCover.data.coverUrl, '/assets/art/cover_cyber_rooftop.jpg');
+
+  const uploadCover = await api(srv.baseUrl, '/api/auth/cover', {
+    method: 'POST',
+    token: fanToken,
+    body: { imageDataUrl: tinyPngUrl },
+  });
+  assert.equal(uploadCover.status, 200);
+  assert.ok(uploadCover.data.coverUrl.startsWith('/uploads/'));
 
   const dmPhotoRes = await api(srv.baseUrl, '/api/messages/dm', {
     method: 'POST',

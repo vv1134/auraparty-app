@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { apiRequest, resolveMediaUrl } from '../api';
 import { AvatarDisplay } from './AvatarDisplay';
+import { VipName } from './VipName';
 import { BadgeChip } from './badges/BadgeChip';
 import { LuxuryGiftArt } from './gifts/LuxuryGiftArt';
 import { AuraIcon } from './icons/AuraSvgIcons';
 import { ChatPeer } from './DirectChatModal';
 import { getProfileAuraTier } from '../utils/profileTier';
+import { SUPER_ADMIN_COVER_URL } from '../utils/vipTiers';
 
 interface UserProfileModalProps {
   targetIdOrUid: string | null;
@@ -65,7 +67,13 @@ export function UserProfileModal({
 
   const p = data?.profile;
   const isSelf = p?.id === currentUserId;
+  const isSuperAdminTarget = p?.role === 'super_admin' || String(p?.uid || '') === '100';
   const modalTier = getProfileAuraTier(p?.userLevel || 1);
+  const resolvedCover = p?.coverUrl
+    ? resolveMediaUrl(p.coverUrl)
+    : isSuperAdminTarget
+    ? SUPER_ADMIN_COVER_URL
+    : '/assets/art/cover_emerald_penthouse.jpg';
 
   const toggleFollow = async () => {
     if (!p || isSelf || followBusy) return;
@@ -104,68 +112,175 @@ export function UserProfileModal({
   };
 
   return (
-    <div className="modal-backdrop bottom" style={{ zIndex: 110 }} onClick={onClose}>
+    <div
+      style={{
+        position: 'fixed',
+        top: 0,
+        bottom: 0,
+        left: '50%',
+        transform: 'translateX(-50%)',
+        width: '100%',
+        maxWidth: 440,
+        zIndex: 110,
+        display: 'flex',
+        flexDirection: 'column',
+        background: isSuperAdminTarget
+          ? 'linear-gradient(180deg, #0b0714 0%, #051611 45%, #070914 100%)'
+          : 'linear-gradient(180deg, #10152b 0%, #070a15 100%)',
+        color: '#fff',
+        overflow: 'hidden',
+      }}
+    >
+      {/* Full-Page Sticky Navigation Top Bar */}
       <div
-        className="modal-sheet"
         style={{
-          maxHeight: '88vh',
           display: 'flex',
-          flexDirection: 'column',
-          background: 'linear-gradient(180deg, #151b38 0%, #090c1b 100%)',
-          color: '#fff',
-          borderTop: '2px solid var(--gold-primary)',
-          padding: 0,
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '10px 12px',
+          background: isSuperAdminTarget
+            ? 'linear-gradient(90deg, rgba(16,11,30,0.96), rgba(6,38,28,0.96))'
+            : 'rgba(11, 15, 30, 0.94)',
+          borderBottom: `1.5px solid ${isSuperAdminTarget ? '#e5b842' : modalTier.borderColor}`,
+          flexShrink: 0,
+          zIndex: 4,
         }}
-        onClick={(e) => e.stopPropagation()}
       >
+        <button
+          type="button"
+          onClick={onClose}
+          style={{
+            background: 'rgba(255,255,255,0.1)',
+            border: '1px solid rgba(255,255,255,0.2)',
+            borderRadius: 999,
+            padding: '5px 11px',
+            color: '#fff',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 4,
+            fontSize: 12,
+            fontWeight: 800,
+            cursor: 'pointer',
+          }}
+        >
+          <ChevronLeft size={16} /> Back
+        </button>
+        <div style={{ fontSize: 13, fontWeight: 900, minWidth: 0, maxWidth: '58%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {p ? (
+            <VipName name={p.name} vipLevel={p.vipLevel} role={p.role} uid={p.uid} showBadge />
+          ) : (
+            'Profile'
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            if (!p) return;
+            const uidStr = p.customUid || p.uid;
+            navigator.clipboard?.writeText(uidStr).catch(() => {});
+            onToast(`Copied UID: ${uidStr}`);
+          }}
+          style={{
+            background: 'rgba(245,194,66,0.16)',
+            border: '1px solid rgba(245,194,66,0.5)',
+            borderRadius: 999,
+            padding: '4px 9px',
+            color: '#fde047',
+            fontSize: 10.5,
+            fontWeight: 800,
+            cursor: 'pointer',
+          }}
+        >
+          {p ? `ID: ${p.customUid || p.uid}` : 'UID'}
+        </button>
+      </div>
+
+      {/* Main Full-Page Scrollable Container */}
+      <div className="scroll-area" style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+        {/* Edge-to-Edge Cover Art Hero */}
         <div
           style={{
             position: 'relative',
-            padding: '16px 14px 12px',
-            backgroundImage: `${modalTier.cardOverlay}, url('/assets/art/banner_dragon.jpg')`,
+            height: 158,
+            backgroundImage: `linear-gradient(180deg, rgba(6,8,16,0.18) 0%, ${isSuperAdminTarget ? 'rgba(11,7,20,0.92)' : 'rgba(10,14,28,0.94)'} 100%), url('${resolvedCover}')`,
             backgroundSize: 'cover',
             backgroundPosition: 'center',
-            borderBottom: `2px solid ${modalTier.borderColor}`,
-            borderRadius: '20px 20px 0 0',
+            borderBottom: `2px solid ${isSuperAdminTarget ? '#e5b842' : modalTier.borderColor}`,
+            flexShrink: 0,
           }}
         >
-          <button
-            onClick={onClose}
-            style={{
-              position: 'absolute',
-              top: 12,
-              right: 12,
-              background: 'rgba(0,0,0,0.5)',
-              border: '1px solid rgba(255,255,255,0.2)',
-              borderRadius: '50%',
-              width: 30,
-              height: 30,
-              color: '#fff',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-            }}
-          >
-            <X size={16} />
-          </button>
+          {isSuperAdminTarget ? (
+            <div
+              style={{
+                position: 'absolute',
+                top: 10,
+                left: 12,
+                padding: '3px 10px',
+                borderRadius: 999,
+                background: 'linear-gradient(135deg, rgba(6,78,59,0.92), rgba(88,28,135,0.92))',
+                border: '1px solid #fde047',
+                fontSize: 10,
+                fontWeight: 900,
+                color: '#fef08a',
+                boxShadow: '0 4px 14px rgba(0,0,0,0.65)',
+              }}
+            >
+              👑 IMPERIAL OVERLORD SANCTUARY • UID 100
+            </div>
+          ) : p && p.vipLevel > 0 ? (
+            <div
+              style={{
+                position: 'absolute',
+                top: 10,
+                left: 12,
+                padding: '3px 10px',
+                borderRadius: 999,
+                background: 'rgba(0,0,0,0.62)',
+                border: `1px solid ${modalTier.borderColor}`,
+                fontSize: 10,
+                fontWeight: 900,
+                color: '#fde047',
+              }}
+            >
+              💎 VIP {p.vipLevel} ROYAL SANCTUM
+            </div>
+          ) : null}
+        </div>
 
+        <div
+          className={isSuperAdminTarget ? 'super-admin-obsidian-card' : undefined}
+          style={{
+            position: 'relative',
+            padding: '0 14px 14px',
+            margin: '-34px 10px 10px',
+            borderRadius: 18,
+            background: isSuperAdminTarget
+              ? undefined
+              : 'linear-gradient(180deg, rgba(19,25,52,0.96) 0%, rgba(11,15,32,0.98) 100%)',
+            border: isSuperAdminTarget ? undefined : `1.5px solid ${modalTier.borderColor}`,
+            boxShadow: '0 12px 28px rgba(0,0,0,0.55)',
+          }}
+        >
           {loading || !p ? (
             <div style={{ padding: 28, textAlign: 'center', color: '#cbd5e1', fontSize: 13 }}>
-              Loading Royal Profile...
+              Loading Full Royal Profile...
             </div>
           ) : (
             <>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                <AvatarDisplay
-                  avatarUrl={p.avatarUrl}
-                  size={70}
-                  frameId={p.equippedFrame || undefined}
-                  userLevel={p.userLevel}
-                />
+              <div style={{ display: 'flex', alignItems: 'flex-end', gap: 14, paddingTop: 12 }}>
+                <div style={{ marginTop: -26, flexShrink: 0 }}>
+                  <AvatarDisplay
+                    avatarUrl={p.avatarUrl}
+                    size={76}
+                    frameId={p.equippedFrame || (isSuperAdminTarget ? 'vip_frame_super_admin' : undefined)}
+                    userLevel={p.userLevel}
+                  />
+                </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <strong style={{ fontSize: 18, color: '#fff' }}>{p.name}</strong>
+                    <strong style={{ fontSize: 19, color: '#fff' }}>
+                      <VipName name={p.name} vipLevel={p.vipLevel} role={p.role} uid={p.uid} showBadge />
+                    </strong>
                     <span style={{ background: modalTier.pillBg, color: '#fff', fontSize: 9, fontWeight: 900, padding: '1px 6px', borderRadius: 999 }}>
                       {modalTier.tierIcon} {modalTier.tierName}
                     </span>
@@ -527,7 +642,7 @@ export function UserProfileModal({
               ))}
             </div>
 
-            <div className="scroll-area" style={{ flex: 1, padding: '12px 14px 20px' }}>
+            <div style={{ padding: '12px 14px 28px' }}>
               {subTab === 'gifts' ? (
                 <>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginBottom: 12 }}>
@@ -632,7 +747,7 @@ export function UserProfileModal({
                       <AvatarDisplay avatarUrl={u.avatar_url} size={38} frameId={u.equipped_frame} userLevel={u.user_level} />
                       <div style={{ flex: 1 }}>
                         <div style={{ fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 5 }}>
-                          {u.name} {u.equipped_badge ? <BadgeChip badgeId={u.equipped_badge} compact /> : null}
+                          <VipName name={u.name} vipLevel={u.vip_level} uid={u.uid} /> {u.equipped_badge ? <BadgeChip badgeId={u.equipped_badge} compact /> : null}
                         </div>
                         <div style={{ fontSize: 10, color: '#94a3b8' }}>UID: {u.custom_uid || u.uid} • Lv.{u.user_level}</div>
                       </div>

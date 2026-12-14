@@ -3,6 +3,7 @@ import { ImagePlus, Send, X } from 'lucide-react';
 import { apiRequest, resolveMediaUrl } from '../api';
 import { resizeImageToDataUrl } from '../utils/imageResize';
 import { AvatarDisplay } from './AvatarDisplay';
+import { VipName } from './VipName';
 import { BadgeChip } from './badges/BadgeChip';
 
 export interface ChatPeer {
@@ -147,7 +148,9 @@ export function DirectChatModal({ peer, currentUserId, onClose, onOpenProfile, o
             />
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <strong style={{ fontSize: 15 }}>{peer.name}</strong>
+                <strong style={{ fontSize: 15 }}>
+                  <VipName name={peer.name} vipLevel={peer.vip_level} uid={peer.uid} />
+                </strong>
                 {peer.equipped_badge ? <BadgeChip badgeId={peer.equipped_badge} compact /> : null}
               </div>
               {peer.uid ? <div style={{ fontSize: 11, color: '#94a3b8' }}>UID: {peer.uid} • Tap to view profile</div> : null}

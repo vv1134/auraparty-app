@@ -512,7 +512,11 @@ export function createWalletRouter({ db, config, requireAuth }) {
         });
         const pointsNeeded = Math.max(0, tier.coinThreshold - Number(req.user.vip_points || 0));
         const vipState = syncUserVipAndFrames(db, req.user.id, pointsNeeded, tier.level, now);
-        db.prepare('UPDATE users SET equipped_frame = ? WHERE id = ?').run(tier.frameId, req.user.id);
+        db.prepare('UPDATE users SET equipped_frame = ?, equipped_enter_effect = ? WHERE id = ?').run(
+          tier.frameId,
+          tier.enterEffectId || `vip_enter_${tier.level}`,
+          req.user.id
+        );
         db.prepare(
           `INSERT INTO notices (id, user_id, title, body, category, action_route, meta_json, is_read, created_at)
            VALUES (?, ?, ?, ?, 'reward', 'profile', ?, 0, ?)`

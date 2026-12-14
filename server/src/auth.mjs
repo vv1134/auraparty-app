@@ -146,6 +146,7 @@ export function sanitizeUser(user, includePrivate = false, badges = []) {
     },
     name: user.name,
     avatarUrl: user.avatar_url,
+    coverUrl: user.cover_url || '',
     countryCode: user.country_code,
     gender: user.gender,
     age: user.age,

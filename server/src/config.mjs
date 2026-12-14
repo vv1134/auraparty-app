@@ -88,16 +88,16 @@ export const ECONOMY = {
 };
 
 export const VIP_TIERS = [
-  { level: 1, name: 'VIP 1 • Bronze Crown', coinThreshold: 100000, frameId: 'vip_frame_1', color: '#d97706', perks: ['VIP 1 Bronze Crown Frame', 'VIP Badge on Profile & Chat', 'Priority Room Entry Banner'] },
-  { level: 2, name: 'VIP 2 • Silver Wing', coinThreshold: 500000, frameId: 'vip_frame_2', color: '#cbd5e1', perks: ['VIP 2 Silver Wing Frame', 'Sparkling Room Nameplate', 'Priority Mic Request Queue'] },
-  { level: 3, name: 'VIP 3 • Emerald Shield', coinThreshold: 700000, frameId: 'vip_frame_3', color: '#10b981', perks: ['VIP 3 Emerald Laurel Frame', 'Stealth Profile Viewer (View anyone while hiding your profile)', 'Privacy Lock Toggle'] },
-  { level: 4, name: 'VIP 4 • Sapphire Aura', coinThreshold: 1200000, frameId: 'vip_frame_4', color: '#38bdf8', perks: ['VIP 4 Sapphire Frame', 'Royal Coloured Chat Tag', 'All VIP 1-3 Privacy Perks'] },
-  { level: 5, name: 'VIP 5 • Amethyst Phoenix', coinThreshold: 2000000, frameId: 'vip_frame_5', color: '#a855f7', perks: ['VIP 5 Amethyst Phoenix Frame', 'Stealth Room Visit Privacy', 'Highlighted Top-Supporter Tag'] },
-  { level: 6, name: 'VIP 6 • Ruby Dragon', coinThreshold: 3200000, frameId: 'vip_frame_6', color: '#f43f5e', perks: ['VIP 6 Ruby Dragon Frame', 'Priority Global Gift Spotlight', 'Exclusive Soundwave Rim'] },
-  { level: 7, name: 'VIP 7 • Platinum Crest', coinThreshold: 4500000, frameId: 'vip_frame_7', color: '#e2e8f0', perks: ['VIP 7 Platinum Crown Frame', 'Custom Entry Fanfare Boost', 'Hide Wealth & Gift Wall'] },
-  { level: 8, name: 'VIP 8 • Celestial Lion', coinThreshold: 6000000, frameId: 'vip_frame_8', color: '#facc15', perks: ['VIP 8 Celestial Lion Frame', 'Sovereign Room Spotlight', 'Elite Donor Halo'] },
-  { level: 9, name: 'VIP 9 • Imperial Damask', coinThreshold: 8000000, frameId: 'vip_frame_9', color: '#fb7185', perks: ['VIP 9 Imperial Damask Frame', 'Supreme Room Entry Showcase', 'Extended Profile Shield'] },
-  { level: 10, name: 'VIP 10 • Supreme Emperor', coinThreshold: 10000000, frameId: 'vip_frame_10', color: '#fde047', perks: ['VIP 10 Supreme Emperor Frame', 'Anti-Kick Room Immunity (Cannot be kicked/banned by room hosts)', 'Full Ghost Mode & Max Privacy'] },
+  { level: 1, name: 'VIP 1 • Bronze Crown', coinThreshold: 100000, frameId: 'vip_frame_1', enterEffectId: 'vip_enter_1', color: '#d97706', perks: ['VIP 1 Bronze Crown Frame', 'VIP 1 Vintage Roadster Entry', 'Priority Room Entry Banner'] },
+  { level: 2, name: 'VIP 2 • Silver Wing', coinThreshold: 500000, frameId: 'vip_frame_2', enterEffectId: 'vip_enter_2', color: '#cbd5e1', perks: ['VIP 2 Silver Wing Frame', 'VIP 2 Turbo Spyder Entry', 'Sparkling Room Nameplate'] },
+  { level: 3, name: 'VIP 3 • Emerald Shield', coinThreshold: 700000, frameId: 'vip_frame_3', enterEffectId: 'vip_enter_3', color: '#10b981', perks: ['VIP 3 Emerald Laurel Frame', 'VIP 3 Emerald GT Entry', 'Stealth Profile Shield & Privacy Toggle'] },
+  { level: 4, name: 'VIP 4 • Sapphire Aura', coinThreshold: 1200000, frameId: 'vip_frame_4', enterEffectId: 'vip_enter_4', color: '#38bdf8', perks: ['VIP 4 Sapphire Frame', 'VIP 4 Sapphire Hyper-Speedster Entry', 'All VIP 1-3 Privacy Perks'] },
+  { level: 5, name: 'VIP 5 • Amethyst Phoenix', coinThreshold: 2000000, frameId: 'vip_frame_5', enterEffectId: 'vip_enter_5', color: '#a855f7', perks: ['VIP 5 Amethyst Phoenix Frame', 'VIP 5 Amethyst Aero Roadster Entry', 'Stealth Room Visit Privacy'] },
+  { level: 6, name: 'VIP 6 • Ruby Dragon', coinThreshold: 3200000, frameId: 'vip_frame_6', enterEffectId: 'vip_enter_6', color: '#f43f5e', perks: ['VIP 6 Ruby Dragon Frame', 'VIP 6 Ruby Formula Hypercar Entry', 'Priority Global Gift Spotlight'] },
+  { level: 7, name: 'VIP 7 • Platinum Crest', coinThreshold: 4500000, frameId: 'vip_frame_7', enterEffectId: 'vip_enter_7', color: '#e2e8f0', perks: ['VIP 7 Platinum Crown Frame', 'VIP 7 Platinum Landaulet Limo Entry', 'Hide Wealth & Gift Wall'] },
+  { level: 8, name: 'VIP 8 • Celestial Lion', coinThreshold: 6000000, frameId: 'vip_frame_8', enterEffectId: 'vip_enter_8', color: '#facc15', perks: ['VIP 8 Celestial Lion Frame', 'VIP 8 Solid Gold Convertible Entry', 'Sovereign Room Spotlight'] },
+  { level: 9, name: 'VIP 9 • Imperial Damask', coinThreshold: 8000000, frameId: 'vip_frame_9', enterEffectId: 'vip_enter_9', color: '#fb7185', perks: ['VIP 9 Imperial Damask Frame', 'VIP 9 Crimson Maharaja Entry', 'Extended Profile Shield'] },
+  { level: 10, name: 'VIP 10 • Supreme Emperor', coinThreshold: 10000000, frameId: 'vip_frame_10', enterEffectId: 'vip_enter_10', color: '#fde047', perks: ['VIP 10 Supreme Emperor Frame', 'VIP 10 Diamond Hover-Hypercar Entry', 'Anti-Kick Room Immunity & Ghost Mode'] },
 ];
 
 export function computeVipLevelFromPoints(points = 0) {
@@ -543,6 +543,20 @@ export const STORE_CATALOG = [
   { id: 'vip_frame_8', name: 'VIP 8 Celestial Gold Lion', category: 'frames', storeType: 'vip', vipRequired: 8, tier: 'SS', coinCost: 6000000, days: 365, previewEmoji: '🦁', primaryColor: '#facc15', secondaryColor: '#f97316' },
   { id: 'vip_frame_9', name: 'VIP 9 Imperial Crimson Damask', category: 'frames', storeType: 'vip', vipRequired: 9, tier: 'SS', coinCost: 8000000, days: 365, previewEmoji: '🏰', primaryColor: '#be123c', secondaryColor: '#fde047' },
   { id: 'vip_frame_10', name: 'VIP 10 Supreme Emperor Halo', category: 'frames', storeType: 'vip', vipRequired: 10, tier: 'SS', coinCost: 10000000, days: 365, previewEmoji: '👑', primaryColor: '#fde047', secondaryColor: '#22d3ee' },
+  { id: 'vip_frame_super_admin', name: 'Overlord Twin-Dragon Crown', category: 'frames', storeType: 'admin', vipRequired: 99, tier: 'SS', coinCost: 0, days: 3650, previewEmoji: '🐲', primaryColor: '#a855f7', secondaryColor: '#fde047' },
+
+  // VIP Tier Exclusive Open-Top Entrance Rides (VIP 1 - VIP 10 + Super Admin Exclusive)
+  { id: 'vip_enter_1', name: 'VIP 1 Bronze Vintage Roadster', category: 'enter_effect', storeType: 'vip', vipRequired: 1, tier: 'B', coinCost: 100000, days: 365, previewEmoji: '🚘', primaryColor: '#d97706', secondaryColor: '#fef08a' },
+  { id: 'vip_enter_2', name: 'VIP 2 Silver Turbo Spyder', category: 'enter_effect', storeType: 'vip', vipRequired: 2, tier: 'B', coinCost: 500000, days: 365, previewEmoji: '🏎️', primaryColor: '#cbd5e1', secondaryColor: '#38bdf8' },
+  { id: 'vip_enter_3', name: 'VIP 3 Emerald GT Convertible', category: 'enter_effect', storeType: 'vip', vipRequired: 3, tier: 'A', coinCost: 700000, days: 365, previewEmoji: '💚', primaryColor: '#10b981', secondaryColor: '#fde047' },
+  { id: 'vip_enter_4', name: 'VIP 4 Sapphire Hyper-Speedster', category: 'enter_effect', storeType: 'vip', vipRequired: 4, tier: 'A', coinCost: 1200000, days: 365, previewEmoji: '🚙', primaryColor: '#38bdf8', secondaryColor: '#e0f2fe' },
+  { id: 'vip_enter_5', name: 'VIP 5 Amethyst Aero Roadster', category: 'enter_effect', storeType: 'vip', vipRequired: 5, tier: 'S', coinCost: 2000000, days: 365, previewEmoji: '🔮', primaryColor: '#a855f7', secondaryColor: '#fde047' },
+  { id: 'vip_enter_6', name: 'VIP 6 Ruby Carbon Formula', category: 'enter_effect', storeType: 'vip', vipRequired: 6, tier: 'S', coinCost: 3200000, days: 365, previewEmoji: '🏎️', primaryColor: '#f43f5e', secondaryColor: '#fde047' },
+  { id: 'vip_enter_7', name: 'VIP 7 Platinum Landaulet Limo', category: 'enter_effect', storeType: 'vip', vipRequired: 7, tier: 'S', coinCost: 4500000, days: 365, previewEmoji: '🚘', primaryColor: '#e2e8f0', secondaryColor: '#38bdf8' },
+  { id: 'vip_enter_8', name: 'VIP 8 24K Gold Convertible', category: 'enter_effect', storeType: 'vip', vipRequired: 8, tier: 'SS', coinCost: 6000000, days: 365, previewEmoji: '👑', primaryColor: '#facc15', secondaryColor: '#f97316' },
+  { id: 'vip_enter_9', name: 'VIP 9 Maharaja Crimson GT', category: 'enter_effect', storeType: 'vip', vipRequired: 9, tier: 'SS', coinCost: 8000000, days: 365, previewEmoji: '🏰', primaryColor: '#be123c', secondaryColor: '#fde047' },
+  { id: 'vip_enter_10', name: 'VIP 10 Supreme Diamond Hypercar', category: 'enter_effect', storeType: 'vip', vipRequired: 10, tier: 'SS', coinCost: 10000000, days: 365, previewEmoji: '💎', primaryColor: '#fde047', secondaryColor: '#22d3ee' },
+  { id: 'vip_enter_super_admin', name: 'Overlord Obsidian Dragon Targa', category: 'enter_effect', storeType: 'admin', vipRequired: 99, tier: 'SS', coinCost: 0, days: 3650, previewEmoji: '🐉', primaryColor: '#a855f7', secondaryColor: '#10b981' },
 
   // Avatar Frames (Store & Love)
   { id: 'frame_royal_wings', name: 'Imperial Wings Halo', category: 'frames', storeType: 'store', tier: 'SS', coinCost: 16000, days: 7, previewEmoji: '🦅', primaryColor: '#a855f7', secondaryColor: '#f5c242' },

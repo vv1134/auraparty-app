@@ -222,6 +222,17 @@ function playNoiseSweep(delaySec: number, durationSec: number, startHz: number, 
 
 const ENTRANCE_SFX_MAP: Record<string, string> = {
   welcome_aura_carpet: '/assets/audio/sfx_flower_bloom.wav',
+  vip_enter_1: '/assets/audio/sfx_car_roar.wav',
+  vip_enter_2: '/assets/audio/sfx_car_roar.wav',
+  vip_enter_3: '/assets/audio/sfx_car_roar.wav',
+  vip_enter_4: '/assets/audio/sfx_car_roar.wav',
+  vip_enter_5: '/assets/audio/sfx_car_roar.wav',
+  vip_enter_6: '/assets/audio/sfx_car_roar.wav',
+  vip_enter_7: '/assets/audio/sfx_car_roar.wav',
+  vip_enter_8: '/assets/audio/sfx_car_roar.wav',
+  vip_enter_9: '/assets/audio/sfx_car_roar.wav',
+  vip_enter_10: '/assets/audio/sfx_car_roar.wav',
+  vip_enter_super_admin: '/assets/audio/sfx_car_roar.wav',
   enter_hypercar: '/assets/audio/sfx_car_roar.wav',
   enter_love_car: '/assets/audio/sfx_car_roar.wav',
   enter_balloon_car: '/assets/audio/sfx_car_roar.wav',
@@ -315,10 +326,13 @@ export function playEntranceFanfare(enterEffectId = 'enter_hypercar') {
   const wav = ENTRANCE_SFX_MAP[enterEffectId] || '/assets/audio/sfx_royal_imperial.wav';
   playBundledWav(wav, 0.92);
 
-  // Subtle herald shimmer accent after Golden Lion Knight roar
-  if (enterEffectId === 'enter_golden_knight') {
+  if (
+    enterEffectId === 'enter_golden_knight' ||
+    enterEffectId === 'vip_enter_super_admin' ||
+    /^vip_enter_(7|8|9|10)$/.test(enterEffectId)
+  ) {
     [523, 659, 784, 1046].forEach((f, idx) => {
-      playTone(f, 1.05 + idx * 0.08, 0.28, 'triangle', 0.14);
+      playTone(f, 0.9 + idx * 0.08, 0.28, 'triangle', 0.14);
     });
   }
 }

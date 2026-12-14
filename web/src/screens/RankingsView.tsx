@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { apiRequest } from '../api';
 import { OrnateHeader } from '../components/OrnateHeader';
 import { AvatarDisplay } from '../components/AvatarDisplay';
+import { VipName } from '../components/VipName';
 import { PullToRefresh } from '../components/PullToRefresh';
 
 interface RankingsViewProps {
@@ -96,11 +97,16 @@ export function RankingsView({ initialTab, onBack, onOpenProfile, onOpenRoom }: 
             <AvatarDisplay
               avatarUrl={tab === 'family' ? item.host_avatar : item.avatar_url}
               size={38}
+              frameId={tab === 'family' ? undefined : item.equipped_frame}
               fallback={tab === 'family' ? '🏰' : '👑'}
             />
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 15, fontWeight: 800 }}>
-                {tab === 'family' ? item.title : item.name}
+                {tab === 'family' ? (
+                  item.title
+                ) : (
+                  <VipName name={item.name} vipLevel={item.vip_level} role={item.role} uid={item.uid} />
+                )}
               </div>
               <div style={{ fontSize: 11, color: idx === 0 ? '#5c3c09' : '#94a3b8' }}>
                 {tab === 'family'

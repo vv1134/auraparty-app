@@ -80,7 +80,7 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
 
     const query = `
       SELECT r.*, u.name AS host_name, u.avatar_url AS host_avatar,
-             u.vip_level AS host_vip, u.country_code AS host_country,
+             u.vip_level AS host_vip, u.role AS host_role, u.country_code AS host_country,
              u.equipped_badge AS host_badge
       FROM rooms r
       JOIN users u ON u.id = r.host_id
@@ -95,19 +95,19 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
   router.get('/rankings', requireAuth, (_req, res) => {
     const giftRanking = db
       .prepare(
-        `SELECT id, uid, name, avatar_url, charm_score, vip_level, user_level
+        `SELECT id, uid, role, name, avatar_url, charm_score, vip_level, user_level, equipped_frame
          FROM users ORDER BY charm_score DESC LIMIT 15`
       )
       .all();
     const levelRanking = db
       .prepare(
-        `SELECT id, uid, name, avatar_url, xp, user_level, vip_level
+        `SELECT id, uid, role, name, avatar_url, xp, user_level, vip_level, equipped_frame
          FROM users ORDER BY xp DESC LIMIT 15`
       )
       .all();
     const roomRanking = db
       .prepare(
-        `SELECT r.id, r.room_code, r.title, r.heat_score, r.member_count, u.name AS host_name, u.avatar_url AS host_avatar
+        `SELECT r.id, r.room_code, r.title, r.heat_score, r.member_count, u.name AS host_name, u.avatar_url AS host_avatar, u.vip_level AS host_vip, u.role AS host_role
          FROM rooms r JOIN users u ON u.id = r.host_id
          ORDER BY r.heat_score DESC LIMIT 15`
       )
@@ -210,7 +210,7 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     const seats = db
       .prepare(
         `SELECT rs.seat_number, rs.user_id, rs.charm_in_room, rs.is_muted, rs.is_locked,
-                u.name, u.uid, u.avatar_url, u.vip_level, u.user_level,
+                u.name, u.uid, u.role, u.avatar_url, u.vip_level, u.user_level,
                 u.equipped_frame, u.equipped_mic_wave, u.equipped_badge
          FROM room_seats rs
          LEFT JOIN users u ON u.id = rs.user_id
@@ -221,7 +221,7 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
 
     const messages = db
       .prepare(
-        `SELECT m.*, u.name AS sender_name, u.avatar_url AS sender_avatar, u.vip_level AS sender_vip,
+        `SELECT m.*, u.name AS sender_name, u.avatar_url AS sender_avatar, u.vip_level AS sender_vip, u.role AS sender_role,
                 u.user_level AS sender_level, u.equipped_frame AS sender_frame, u.equipped_badge AS sender_badge
          FROM room_messages m
          JOIN users u ON u.id = m.user_id
@@ -480,7 +480,7 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     const seats = db
       .prepare(
         `SELECT rs.seat_number, rs.user_id, rs.charm_in_room, rs.is_muted, rs.is_locked,
-                u.name, u.uid, u.avatar_url, u.vip_level, u.user_level,
+                u.name, u.uid, u.role, u.avatar_url, u.vip_level, u.user_level,
                 u.equipped_frame, u.equipped_mic_wave, u.equipped_badge
          FROM room_seats rs LEFT JOIN users u ON u.id = rs.user_id
          WHERE rs.room_id = ? ORDER BY rs.seat_number ASC`
@@ -546,7 +546,7 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     const seats = db
       .prepare(
         `SELECT rs.seat_number, rs.user_id, rs.charm_in_room, rs.is_muted, rs.is_locked,
-                u.name, u.uid, u.avatar_url, u.vip_level, u.user_level,
+                u.name, u.uid, u.role, u.avatar_url, u.vip_level, u.user_level,
                 u.equipped_frame, u.equipped_mic_wave, u.equipped_badge
          FROM room_seats rs LEFT JOIN users u ON u.id = rs.user_id
          WHERE rs.room_id = ? ORDER BY rs.seat_number ASC`
@@ -614,7 +614,7 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     const seats = db
       .prepare(
         `SELECT rs.seat_number, rs.user_id, rs.charm_in_room, rs.is_muted, rs.is_locked,
-                u.name, u.uid, u.avatar_url, u.vip_level, u.user_level,
+                u.name, u.uid, u.role, u.avatar_url, u.vip_level, u.user_level,
                 u.equipped_frame, u.equipped_mic_wave, u.equipped_badge
          FROM room_seats rs LEFT JOIN users u ON u.id = rs.user_id
          WHERE rs.room_id = ? ORDER BY rs.seat_number ASC`
