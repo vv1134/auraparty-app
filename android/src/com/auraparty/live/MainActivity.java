@@ -158,7 +158,7 @@ public class MainActivity extends Activity {
         float dp = getResources().getDisplayMetrics().density;
 
         TextView vipPill = new TextView(this);
-        vipPill.setText("AURAPARTY VIP • v10.3.0");
+        vipPill.setText("AURAPARTY VIP • v10.4.0");
         vipPill.setTextColor(Color.parseColor("#fde047"));
         vipPill.setTextSize(10);
         vipPill.setTypeface(Typeface.DEFAULT_BOLD);
@@ -496,7 +496,7 @@ public class MainActivity extends Activity {
             filePathCallback = callback;
             try {
                 Intent intent = params.createIntent();
-                startActivityForResult(intent, REQ_FILE_CHOOSER);
+                startActivityForResult(Intent.createChooser(intent, "Choose Media"), REQ_FILE_CHOOSER);
                 return true;
             } catch (Exception e) {
                 filePathCallback = null;
@@ -521,6 +521,9 @@ public class MainActivity extends Activity {
 
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            if (!request.isForMainFrame()) {
+                return false;
+            }
             Uri uri = request.getUrl();
             if (uri == null) return true;
             String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase() : "";

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Hand, Lock, Mic, MicOff, Minimize2, Power, RefreshCw, Rocket, Send, Settings, Shield, Smile, Unlock, Users, Volume2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Hand, Lock, Mic, MicOff, Minimize2, Music, Pause, Play, Power, RefreshCw, Rocket, Send, Settings, Shield, Smile, Tv, Unlock, Upload, Users, Volume2 } from 'lucide-react';
 import { apiRequest, getWsUrl, nativeVibrate } from '../api';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { GiftModal } from '../components/GiftModal';
@@ -181,6 +181,28 @@ export function RoomView({
   const [roomToolsOpen, setRoomToolsOpen] = useState(false);
   const [promoVisible, setPromoVisible] = useState(true);
   const [promoGameIdx, setPromoGameIdx] = useState(0);
+  const promoScrollRef = useRef<HTMLDivElement | null>(null);
+  const promoPausedUntilRef = useRef<number>(0);
+
+  // Room YouTube Cinema Mode state
+  const [roomVideo, setRoomVideo] = useState<{ active: boolean; videoId: string; title: string; updatedBy?: string } | null>(null);
+  const [videoModalVisible, setVideoModalVisible] = useState(false);
+  const [videoUrlInput, setVideoUrlInput] = useState('');
+  const [videoTitleInput, setVideoTitleInput] = useState('');
+
+  // Room Phone Songs & Ambient Music Player state
+  const [musicModalVisible, setMusicModalVisible] = useState(false);
+  const [phoneSongs, setPhoneSongs] = useState<Array<{ id: string; name: string; url: string }>>([]);
+  const [currentSongIdx, setCurrentSongIdx] = useState(0);
+  const [songPlaying, setSongPlaying] = useState(false);
+  const [songVolume, setSongVolume] = useState(0.85);
+  const [broadcastSong, setBroadcastSong] = useState(true);
+  const phoneAudioRef = useRef<HTMLAudioElement | null>(null);
+  const songCtxRef = useRef<AudioContext | null>(null);
+  const songMediaSrcRef = useRef<MediaElementAudioSourceNode | null>(null);
+  const songDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
+  const phoneSongsRef = useRef<Array<{ url: string }>>([]);
+
   const [giftBanner, setGiftBanner] = useState('');
   const [giftBannerInfo, setGiftBannerInfo] = useState<{
     senderName: string;
@@ -204,11 +226,48 @@ export function RoomView({
   }, []);
 
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      setPromoGameIdx((idx) => (idx + 1) % ROOM_PROMO_GAMES.length);
-    }, 3200);
-    return () => window.clearInterval(timer);
+    phoneSongsRef.current = phoneSongs;
+  }, [phoneSongs]);
+
+  useEffect(() => {
+    return () => {
+      for (const s of phoneSongsRef.current) {
+        try {
+          URL.revokeObjectURL(s.url);
+        } catch {
+          // ignore
+        }
+      }
+      if (songCtxRef.current) {
+        songCtxRef.current.close().catch(() => {});
+        songCtxRef.current = null;
+      }
+    };
   }, []);
+
+  useEffect(() => {
+    const el = phoneAudioRef.current;
+    if (el) el.volume = songVolume;
+  }, [songVolume]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (!promoVisible || Date.now() < promoPausedUntilRef.current) return;
+      setPromoGameIdx((idx) => {
+        const next = (idx + 1) % ROOM_PROMO_GAMES.length;
+        const scroller = promoScrollRef.current;
+        if (scroller) {
+          if (next === 0) {
+            scroller.scrollTo({ left: 0, behavior: 'smooth' });
+          } else {
+            scroller.scrollTo({ left: Math.max(0, next * 88 - 20), behavior: 'smooth' });
+          }
+        }
+        return next;
+      });
+    }, 3400);
+    return () => window.clearInterval(timer);
+  }, [promoVisible]);
 
   // Live WebRTC Voice State
   const [micStatus, setMicStatus] = useState<MicPermissionState>('idle');
@@ -221,6 +280,7 @@ export function RoomView({
   const roomThroneLevelRef = useRef<number>(0);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
+  const hasRealMicRef = useRef(false);
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const peerMicRef = useRef<Map<string, boolean>>(new Map());
   const pendingIceRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
@@ -398,6 +458,7 @@ export function RoomView({
 
   const stopLocalMic = useCallback(() => {
     stopVoiceMeter();
+    hasRealMicRef.current = false;
     if (localStreamRef.current) {
       for (const track of localStreamRef.current.getTracks()) {
         track.stop();
@@ -414,7 +475,7 @@ export function RoomView({
   }, [closePeer, sendWs, stopVoiceMeter]);
 
   const startLocalMic = useCallback(async () => {
-    if (localStreamRef.current) {
+    if (hasRealMicRef.current && localStreamRef.current) {
       const track = localStreamRef.current.getAudioTracks()[0];
       if (track) track.enabled = true;
       setMicStatus('live');
@@ -436,6 +497,7 @@ export function RoomView({
         },
         video: false,
       });
+      hasRealMicRef.current = true;
       localStreamRef.current = stream;
       setMicStatus('live');
       startVoiceMeter(stream);
@@ -702,6 +764,8 @@ export function RoomView({
           onGlobalBannerEvent(data.banner);
         } else if (data.type === 'game_state' && data.games) {
           setGamesState(data.games);
+        } else if (data.type === 'room_video_state' && data.video) {
+          setRoomVideo(data.video.active ? data.video : null);
         } else if (data.type === 'theme_updated') {
           setRoom((prev) => (prev ? { ...prev, theme_id: data.themeId } : prev));
         } else if (data.type === 'room_settings_updated' && data.room) {
@@ -1164,15 +1228,26 @@ export function RoomView({
 
         <div style={{ display: 'flex', gap: 4, position: 'relative', zIndex: 2, flexShrink: 0 }}>
           <button
-            onClick={() => setMusicOn(toggleAmbientMusic())}
+            onClick={() => setMusicModalVisible(true)}
             style={{
               ...ctrlBtnStyle,
-              background: musicOn ? 'rgba(52, 211, 153, 0.35)' : 'rgba(255,255,255,0.14)',
-              border: musicOn ? '1px solid #34d399' : 'none',
+              background: musicOn || songPlaying ? 'rgba(52, 211, 153, 0.35)' : 'rgba(255,255,255,0.14)',
+              border: musicOn || songPlaying ? '1px solid #34d399' : 'none',
             }}
-            title="Toggle Ambient Party Music"
+            title="Room Music & Phone Songs"
           >
-            {musicOn ? '🎵' : '🔇'}
+            <Music size={14} />
+          </button>
+          <button
+            onClick={() => setVideoModalVisible(true)}
+            style={{
+              ...ctrlBtnStyle,
+              background: roomVideo?.active ? 'linear-gradient(135deg, #dc2626, #f59e0b)' : 'rgba(255,255,255,0.14)',
+              border: roomVideo?.active ? '1px solid #fde047' : 'none',
+            }}
+            title="YouTube Video Mode"
+          >
+            <Tv size={14} />
           </button>
           <button
             onClick={() => setRocketModalVisible(true)}
@@ -1337,6 +1412,98 @@ export function RoomView({
         </div>
       ) : null}
 
+      {/* Synced Room YouTube / Video Cinema Stage (Above Seats so Guests Sit & Watch Below) */}
+      {roomVideo?.active && roomVideo.videoId ? (
+        <div
+          style={{
+            margin: '0 10px 6px',
+            borderRadius: 14,
+            overflow: 'hidden',
+            border: '1.5px solid #fde047',
+            background: '#050814',
+            boxShadow: '0 6px 20px rgba(0,0,0,0.58)',
+            flexShrink: 0,
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 6,
+              padding: '4px 8px',
+              background: 'rgba(15, 23, 42, 0.94)',
+              borderBottom: '1px solid rgba(253, 224, 71, 0.28)',
+              fontSize: 10.5,
+            }}
+          >
+            <span style={{ fontWeight: 800, color: '#fef08a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
+              📺 {roomVideo.title} {roomVideo.updatedBy ? `• ${roomVideo.updatedBy}` : ''}
+            </span>
+            <button
+              type="button"
+              onClick={() => setVideoModalVisible(true)}
+              style={{
+                background: 'rgba(255,255,255,0.12)',
+                border: 'none',
+                borderRadius: 8,
+                color: '#e2e8f0',
+                fontSize: 9.5,
+                fontWeight: 800,
+                padding: '2px 7px',
+                cursor: 'pointer',
+              }}
+            >
+              Change
+            </button>
+            <a
+              href={`https://www.youtube.com/watch?v=${roomVideo.videoId}`}
+              target="_blank"
+              rel="noreferrer"
+              style={{
+                background: 'rgba(239,68,68,0.28)',
+                borderRadius: 8,
+                color: '#fecaca',
+                fontSize: 9.5,
+                fontWeight: 800,
+                padding: '2px 7px',
+                textDecoration: 'none',
+              }}
+            >
+              YouTube ↗
+            </a>
+            {(isHostOrAdmin || Boolean(mySeat)) ? (
+              <button
+                type="button"
+                onClick={() => sendWs({ type: 'room_video_update', active: false })}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#fca5a5',
+                  fontSize: 12,
+                  fontWeight: 900,
+                  cursor: 'pointer',
+                  padding: '0 2px',
+                }}
+                title="Close Video Mode"
+              >
+                ✕
+              </button>
+            ) : null}
+          </div>
+          <div style={{ width: '100%', height: 156, background: '#000' }}>
+            <iframe
+              key={roomVideo.videoId}
+              src={`https://www.youtube-nocookie.com/embed/${roomVideo.videoId}?autoplay=1&playsinline=1&rel=0`}
+              title={roomVideo.title}
+              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+              allowFullScreen
+              style={{ width: '100%', height: '100%', border: 'none', display: 'block' }}
+            />
+          </div>
+        </div>
+      ) : null}
+
       {/* Dedicated Evolving Royal Throne (Seat #1) + 7 Stage Seats (#2-#8) */}
       {(() => {
         const throneSeat = seats.find((s) => s.seat_number === 1);
@@ -1469,20 +1636,16 @@ export function RoomView({
                             ? '#4eff9f'
                             : seatIsRoomAdmin
                             ? '#38bdf8'
-                            : throneTier.level >= 2
-                            ? throneTier.seatBorder
                             : occupied
                             ? '#2ec96b'
-                            : 'rgba(229,184,66,0.45)'
+                            : 'rgba(229,184,66,0.38)'
                         }`,
                         boxShadow: isGiftTarget
                           ? '0 0 24px #fde047, 0 0 40px rgba(245,194,66,0.85)'
                           : isSpeaking
                           ? '0 0 14px rgba(78, 255, 159, 0.85)'
-                          : throneTier.level >= 2
-                          ? throneTier.seatGlow
                           : isDamaskMode
-                          ? 'inset 0 0 0 2px rgba(255,224,140,0.28), 0 4px 10px rgba(0,0,0,0.45)'
+                          ? 'inset 0 0 0 2px rgba(255,224,140,0.2), 0 4px 10px rgba(0,0,0,0.45)'
                           : 'none',
                         background: occupied
                           ? isDamaskMode
@@ -1502,23 +1665,6 @@ export function RoomView({
                         position: 'relative',
                       }}
                     >
-                      {throneTier.seatFrameImage ? (
-                        <img
-                          src={throneTier.seatFrameImage}
-                          alt=""
-                          style={{
-                            position: 'absolute',
-                            top: '50%',
-                            left: '50%',
-                            width: 74,
-                            height: 74,
-                            transform: 'translate(-50%, -50%)',
-                            objectFit: 'contain',
-                            pointerEvents: 'none',
-                            zIndex: 2,
-                          }}
-                        />
-                      ) : null}
                       {occupied ? (
                         <AvatarDisplay
                           avatarUrl={seat.avatar_url}
@@ -1532,9 +1678,7 @@ export function RoomView({
                       ) : seat.is_locked ? (
                         <Lock size={18} color="#fbbf24" />
                       ) : (
-                        <span style={{ fontSize: 18 }}>
-                          {throneTier.level >= 4 ? '💎' : throneTier.level >= 2 ? '👑' : '🪑'}
-                        </span>
+                        <span style={{ fontSize: 18 }}>🪑</span>
                       )}
                       {occupied && seat.is_muted ? (
                         <span
@@ -1895,7 +2039,7 @@ export function RoomView({
           </div>
         ) : null}
 
-        <div className="scroll-area" style={{ paddingRight: promoVisible ? 128 : 2, paddingBottom: 8 }}>
+        <div className="scroll-area" style={{ paddingRight: 2, paddingBottom: 6 }}>
           {displayedMessages.map((m) => {
             let meta: any = {};
             try {
@@ -2008,150 +2152,133 @@ export function RoomView({
           <div ref={chatEndRef} />
         </div>
 
-        {/* Compact Floating Bottom-Right Game Showcase Bubble (Cycles All Games Line-Wise) */}
-        {(() => {
-          const promo = ROOM_PROMO_GAMES[promoGameIdx % ROOM_PROMO_GAMES.length];
-          if (!promoVisible) {
-            return (
-              <button
-                type="button"
-                onClick={() => setPromoVisible(true)}
-                style={{
-                  position: 'absolute',
-                  right: 6,
-                  bottom: 8,
-                  zIndex: 10,
-                  padding: '5px 10px',
-                  borderRadius: 999,
-                  background: 'linear-gradient(135deg, rgba(16,185,129,0.9), rgba(15,23,42,0.94))',
-                  border: '1px solid #fde047',
-                  color: '#fef08a',
-                  fontSize: 10,
-                  fontWeight: 900,
-                  cursor: 'pointer',
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.45)',
-                }}
-              >
-                🎮 Games
-              </button>
-            );
-          }
-
-          return (
+        {/* Horizontally Manually Scrollable + Auto-Gliding Game Banner Strip Above Bottom Controls */}
+        {promoVisible ? (
+          <div
+            style={{
+              flexShrink: 0,
+              marginBottom: 4,
+              borderRadius: 12,
+              background: 'linear-gradient(135deg, rgba(15,23,42,0.88), rgba(46,16,74,0.88))',
+              border: '1px solid rgba(245, 194, 66, 0.45)',
+              padding: '4px 6px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+              <span style={{ fontSize: 9, fontWeight: 900, color: '#fde047', letterSpacing: 0.4 }}>
+                🎮 LIVE GAMES • Swipe to Pick
+              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    promoPausedUntilRef.current = Date.now() + 8000;
+                    promoScrollRef.current?.scrollBy({ left: -140, behavior: 'smooth' });
+                  }}
+                  style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: 6, color: '#fff', width: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                  aria-label="Scroll games left"
+                >
+                  <ChevronLeft size={11} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    promoPausedUntilRef.current = Date.now() + 8000;
+                    promoScrollRef.current?.scrollBy({ left: 140, behavior: 'smooth' });
+                  }}
+                  style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: 6, color: '#fff', width: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                  aria-label="Scroll games right"
+                >
+                  <ChevronRight size={11} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPromoVisible(false)}
+                  style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.6)', fontSize: 11, lineHeight: 1, padding: '0 2px', cursor: 'pointer' }}
+                  title="Minimize game bar"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
             <div
+              ref={promoScrollRef}
+              onScroll={() => {
+                promoPausedUntilRef.current = Date.now() + 8000;
+              }}
               style={{
-                position: 'absolute',
-                right: 6,
-                bottom: 8,
-                zIndex: 10,
-                width: 118,
-                borderRadius: 16,
-                background: 'linear-gradient(155deg, rgba(15,23,42,0.94) 0%, rgba(46,16,74,0.94) 100%)',
-                border: '1.5px solid #f5c242',
-                boxShadow: '0 6px 20px rgba(0,0,0,0.58)',
-                padding: '6px 7px 7px',
+                display: 'flex',
+                gap: 6,
+                overflowX: 'auto',
+                scrollSnapType: 'x mandatory',
+                paddingBottom: 2,
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                <span
-                  style={{
-                    fontSize: 8.5,
-                    fontWeight: 900,
-                    padding: '1px 5px',
-                    borderRadius: 99,
-                    background: '#f59e0b',
-                    color: '#111827',
-                    letterSpacing: 0.3,
-                  }}
-                >
-                  {promo.tag}
-                </span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                  <span style={{ fontSize: 8.5, color: '#cbd5e1', fontWeight: 800 }}>
-                    {promoGameIdx + 1}/{ROOM_PROMO_GAMES.length}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setPromoVisible(false)}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: 'rgba(255,255,255,0.6)',
-                      fontSize: 11,
-                      lineHeight: 1,
-                      padding: 0,
-                      cursor: 'pointer',
-                    }}
-                    title="Hide game promo"
-                  >
-                    ✕
-                  </button>
-                </div>
-              </div>
-
-              <button
-                key={promo.id}
-                type="button"
-                className="card-flip-in"
-                onClick={() => {
-                  if (promo.action === 'drawer') {
-                    setDrawerInitialTab('arena');
-                    setDrawerTableId('');
-                    setGamesVisible(true);
-                  } else {
-                    onOpenGameCenter(promo.id);
-                  }
-                }}
-                style={{
-                  width: '100%',
-                  background: 'rgba(255,255,255,0.06)',
-                  border: '1px solid rgba(253,224,71,0.28)',
-                  borderRadius: 11,
-                  padding: '6px 4px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: 3,
-                  cursor: 'pointer',
-                  color: '#fff',
-                  textAlign: 'center',
-                }}
-              >
-                <img
-                  src={promo.thumb}
-                  alt={promo.title}
-                  style={{ width: 34, height: 34, objectFit: 'contain' }}
-                />
-                <div style={{ fontSize: 10.5, fontWeight: 900, color: '#fef08a', lineHeight: 1.15 }}>
-                  {promo.title}
-                </div>
-                <div style={{ fontSize: 9, fontWeight: 700, color: '#6ee7b7', lineHeight: 1.1 }}>
-                  {promo.hook}
-                </div>
-              </button>
-
-              <div style={{ display: 'flex', justifyContent: 'center', gap: 3, marginTop: 5 }}>
-                {ROOM_PROMO_GAMES.map((g, i) => (
+              {ROOM_PROMO_GAMES.map((g, i) => {
+                const active = i === promoGameIdx;
+                return (
                   <button
                     key={g.id}
                     type="button"
-                    onClick={() => setPromoGameIdx(i)}
-                    style={{
-                      width: i === promoGameIdx ? 10 : 4,
-                      height: 4,
-                      borderRadius: 99,
-                      border: 'none',
-                      padding: 0,
-                      background: i === promoGameIdx ? '#fde047' : 'rgba(255,255,255,0.28)',
-                      cursor: 'pointer',
+                    onClick={() => {
+                      if (g.action === 'drawer') {
+                        setDrawerInitialTab('arena');
+                        setDrawerTableId('');
+                        setGamesVisible(true);
+                      } else {
+                        onOpenGameCenter(g.id);
+                      }
                     }}
-                    aria-label={g.title}
-                  />
-                ))}
-              </div>
+                    style={{
+                      flexShrink: 0,
+                      scrollSnapAlign: 'start',
+                      width: 84,
+                      borderRadius: 10,
+                      padding: '4px 5px',
+                      background: active ? 'rgba(245,194,66,0.2)' : 'rgba(255,255,255,0.06)',
+                      border: `1px solid ${active ? '#fde047' : 'rgba(255,255,255,0.14)'}`,
+                      color: '#fff',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <img src={g.thumb} alt={g.title} style={{ width: 24, height: 24, objectFit: 'contain', flexShrink: 0 }} />
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 9.5, fontWeight: 900, color: '#fef08a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {g.title}
+                      </div>
+                      <div style={{ fontSize: 8, fontWeight: 700, color: '#6ee7b7', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {g.hook}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
-          );
-        })()}
+          </div>
+        ) : (
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 4, flexShrink: 0 }}>
+            <button
+              type="button"
+              onClick={() => setPromoVisible(true)}
+              style={{
+                padding: '3px 10px',
+                borderRadius: 999,
+                background: 'linear-gradient(135deg, rgba(16,185,129,0.88), rgba(15,23,42,0.92))',
+                border: '1px solid #fde047',
+                color: '#fef08a',
+                fontSize: 9.5,
+                fontWeight: 900,
+                cursor: 'pointer',
+              }}
+            >
+              🎮 Show Game Bar
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Free Normal Emoji Tray above Chat Input (Non-overlapping, compact scrollable tray) */}
@@ -2965,6 +3092,316 @@ export function RoomView({
                   <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--gold-light)' }}>Profile ›</span>
                 </button>
               ))}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Hidden Phone Music Audio Element + WebRTC Broadcast Stream Hook */}
+      <audio
+        ref={phoneAudioRef}
+        src={phoneSongs[currentSongIdx]?.url || undefined}
+        onPlay={() => setSongPlaying(true)}
+        onPause={() => setSongPlaying(false)}
+        onEnded={() => {
+          if (phoneSongs.length === 0) return;
+          const next = (currentSongIdx + 1) % phoneSongs.length;
+          setCurrentSongIdx(next);
+          window.setTimeout(() => {
+            phoneAudioRef.current?.play().catch(() => {});
+          }, 80);
+        }}
+        style={{ display: 'none' }}
+      />
+
+      {/* Room Music & Phone Songs Modal */}
+      {musicModalVisible ? (
+        <div className="modal-backdrop bottom" onClick={() => setMusicModalVisible(false)}>
+          <div
+            className="modal-sheet"
+            style={{ background: 'linear-gradient(180deg, #063d2d 0%, #090d16 100%)', color: '#fff', borderTop: '2px solid #34d399' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <h3 style={{ margin: 0, fontSize: 16, color: '#6ee7b7', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Music size={17} /> Room Music & Phone Songs
+              </h3>
+              <button onClick={() => setMusicModalVisible(false)} style={{ background: 'none', border: 'none', color: '#fff', fontSize: 18, cursor: 'pointer' }}>✕</button>
+            </div>
+
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+                padding: '10px 14px',
+                borderRadius: 14,
+                border: '1.5px dashed #fde047',
+                background: 'rgba(245,194,66,0.14)',
+                color: '#fef08a',
+                fontWeight: 900,
+                fontSize: 13,
+                cursor: 'pointer',
+                marginBottom: 12,
+              }}
+            >
+              <Upload size={16} /> Pick Songs from Your Phone (MP3 / Audio)
+              <input
+                type="file"
+                accept="audio/*"
+                multiple
+                style={{ display: 'none' }}
+                onChange={(ev) => {
+                  const files = Array.from(ev.target.files || []);
+                  if (!files.length) return;
+                  const added = files.map((f) => ({
+                    id: `${Date.now()}_${Math.random()}`,
+                    name: f.name.replace(/\.[^/.]+$/, ''),
+                    url: URL.createObjectURL(f),
+                  }));
+                  const firstNewIdx = phoneSongs.length;
+                  setPhoneSongs((prev) => [...prev, ...added]);
+                  setCurrentSongIdx(firstNewIdx);
+                  window.setTimeout(async () => {
+                    const el = phoneAudioRef.current;
+                    if (!el) return;
+                    try {
+                      el.src = added[0].url;
+                      await el.play();
+                      setSongPlaying(true);
+                      if (broadcastSong) {
+                        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+                        if (AudioCtx) {
+                          if (!songCtxRef.current) songCtxRef.current = new AudioCtx();
+                          if (songCtxRef.current.state === 'suspended') await songCtxRef.current.resume().catch(() => {});
+                          if (!songMediaSrcRef.current) {
+                            songMediaSrcRef.current = songCtxRef.current.createMediaElementSource(el);
+                            songDestRef.current = songCtxRef.current.createMediaStreamDestination();
+                            songMediaSrcRef.current.connect(songCtxRef.current.destination);
+                            songMediaSrcRef.current.connect(songDestRef.current);
+                          }
+                          const songTrack = songDestRef.current?.stream.getAudioTracks()[0];
+                          if (songTrack) {
+                            if (!localStreamRef.current) {
+                              localStreamRef.current = songDestRef.current!.stream;
+                              sendWs({ type: 'rtc_hello', hasMic: true });
+                              for (const [peerId, peerHasMic] of peerMicRef.current.entries()) {
+                                if (!peerHasMic || user.id < peerId) initiateOfferTo(peerId).catch(() => {});
+                              }
+                            } else {
+                              for (const pc of peersRef.current.values()) {
+                                const sender = pc.getSenders().find((s) => s.track?.kind === 'audio');
+                                if (sender) sender.replaceTrack(songTrack).catch(() => {});
+                              }
+                            }
+                          }
+                        }
+                      }
+                      onToast(`🎵 Playing: ${added[0].name}`);
+                    } catch {
+                      onToast('Loaded song! Tap Play inside Music Deck.');
+                    }
+                  }, 60);
+                  ev.target.value = '';
+                }}
+              />
+            </label>
+
+            {phoneSongs.length > 0 ? (
+              <div style={{ background: 'rgba(0,0,0,0.34)', borderRadius: 14, padding: 10, marginBottom: 12, border: '1px solid rgba(52,211,153,0.3)' }}>
+                <div style={{ fontSize: 12, fontWeight: 900, color: '#fef08a', marginBottom: 6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  🎵 {phoneSongs[currentSongIdx]?.name || 'Select a track'}
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const prev = (currentSongIdx - 1 + phoneSongs.length) % phoneSongs.length;
+                      setCurrentSongIdx(prev);
+                      window.setTimeout(() => phoneAudioRef.current?.play().catch(() => {}), 50);
+                    }}
+                    style={{ ...ctrlBtnStyle, width: 32, height: 32 }}
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const el = phoneAudioRef.current;
+                      if (!el) return;
+                      if (songPlaying) el.pause();
+                      else el.play().catch(() => {});
+                    }}
+                    className="emerald-btn"
+                    style={{ flex: 1, padding: '7px 12px', fontSize: 12, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+                  >
+                    {songPlaying ? <Pause size={14} /> : <Play size={14} />}
+                    {songPlaying ? 'Pause Song' : 'Play Song'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = (currentSongIdx + 1) % phoneSongs.length;
+                      setCurrentSongIdx(next);
+                      window.setTimeout(() => phoneAudioRef.current?.play().catch(() => {}), 50);
+                    }}
+                    style={{ ...ctrlBtnStyle, width: 32, height: 32 }}
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, fontSize: 11 }}>
+                  <span>Vol: {Math.round(songVolume * 100)}%</span>
+                  <input
+                    type="range"
+                    min={0.1}
+                    max={1}
+                    step={0.05}
+                    value={songVolume}
+                    onChange={(e) => setSongVolume(Number(e.target.value))}
+                    style={{ flex: 1 }}
+                  />
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, cursor: 'pointer', color: '#6ee7b7' }}>
+                    <input type="checkbox" checked={broadcastSong} onChange={(e) => setBroadcastSong(e.target.checked)} />
+                    <span>Share to Room</span>
+                  </label>
+                </div>
+              </div>
+            ) : (
+              <div style={{ fontSize: 12, color: '#cbd5e1', marginBottom: 10 }}>
+                No phone songs added yet. Pick any MP3 / audio from your phone above to listen & share in the room!
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setMusicOn(toggleAmbientMusic())}
+              className="gold-btn"
+              style={{ width: '100%', padding: '9px 14px', fontSize: 12 }}
+            >
+              {musicOn ? '🔇 Stop Built-in Party Synth' : '🎶 Play Built-in Party Synth Loop'}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Room YouTube Video Cinema Mode Modal */}
+      {videoModalVisible ? (
+        <div className="modal-backdrop bottom" onClick={() => setVideoModalVisible(false)}>
+          <div
+            className="modal-sheet"
+            style={{ background: 'linear-gradient(180deg, #1f102e 0%, #090d16 100%)', color: '#fff', borderTop: '2px solid #f59e0b' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <h3 style={{ margin: 0, fontSize: 16, color: '#fde047', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Tv size={17} /> Room YouTube Cinema Mode
+              </h3>
+              <button onClick={() => setVideoModalVisible(false)} style={{ background: 'none', border: 'none', color: '#fff', fontSize: 18, cursor: 'pointer' }}>✕</button>
+            </div>
+            <p style={{ fontSize: 11, color: '#cbd5e1', margin: '0 0 10px' }}>
+              Video plays at the top of the room so everyone sitting on seats below can watch & chat together!
+            </p>
+            <input
+              className="input-sand"
+              value={videoUrlInput}
+              onChange={(e) => setVideoUrlInput(e.target.value)}
+              placeholder="Paste YouTube Link or Video ID (watch?v=... / youtu.be/...)"
+              style={{ marginBottom: 8 }}
+            />
+            <input
+              className="input-sand"
+              value={videoTitleInput}
+              onChange={(e) => setVideoTitleInput(e.target.value)}
+              placeholder="Video Title (optional)"
+              style={{ marginBottom: 10 }}
+            />
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+              {[
+                { label: '🎧 Lofi Chill Radio', id: 'jfKfPfyJRdk' },
+                { label: '🌃 Synthwave Beats', id: '4xDzrJKXOOY' },
+              ].map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => {
+                    setVideoUrlInput(preset.id);
+                    setVideoTitleInput(preset.label);
+                  }}
+                  style={{
+                    padding: '5px 10px',
+                    borderRadius: 12,
+                    border: '1px solid rgba(253,224,71,0.4)',
+                    background: 'rgba(255,255,255,0.08)',
+                    color: '#fef08a',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {preset.label}
+                </button>
+              ))}
+              <a
+                href="https://m.youtube.com"
+                target="_blank"
+                rel="noreferrer"
+                style={{
+                  padding: '5px 10px',
+                  borderRadius: 12,
+                  border: '1px solid rgba(239,68,68,0.6)',
+                  background: 'rgba(239,68,68,0.2)',
+                  color: '#fecaca',
+                  fontSize: 11,
+                  fontWeight: 800,
+                  textDecoration: 'none',
+                }}
+              >
+                🔍 Open YouTube
+              </a>
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!videoUrlInput.trim()) {
+                    onToast('Paste a YouTube URL or Video ID first');
+                    return;
+                  }
+                  sendWs({
+                    type: 'room_video_update',
+                    active: true,
+                    urlOrId: videoUrlInput.trim(),
+                    title: videoTitleInput.trim() || 'Room Cinema Stage',
+                  });
+                  setVideoModalVisible(false);
+                }}
+                className="gold-btn"
+                style={{ flex: 1 }}
+              >
+                ▶ Play Video in Room
+              </button>
+              {roomVideo?.active ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    sendWs({ type: 'room_video_update', active: false });
+                    setVideoModalVisible(false);
+                  }}
+                  style={{
+                    padding: '10px 14px',
+                    borderRadius: 18,
+                    border: '1px solid #ef4444',
+                    background: 'rgba(239,68,68,0.22)',
+                    color: '#fecaca',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Stop Video
+                </button>
+              ) : null}
             </div>
           </div>
         </div>

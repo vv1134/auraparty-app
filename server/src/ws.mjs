@@ -31,6 +31,32 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
   const userSockets = new Map(); // userId -> Set<WebSocket>
   const roomGames = new Map(); // roomId -> { quiz, ttt, word, party }
   const roomVisitedUsers = new Map(); // roomId -> Set<userId> for fair per-visitor heat boosts
+  const roomVideoStates = new Map(); // roomId -> { active, videoId, title, updatedBy, updatedAt }
+
+  function extractYoutubeVideoId(raw) {
+    const str = String(raw || '').trim();
+    if (!str) return '';
+    if (/^[a-zA-Z0-9_-]{11}$/.test(str)) return str;
+    try {
+      const u = new URL(str.startsWith('http') ? str : `https://${str}`);
+      const host = u.hostname.replace(/^www\./, '').toLowerCase();
+      if (host === 'youtu.be') {
+        const id = u.pathname.replace(/^\/+/, '').split('/')[0];
+        return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : '';
+      }
+      if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'music.youtube.com' || host === 'youtube-nocookie.com') {
+        const v = u.searchParams.get('v');
+        if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return v;
+        const parts = u.pathname.split('/').filter(Boolean);
+        if (parts.length >= 2 && ['embed', 'shorts', 'live', 'v'].includes(parts[0])) {
+          return /^[a-zA-Z0-9_-]{11}$/.test(parts[1]) ? parts[1] : '';
+        }
+      }
+    } catch {
+      // Ignore malformed URLs
+    }
+    return '';
+  }
 
   function attachUpgradeServer(httpOrHttpsServer) {
     httpOrHttpsServer.on('upgrade', (req, socket, head) => {
@@ -225,6 +251,11 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
 
         const games = getOrInitGameState(room.id);
         ws.send(JSON.stringify({ type: 'game_state', roomId: room.id, games: sanitizeGameState(games) }));
+
+        const activeVideo = roomVideoStates.get(room.id);
+        if (activeVideo && activeVideo.active) {
+          ws.send(JSON.stringify({ type: 'room_video_state', roomId: room.id, video: activeVideo }));
+        }
 
         const existingPeers = [];
         for (const client of roomSockets.get(room.id)) {
@@ -626,6 +657,43 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
       }
 
       // Live Voice Chat (WebRTC Signaling Relay)
+      if (msg.type === 'room_video_update') {
+        const room = db.prepare('SELECT host_id FROM rooms WHERE id = ?').get(roomId);
+        const isOwnerOrAdmin =
+          room?.host_id === user.id ||
+          user.role === 'admin' ||
+          user.role === 'super_admin' ||
+          Boolean(db.prepare('SELECT 1 FROM room_admins WHERE room_id = ? AND user_id = ?').get(roomId, user.id));
+        const isSeated = Boolean(
+          db.prepare('SELECT 1 FROM room_seats WHERE room_id = ? AND user_id = ?').get(roomId, user.id)
+        );
+        if (!isOwnerOrAdmin && !isSeated) {
+          sendJson(ws, { type: 'error_notice', error: 'Take a mic seat or ask Host to play Room Video' });
+          return;
+        }
+        if (!msg.active) {
+          const closed = { active: false, videoId: '', title: '', updatedBy: ws.user?.name || user.name, updatedAt: new Date().toISOString() };
+          roomVideoStates.delete(roomId);
+          broadcastToRoom(roomId, { type: 'room_video_state', roomId, video: closed });
+          return;
+        }
+        const vid = extractYoutubeVideoId(msg.urlOrId);
+        if (!vid) {
+          sendJson(ws, { type: 'error_notice', error: 'Paste a valid YouTube link or 11-char Video ID' });
+          return;
+        }
+        const videoState = {
+          active: true,
+          videoId: vid,
+          title: String(msg.title || 'YouTube Cinema Stage').trim().slice(0, 80) || 'YouTube Cinema Stage',
+          updatedBy: ws.user?.name || user.name,
+          updatedAt: new Date().toISOString(),
+        };
+        roomVideoStates.set(roomId, videoState);
+        broadcastToRoom(roomId, { type: 'room_video_state', roomId, video: videoState });
+        return;
+      }
+
       if (msg.type === 'rtc_hello') {
         const fresh = db.prepare('SELECT is_banned, can_speak FROM users WHERE id = ?').get(user.id);
         ws.hasMic = Boolean(msg.hasMic) && Boolean(fresh && !fresh.is_banned && fresh.can_speak);

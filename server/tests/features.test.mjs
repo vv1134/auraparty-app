@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { WebSocket } from 'ws';
 import { createAppServer } from '../src/app.mjs';
 
 function startTestServer() {
@@ -538,6 +539,39 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
     .prepare("SELECT content FROM room_messages WHERE room_id = ? AND type = 'game' ORDER BY created_at DESC LIMIT 5")
     .all(roomId);
   assert.ok(roomMsgs.some((m) => m.content.includes('LUDO')));
+
+  // Synced YouTube / Video Cinema Mode via WebSocket broadcast + joiner sync
+  const wsUrl = `${srv.baseUrl.replace('http://', 'ws://')}/ws?token=${encodeURIComponent(hostToken)}`;
+  const hostWs = new WebSocket(wsUrl);
+  await new Promise((res, rej) => {
+    hostWs.once('open', res);
+    hostWs.once('error', rej);
+  });
+  hostWs.send(JSON.stringify({ type: 'join_room', roomId }));
+  await new Promise((r) => setTimeout(r, 60));
+
+  const videoBroadcast = new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('Timeout waiting for room_video_state')), 2000);
+    hostWs.on('message', (raw) => {
+      const ev = JSON.parse(String(raw));
+      if (ev.type === 'room_video_state' && ev.video?.active) {
+        clearTimeout(t);
+        resolve(ev.video);
+      }
+    });
+  });
+  hostWs.send(
+    JSON.stringify({
+      type: 'room_video_update',
+      active: true,
+      urlOrId: 'https://youtu.be/jfKfPfyJRdk',
+      title: 'Lofi Party Stage',
+    })
+  );
+  const syncedVideo = await videoBroadcast;
+  assert.equal(syncedVideo.videoId, 'jfKfPfyJRdk');
+  assert.equal(syncedVideo.title, 'Lofi Party Stage');
+  hostWs.close();
 
   // Persistent SQLite Media Blobs + 1-to-1 Private DM Photo Verification
   const tinyPngB64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';

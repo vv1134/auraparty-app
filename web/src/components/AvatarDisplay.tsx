@@ -100,45 +100,6 @@ const FRAME_STYLES: Record<string, RoyalFrameSpec> = {
   },
 };
 
-function getLevelRingSpec(userLevel?: number): RoyalFrameSpec | null {
-  const lv = Number(userLevel || 0);
-  if (lv <= 0) return null;
-  if (lv >= 30) {
-    return {
-      c1: '#fef08a',
-      c2: '#f59e0b',
-      c3: '#9333ea',
-      glow: '0 0 18px rgba(250,204,21,0.85)',
-      motif: 'wings',
-    };
-  }
-  if (lv >= 15) {
-    return {
-      c1: '#bae6fd',
-      c2: '#3b82f6',
-      c3: '#facc15',
-      glow: '0 0 14px rgba(59,130,246,0.75)',
-      motif: 'frost',
-    };
-  }
-  if (lv >= 5) {
-    return {
-      c1: '#a7f3d0',
-      c2: '#10b981',
-      c3: '#f59e0b',
-      glow: '0 0 12px rgba(16,185,129,0.7)',
-      motif: 'laurel',
-    };
-  }
-  return {
-    c1: '#fde68a',
-    c2: '#d97706',
-    c3: '#78350f',
-    glow: '0 0 8px rgba(217,119,6,0.45)',
-    motif: 'crescent',
-  };
-}
-
 const MIC_WAVE_COLORS: Record<string, string> = {
   mic_ss_violet: '#c084fc',
   mic_hex_neon: '#38bdf8',
@@ -300,7 +261,8 @@ export function AvatarDisplay({
   const hasPngFrame = Boolean(frameId && STORE_FRAME_IMAGES.has(frameId) && !frameImgErr);
   const hasPngMicWave = Boolean(micWaveId && STORE_MIC_WAVE_IMAGES.has(micWaveId) && !micImgErr);
   const src = resolveMediaUrl(avatarUrl);
-  const frameSpec = (frameId ? FRAME_STYLES[frameId] : undefined) || getLevelRingSpec(userLevel);
+  // Only show ornamental frames when the user actually equipped a Store/VIP frame (never force crowns onto frameless chairs)
+  const frameSpec = frameId ? FRAME_STYLES[frameId] : undefined;
   const waveColor = (micWaveId && MIC_WAVE_COLORS[micWaveId]) || '#4eff9f';
 
   const core = isImageAvatar(avatarUrl) && !imgError ? (
@@ -340,11 +302,11 @@ export function AvatarDisplay({
     </span>
   );
 
-  if (!frameSpec && !micWaveId && !isSpeaking && Number(userLevel || 0) < 5) {
+  if (!frameSpec && !micWaveId && !isSpeaking) {
     return core;
   }
 
-  const showAuraHalo = isSpeaking || Number(userLevel || 0) >= 5;
+  const showAuraHalo = isSpeaking;
 
   return (
     <div

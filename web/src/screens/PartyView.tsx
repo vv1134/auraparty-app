@@ -699,16 +699,65 @@ export function PartyView({
         <div className="modal-backdrop" onClick={() => setCreateVisible(false)}>
           <form className="modal-card" onSubmit={handleCreateRoom} onClick={(e) => e.stopPropagation()}>
             <h3 style={{ margin: '0 0 10px', fontSize: 17 }}>🎙 Create Live Chatroom</h3>
-            <input
-              className="input-sand"
-              value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)}
-              placeholder="Room Title (e.g. Evening Music & Quiz)"
-              style={{ marginBottom: 8 }}
-              required
-            />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10 }}>
+              <label
+                style={{
+                  width: 60,
+                  height: 60,
+                  borderRadius: 18,
+                  border: '2px dashed var(--gold-primary)',
+                  background: 'rgba(245,194,66,0.12)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  overflow: 'hidden',
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                  position: 'relative',
+                }}
+                title="Upload Room Photo from Phone"
+              >
+                {newLogoUrl.startsWith('data:') ? (
+                  <img src={newLogoUrl} alt="Room cover" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                ) : (
+                  <>
+                    <AuraIcon name={ROOM_LOGO_PRESETS.find((p) => p.id === newLogoUrl)?.icon || 'crown'} size={28} />
+                    <span style={{ fontSize: 8.5, fontWeight: 900, color: '#fde047', marginTop: 2 }}>+ PHOTO</span>
+                  </>
+                )}
+                <input
+                  type="file"
+                  accept="image/*"
+                  style={{ display: 'none' }}
+                  onChange={async (ev) => {
+                    const f = ev.target.files?.[0];
+                    if (f) {
+                      try {
+                        setNewLogoUrl(await resizeImageToDataUrl(f));
+                        onToast('Room photo ready!');
+                      } catch (err: any) {
+                        onToast(err.message || 'Invalid image');
+                      }
+                    }
+                  }}
+                />
+              </label>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <input
+                  className="input-sand"
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  placeholder="Room Name (e.g. Bollywood Hits & Games)"
+                  required
+                />
+                <div style={{ fontSize: 10, color: '#a7f3d0', marginTop: 4 }}>
+                  Tap icon on left to upload your Room Photo from phone!
+                </div>
+              </div>
+            </div>
             <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--gold-light)', marginBottom: 5 }}>
-              Select Room Logo (or upload custom):
+              Or choose preset badge:
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
               {ROOM_LOGO_PRESETS.map((preset) => (
@@ -734,42 +783,6 @@ export function PartyView({
                   {preset.label}
                 </button>
               ))}
-              <label
-                style={{
-                  padding: '5px 8px',
-                  borderRadius: 12,
-                  border: '1px dashed var(--gold-primary)',
-                  fontSize: 10,
-                  fontWeight: 800,
-                  color: '#fde047',
-                  cursor: 'pointer',
-                }}
-              >
-                📷 Upload Room Photo
-                <input
-                  type="file"
-                  accept="image/*"
-                  style={{ display: 'none' }}
-                  onChange={async (ev) => {
-                    const f = ev.target.files?.[0];
-                    if (f) {
-                      try {
-                        setNewLogoUrl(await resizeImageToDataUrl(f));
-                        onToast('Room photo loaded!');
-                      } catch (err: any) {
-                        onToast(err.message || 'Invalid image');
-                      }
-                    }
-                  }}
-                />
-              </label>
-              {newLogoUrl.startsWith('data:') ? (
-                <img
-                  src={newLogoUrl}
-                  alt="Room cover preview"
-                  style={{ width: 34, height: 34, borderRadius: 10, objectFit: 'cover', border: '1px solid #34d399' }}
-                />
-              ) : null}
             </div>
             <input
               className="input-sand"
