@@ -1,0 +1,57 @@
+{
+  "appTitle": "AuraParty - Voice Party & Games",
+  "packageName": "com.auraparty.live",
+  "versionName": "10.0.2",
+  "versionCode": 22,
+  "minSdkVersion": 24,
+  "targetSdkVersion": 34,
+  "gradleTargetSdkVersion": 35,
+  "category": "Entertainment",
+  "subCategory": "Social & Party Games",
+  "contentRating": "18+",
+  "pricing": "Free",
+  "defaultLanguage": "en-IN",
+  "supportedLanguages": ["en-IN", "hi-IN"],
+  "localizations": {
+    "en-IN": {
+      "title": "AuraParty - Voice Party & Games",
+      "shortDescription": "Live voice party rooms, Ludo, Carrom, UNO, royal gifts & 3D entrance VFX!",
+      "fullDescription": "Welcome to AuraParty — India's vibrant live voice party & multiplayer social gaming arena! Connect with friends in real-time voice chatrooms, climb the evolving Owner Throne & 8-seat stage, celebrate with recipient-targeted luxury gifts & bespoke sound effects (car roars, lion roars, dholak beats), and battle players or smart bots in Ludo, Carrom, Royal UNO, Tic-Tac-Toe, Greedy Cat & Teen Patti."
+    },
+    "hi-IN": {
+      "title": "AuraParty - वॉइस पार्टी और गेम्स",
+      "shortDescription": "लाइव वॉइस पार्टी रूम्स, लूडो, कैरम, UNO और रॉयल गिफ्ट्स के साथ मस्ती करें!",
+      "fullDescription": "AuraParty भारत का लाइव वॉइस पार्टी और मल्टीप्लेयर गेमिंग ऐप है। 8-सीट वॉइस स्टेज पर जुड़ें, लूडो, कैरम और UNO खेलें, और रिसीवर की प्रोफाइल पर उड़कर जाने वाले 3D गिफ्ट्स (कार की दहाड़, शेर की गर्जना, ढोलक बीट) का आनंद लें।"
+    }
+  },
+  "keywords": [
+    "voice party",
+    "live chatroom",
+    "indian voice chat",
+    "ludo game",
+    "carrom online",
+    "royal uno cards",
+    "greedy cat",
+    "auraparty"
+  ],
+  "developer": {
+    "name": "AuraParty Interactive",
+    "supportEmail": "support@auraparty.live",
+    "website": "https://auraparty-app.onrender.com",
+    "privacyPolicyUrl": "https://auraparty-app.onrender.com/privacy",
+    "termsUrl": "https://auraparty-app.onrender.com/terms",
+    "accountDeletionUrl": "https://auraparty-app.onrender.com/delete-account"
+  },
+  "permissionsJustifications": {
+    "RECORD_AUDIO": "Used strictly when a user joins a microphone seat in an active voice room to transmit ephemeral real-time WebRTC audio.",
+    "POST_NOTIFICATIONS": "Delivers in-app alerts for gifts, direct messages, friend invites, and game turn notifications.",
+    "INTERNET": "Connects securely over HTTPS/WSS to AuraParty room servers.",
+    "ACCESS_NETWORK_STATE": "Checks connectivity before rejoining rooms or syncing balances.",
+    "VIBRATE": "Subtle haptic feedback when receiving high-tier gifts or game turns."
+  },
+  "assets": {
+    "icon512": "android/india-store-metadata/icon_512x512.png",
+    "featureGraphic1024x500": "android/india-store-metadata/feature_graphic_1024x500.jpg",
+    "apkBinary": "auraparty-app.apk"
+  }
+}
