@@ -220,84 +220,124 @@ function playNoiseSweep(delaySec: number, durationSec: number, startHz: number, 
   }
 }
 
+const ENTRANCE_SFX_MAP: Record<string, string> = {
+  enter_hypercar: '/assets/audio/sfx_car_roar.wav',
+  enter_balloon_car: '/assets/audio/sfx_car_roar.wav',
+  enter_fire_bike: '/assets/audio/sfx_car_roar.wav',
+  enter_golden_knight: '/assets/audio/sfx_lion_roar.wav',
+  enter_ice_wolf: '/assets/audio/sfx_wolf_howl.wav',
+};
+
+const GIFT_SFX_MAP: Record<string, string> = {
+  // Supercars, Bikes & Limos
+  gift_sportscar: '/assets/audio/sfx_car_roar.wav',
+  gift_bike: '/assets/audio/sfx_car_roar.wav',
+  gift_suv: '/assets/audio/sfx_car_roar.wav',
+  // Big Cats (Lion & Tiger Roar)
+  gift_lion: '/assets/audio/sfx_lion_roar.wav',
+  gift_tiger: '/assets/audio/sfx_lion_roar.wav',
+  // Aerial & Pyrotechnic
+  gift_chopper: '/assets/audio/sfx_chopper_rotor.wav',
+  gift_rocket: '/assets/audio/sfx_rocket_jet.wav',
+  gift_jet: '/assets/audio/sfx_rocket_jet.wav',
+  gift_fireworks: '/assets/audio/sfx_rocket_jet.wav',
+  gift_sparkler: '/assets/audio/sfx_rocket_jet.wav',
+  // Ocean Vessels
+  gift_yacht: '/assets/audio/sfx_yacht_horn.wav',
+  gift_cruiser: '/assets/audio/sfx_yacht_horn.wav',
+  // Pranks & Splash
+  gift_water_splash: '/assets/audio/sfx_water_splash.wav',
+  gift_slipper: '/assets/audio/sfx_prank_splat.wav',
+  gift_tomato: '/assets/audio/sfx_prank_splat.wav',
+  gift_egg_splat: '/assets/audio/sfx_prank_splat.wav',
+  // Flowers, Hearts & Sky Grace
+  gift_rose: '/assets/audio/sfx_flower_bloom.wav',
+  gift_tulip: '/assets/audio/sfx_flower_bloom.wav',
+  gift_hibiscus: '/assets/audio/sfx_flower_bloom.wav',
+  gift_sunflower: '/assets/audio/sfx_flower_bloom.wav',
+  gift_bouquet: '/assets/audio/sfx_flower_bloom.wav',
+  gift_heart: '/assets/audio/sfx_flower_bloom.wav',
+  gift_butterfly: '/assets/audio/sfx_flower_bloom.wav',
+  gift_dove: '/assets/audio/sfx_flower_bloom.wav',
+  gift_teddy: '/assets/audio/sfx_flower_bloom.wav',
+  gift_balloon: '/assets/audio/sfx_flower_bloom.wav',
+  // Party Instruments, Treats & Music
+  gift_drum: '/assets/audio/sfx_dholak_party.wav',
+  gift_guitar: '/assets/audio/sfx_dholak_party.wav',
+  gift_confetti: '/assets/audio/sfx_dholak_party.wav',
+  gift_disco: '/assets/audio/sfx_dholak_party.wav',
+  gift_mic: '/assets/audio/sfx_dholak_party.wav',
+  gift_headphones: '/assets/audio/sfx_dholak_party.wav',
+  gift_clap: '/assets/audio/sfx_dholak_party.wav',
+  gift_cake: '/assets/audio/sfx_dholak_party.wav',
+  gift_feast: '/assets/audio/sfx_dholak_party.wav',
+  gift_pizza: '/assets/audio/sfx_dholak_party.wav',
+  gift_cupcake: '/assets/audio/sfx_dholak_party.wav',
+  gift_donut: '/assets/audio/sfx_dholak_party.wav',
+  gift_icecream: '/assets/audio/sfx_dholak_party.wav',
+  gift_tea: '/assets/audio/sfx_dholak_party.wav',
+  gift_candy: '/assets/audio/sfx_dholak_party.wav',
+  gift_lollipop: '/assets/audio/sfx_dholak_party.wav',
+  // Imperial, Palace & Royal Jewels
+  gift_crown: '/assets/audio/sfx_royal_imperial.wav',
+  gift_palace: '/assets/audio/sfx_royal_imperial.wav',
+  gift_castle: '/assets/audio/sfx_royal_imperial.wav',
+  gift_villa: '/assets/audio/sfx_royal_imperial.wav',
+  gift_gem: '/assets/audio/sfx_royal_imperial.wav',
+  gift_ring: '/assets/audio/sfx_royal_imperial.wav',
+  gift_necklace: '/assets/audio/sfx_royal_imperial.wav',
+  gift_trophy: '/assets/audio/sfx_royal_imperial.wav',
+  gift_medal: '/assets/audio/sfx_royal_imperial.wav',
+  gift_diya: '/assets/audio/sfx_royal_imperial.wav',
+  gift_lantern: '/assets/audio/sfx_royal_imperial.wav',
+  gift_crescent: '/assets/audio/sfx_royal_imperial.wav',
+  gift_peacock: '/assets/audio/sfx_royal_imperial.wav',
+  gift_watch: '/assets/audio/sfx_royal_imperial.wav',
+  gift_bag: '/assets/audio/sfx_royal_imperial.wav',
+  gift_perfume: '/assets/audio/sfx_royal_imperial.wav',
+};
+
 /**
- * Plays turbo car/bike engine roar, knight herald brass, or mystic spirit chord for VIP entrances.
+ * Plays authentic DSP sound effects matched to VIP entrance vehicles & guardians (car V8 roar, lion roar, frost wolf howl).
  */
 export function playEntranceFanfare(enterEffectId = 'enter_hypercar') {
   if (!isSoundEnabled() || !isEffectsEnabled()) return;
 
-  const isVehicle = ['enter_hypercar', 'enter_fire_bike', 'enter_balloon_car'].includes(enterEffectId);
-  if (isVehicle) {
-    // Low sports exhaust rev + turbo spool + VIP arrival chime
-    playTone(72, 0, 0.35, 'sawtooth', 0.24, 165);
-    playTone(110, 0.28, 0.42, 'sawtooth', 0.26, 260);
-    playNoiseSweep(0.05, 0.68, 220, 1400, 0.18);
-    playTone(660, 0.52, 0.22, 'triangle', 0.16, 880);
-    playTone(1046, 0.66, 0.34, 'sine', 0.18);
-    playBundledWav('/assets/audio/sfx_gift_royal.wav', 0.58);
-    return;
-  }
+  const wav = ENTRANCE_SFX_MAP[enterEffectId] || '/assets/audio/sfx_royal_imperial.wav';
+  playBundledWav(wav, 0.92);
 
-  if (enterEffectId === 'enter_ice_wolf') {
-    // Crystalline frost shimmer + resonant howl glide
-    playTone(420, 0, 0.42, 'triangle', 0.16, 680);
-    playTone(680, 0.32, 0.45, 'sine', 0.18, 510);
-    playTone(1046, 0.18, 0.3, 'sine', 0.14);
-    playTone(1318, 0.38, 0.35, 'sine', 0.15);
-    playBundledWav('/assets/audio/sfx_lucky_bag.wav', 0.55);
-    return;
+  // Subtle herald shimmer accent after Golden Lion Knight roar
+  if (enterEffectId === 'enter_golden_knight') {
+    [523, 659, 784, 1046].forEach((f, idx) => {
+      playTone(f, 1.05 + idx * 0.08, 0.28, 'triangle', 0.14);
+    });
   }
-
-  // Golden Knight Royal Herald Fanfare
-  [523, 659, 784, 1046].forEach((f, idx) => {
-    playTone(f, idx * 0.09, 0.32, 'triangle', 0.2);
-  });
-  playBundledWav('/assets/audio/sfx_gift_royal.wav', 0.72);
 }
 
 /**
- * Plays bespoke animated gift SFX matched to gift category & tier.
+ * Plays bespoke sound effects matching each gift (car roar, lion roar, chopper rotor, yacht horn, splash, prank slap, flower bloom, dholak beat, royal fanfare).
  */
 export function playGiftFanfare(tier: string, vipLevel = 0, giftId = '') {
   if (!isSoundEnabled()) return;
 
-  if (['gift_sportscar', 'gift_bike', 'gift_suv', 'gift_yacht', 'gift_cruiser'].includes(giftId)) {
-    playTone(78, 0, 0.32, 'sawtooth', 0.24, 195);
-    playTone(130, 0.24, 0.38, 'sawtooth', 0.25, 290);
-    playNoiseSweep(0.04, 0.65, 240, 1500, 0.17);
-  } else if (['gift_rocket', 'gift_jet', 'gift_chopper', 'gift_fireworks'].includes(giftId)) {
-    playNoiseSweep(0, 0.75, 180, 2600, 0.22);
-    playTone(220, 0.05, 0.55, 'triangle', 0.2, 880);
-    playTone(1174, 0.45, 0.35, 'sine', 0.22);
-  } else if (['gift_slipper', 'gift_egg_splat', 'gift_water_splash', 'gift_tomato'].includes(giftId)) {
-    playTone(480, 0, 0.18, 'square', 0.22, 110);
-    playTone(220, 0.14, 0.22, 'sawtooth', 0.2, 520);
-    playNoiseSweep(0.1, 0.24, 900, 280, 0.18);
-  } else if (['gift_rose', 'gift_tulip', 'gift_hibiscus', 'gift_sunflower', 'gift_bouquet', 'gift_heart'].includes(giftId)) {
-    [523, 659, 784, 987, 1318].forEach((f, idx) => {
-      playTone(f, idx * 0.07, 0.28, 'sine', 0.16);
-    });
+  const matchedWav = GIFT_SFX_MAP[giftId];
+  if (matchedWav) {
+    const vol = tier === 'SS' || tier === 'S' ? 0.95 : tier === 'A' ? 0.88 : 0.78;
+    playBundledWav(matchedWav, vol);
+    if (tier === 'SS' || tier === 'S') {
+      playTone(vipLevel >= 3 ? 1046 : 784, 0.95, 0.35, 'triangle', 0.12);
+    }
+    return;
   }
 
+  // Fallback for any custom gift IDs
   if (tier === 'S' || tier === 'SS' || tier === 'A') {
-    playBundledWav('/assets/audio/sfx_gift_royal.wav', tier === 'SS' ? 0.92 : 0.72);
+    playBundledWav('/assets/audio/sfx_gift_royal.wav', tier === 'SS' ? 0.9 : 0.72);
   } else {
-    playBundledWav('/assets/audio/sfx_lucky_bag.wav', 0.52);
+    playBundledWav('/assets/audio/sfx_lucky_bag.wav', 0.55);
   }
-
-  const notes =
-    tier === 'SS'
-      ? [523, 659, 784, 1046, 1318, 1567]
-      : tier === 'S'
-      ? [523, 659, 784, 1046]
-      : tier === 'A'
-      ? [440, 554, 659, 880]
-      : tier === 'B'
-      ? [440, 554, 659]
-      : [523, 659, 784];
-
   const wave: OscillatorType = vipLevel >= 3 || tier === 'SS' ? 'triangle' : 'sine';
-  notes.forEach((f, idx) => playTone(f, idx * 0.075, 0.26, wave, tier === 'SS' ? 0.22 : 0.16));
+  [523, 659, 784].forEach((f, idx) => playTone(f, idx * 0.075, 0.24, wave, 0.14));
 }
 
 export function playNotificationChime(kind: 'lucky_bag' | 'big_win' | 'general' = 'general') {
