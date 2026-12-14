@@ -8,7 +8,9 @@ import { AvatarDisplay } from '../components/AvatarDisplay';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
 import { PullToRefresh } from '../components/PullToRefresh';
 import { BadgeChip } from '../components/badges/BadgeChip';
+import { AuraIdentityModal } from '../components/AuraIdentityModal';
 import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
+import { computeAuraProfile } from '../utils/profileTier';
 import { resizeImageToDataUrl } from '../utils/imageResize';
 import { RoomRow, UserProfile } from '../types';
 
@@ -80,6 +82,8 @@ export function PartyView({
   const [newLogoUrl, setNewLogoUrl] = useState('crown_emerald');
   const [checkinVisible, setCheckinVisible] = useState(false);
   const [checkedInToday, setCheckedInToday] = useState(false);
+  const [auraModalVisible, setAuraModalVisible] = useState(false);
+  const userAura = computeAuraProfile(user);
   const [lanModalVisible, setLanModalVisible] = useState(false);
   const [lanUrls, setLanUrls] = useState<string[]>([]);
   const [lanHttpsUrls, setLanHttpsUrls] = useState<string[]>([]);
@@ -351,6 +355,45 @@ export function PartyView({
           </div>
           <span className="gold-btn" style={{ padding: '6px 12px', fontSize: 11 }}>
             {user.funCoinsClaimed ? 'Wallet ›' : 'Claim 50K'}
+          </span>
+        </button>
+
+        {/* Living Aura Identity Bar */}
+        <button
+          type="button"
+          onClick={() => setAuraModalVisible(true)}
+          style={{
+            width: '100%',
+            background: userAura.cardOverlay,
+            border: `1.25px solid ${userAura.borderColor}`,
+            borderRadius: 14,
+            padding: '8px 12px',
+            marginBottom: 12,
+            color: '#fff',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            cursor: 'pointer',
+            textAlign: 'left',
+            boxShadow: '0 4px 16px rgba(0,0,0,0.3)',
+          }}
+        >
+          <img
+            src={userAura.orbImage}
+            alt="Aura"
+            className="spin-slow"
+            style={{ width: 34, height: 34, borderRadius: '50%', mixBlendMode: 'screen', flexShrink: 0 }}
+          />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 11, fontWeight: 900, color: userAura.accentColor }}>
+              ✨ YOUR LIVING AURA • {userAura.tierName.toUpperCase()}
+            </div>
+            <div style={{ fontSize: 11, color: '#e2e8f0', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {userAura.auraScore.toLocaleString()} Aura Power • {userAura.auraElement} ({userAura.dailyResonancePct}% Resonance)
+            </div>
+          </div>
+          <span style={{ fontSize: 11, fontWeight: 900, color: '#fde047', flexShrink: 0 }}>
+            Pulse ›
           </span>
         </button>
 
@@ -854,6 +897,21 @@ export function PartyView({
           onRefreshUser();
           loadRooms().catch(() => {});
         }}
+      />
+
+      <AuraIdentityModal
+        visible={auraModalVisible}
+        user={user}
+        onClose={() => setAuraModalVisible(false)}
+        onOpenStoreFrames={() => {
+          setAuraModalVisible(false);
+          onOpenStore?.();
+        }}
+        onOpenGames={() => {
+          setAuraModalVisible(false);
+          onOpenGames?.();
+        }}
+        onToast={onToast}
       />
     </div>
   );

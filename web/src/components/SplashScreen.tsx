@@ -78,21 +78,37 @@ export function SplashScreen({ statusText, slowNotice, onRetryNow }: SplashScree
           }}
         >
           <AuraIcon name="crown" size={14} />
-          AURAPARTY VIP • v9.3
+          AURAPARTY VIP • v9.7
         </div>
 
-        {/* Triple Orbiting Cosmic Halo + App Icon */}
+        {/* Triple Orbiting Living Aura Halo + App Icon */}
         <div
           style={{
             position: 'relative',
-            width: 172,
-            height: 172,
+            width: 176,
+            height: 176,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             marginBottom: 22,
           }}
         >
+          <img
+            src="/assets/store/aura_core_emblem.png"
+            alt=""
+            className="spin-slow"
+            style={{
+              position: 'absolute',
+              inset: -12,
+              width: 200,
+              height: 200,
+              borderRadius: '50%',
+              objectFit: 'contain',
+              mixBlendMode: 'screen',
+              opacity: 0.78,
+              pointerEvents: 'none',
+            }}
+          />
           <div
             className="spin-slow"
             style={{
@@ -117,6 +133,8 @@ export function SplashScreen({ statusText, slowNotice, onRetryNow }: SplashScree
             src="/assets/art/app_icon.jpg"
             alt="AuraParty"
             style={{
+              position: 'relative',
+              zIndex: 2,
               width: 124,
               height: 124,
               borderRadius: 32,
@@ -140,8 +158,8 @@ export function SplashScreen({ statusText, slowNotice, onRetryNow }: SplashScree
           AuraParty
         </div>
 
-        <div style={{ fontSize: 13, fontWeight: 700, color: '#6ee7b7', marginTop: 6, marginBottom: 24 }}>
-          Voice Parties • Ludo & Carrom • UNO • Royal VFX
+        <div style={{ fontSize: 13, fontWeight: 700, color: '#6ee7b7', marginTop: 6, marginBottom: 24, textAlign: 'center', lineHeight: 1.4 }}>
+          Light Up Your Aura • Voice Parties, Ludo, Carrom & Royal VFX
         </div>
 
         {/* Glowing Shimmer Progress Bar */}

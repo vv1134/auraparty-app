@@ -1,4 +1,18 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
+
+const BADGE_PNG_MAP: Record<string, string> = {
+  super_admin: '/assets/store/badge_super_admin.png',
+  official_admin: '/assets/store/badge_official_admin.png',
+  official: '/assets/store/badge_official_admin.png',
+  super_merchant: '/assets/store/badge_merchant.png',
+  merchant: '/assets/store/badge_merchant.png',
+  gamer_ultimate: '/assets/store/badge_gamer_ultimate.png',
+  gamer_master: '/assets/store/badge_gamer_ultimate.png',
+  gamer_pro: '/assets/store/badge_gamer_ultimate.png',
+  active_600: '/assets/store/badge_aura_legend.png',
+  vip_partner: '/assets/store/badge_aura_legend.png',
+  official_host: '/assets/store/badge_aura_legend.png',
+};
 
 interface BadgeMeta {
   label: string;
@@ -111,6 +125,24 @@ const BADGE_META: Record<string, BadgeMeta> = {
 
 export function BadgeCrestSvg({ badgeId, size = 18 }: { badgeId: string; size?: number }) {
   const uid = useId().replace(/:/g, '');
+  const [err, setErr] = useState(false);
+  const pngSrc = BADGE_PNG_MAP[badgeId];
+  if (pngSrc && !err) {
+    return (
+      <img
+        src={pngSrc}
+        alt=""
+        onError={() => setErr(true)}
+        style={{
+          width: Math.round(size * 1.15),
+          height: Math.round(size * 1.15),
+          objectFit: 'contain',
+          display: 'inline-block',
+          flexShrink: 0,
+        }}
+      />
+    );
+  }
   const meta = BADGE_META[badgeId] || BADGE_META.official;
 
   return (

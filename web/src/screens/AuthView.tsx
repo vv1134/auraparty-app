@@ -191,22 +191,41 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
     >
       <LiveStageCanvas variant="gold" density={26} />
       <div style={{ textAlign: 'center', marginBottom: 20, position: 'relative', zIndex: 1 }}>
-        <img
-          src="/assets/art/app_icon.jpg"
-          alt="AuraParty"
-          style={{
-            width: 82,
-            height: 82,
-            borderRadius: 22,
-            border: '2px solid #f5c242',
-            boxShadow: '0 0 28px rgba(245, 194, 66, 0.45)',
-            objectFit: 'cover',
-            marginBottom: 10,
-          }}
-        />
+        <div style={{ position: 'relative', width: 108, height: 108, margin: '0 auto 8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <img
+            src="/assets/store/aura_core_emblem.png"
+            alt=""
+            className="spin-slow"
+            style={{
+              position: 'absolute',
+              inset: -10,
+              width: 128,
+              height: 128,
+              borderRadius: '50%',
+              objectFit: 'contain',
+              mixBlendMode: 'screen',
+              opacity: 0.75,
+              pointerEvents: 'none',
+            }}
+          />
+          <img
+            src="/assets/art/app_icon.jpg"
+            alt="AuraParty"
+            style={{
+              position: 'relative',
+              zIndex: 2,
+              width: 82,
+              height: 82,
+              borderRadius: 22,
+              border: '2px solid #f5c242',
+              boxShadow: '0 0 28px rgba(245, 194, 66, 0.5)',
+              objectFit: 'cover',
+            }}
+          />
+        </div>
         <div style={{ fontSize: 28, fontWeight: 900, color: 'var(--gold-light)' }}>AuraParty</div>
         <div style={{ fontSize: 12, color: 'var(--text-emerald)', marginTop: 4 }}>
-          Live Voice Parties • 9 Games • Luxury Gift VFX
+          Light Up Your Aura • Voice Parties • 9+ Games • Royal VFX
         </div>
       </div>
 

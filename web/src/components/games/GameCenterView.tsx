@@ -32,6 +32,9 @@ const GAME_ART_MAP: Record<string, string> = {
   crash: '/assets/art/game_crash.jpg',
   chicken_cross: '/assets/art/game_chicken.jpg',
   teen_patti: '/assets/art/game_teen_patti.jpg',
+  fishing: '/assets/art/game_fishing.png',
+  slot_frenzy: '/assets/art/game_slots.png',
+  ludo: '/assets/games/ludo_board_hd.jpg',
 };
 
 function renderCustomSvgArt(gameId: string) {

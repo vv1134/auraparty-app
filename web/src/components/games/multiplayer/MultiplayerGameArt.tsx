@@ -1,10 +1,53 @@
 import { useId } from 'react';
 import { MultiplayerGameType } from './MultiplayerLobby';
 
+const MULTIPLAYER_COVER_IMAGES: Record<MultiplayerGameType, string> = {
+  ludo: '/assets/games/ludo_board_hd.jpg',
+  carrom: '/assets/games/carrom_board_hd.jpg',
+  cards: '/assets/art/game_cards.png',
+  ttt: '/assets/art/game_ttt.png',
+};
+
 /**
- * Custom illustrated SVG Cover Art for all 4 Multiplayer Arena Games.
+ * Custom Gemini Studio Cover Art for all 4 Multiplayer Arena Games.
  */
 export function GameCoverArt({ gameType, height = 84 }: { gameType: MultiplayerGameType; height?: number }) {
+  const coverSrc = MULTIPLAYER_COVER_IMAGES[gameType];
+
+  if (coverSrc) {
+    return (
+      <div
+        style={{
+          position: 'relative',
+          width: '100%',
+          height,
+          overflow: 'hidden',
+          background: '#0f172a',
+        }}
+      >
+        <img
+          src={coverSrc}
+          alt={gameType}
+          style={{
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            display: 'block',
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background:
+              'linear-gradient(180deg, rgba(10,14,28,0.12) 0%, rgba(10,14,28,0.08) 55%, rgba(10,14,28,0.72) 100%)',
+            pointerEvents: 'none',
+          }}
+        />
+      </div>
+    );
+  }
+
   const uid = useId().replace(/:/g, '');
 
   if (gameType === 'ludo') {

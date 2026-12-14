@@ -11,6 +11,7 @@ import { BadgeChip } from '../components/badges/BadgeChip';
 import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
 import { resizeImageToDataUrl } from '../utils/imageResize';
 import { AppThemeId, getAppTheme } from '../utils/appTheme';
+import { computeRoomAuraLevel } from '../utils/profileTier';
 
 const ROOM_LOGO_PRESETS: Array<{ id: string; label: string; icon: AuraIconName }> = [
   { id: 'crown_emerald', label: 'Crown', icon: 'crown' },
@@ -526,7 +527,11 @@ export function RoomView({
         } else if (data.type === 'room_announcement' && data.announcement) {
           setRoom((prev) => (prev ? { ...prev, announcement: data.announcement } : prev));
         } else if (data.type === 'reaction' && data.emoji) {
-          setFloatingReaction(`${data.userName}: ${data.emoji}`);
+          setFloatingReaction(
+            data.emoji === '✨'
+              ? `✨ ${data.userName} ignited Living Aura! ✨`
+              : `${data.userName}: ${data.emoji}`
+          );
           setTimeout(() => setFloatingReaction(''), 2200);
         } else if (data.type === 'multiplayer_invite' && data.table) {
           setRoomMpTable(data.table);
@@ -1094,9 +1099,31 @@ export function RoomView({
         </div>
       </div>
 
-      {/* Sub-bar: Heat, Coins, Live Mic Control & Audio Unlock */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '2px 10px 6px', flexWrap: 'wrap', flexShrink: 0 }}>
-        <span style={chipStyle}>🏆 {room?.heat_score || 0}</span>
+      {/* Sub-bar: Living Room Aura, Coins, Live Mic Control & Audio Unlock */}
+      {(() => {
+        const roomAura = computeRoomAuraLevel(room?.heat_score);
+        return (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '2px 10px 6px', flexWrap: 'wrap', flexShrink: 0 }}>
+            <button
+              type="button"
+              onClick={() =>
+                onToast(
+                  `✨ Room Aura Lv.${roomAura.level} (${roomAura.label}) • Next Surge at ${roomAura.nextAt.toLocaleString()} Aura! Send ✨ or Gifts.`
+                )
+              }
+              style={{
+                ...chipStyle,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                cursor: 'pointer',
+                background: 'linear-gradient(135deg, rgba(168,85,247,0.32), rgba(245,194,66,0.24))',
+                borderColor: '#fde047',
+              }}
+            >
+              <span>✨ Aura Lv.{roomAura.level}</span>
+              <span style={{ color: '#fde047' }}>• {(room?.heat_score || 0).toLocaleString()}</span>
+            </button>
         <span style={chipStyle}>🪙 {user.coinBalance.toLocaleString()}</span>
         <button
           onClick={() => setVisitorsModalVisible(true)}
@@ -1187,7 +1214,9 @@ export function RoomView({
         ) : connectedPeersCount > 0 ? (
           <span style={chipStyle}>🔊 {connectedPeersCount} Voice Peer</span>
         ) : null}
-      </div>
+          </div>
+        );
+      })()}
 
       {micStatus === 'idle' ? (
         <div style={{ padding: '0 10px 6px', flexShrink: 0 }}>
@@ -1585,7 +1614,7 @@ export function RoomView({
 
         {/* Live Reaction Strip */}
         <div style={{ display: 'flex', gap: 5, marginBottom: 5, flexShrink: 0, overflowX: 'auto' }}>
-          {['👏', '❤️', '🔥', '😂', '👑', '🎉'].map((emoji) => (
+          {['✨', '👏', '❤️', '🔥', '😂', '👑', '🎉'].map((emoji) => (
             <button
               key={emoji}
               onClick={() => sendWs({ type: 'reaction', emoji })}
@@ -1712,6 +1741,13 @@ export function RoomView({
                     cursor: m.user_id ? 'pointer' : 'default',
                   }}
                 >
+                  {meta.chatBubble && ['bubble_hayi_cyan', 'bubble_royal_gold', 'bubble_love_heart', 'bubble_emerald_vip'].includes(String(meta.chatBubble)) ? (
+                    <img
+                      src={`/assets/store/${meta.chatBubble}.png`}
+                      alt=""
+                      style={{ width: 17, height: 17, objectFit: 'contain', flexShrink: 0 }}
+                    />
+                  ) : null}
                   {meta.userLevel ? `[Lv.${meta.userLevel}]` : ''}
                   {m.sender_badge ? <BadgeChip badgeId={m.sender_badge} compact /> : null}
                   <span>{m.sender_name}:</span>

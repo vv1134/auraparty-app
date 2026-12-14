@@ -39,6 +39,14 @@ const STORE_FRAME_IMAGES = new Set([
   'frame_love_rose',
 ]);
 
+const STORE_MIC_WAVE_IMAGES = new Set([
+  'mic_ss_violet',
+  'mic_hex_neon',
+  'mic_cyan_arc',
+  'mic_solar_fire',
+  'mic_gold_orbit',
+]);
+
 const FRAME_STYLES: Record<string, RoyalFrameSpec> = {
   frame_royal_wings: {
     c1: '#fde047',
@@ -272,6 +280,7 @@ export function AvatarDisplay({
 }: AvatarDisplayProps) {
   const [imgError, setImgError] = useState(false);
   const [frameImgErr, setFrameImgErr] = useState(false);
+  const [micImgErr, setMicImgErr] = useState(false);
 
   useEffect(() => {
     setImgError(false);
@@ -281,7 +290,12 @@ export function AvatarDisplay({
     setFrameImgErr(false);
   }, [frameId]);
 
+  useEffect(() => {
+    setMicImgErr(false);
+  }, [micWaveId]);
+
   const hasPngFrame = Boolean(frameId && STORE_FRAME_IMAGES.has(frameId) && !frameImgErr);
+  const hasPngMicWave = Boolean(micWaveId && STORE_MIC_WAVE_IMAGES.has(micWaveId) && !micImgErr);
   const src = resolveMediaUrl(avatarUrl);
   const frameSpec = (frameId ? FRAME_STYLES[frameId] : undefined) || getLevelRingSpec(userLevel);
   const waveColor = (micWaveId && MIC_WAVE_COLORS[micWaveId]) || '#4eff9f';
@@ -315,9 +329,11 @@ export function AvatarDisplay({
     </span>
   );
 
-  if (!frameSpec && !micWaveId && !isSpeaking) {
+  if (!frameSpec && !micWaveId && !isSpeaking && Number(userLevel || 0) < 5) {
     return core;
   }
+
+  const showAuraHalo = isSpeaking || Number(userLevel || 0) >= 5;
 
   return (
     <div
@@ -326,7 +342,7 @@ export function AvatarDisplay({
         width: size,
         height: size,
         borderRadius: '50%',
-        boxShadow: frameSpec ? frameSpec.glow : undefined,
+        boxShadow: frameSpec ? frameSpec.glow : showAuraHalo ? `0 0 12px ${waveColor}55` : undefined,
         display: 'inline-flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -334,13 +350,41 @@ export function AvatarDisplay({
         flexShrink: 0,
       }}
     >
+      {hasPngMicWave && (isSpeaking || size >= 52) ? (
+        <img
+          src={`/assets/store/${micWaveId}.png`}
+          alt=""
+          onError={() => setMicImgErr(true)}
+          className="spin-slow"
+          style={{
+            position: 'absolute',
+            top: '50%',
+            left: '50%',
+            width: Math.round(size * 1.62),
+            height: Math.round(size * 1.62),
+            marginLeft: -Math.round(size * 0.81),
+            marginTop: -Math.round(size * 0.81),
+            borderRadius: '50%',
+            objectFit: 'contain',
+            mixBlendMode: 'screen',
+            opacity: isSpeaking ? 0.96 : 0.42,
+            pointerEvents: 'none',
+            zIndex: 1,
+            filter: `drop-shadow(0 0 8px ${waveColor})`,
+          }}
+        />
+      ) : null}
+
       <div
+        className={isSpeaking ? 'aura-breathe-glow' : undefined}
         style={{
+          position: 'relative',
           width: '100%',
           height: '100%',
           borderRadius: '50%',
           overflow: 'hidden',
           background: 'rgba(15, 23, 42, 0.85)',
+          zIndex: 2,
         }}
       >
         {core}
@@ -352,6 +396,7 @@ export function AvatarDisplay({
           style={{
             borderColor: waveColor,
             boxShadow: `0 0 12px ${waveColor}`,
+            zIndex: 2,
           }}
         />
       ) : null}

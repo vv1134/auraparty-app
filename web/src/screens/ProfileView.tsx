@@ -11,10 +11,11 @@ import { AvatarDisplay } from '../components/AvatarDisplay';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
 import { PullToRefresh } from '../components/PullToRefresh';
 import { BadgeChip } from '../components/badges/BadgeChip';
+import { AuraIdentityModal } from '../components/AuraIdentityModal';
 import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
 import { UserProfile } from '../types';
 import { resizeImageToDataUrl } from '../utils/imageResize';
-import { getProfileAuraTier } from '../utils/profileTier';
+import { computeAuraProfile } from '../utils/profileTier';
 import { AppThemeId, getAppTheme, setAppTheme } from '../utils/appTheme';
 
 interface ProfileViewProps {
@@ -60,6 +61,7 @@ export function ProfileView({
   const [editName, setEditName] = useState(user.name);
   const [editBio, setEditBio] = useState(user.bio || '');
   const [infoModal, setInfoModal] = useState<'vip' | 'noble' | 'level' | 'server' | null>(null);
+  const [auraModalVisible, setAuraModalVisible] = useState(false);
   const [previewSvipTier, setPreviewSvipTier] = useState(Math.max(1, user.vipLevel || 1));
   const [serverUrlInput, setServerUrlInput] = useState(getServerBaseUrl() || DEFAULT_CLOUD_SERVER);
   const [relData, setRelData] = useState<{ active: any[]; incoming: any[] }>({ active: [], incoming: [] });
@@ -192,7 +194,7 @@ export function ProfileView({
     },
   ];
 
-  const auraTier = getProfileAuraTier(user.userLevel);
+  const auraTier = computeAuraProfile(user);
   const xpSpan = Math.max(1, auraTier.nextLevelXp - auraTier.currentLevelXp);
   const xpProgressPct = Math.max(4, Math.min(100, Math.round(((user.xp - auraTier.currentLevelXp) / xpSpan) * 100)));
 
@@ -354,6 +356,37 @@ export function ProfileView({
             <div style={{ height: 5, borderRadius: 999, background: 'rgba(255,255,255,0.14)', overflow: 'hidden' }}>
               <div style={{ width: `${xpProgressPct}%`, height: '100%', borderRadius: 999, background: auraTier.pillBg }} />
             </div>
+            <button
+              type="button"
+              onClick={() => setAuraModalVisible(true)}
+              style={{
+                width: '100%',
+                marginTop: 8,
+                padding: '6px 10px',
+                borderRadius: 11,
+                background: 'rgba(15, 23, 42, 0.52)',
+                border: `1px solid ${auraTier.borderColor}`,
+                color: '#fff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                fontSize: 11,
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <img
+                  src={auraTier.orbImage}
+                  alt=""
+                  className="spin-slow"
+                  style={{ width: 20, height: 20, borderRadius: '50%', mixBlendMode: 'screen' }}
+                />
+                <span>✨ {auraTier.auraScore.toLocaleString()} Aura • {auraTier.auraElement}</span>
+              </span>
+              <span style={{ color: auraTier.accentColor }}>Why Aura? ›</span>
+            </button>
           </div>
           {onOpenPublicProfile ? (
             <button
@@ -985,6 +1018,21 @@ export function ProfileView({
           </form>
         </div>
       ) : null}
+
+      <AuraIdentityModal
+        visible={auraModalVisible}
+        user={user}
+        onClose={() => setAuraModalVisible(false)}
+        onOpenStoreFrames={() => {
+          setAuraModalVisible(false);
+          onOpenStore('store');
+        }}
+        onOpenGames={() => {
+          setAuraModalVisible(false);
+          onOpenGames();
+        }}
+        onToast={onToast}
+      />
     </div>
   );
 }
