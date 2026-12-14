@@ -1,8 +1,8 @@
 {
   "appTitle": "AuraParty - Voice Party & Games",
   "packageName": "com.auraparty.live",
-  "versionName": "10.4.0",
-  "versionCode": 26,
+  "versionName": "10.5.0",
+  "versionCode": 27,
   "minSdkVersion": 24,
   "targetSdkVersion": 34,
   "gradleTargetSdkVersion": 35,

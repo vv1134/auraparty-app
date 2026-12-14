@@ -184,8 +184,24 @@ export function RoomView({
   const promoScrollRef = useRef<HTMLDivElement | null>(null);
   const promoPausedUntilRef = useRef<number>(0);
 
-  // Room YouTube Cinema Mode state
-  const [roomVideo, setRoomVideo] = useState<{ active: boolean; videoId: string; title: string; updatedBy?: string } | null>(null);
+  // Room Multi-Source Watch-Party Cinema Mode state
+  const [roomVideo, setRoomVideo] = useState<{
+    active: boolean;
+    provider?: 'youtube' | 'vimeo' | 'dailymotion' | 'gdrive' | 'direct_video';
+    videoId: string;
+    mediaUrl?: string;
+    title: string;
+    isPlaying?: boolean;
+    currentPositionSec?: number;
+    updatedBy?: string;
+  } | null>(null);
+  const [localPhoneVideo, setLocalPhoneVideo] = useState<{ name: string; url: string } | null>(null);
+  const [videoClockSec, setVideoClockSec] = useState(0);
+  const videoIframeRef = useRef<HTMLIFrameElement | null>(null);
+  const directVideoRef = useRef<HTMLVideoElement | null>(null);
+  const mountedVideoKeyRef = useRef('');
+  const mountedStartSecRef = useRef(0);
+  const localPhoneVideoUrlRef = useRef('');
   const [videoModalVisible, setVideoModalVisible] = useState(false);
   const [videoUrlInput, setVideoUrlInput] = useState('');
   const [videoTitleInput, setVideoTitleInput] = useState('');
@@ -230,10 +246,21 @@ export function RoomView({
   }, [phoneSongs]);
 
   useEffect(() => {
+    localPhoneVideoUrlRef.current = localPhoneVideo?.url || '';
+  }, [localPhoneVideo]);
+
+  useEffect(() => {
     return () => {
       for (const s of phoneSongsRef.current) {
         try {
           URL.revokeObjectURL(s.url);
+        } catch {
+          // ignore
+        }
+      }
+      if (localPhoneVideoUrlRef.current) {
+        try {
+          URL.revokeObjectURL(localPhoneVideoUrlRef.current);
         } catch {
           // ignore
         }
@@ -244,6 +271,14 @@ export function RoomView({
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!roomVideo?.active || roomVideo.isPlaying === false) return;
+    const id = window.setInterval(() => {
+      setVideoClockSec((s) => s + 1);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [roomVideo?.active, roomVideo?.isPlaying]);
 
   useEffect(() => {
     const el = phoneAudioRef.current;
@@ -765,7 +800,42 @@ export function RoomView({
         } else if (data.type === 'game_state' && data.games) {
           setGamesState(data.games);
         } else if (data.type === 'room_video_state' && data.video) {
-          setRoomVideo(data.video.active ? data.video : null);
+          if (!data.video.active) {
+            mountedVideoKeyRef.current = '';
+            mountedStartSecRef.current = 0;
+            setRoomVideo(null);
+            setVideoClockSec(0);
+          } else {
+            const v = data.video;
+            const mediaKey = `${v.provider || 'youtube'}:${v.videoId}:${v.mediaUrl || ''}`;
+            const sec = Math.max(0, Math.floor(Number(v.currentPositionSec || 0)));
+            setVideoClockSec(sec);
+            if (mountedVideoKeyRef.current !== mediaKey) {
+              mountedVideoKeyRef.current = mediaKey;
+              mountedStartSecRef.current = sec;
+            } else {
+              // Sync already-mounted player seamlessly without flickering iframe
+              if ((v.provider || 'youtube') === 'youtube' && videoIframeRef.current?.contentWindow) {
+                const win = videoIframeRef.current.contentWindow;
+                win.postMessage(JSON.stringify({ event: 'command', func: 'seekTo', args: [sec, true] }), '*');
+                win.postMessage(
+                  JSON.stringify({ event: 'command', func: v.isPlaying === false ? 'pauseVideo' : 'playVideo', args: [] }),
+                  '*'
+                );
+              } else if (v.provider === 'vimeo' && videoIframeRef.current?.contentWindow) {
+                const win = videoIframeRef.current.contentWindow;
+                win.postMessage(JSON.stringify({ method: 'setCurrentTime', value: sec }), '*');
+                win.postMessage(JSON.stringify({ method: v.isPlaying === false ? 'pause' : 'play' }), '*');
+              } else if (v.provider === 'direct_video' && directVideoRef.current) {
+                if (Math.abs(directVideoRef.current.currentTime - sec) > 1.5) {
+                  directVideoRef.current.currentTime = sec;
+                }
+                if (v.isPlaying === false) directVideoRef.current.pause();
+                else directVideoRef.current.play().catch(() => {});
+              }
+            }
+            setRoomVideo(v);
+          }
         } else if (data.type === 'theme_updated') {
           setRoom((prev) => (prev ? { ...prev, theme_id: data.themeId } : prev));
         } else if (data.type === 'room_settings_updated' && data.room) {
@@ -1412,8 +1482,8 @@ export function RoomView({
         </div>
       ) : null}
 
-      {/* Synced Room YouTube / Video Cinema Stage (Above Seats so Guests Sit & Watch Below) */}
-      {roomVideo?.active && roomVideo.videoId ? (
+      {/* Synced Multi-App & Local Watch-Party Video Cinema Stage (Above Seats so Guests Sit & Watch Below) */}
+      {(roomVideo?.active && roomVideo.videoId) || localPhoneVideo ? (
         <div
           style={{
             margin: '0 10px 6px',
@@ -1438,8 +1508,14 @@ export function RoomView({
             }}
           >
             <span style={{ fontWeight: 800, color: '#fef08a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
-              📺 {roomVideo.title} {roomVideo.updatedBy ? `• ${roomVideo.updatedBy}` : ''}
+              📺 {localPhoneVideo ? `${localPhoneVideo.name} (Phone Video)` : `${roomVideo?.title || 'Room Cinema'}`}
+              {!localPhoneVideo && roomVideo?.updatedBy ? ` • ${roomVideo.updatedBy}` : ''}
             </span>
+            {!localPhoneVideo ? (
+              <span style={{ fontSize: 9.5, fontWeight: 800, color: '#6ee7b7', flexShrink: 0 }}>
+                {Math.floor(videoClockSec / 60)}:{String(videoClockSec % 60).padStart(2, '0')}
+              </span>
+            ) : null}
             <button
               type="button"
               onClick={() => setVideoModalVisible(true)}
@@ -1456,26 +1532,16 @@ export function RoomView({
             >
               Change
             </button>
-            <a
-              href={`https://www.youtube.com/watch?v=${roomVideo.videoId}`}
-              target="_blank"
-              rel="noreferrer"
-              style={{
-                background: 'rgba(239,68,68,0.28)',
-                borderRadius: 8,
-                color: '#fecaca',
-                fontSize: 9.5,
-                fontWeight: 800,
-                padding: '2px 7px',
-                textDecoration: 'none',
-              }}
-            >
-              YouTube ↗
-            </a>
-            {(isHostOrAdmin || Boolean(mySeat)) ? (
+            {(isHostOrAdmin || Boolean(mySeat) || Boolean(localPhoneVideo)) ? (
               <button
                 type="button"
-                onClick={() => sendWs({ type: 'room_video_update', active: false })}
+                onClick={() => {
+                  if (localPhoneVideo) {
+                    URL.revokeObjectURL(localPhoneVideo.url);
+                    setLocalPhoneVideo(null);
+                  }
+                  if (roomVideo?.active) sendWs({ type: 'room_video_update', action: 'stop', active: false });
+                }}
                 style={{
                   background: 'none',
                   border: 'none',
@@ -1491,16 +1557,122 @@ export function RoomView({
               </button>
             ) : null}
           </div>
-          <div style={{ width: '100%', height: 156, background: '#000' }}>
-            <iframe
-              key={roomVideo.videoId}
-              src={`https://www.youtube-nocookie.com/embed/${roomVideo.videoId}?autoplay=1&playsinline=1&rel=0`}
-              title={roomVideo.title}
-              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-              allowFullScreen
-              style={{ width: '100%', height: '100%', border: 'none', display: 'block' }}
-            />
+
+          <div style={{ width: '100%', height: 152, background: '#000' }}>
+            {localPhoneVideo ? (
+              <video
+                src={localPhoneVideo.url}
+                controls
+                autoPlay
+                playsInline
+                style={{ width: '100%', height: '100%', display: 'block', background: '#000' }}
+              />
+            ) : roomVideo?.provider === 'direct_video' && roomVideo.mediaUrl ? (
+              <video
+                key={roomVideo.mediaUrl}
+                ref={directVideoRef}
+                src={roomVideo.mediaUrl}
+                controls
+                autoPlay={roomVideo.isPlaying !== false}
+                playsInline
+                onLoadedMetadata={(e) => {
+                  const vid = e.currentTarget;
+                  if (mountedStartSecRef.current > 1 && Math.abs(vid.currentTime - mountedStartSecRef.current) > 1.5) {
+                    vid.currentTime = mountedStartSecRef.current;
+                  }
+                  if (roomVideo.isPlaying === false) vid.pause();
+                }}
+                style={{ width: '100%', height: '100%', display: 'block', background: '#000' }}
+              />
+            ) : (
+              <iframe
+                key={`${roomVideo?.provider || 'youtube'}:${roomVideo?.videoId}`}
+                ref={videoIframeRef}
+                src={
+                  roomVideo?.provider === 'vimeo'
+                    ? `https://player.vimeo.com/video/${roomVideo.videoId}?autoplay=1#t=${mountedStartSecRef.current}s`
+                    : roomVideo?.provider === 'dailymotion'
+                      ? `https://www.dailymotion.com/embed/video/${roomVideo.videoId}?autoplay=1&start=${mountedStartSecRef.current}`
+                      : roomVideo?.provider === 'gdrive'
+                        ? `https://drive.google.com/file/d/${roomVideo.videoId}/preview`
+                        : `https://www.youtube-nocookie.com/embed/${roomVideo?.videoId}?autoplay=1&playsinline=1&rel=0&enablejsapi=1&start=${mountedStartSecRef.current}&origin=${encodeURIComponent(window.location.origin)}`
+                }
+                title={roomVideo?.title || 'Room Video'}
+                allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                allowFullScreen
+                style={{ width: '100%', height: '100%', border: 'none', display: 'block' }}
+              />
+            )}
           </div>
+
+          {!localPhoneVideo && roomVideo?.active && (isHostOrAdmin || Boolean(mySeat)) ? (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 6,
+                padding: '4px 8px',
+                background: 'rgba(15, 23, 42, 0.96)',
+                borderTop: '1px solid rgba(255,255,255,0.08)',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() =>
+                  sendWs({
+                    type: 'room_video_update',
+                    action: roomVideo.isPlaying === false ? 'play' : 'pause',
+                    positionSec:
+                      roomVideo.provider === 'direct_video' && directVideoRef.current
+                        ? Math.floor(directVideoRef.current.currentTime)
+                        : videoClockSec,
+                  })
+                }
+                style={{ ...chipStyle, padding: '2px 8px', fontSize: 10, cursor: 'pointer' }}
+              >
+                {roomVideo.isPlaying === false ? '▶ Play All' : '⏸ Pause All'}
+              </button>
+              <div style={{ display: 'flex', gap: 4 }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = Math.max(0, (roomVideo.provider === 'direct_video' && directVideoRef.current ? Math.floor(directVideoRef.current.currentTime) : videoClockSec) - 15);
+                    sendWs({ type: 'room_video_update', action: 'seek', positionSec: target });
+                  }}
+                  style={{ ...chipStyle, padding: '2px 7px', fontSize: 10, cursor: 'pointer' }}
+                >
+                  ⏪ -15s
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = (roomVideo.provider === 'direct_video' && directVideoRef.current ? Math.floor(directVideoRef.current.currentTime) : videoClockSec) + 15;
+                    sendWs({ type: 'room_video_update', action: 'seek', positionSec: target });
+                  }}
+                  style={{ ...chipStyle, padding: '2px 7px', fontSize: 10, cursor: 'pointer' }}
+                >
+                  +15s ⏩
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    sendWs({
+                      type: 'room_video_update',
+                      action: 'sync',
+                      positionSec:
+                        roomVideo.provider === 'direct_video' && directVideoRef.current
+                          ? Math.floor(directVideoRef.current.currentTime)
+                          : videoClockSec,
+                    })
+                  }
+                  style={{ ...chipStyle, padding: '2px 7px', fontSize: 10, borderColor: '#34d399', color: '#6ee7b7', cursor: 'pointer' }}
+                >
+                  🔄 Sync Everyone
+                </button>
+              </div>
+            </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -3286,7 +3458,7 @@ export function RoomView({
         </div>
       ) : null}
 
-      {/* Room YouTube Video Cinema Mode Modal */}
+      {/* Room Synced Cinema Mode Modal (YouTube, Vimeo, Dailymotion, Drive, MP4 Links & Phone Videos) */}
       {videoModalVisible ? (
         <div className="modal-backdrop bottom" onClick={() => setVideoModalVisible(false)}>
           <div
@@ -3296,18 +3468,18 @@ export function RoomView({
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
               <h3 style={{ margin: 0, fontSize: 16, color: '#fde047', display: 'flex', alignItems: 'center', gap: 6 }}>
-                <Tv size={17} /> Room YouTube Cinema Mode
+                <Tv size={17} /> Synced Room Cinema Mode
               </h3>
               <button onClick={() => setVideoModalVisible(false)} style={{ background: 'none', border: 'none', color: '#fff', fontSize: 18, cursor: 'pointer' }}>✕</button>
             </div>
             <p style={{ fontSize: 11, color: '#cbd5e1', margin: '0 0 10px' }}>
-              Video plays at the top of the room so everyone sitting on seats below can watch & chat together!
+              Supports <strong>YouTube, Vimeo, Dailymotion, Google Drive, Direct MP4 URLs</strong> (live synced for latecomers & all viewers!) or videos from your phone!
             </p>
             <input
               className="input-sand"
               value={videoUrlInput}
               onChange={(e) => setVideoUrlInput(e.target.value)}
-              placeholder="Paste YouTube Link or Video ID (watch?v=... / youtu.be/...)"
+              placeholder="Paste YouTube / Vimeo / Dailymotion / Drive / HTTPS MP4 Link"
               style={{ marginBottom: 8 }}
             />
             <input
@@ -3343,6 +3515,34 @@ export function RoomView({
                   {preset.label}
                 </button>
               ))}
+              <label
+                style={{
+                  padding: '5px 10px',
+                  borderRadius: 12,
+                  border: '1px dashed #34d399',
+                  background: 'rgba(16,185,129,0.2)',
+                  color: '#6ee7b7',
+                  fontSize: 11,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                📂 Pick Phone Video
+                <input
+                  type="file"
+                  accept="video/*"
+                  style={{ display: 'none' }}
+                  onChange={(ev) => {
+                    const f = ev.target.files?.[0];
+                    if (!f) return;
+                    if (localPhoneVideo?.url) URL.revokeObjectURL(localPhoneVideo.url);
+                    setLocalPhoneVideo({ name: f.name.replace(/\.[^/.]+$/, ''), url: URL.createObjectURL(f) });
+                    setVideoModalVisible(false);
+                    onToast(`📺 Playing local video: ${f.name}`);
+                    ev.target.value = '';
+                  }}
+                />
+              </label>
               <a
                 href="https://m.youtube.com"
                 target="_blank"
@@ -3366,11 +3566,16 @@ export function RoomView({
                 type="button"
                 onClick={() => {
                   if (!videoUrlInput.trim()) {
-                    onToast('Paste a YouTube URL or Video ID first');
+                    onToast('Paste a YouTube, Vimeo, Drive, or MP4 link first');
                     return;
+                  }
+                  if (localPhoneVideo?.url) {
+                    URL.revokeObjectURL(localPhoneVideo.url);
+                    setLocalPhoneVideo(null);
                   }
                   sendWs({
                     type: 'room_video_update',
+                    action: 'start',
                     active: true,
                     urlOrId: videoUrlInput.trim(),
                     title: videoTitleInput.trim() || 'Room Cinema Stage',
@@ -3380,13 +3585,17 @@ export function RoomView({
                 className="gold-btn"
                 style={{ flex: 1 }}
               >
-                ▶ Play Video in Room
+                ▶ Sync & Play for Room
               </button>
-              {roomVideo?.active ? (
+              {(roomVideo?.active || localPhoneVideo) ? (
                 <button
                   type="button"
                   onClick={() => {
-                    sendWs({ type: 'room_video_update', active: false });
+                    if (localPhoneVideo?.url) {
+                      URL.revokeObjectURL(localPhoneVideo.url);
+                      setLocalPhoneVideo(null);
+                    }
+                    sendWs({ type: 'room_video_update', action: 'stop', active: false });
                     setVideoModalVisible(false);
                   }}
                   style={{

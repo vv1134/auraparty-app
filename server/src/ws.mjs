@@ -33,29 +33,67 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
   const roomVisitedUsers = new Map(); // roomId -> Set<userId> for fair per-visitor heat boosts
   const roomVideoStates = new Map(); // roomId -> { active, videoId, title, updatedBy, updatedAt }
 
-  function extractYoutubeVideoId(raw) {
+  function parseRoomVideoSource(raw) {
     const str = String(raw || '').trim();
-    if (!str) return '';
-    if (/^[a-zA-Z0-9_-]{11}$/.test(str)) return str;
+    if (!str) return null;
+    if (/^[a-zA-Z0-9_-]{11}$/.test(str)) {
+      return { provider: 'youtube', videoId: str, mediaUrl: '' };
+    }
     try {
-      const u = new URL(str.startsWith('http') ? str : `https://${str}`);
+      const normalized = str.startsWith('http://') || str.startsWith('https://') ? str : `https://${str}`;
+      const u = new URL(normalized);
       const host = u.hostname.replace(/^www\./, '').toLowerCase();
       if (host === 'youtu.be') {
         const id = u.pathname.replace(/^\/+/, '').split('/')[0];
-        return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : '';
+        return /^[a-zA-Z0-9_-]{11}$/.test(id) ? { provider: 'youtube', videoId: id, mediaUrl: '' } : null;
       }
       if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'music.youtube.com' || host === 'youtube-nocookie.com') {
         const v = u.searchParams.get('v');
-        if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return v;
+        if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return { provider: 'youtube', videoId: v, mediaUrl: '' };
         const parts = u.pathname.split('/').filter(Boolean);
-        if (parts.length >= 2 && ['embed', 'shorts', 'live', 'v'].includes(parts[0])) {
-          return /^[a-zA-Z0-9_-]{11}$/.test(parts[1]) ? parts[1] : '';
+        if (parts.length >= 2 && ['embed', 'shorts', 'live', 'v'].includes(parts[0]) && /^[a-zA-Z0-9_-]{11}$/.test(parts[1])) {
+          return { provider: 'youtube', videoId: parts[1], mediaUrl: '' };
         }
+        return null;
+      }
+      if (host === 'vimeo.com' || host === 'player.vimeo.com') {
+        const match = u.pathname.match(/\/(?:video\/)?(\d{5,15})/);
+        if (match) return { provider: 'vimeo', videoId: match[1], mediaUrl: '' };
+        return null;
+      }
+      if (host === 'dailymotion.com' || host === 'dai.ly') {
+        const match = host === 'dai.ly'
+          ? u.pathname.match(/\/([a-zA-Z0-9]+)/)
+          : u.pathname.match(/\/video\/([a-zA-Z0-9]+)/);
+        if (match) return { provider: 'dailymotion', videoId: match[1], mediaUrl: '' };
+        return null;
+      }
+      if (host === 'drive.google.com') {
+        const mFile = u.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+        const qId = u.searchParams.get('id');
+        const gid = mFile?.[1] || (qId && /^[a-zA-Z0-9_-]+$/.test(qId) ? qId : '');
+        if (gid) return { provider: 'gdrive', videoId: gid, mediaUrl: '' };
+        return null;
+      }
+      if (u.protocol === 'https:') {
+        return { provider: 'direct_video', videoId: u.toString(), mediaUrl: u.toString() };
       }
     } catch {
       // Ignore malformed URLs
     }
-    return '';
+    return null;
+  }
+
+  function serializeVideoState(video) {
+    if (!video || !video.active) return { active: false };
+    const now = Date.now();
+    const elapsed = video.isPlaying ? Math.max(0, (now - (video.updatedAtMs || now)) / 1000) : 0;
+    const currentPositionSec = Math.max(0, Math.floor((video.basePositionSec || 0) + elapsed));
+    return {
+      ...video,
+      currentPositionSec,
+      serverNowMs: now,
+    };
   }
 
   function attachUpgradeServer(httpOrHttpsServer) {
@@ -254,7 +292,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
 
         const activeVideo = roomVideoStates.get(room.id);
         if (activeVideo && activeVideo.active) {
-          ws.send(JSON.stringify({ type: 'room_video_state', roomId: room.id, video: activeVideo }));
+          ws.send(JSON.stringify({ type: 'room_video_state', roomId: room.id, video: serializeVideoState(activeVideo) }));
         }
 
         const existingPeers = [];
@@ -671,26 +709,57 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
           sendJson(ws, { type: 'error_notice', error: 'Take a mic seat or ask Host to play Room Video' });
           return;
         }
-        if (!msg.active) {
-          const closed = { active: false, videoId: '', title: '', updatedBy: ws.user?.name || user.name, updatedAt: new Date().toISOString() };
+        const action = String(msg.action || (msg.active === false ? 'stop' : 'start'));
+        if (action === 'stop' || msg.active === false) {
           roomVideoStates.delete(roomId);
-          broadcastToRoom(roomId, { type: 'room_video_state', roomId, video: closed });
+          broadcastToRoom(roomId, {
+            type: 'room_video_state',
+            roomId,
+            video: { active: false, updatedBy: ws.user?.name || user.name },
+          });
           return;
         }
-        const vid = extractYoutubeVideoId(msg.urlOrId);
-        if (!vid) {
-          sendJson(ws, { type: 'error_notice', error: 'Paste a valid YouTube link or 11-char Video ID' });
+
+        const existing = roomVideoStates.get(roomId);
+        const now = Date.now();
+        if (existing && existing.active && ['pause', 'play', 'seek', 'sync'].includes(action)) {
+          const live = serializeVideoState(existing);
+          const requestedPos = Number.isFinite(Number(msg.positionSec))
+            ? Math.max(0, Number(msg.positionSec))
+            : live.currentPositionSec;
+          const updated = {
+            ...existing,
+            isPlaying: action === 'pause' ? false : action === 'play' ? true : existing.isPlaying,
+            basePositionSec: requestedPos,
+            updatedAtMs: now,
+            updatedBy: ws.user?.name || user.name,
+          };
+          roomVideoStates.set(roomId, updated);
+          broadcastToRoom(roomId, { type: 'room_video_state', roomId, video: serializeVideoState(updated) });
+          return;
+        }
+
+        const parsed = parseRoomVideoSource(msg.urlOrId);
+        if (!parsed) {
+          sendJson(ws, {
+            type: 'error_notice',
+            error: 'Paste a valid YouTube, Vimeo, Dailymotion, Google Drive, or HTTPS MP4 video link',
+          });
           return;
         }
         const videoState = {
           active: true,
-          videoId: vid,
-          title: String(msg.title || 'YouTube Cinema Stage').trim().slice(0, 80) || 'YouTube Cinema Stage',
+          provider: parsed.provider,
+          videoId: parsed.videoId,
+          mediaUrl: parsed.mediaUrl,
+          title: String(msg.title || 'Room Cinema Stage').trim().slice(0, 80) || 'Room Cinema Stage',
+          isPlaying: true,
+          basePositionSec: Math.max(0, Number(msg.positionSec || 0)),
+          updatedAtMs: now,
           updatedBy: ws.user?.name || user.name,
-          updatedAt: new Date().toISOString(),
         };
         roomVideoStates.set(roomId, videoState);
-        broadcastToRoom(roomId, { type: 'room_video_state', roomId, video: videoState });
+        broadcastToRoom(roomId, { type: 'room_video_state', roomId, video: serializeVideoState(videoState) });
         return;
       }
 

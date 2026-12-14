@@ -563,14 +563,65 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   hostWs.send(
     JSON.stringify({
       type: 'room_video_update',
+      action: 'start',
       active: true,
       urlOrId: 'https://youtu.be/jfKfPfyJRdk',
       title: 'Lofi Party Stage',
+      positionSec: 45,
     })
   );
   const syncedVideo = await videoBroadcast;
+  assert.equal(syncedVideo.provider, 'youtube');
   assert.equal(syncedVideo.videoId, 'jfKfPfyJRdk');
   assert.equal(syncedVideo.title, 'Lofi Party Stage');
+  assert.ok(syncedVideo.currentPositionSec >= 45);
+
+  // Latecomer joining room receives synced timestamp rather than starting at 0
+  const fanWsUrl = `${srv.baseUrl.replace('http://', 'ws://')}/ws?token=${encodeURIComponent(fanToken)}`;
+  const fanWs = new WebSocket(fanWsUrl);
+  await new Promise((res, rej) => {
+    fanWs.once('open', res);
+    fanWs.once('error', rej);
+  });
+  const lateJoinVideo = new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('Timeout waiting for late joiner video sync')), 2000);
+    fanWs.on('message', (raw) => {
+      const ev = JSON.parse(String(raw));
+      if (ev.type === 'room_video_state' && ev.video?.active) {
+        clearTimeout(t);
+        resolve(ev.video);
+      }
+    });
+  });
+  fanWs.send(JSON.stringify({ type: 'join_room', roomId }));
+  const joinedVideo = await lateJoinVideo;
+  assert.equal(joinedVideo.videoId, 'jfKfPfyJRdk');
+  assert.ok(joinedVideo.currentPositionSec >= 45);
+  assert.equal(joinedVideo.isPlaying, true);
+  fanWs.close();
+
+  // Direct MP4 / external app URL also parses cleanly
+  const mp4Broadcast = new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('Timeout waiting for direct_video')), 2000);
+    hostWs.on('message', (raw) => {
+      const ev = JSON.parse(String(raw));
+      if (ev.type === 'room_video_state' && ev.video?.provider === 'direct_video') {
+        clearTimeout(t);
+        resolve(ev.video);
+      }
+    });
+  });
+  hostWs.send(
+    JSON.stringify({
+      type: 'room_video_update',
+      action: 'start',
+      active: true,
+      urlOrId: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
+      title: 'External MP4 Clip',
+    })
+  );
+  const mp4Video = await mp4Broadcast;
+  assert.equal(mp4Video.provider, 'direct_video');
   hostWs.close();
 
   // Persistent SQLite Media Blobs + 1-to-1 Private DM Photo Verification
