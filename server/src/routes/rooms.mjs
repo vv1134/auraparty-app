@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Router } from 'express';
 import { z } from 'zod';
+import { saveMediaDataUrl } from '../mediaStore.mjs';
 import { ROCKET_LEVEL_THRESHOLDS, ROOM_LOGOS, ROOM_THEMES } from '../config.mjs';
 import { adjustBalance, runInTransaction } from '../db.mjs';
 
@@ -22,22 +23,18 @@ const roomSettingsSchema = z.object({
   logoUrl: z.string().max(3_500_000).optional(),
 });
 
-function resolveRoomLogoValue(logoUrl, roomId, uploadsDir) {
+function resolveRoomLogoValue(db, logoUrl, roomId, uploadsDir) {
   if (!logoUrl) return 'crown_emerald';
   if (ROOM_LOGOS.some((l) => l.id === logoUrl)) return logoUrl;
-  const match = /^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)$/i.exec(logoUrl);
-  if (match && uploadsDir) {
-    const ext = match[1].toLowerCase() === 'jpeg' ? 'jpg' : match[1].toLowerCase();
-    const buffer = Buffer.from(match[2], 'base64');
-    if (buffer.length > 2_500_000) {
-      const err = new Error('Room logo image must be under 2.5 MB.');
-      err.statusCode = 400;
-      throw err;
-    }
-    fs.mkdirSync(uploadsDir, { recursive: true });
-    const filename = `room_logo_${roomId.replace(/[^a-zA-Z0-9_-]/g, '')}_${Date.now()}.${ext}`;
-    fs.writeFileSync(path.join(uploadsDir, filename), buffer);
-    return `/uploads/${filename}`;
+  if (/^data:image\//i.test(logoUrl)) {
+    return saveMediaDataUrl({
+      db,
+      uploadsDir,
+      dataUrl: logoUrl,
+      prefix: 'room_logo',
+      suffix: roomId,
+      errorLabel: 'Room logo image',
+    });
   }
   if (logoUrl.startsWith('/uploads/') || logoUrl.startsWith('https://')) return logoUrl;
   return 'crown_emerald';
@@ -137,7 +134,7 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     const roomCode = String(10000000 + crypto.randomInt(89999999));
     let resolvedLogo = 'crown_emerald';
     try {
-      resolvedLogo = resolveRoomLogoValue(logoUrl, roomId, uploadsDir);
+      resolvedLogo = resolveRoomLogoValue(db, logoUrl, roomId, uploadsDir);
     } catch (err) {
       return res.status(err.statusCode || 400).json({ error: err.message });
     }
@@ -463,7 +460,7 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     let nextLogo = room.logo_url || 'crown_emerald';
     if (parsed.data.logoUrl !== undefined) {
       try {
-        nextLogo = resolveRoomLogoValue(parsed.data.logoUrl, roomId, uploadsDir);
+        nextLogo = resolveRoomLogoValue(db, parsed.data.logoUrl, roomId, uploadsDir);
       } catch (err) {
         return res.status(err.statusCode || 400).json({ error: err.message });
       }

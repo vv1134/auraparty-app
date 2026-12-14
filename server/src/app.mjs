@@ -9,6 +9,7 @@ import { initDatabase } from './db.mjs';
 import { createAuthMiddleware, requireAdmin, requireSuperAdmin } from './auth.mjs';
 import { attachWebSocketServer } from './ws.mjs';
 import { getCloudDbStatus } from './cloudSync.mjs';
+import { syncDiskUploadsIntoDb } from './mediaStore.mjs';
 import { createAuthRouter } from './routes/auth.mjs';
 import { createAdminRouter } from './routes/admin.mjs';
 import { createRoomsRouter } from './routes/rooms.mjs';
@@ -34,6 +35,7 @@ export function createAppServer(configOverrides = {}) {
   const uploadsDir =
     configOverrides.uploadsDir || path.join(SERVER_ROOT, 'data', 'uploads');
   fs.mkdirSync(uploadsDir, { recursive: true });
+  syncDiskUploadsIntoDb(db, uploadsDir);
 
   const app = express();
   const server = http.createServer(app);
@@ -66,7 +68,28 @@ export function createAppServer(configOverrides = {}) {
       },
     })
   );
-  app.use('/uploads', express.static(uploadsDir));
+  app.use('/uploads', (req, res, next) => {
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    next();
+  }, express.static(uploadsDir, { maxAge: '7d' }));
+
+  app.get('/uploads/:filename', (req, res) => {
+    const safeName = path.basename(req.params.filename || '');
+    if (!safeName) return res.status(404).end();
+    const row = db.prepare('SELECT mime_type, data_b64 FROM media_blobs WHERE id = ?').get(safeName);
+    if (!row) return res.status(404).end();
+    const buf = Buffer.from(row.data_b64, 'base64');
+    try {
+      fs.mkdirSync(uploadsDir, { recursive: true });
+      fs.writeFileSync(path.join(uploadsDir, safeName), buf);
+    } catch {
+      // ignore disk cache write failures
+    }
+    res.setHeader('Content-Type', row.mime_type || 'image/jpeg');
+    res.setHeader('Cache-Control', 'public, max-age=31536000');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    return res.send(buf);
+  });
 
   const webDistPath = path.resolve(SERVER_ROOT, '..', 'web', 'dist');
   const readWebBuildMeta = () => {
@@ -128,7 +151,7 @@ export function createAppServer(configOverrides = {}) {
   app.use('/api/wallet', createWalletRouter({ db, config, requireAuth }));
   app.use('/api/gifts', createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser, broadcastGlobal }));
   app.use('/api/discover', createDiscoverRouter({ db, requireAuth, uploadsDir }));
-  app.use('/api/messages', createMessagesRouter({ db, requireAuth, notifyUser }));
+  app.use('/api/messages', createMessagesRouter({ db, requireAuth, notifyUser, uploadsDir }));
   app.use('/api/rewards', createRewardsRouter({ db, requireAuth }));
   app.use('/api/store', createStoreRouter({ db, requireAuth, notifyUser }));
   app.use('/api/games', createGamesRouter({ db, requireAuth, broadcastGlobal }));

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Router } from 'express';
 import { z } from 'zod';
+import { saveMediaDataUrl } from '../mediaStore.mjs';
 
 const createPostSchema = z.object({
   topic: z.enum(['Party', 'Family', 'CP Life', 'Game']).optional().default('Party'),
@@ -11,24 +12,15 @@ const createPostSchema = z.object({
   imageDataUrl: z.string().max(3_500_000).optional().default(''),
 });
 
-function savePostImageDataUrl(dataUrl, postId, uploadsDir) {
-  const match = /^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)$/i.exec(dataUrl);
-  if (!match) {
-    const err = new Error('Post photo must be a PNG, JPG, or WEBP image.');
-    err.statusCode = 400;
-    throw err;
-  }
-  const ext = match[1].toLowerCase() === 'jpeg' ? 'jpg' : match[1].toLowerCase();
-  const buffer = Buffer.from(match[2], 'base64');
-  if (buffer.length > 2_500_000) {
-    const err = new Error('Post photo must be under 2.5 MB.');
-    err.statusCode = 400;
-    throw err;
-  }
-  fs.mkdirSync(uploadsDir, { recursive: true });
-  const filename = `post_${postId.replace(/[^a-zA-Z0-9_-]/g, '')}_${Date.now()}.${ext}`;
-  fs.writeFileSync(path.join(uploadsDir, filename), buffer);
-  return `/uploads/${filename}`;
+function savePostImageDataUrl(db, dataUrl, postId, uploadsDir) {
+  return saveMediaDataUrl({
+    db,
+    uploadsDir,
+    dataUrl,
+    prefix: 'post',
+    suffix: postId,
+    errorLabel: 'Post photo',
+  });
 }
 
 const commentSchema = z.object({
@@ -106,7 +98,7 @@ export function createDiscoverRouter({ db, requireAuth, uploadsDir }) {
     let imageUrl = '';
     if (parsed.data.imageDataUrl && uploadsDir) {
       try {
-        imageUrl = savePostImageDataUrl(parsed.data.imageDataUrl, postId, uploadsDir);
+        imageUrl = savePostImageDataUrl(db, parsed.data.imageDataUrl, postId, uploadsDir);
       } catch (err) {
         return res.status(err.statusCode || 400).json({ error: err.message });
       }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Send, X } from 'lucide-react';
-import { apiRequest } from '../api';
+import { ImagePlus, Send, X } from 'lucide-react';
+import { apiRequest, resolveMediaUrl } from '../api';
+import { resizeImageToDataUrl } from '../utils/imageResize';
 import { AvatarDisplay } from './AvatarDisplay';
 import { BadgeChip } from './badges/BadgeChip';
 
@@ -28,12 +29,15 @@ interface DmRow {
   sender_id: string;
   receiver_id?: string;
   content: string;
+  image_url?: string;
   created_at: string;
 }
 
 export function DirectChatModal({ peer, currentUserId, onClose, onOpenProfile, onToast }: DirectChatModalProps) {
   const [messages, setMessages] = useState<DmRow[]>([]);
   const [text, setText] = useState('');
+  const [pendingPhoto, setPendingPhoto] = useState('');
+  const [zoomPhoto, setZoomPhoto] = useState('');
   const [sending, setSending] = useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
 
@@ -68,19 +72,32 @@ export function DirectChatModal({ peer, currentUserId, onClose, onOpenProfile, o
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     const content = text.trim();
-    if (!content || sending) return;
+    if ((!content && !pendingPhoto) || sending) return;
     setSending(true);
     try {
       const res = await apiRequest<{ message: DmRow }>('/api/messages/dm', {
         method: 'POST',
-        body: { receiverId: peer.id, content },
+        body: { receiverId: peer.id, content, imageDataUrl: pendingPhoto || undefined },
       });
       setMessages((prev) => [...prev, res.message]);
       setText('');
+      setPendingPhoto('');
     } catch (err: any) {
       onToast?.(err.message || 'Could not send message');
     } finally {
       setSending(false);
+    }
+  };
+
+  const handlePickPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await resizeImageToDataUrl(file);
+      setPendingPhoto(dataUrl);
+    } catch (err: any) {
+      onToast?.(err.message || 'Could not read image');
     }
   };
 
@@ -179,7 +196,29 @@ export function DirectChatModal({ peer, currentUserId, onClose, onOpenProfile, o
                     color: '#fff',
                   }}
                 >
-                  <div>{m.content}</div>
+                  {m.image_url ? (
+                    <button
+                      type="button"
+                      onClick={() => setZoomPhoto(resolveMediaUrl(m.image_url))}
+                      style={{
+                        display: 'block',
+                        padding: 0,
+                        border: 'none',
+                        background: 'none',
+                        cursor: 'pointer',
+                        marginBottom: m.content ? 6 : 0,
+                        borderRadius: 10,
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <img
+                        src={resolveMediaUrl(m.image_url)}
+                        alt="Chat attachment"
+                        style={{ maxWidth: 210, maxHeight: 220, borderRadius: 10, display: 'block', objectFit: 'cover' }}
+                      />
+                    </button>
+                  ) : null}
+                  {m.content ? <div>{m.content}</div> : null}
                   <div style={{ fontSize: 9, opacity: 0.7, marginTop: 3, textAlign: mine ? 'right' : 'left' }}>
                     {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </div>
@@ -190,24 +229,90 @@ export function DirectChatModal({ peer, currentUserId, onClose, onOpenProfile, o
           <div ref={endRef} />
         </div>
 
-        <form onSubmit={handleSend} style={{ display: 'flex', gap: 8, paddingTop: 8 }}>
+        {pendingPhoto ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingTop: 6 }}>
+            <div style={{ position: 'relative' }}>
+              <img
+                src={pendingPhoto}
+                alt="Preview"
+                style={{ width: 56, height: 56, borderRadius: 10, objectFit: 'cover', border: '1.5px solid #fde047' }}
+              />
+              <button
+                type="button"
+                onClick={() => setPendingPhoto('')}
+                style={{
+                  position: 'absolute',
+                  top: -6,
+                  right: -6,
+                  width: 18,
+                  height: 18,
+                  borderRadius: '50%',
+                  border: 'none',
+                  background: '#ef4444',
+                  color: '#fff',
+                  fontSize: 10,
+                  fontWeight: 900,
+                  cursor: 'pointer',
+                }}
+              >
+                ✕
+              </button>
+            </div>
+            <span style={{ fontSize: 11, color: '#fde047' }}>Photo ready — tap Send!</span>
+          </div>
+        ) : null}
+
+        <form onSubmit={handleSend} style={{ display: 'flex', alignItems: 'center', gap: 6, paddingTop: 8 }}>
+          <label
+            title="Send Photo"
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 12,
+              background: 'rgba(255,255,255,0.12)',
+              border: '1px solid rgba(250,204,21,0.45)',
+              color: '#fde047',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          >
+            <ImagePlus size={18} />
+            <input type="file" accept="image/*" onChange={handlePickPhoto} style={{ display: 'none' }} />
+          </label>
           <input
             className="input-sand"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={`Message ${peer.name}...`}
-            style={{ flex: 1 }}
+            placeholder={pendingPhoto ? 'Optional caption...' : `Message ${peer.name}...`}
+            style={{ flex: 1, minWidth: 0 }}
           />
           <button
             type="submit"
             disabled={sending}
             className="gold-btn"
-            style={{ padding: '0 16px', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+            style={{ padding: '0 14px', height: 38, display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}
           >
             <Send size={15} /> Send
           </button>
         </form>
       </div>
+
+      {zoomPhoto ? (
+        <div
+          className="modal-backdrop"
+          style={{ zIndex: 140, background: 'rgba(0,0,0,0.88)' }}
+          onClick={() => setZoomPhoto('')}
+        >
+          <img
+            src={zoomPhoto}
+            alt="Full Photo"
+            style={{ maxWidth: '94vw', maxHeight: '84vh', borderRadius: 14, border: '2px solid #fde047', objectFit: 'contain' }}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -14,18 +14,78 @@ interface ArcadeGameProps {
   onBack: () => void;
 }
 
-const GAME_TITLES: Record<string, { title: string; icon: AuraIconName; bg: string }> = {
-  lucky_olympus: { title: 'LUCKY OLYMPUS', icon: 'bolt', bg: 'linear-gradient(180deg,#162a68,#070d20)' },
-  lion_tiger: { title: 'LION OR TIGER', icon: 'lion', bg: 'linear-gradient(180deg,#4a1313,#0d0816)' },
-  crash: { title: 'SPACE CRASH', icon: 'rocket', bg: 'linear-gradient(180deg,#1e1b4b,#060812)' },
-  fishing: { title: 'OCEAN FISHING', icon: 'shark', bg: 'linear-gradient(180deg,#03547e,#021d2b)' },
-  slot_frenzy: { title: 'SLOT FRENZY 777', icon: 'seven', bg: 'linear-gradient(180deg,#0e4727,#041a0d)' },
-  chicken_cross: { title: 'CHICKEN CROSS', icon: 'chicken', bg: 'linear-gradient(180deg,#172e66,#09122b)' },
-  teen_patti: { title: 'TEEN PATTI', icon: 'crown', bg: 'linear-gradient(180deg,#5e1212,#190505)' },
-  ludo: { title: 'LUDO ARENA', icon: 'ludo_dice', bg: 'linear-gradient(180deg,#064030,#021c15)' },
+const GAME_TITLES: Record<string, { title: string; icon: AuraIconName; bg: string; heroImg: string }> = {
+  lucky_olympus: {
+    title: 'LUCKY OLYMPUS',
+    icon: 'bolt',
+    bg: 'linear-gradient(180deg,#162a68,#070d20)',
+    heroImg: '/assets/art/game_olympus.jpg',
+  },
+  lion_tiger: {
+    title: 'LION OR TIGER',
+    icon: 'lion',
+    bg: 'linear-gradient(180deg,#4a1313,#0d0816)',
+    heroImg: '/assets/art/game_lion_tiger.jpg',
+  },
+  crash: {
+    title: 'SPACE CRASH',
+    icon: 'rocket',
+    bg: 'linear-gradient(180deg,#1e1b4b,#060812)',
+    heroImg: '/assets/art/game_crash.jpg',
+  },
+  fishing: {
+    title: 'OCEAN FISHING',
+    icon: 'shark',
+    bg: 'linear-gradient(180deg,#03547e,#021d2b)',
+    heroImg: '/assets/art/game_fishing.png',
+  },
+  slot_frenzy: {
+    title: 'SLOT FRENZY 777',
+    icon: 'seven',
+    bg: 'linear-gradient(180deg,#0e4727,#041a0d)',
+    heroImg: '/assets/art/game_slots.png',
+  },
+  chicken_cross: {
+    title: 'CHICKEN CROSS',
+    icon: 'chicken',
+    bg: 'linear-gradient(180deg,#172e66,#09122b)',
+    heroImg: '/assets/art/game_chicken.jpg',
+  },
+  teen_patti: {
+    title: 'TEEN PATTI ROYAL',
+    icon: 'crown',
+    bg: 'linear-gradient(180deg,#5e1212,#190505)',
+    heroImg: '/assets/art/game_teen_patti.jpg',
+  },
+  ludo: {
+    title: 'LUDO ROYAL ARENA',
+    icon: 'ludo_dice',
+    bg: 'linear-gradient(180deg,#064030,#021c15)',
+    heroImg: '/assets/games/ludo_board_hd.jpg',
+  },
 };
 
 const WAGER_OPTIONS = [50, 100, 500, 1000, 5000];
+
+const OLYMPUS_SPRITES: Record<string, string> = {
+  '⚡': '/assets/games/sprites/sym_zeus_bolt.png',
+  '👑': '/assets/games/sprites/sym_royal_crown.png',
+  '🔱': '/assets/games/sprites/sym_poseidon_trident.png',
+  '🏺': '/assets/games/sprites/sym_gold_chalice.png',
+  '💎': '/assets/games/sprites/sym_blue_diamond.png',
+  '💍': '/assets/games/sprites/sym_emerald_ring.png',
+};
+
+const OLYMPUS_KEYS = Object.keys(OLYMPUS_SPRITES);
+
+const SLOT_SPRITES: Record<string, string> = {
+  '7️⃣': '/assets/games/sprites/sym_lucky_777.png',
+  '💎': '/assets/games/sprites/sym_blue_diamond.png',
+  '👑': '/assets/games/sprites/sym_royal_crown.png',
+  '🔔': '/assets/games/sprites/sym_gold_bell.png',
+  '🍒': '/assets/games/sprites/sym_ruby_cherries.png',
+  '🍇': '/assets/games/sprites/sym_gold_chalice.png',
+};
 
 export function ArcadeGameShell({
   gameId,
@@ -39,7 +99,12 @@ export function ArcadeGameShell({
   const [wager, setWager] = useState(100);
   const [busy, setBusy] = useState(false);
 
-  const meta = GAME_TITLES[gameId] || { title: gameId.toUpperCase(), icon: 'gamepad' as AuraIconName, bg: '#070a14' };
+  const meta = GAME_TITLES[gameId] || {
+    title: gameId.toUpperCase(),
+    icon: 'gamepad' as AuraIconName,
+    bg: '#070a14',
+    heroImg: '/assets/art/banner_dragon.jpg',
+  };
   const practice = useFunWallet;
   const availableBalance = useFunWallet ? Number(user.funCoins || 0) : user.coinBalance;
 
@@ -71,14 +136,14 @@ export function ArcadeGameShell({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: meta.bg, color: '#fff', position: 'relative' }}>
-      <LiveStageCanvas variant="cosmic" density={22} />
+      <LiveStageCanvas variant="cosmic" density={24} />
 
-      {/* Unified Header */}
+      {/* Unified Royal Header */}
       <div style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px' }}>
         <button onClick={onBack} style={pillBtn}>‹ Back</button>
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <AuraIcon name={meta.icon} size={20} />
-          <strong style={{ fontSize: 14, color: 'var(--gold-light)' }}>{meta.title}</strong>
+          <strong style={{ fontSize: 14, color: 'var(--gold-light)', letterSpacing: 0.4 }}>{meta.title}</strong>
         </div>
         <button
           onClick={() => setUseFunWallet((p) => !p)}
@@ -101,7 +166,9 @@ export function ArcadeGameShell({
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '6px 12px',
-          background: 'rgba(0,0,0,0.38)',
+          background: 'rgba(0,0,0,0.42)',
+          borderTop: '1px solid rgba(250,204,21,0.2)',
+          borderBottom: '1px solid rgba(250,204,21,0.2)',
           fontSize: 12,
         }}
       >
@@ -118,7 +185,7 @@ export function ArcadeGameShell({
                 padding: '3px 7px',
                 borderRadius: 10,
                 border: `1px solid ${wager === w ? '#fde047' : 'rgba(255,255,255,0.25)'}`,
-                background: wager === w ? 'var(--gold-primary)' : 'transparent',
+                background: wager === w ? 'var(--gold-primary)' : 'rgba(255,255,255,0.06)',
                 color: wager === w ? '#111' : '#fff',
                 fontSize: 10,
                 fontWeight: 800,
@@ -131,7 +198,57 @@ export function ArcadeGameShell({
         </div>
       </div>
 
-      <div className="scroll-area" style={{ position: 'relative', zIndex: 2, padding: 14 }}>
+      <div className="scroll-area" style={{ position: 'relative', zIndex: 2, padding: 12 }}>
+        {/* Royal Backdrop Hero Banner */}
+        <div
+          style={{
+            height: 68,
+            borderRadius: 14,
+            marginBottom: 10,
+            overflow: 'hidden',
+            position: 'relative',
+            border: '1.5px solid rgba(250,204,21,0.55)',
+            boxShadow: '0 6px 18px rgba(0,0,0,0.45)',
+          }}
+        >
+          <img
+            src={meta.heroImg}
+            alt={meta.title}
+            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background: 'linear-gradient(90deg, rgba(6,10,24,0.88) 0%, rgba(6,10,24,0.35) 60%, rgba(6,10,24,0.82) 100%)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '0 14px',
+            }}
+          >
+            <div>
+              <div style={{ fontSize: 10, fontWeight: 900, color: '#6ee7b7', letterSpacing: 0.5 }}>
+                ROYAL GEMINI EDITION
+              </div>
+              <div style={{ fontSize: 15, fontWeight: 900, color: '#fde047' }}>{meta.title}</div>
+            </div>
+            <span
+              style={{
+                padding: '3px 9px',
+                borderRadius: 999,
+                background: 'rgba(250,204,21,0.2)',
+                border: '1px solid #fde047',
+                fontSize: 10,
+                fontWeight: 900,
+                color: '#fffbeb',
+              }}
+            >
+              Bet: {wager >= 1000 ? `${wager / 1000}K` : wager}
+            </span>
+          </div>
+        </div>
+
         {gameId === 'lucky_olympus' && <LuckyOlympusBoard busy={busy} onPlay={() => playRound()} wager={wager} />}
         {gameId === 'lion_tiger' && <LionTigerBoard busy={busy} onPlay={(side) => playRound({ side })} wager={wager} />}
         {gameId === 'crash' && <CrashBoard busy={busy} onPlay={(targetCashout) => playRound({ targetCashout })} wager={wager} />}
@@ -145,24 +262,16 @@ export function ArcadeGameShell({
   );
 }
 
-/* 1. Lucky Olympus with Spinning Grid + Zeus Lightning Strike */
+/* 1. Lucky Olympus with Gemini 3D Relics & Lightning Sphere Strike */
 function LuckyOlympusBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () => Promise<any>; wager: number }) {
-  const symToIcon: Record<string, AuraIconName> = {
-    '⚡': 'bolt',
-    '👑': 'crown',
-    '🔱': 'trident',
-    '🏺': 'amphora',
-    '💎': 'diamond',
-    '💍': 'ring',
-  };
-  const [grid, setGrid] = useState<AuraIconName[]>([
-    'bolt', 'crown', 'trident', 'amphora', 'diamond',
-    'ring', 'bolt', 'crown', 'diamond', 'trident',
-    'amphora', 'bolt', 'crown', 'diamond', 'ring',
+  const [grid, setGrid] = useState<string[]>([
+    '⚡', '👑', '🔱', '🏺', '💎',
+    '💍', '⚡', '👑', '💎', '🔱',
+    '🏺', '⚡', '👑', '💎', '💍',
   ]);
   const [spinning, setSpinning] = useState(false);
   const [lightningStrike, setLightningStrike] = useState<number | null>(null);
-  const [status, setStatus] = useState('Spin to align 4+ Zeus relics & hit Lightning Orbs!');
+  const [status, setStatus] = useState('Spin to align 4+ Zeus Relics & hit Lightning Orbs!');
 
   const spin = async () => {
     if (spinning || busy) return;
@@ -176,21 +285,19 @@ function LuckyOlympusBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () 
       return;
     }
 
-    const iconsList: AuraIconName[] = ['bolt', 'crown', 'trident', 'amphora', 'diamond', 'ring'];
     let ticks = 0;
     const iv = window.setInterval(() => {
       ticks += 1;
-      setGrid(Array.from({ length: 15 }, () => iconsList[Math.floor(Math.random() * iconsList.length)]));
-      if (ticks >= 7) {
+      setGrid(Array.from({ length: 15 }, () => OLYMPUS_KEYS[Math.floor(Math.random() * OLYMPUS_KEYS.length)]));
+      if (ticks >= 8) {
         window.clearInterval(iv);
-        const mapped = (res.detail.grid as string[]).map((s) => symToIcon[s] || 'bolt');
-        setGrid(mapped);
+        setGrid((res.detail.grid as string[]) || OLYMPUS_KEYS);
         setSpinning(false);
         const orb = Number(res.detail.lightningOrb || 1);
         if (orb > 1 || res.payoutAmount > 0) {
           setLightningStrike(orb);
           playGameFx('win');
-          setTimeout(() => setLightningStrike(null), 1900);
+          setTimeout(() => setLightningStrike(null), 2000);
         } else {
           playGameFx('lose');
         }
@@ -200,18 +307,38 @@ function LuckyOlympusBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () 
             : `Orb ${orb}x • Spin again for Thunder Bonus!`
         );
       }
-    }, 90);
+    }, 85);
   };
 
   return (
-    <div style={{ ...cardBox, position: 'relative', overflow: 'hidden' }}>
-      <div style={{ textAlign: 'center', fontSize: 13, color: '#fde047', fontWeight: 900, marginBottom: 10 }}>
-        Zeus Gates of Olympus Cascade
+    <div style={{ ...cardBox, position: 'relative', overflow: 'hidden', border: '2px solid #eab308' }}>
+      <div style={{ textAlign: 'center', fontSize: 12, color: '#fde047', fontWeight: 900, marginBottom: 10, letterSpacing: 0.4 }}>
+        ⚡ ZEUS GATES OF OLYMPUS CASCADE ⚡
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8, marginBottom: 12 }}>
-        {grid.map((icon, i) => (
-          <div key={i} className={spinning ? 'reel-spinning' : ''} style={cellTile}>
-            <AuraIcon name={icon} size={28} />
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(5, 1fr)',
+          gap: 6,
+          marginBottom: 12,
+          padding: 8,
+          borderRadius: 14,
+          background: 'linear-gradient(180deg, rgba(15,23,66,0.92), rgba(7,12,34,0.96))',
+          border: '1.5px solid rgba(250,204,21,0.45)',
+        }}
+      >
+        {grid.map((sym, i) => (
+          <div key={i} className={spinning ? 'reel-spinning' : 'card-flip-in'} style={cellTile}>
+            <img
+              src={OLYMPUS_SPRITES[sym] || OLYMPUS_SPRITES['⚡']}
+              alt={sym}
+              style={{
+                width: 40,
+                height: 40,
+                objectFit: 'contain',
+                filter: 'drop-shadow(0 3px 6px rgba(0,0,0,0.65))',
+              }}
+            />
           </div>
         ))}
       </div>
@@ -222,7 +349,7 @@ function LuckyOlympusBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () 
           style={{
             position: 'absolute',
             inset: 0,
-            background: 'radial-gradient(circle, rgba(250,204,21,0.35), rgba(30,58,138,0.85))',
+            background: 'radial-gradient(circle, rgba(250,204,21,0.42), rgba(15,23,66,0.92))',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
@@ -231,8 +358,12 @@ function LuckyOlympusBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () 
             pointerEvents: 'none',
           }}
         >
-          <AuraIcon name="bolt" size={76} />
-          <div style={{ fontSize: 22, fontWeight: 900, color: '#fde047', textShadow: '0 2px 12px #000' }}>
+          <img
+            src="/assets/games/sprites/piece_olympus_orb.png"
+            alt="Lightning Orb"
+            style={{ width: 96, height: 96, objectFit: 'contain', filter: 'drop-shadow(0 0 18px #fde047)' }}
+          />
+          <div style={{ fontSize: 22, fontWeight: 900, color: '#fde047', textShadow: '0 2px 12px #000', marginTop: 4 }}>
             {lightningStrike}x LIGHTNING ORB!
           </div>
         </div>
@@ -240,19 +371,19 @@ function LuckyOlympusBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () 
 
       <div style={statusLine}>{status}</div>
       <button disabled={spinning || busy} onClick={spin} className="gold-btn" style={{ width: '100%' }}>
-        {spinning ? 'Summoning Lightning...' : `Spin Olympus (${wager})`}
+        {spinning ? '⚡ Summoning Zeus Lightning...' : `Spin Olympus (${wager})`}
       </button>
     </div>
   );
 }
 
-/* 2. Lion or Tiger with Card-Flip Reveal & Dedicated Winner Animation */
+/* 2. Lion or Tiger with Gemini Beast Crests & Mandala Card Flip */
 function LionTigerBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (side: string) => Promise<any>; wager: number }) {
   const [side, setSide] = useState<'lion' | 'tiger' | 'tie'>('lion');
   const [phase, setPhase] = useState<'idle' | 'dealing' | 'flip_lion' | 'reveal'>('idle');
   const [cards, setCards] = useState<{ lion: number; tiger: number; outcome: string; won: number } | null>(null);
   const [winnerBanner, setWinnerBanner] = useState<{ outcome: 'lion' | 'tiger' | 'tie'; won: number } | null>(null);
-  const [history, setHistory] = useState<AuraIconName[]>(['lion', 'tiger', 'lion', 'lion', 'tiger']);
+  const [history, setHistory] = useState<Array<'lion' | 'tiger' | 'tie'>>(['lion', 'tiger', 'lion', 'lion', 'tiger']);
 
   const deal = async () => {
     if (phase !== 'idle' || busy) return;
@@ -277,16 +408,15 @@ function LionTigerBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (side:
     window.setTimeout(() => {
       setPhase('flip_lion');
       playGameFx('spin');
-    }, 320);
+    }, 340);
 
     window.setTimeout(() => {
       setPhase('reveal');
       setWinnerBanner({ outcome: nextCards.outcome, won: nextCards.won });
-      const outcomeIcon: AuraIconName = nextCards.outcome === 'tie' ? 'swords' : nextCards.outcome;
-      setHistory((h) => [outcomeIcon, ...h].slice(0, 10));
+      setHistory((h) => [nextCards.outcome, ...h].slice(0, 10));
       if (nextCards.won > 0) playGameFx('win');
       else playGameFx('lose');
-    }, 820);
+    }, 860);
 
     window.setTimeout(() => {
       setWinnerBanner(null);
@@ -297,32 +427,67 @@ function LionTigerBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (side:
   const formatCard = (n: number) => (n === 1 ? 'A' : n === 11 ? 'J' : n === 12 ? 'Q' : n === 13 ? 'K' : String(n));
 
   return (
-    <div style={{ ...cardBox, position: 'relative', overflow: 'hidden' }}>
-      {/* Roadmap Bead Track */}
-      <div style={{ display: 'flex', gap: 6, justifyContent: 'center', marginBottom: 12 }}>
+    <div style={{ ...cardBox, position: 'relative', overflow: 'hidden', border: '2px solid #eab308' }}>
+      {/* Live Bead History Row */}
+      <div style={{ display: 'flex', gap: 5, justifyContent: 'center', marginBottom: 12 }}>
         {history.map((h, i) => (
-          <span key={i} style={{ background: 'rgba(255,255,255,0.1)', borderRadius: 999, padding: 4, border: '1px solid rgba(255,255,255,0.16)' }}>
-            <AuraIcon name={h} size={16} />
+          <span
+            key={i}
+            style={{
+              width: 24,
+              height: 24,
+              borderRadius: '50%',
+              background: 'rgba(0,0,0,0.45)',
+              border: `1.5px solid ${h === 'lion' ? '#fde047' : h === 'tiger' ? '#fb923c' : '#c084fc'}`,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              overflow: 'hidden',
+            }}
+          >
+            {h === 'tie' ? (
+              <span style={{ fontSize: 10, fontWeight: 900, color: '#e9d5ff' }}>TIE</span>
+            ) : (
+              <img
+                src={h === 'lion' ? '/assets/games/sprites/beast_lion_crest.png' : '/assets/games/sprites/beast_tiger_crest.png'}
+                alt={h}
+                style={{ width: 20, height: 20, objectFit: 'contain' }}
+              />
+            )}
           </span>
         ))}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', gap: 8, marginBottom: 14 }}>
         <div
           className={phase === 'flip_lion' || phase === 'reveal' ? 'card-flip-in' : ''}
           style={{
-            ...arenaCard('linear-gradient(160deg, #92400e, #451a03)'),
+            ...arenaCard('linear-gradient(160deg, #92400e, #3f1805)'),
             boxShadow: cards?.outcome === 'lion' && phase === 'reveal' ? '0 0 24px #fde047' : undefined,
           }}
         >
-          <AuraIcon name="lion" size={38} />
-          <div style={{ fontSize: 11, fontWeight: 800, marginTop: 4 }}>LION (1.95x)</div>
-          <div style={{ fontSize: 28, fontWeight: 900, marginTop: 4, color: '#fde047' }}>
-            {cards && (phase === 'flip_lion' || phase === 'reveal') ? formatCard(cards.lion) : phase === 'dealing' ? '...' : '?'}
+          <img src="/assets/games/sprites/beast_lion_crest.png" alt="Lion" style={{ width: 48, height: 48, objectFit: 'contain' }} />
+          <div style={{ fontSize: 10, fontWeight: 900, marginTop: 2, color: '#fde047' }}>ROYAL LION (1.95x)</div>
+          <div style={{ marginTop: 6, display: 'flex', justifyContent: 'center' }}>
+            {cards && (phase === 'flip_lion' || phase === 'reveal') ? (
+              <div style={{ ...playingCardStyle, width: 48, height: 64, background: '#fffbeb', color: '#991b1b', fontSize: 22 }}>
+                {formatCard(cards.lion)}
+              </div>
+            ) : (
+              <img
+                src="/assets/games/sprites/card_back_royal.png"
+                alt="Card"
+                className={phase === 'dealing' ? 'reel-spinning' : undefined}
+                style={{ width: 48, height: 64, borderRadius: 8, objectFit: 'cover', border: '1.5px solid #fde047' }}
+              />
+            )}
           </div>
         </div>
 
-        <AuraIcon name="swords" size={28} />
+        <div style={{ textAlign: 'center' }}>
+          <AuraIcon name="swords" size={28} />
+          <div style={{ fontSize: 9, fontWeight: 900, color: '#cbd5e1', marginTop: 2 }}>VS</div>
+        </div>
 
         <div
           className={phase === 'reveal' ? 'card-flip-in' : ''}
@@ -331,15 +496,26 @@ function LionTigerBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (side:
             boxShadow: cards?.outcome === 'tiger' && phase === 'reveal' ? '0 0 24px #fb923c' : undefined,
           }}
         >
-          <AuraIcon name="tiger" size={38} />
-          <div style={{ fontSize: 11, fontWeight: 800, marginTop: 4 }}>TIGER (1.95x)</div>
-          <div style={{ fontSize: 28, fontWeight: 900, marginTop: 4, color: '#fdba74' }}>
-            {cards && phase === 'reveal' ? formatCard(cards.tiger) : phase === 'dealing' || phase === 'flip_lion' ? '...' : '?'}
+          <img src="/assets/games/sprites/beast_tiger_crest.png" alt="Tiger" style={{ width: 48, height: 48, objectFit: 'contain' }} />
+          <div style={{ fontSize: 10, fontWeight: 900, marginTop: 2, color: '#fdba74' }}>ROYAL TIGER (1.95x)</div>
+          <div style={{ marginTop: 6, display: 'flex', justifyContent: 'center' }}>
+            {cards && phase === 'reveal' ? (
+              <div style={{ ...playingCardStyle, width: 48, height: 64, background: '#fffbeb', color: '#0f172a', fontSize: 22 }}>
+                {formatCard(cards.tiger)}
+              </div>
+            ) : (
+              <img
+                src="/assets/games/sprites/card_back_royal.png"
+                alt="Card"
+                className={phase === 'dealing' || phase === 'flip_lion' ? 'reel-spinning' : undefined}
+                style={{ width: 48, height: 64, borderRadius: 8, objectFit: 'cover', border: '1.5px solid #fb923c' }}
+              />
+            )}
           </div>
         </div>
       </div>
 
-      {/* Dedicated Winner Lion / Tiger Animation Overlay */}
+      {/* Dedicated Winner Crest Roar Overlay */}
       {winnerBanner ? (
         <div
           className="winner-roar-pop"
@@ -348,10 +524,10 @@ function LionTigerBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (side:
             inset: 0,
             background:
               winnerBanner.outcome === 'lion'
-                ? 'radial-gradient(circle, rgba(245,158,11,0.92), rgba(69,26,3,0.94))'
+                ? 'radial-gradient(circle, rgba(245,158,11,0.92), rgba(69,26,3,0.95))'
                 : winnerBanner.outcome === 'tiger'
-                ? 'radial-gradient(circle, rgba(234,88,12,0.92), rgba(67,20,7,0.94))'
-                : 'radial-gradient(circle, rgba(147,51,234,0.92), rgba(30,27,75,0.94))',
+                ? 'radial-gradient(circle, rgba(234,88,12,0.92), rgba(67,20,7,0.95))'
+                : 'radial-gradient(circle, rgba(147,51,234,0.92), rgba(30,27,75,0.95))',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
@@ -361,19 +537,26 @@ function LionTigerBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (side:
             textAlign: 'center',
           }}
         >
-          <AuraIcon
-            name={winnerBanner.outcome === 'lion' ? 'lion' : winnerBanner.outcome === 'tiger' ? 'tiger' : 'swords'}
-            size={88}
+          <img
+            src={
+              winnerBanner.outcome === 'lion'
+                ? '/assets/games/sprites/beast_lion_crest.png'
+                : winnerBanner.outcome === 'tiger'
+                ? '/assets/games/sprites/beast_tiger_crest.png'
+                : '/assets/games/sprites/sym_royal_crown.png'
+            }
+            alt={winnerBanner.outcome}
+            style={{ width: 96, height: 96, objectFit: 'contain', filter: 'drop-shadow(0 0 18px rgba(0,0,0,0.65))' }}
           />
           <div style={{ fontSize: 22, fontWeight: 900, color: '#fff', marginTop: 6, textShadow: '0 2px 10px #000' }}>
             {winnerBanner.outcome === 'lion'
-              ? 'LION WINS THE ARENA!'
+              ? 'GOLDEN LION WINS!'
               : winnerBanner.outcome === 'tiger'
-              ? 'TIGER WINS THE ARENA!'
-              : 'CLASH TIE! 8x!'}
+              ? 'IMPERIAL TIGER WINS!'
+              : 'ROYAL TIE! 8x!'}
           </div>
           <div style={{ fontSize: 15, fontWeight: 900, color: '#fde047', marginTop: 4 }}>
-            {winnerBanner.won > 0 ? `YOU WON +${winnerBanner.won.toLocaleString()} COINS!` : 'Bet Placed — Try Next Battle!'}
+            {winnerBanner.won > 0 ? `YOU WON +${winnerBanner.won.toLocaleString()} COINS!` : 'Tap Deal for Next Battle!'}
           </div>
         </div>
       ) : null}
@@ -384,7 +567,7 @@ function LionTigerBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (side:
             key={opt}
             onClick={() => setSide(opt)}
             style={{
-              padding: '9px 6px',
+              padding: '8px 6px',
               borderRadius: 12,
               border: `2px solid ${side === opt ? '#fde047' : 'rgba(255,255,255,0.2)'}`,
               background: side === opt ? 'var(--gold-primary)' : 'rgba(255,255,255,0.08)',
@@ -398,7 +581,15 @@ function LionTigerBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (side:
               gap: 5,
             }}
           >
-            <AuraIcon name={opt === 'tie' ? 'swords' : opt} size={18} />
+            {opt === 'tie' ? (
+              <AuraIcon name="swords" size={18} />
+            ) : (
+              <img
+                src={opt === 'lion' ? '/assets/games/sprites/beast_lion_crest.png' : '/assets/games/sprites/beast_tiger_crest.png'}
+                alt={opt}
+                style={{ width: 22, height: 22, objectFit: 'contain' }}
+              />
+            )}
             <span>{opt === 'lion' ? 'Lion' : opt === 'tiger' ? 'Tiger' : 'Tie 8x'}</span>
           </button>
         ))}
@@ -416,14 +607,14 @@ function LionTigerBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (side:
   );
 }
 
-/* 3. Crash Rocket with Smooth Animated SVG Flight Curve */
+/* 3. Space Crash with Gemini Starship Rocket + Nebula Trajectory */
 function CrashBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (t: number) => Promise<any>; wager: number }) {
   const [target, setTarget] = useState(2.0);
   const [liveMult, setLiveMult] = useState(1.0);
   const [crashed, setCrashed] = useState(false);
   const [wonAmt, setWonAmt] = useState<number | null>(null);
   const [running, setRunning] = useState(false);
-  const [resultMsg, setResultMsg] = useState('Set Auto Cashout & Launch the Rocket!');
+  const [resultMsg, setResultMsg] = useState('Set Auto Cashout & Launch Imperial Starship!');
   const timerRef = useRef<number | null>(null);
 
   useEffect(() => () => { if (timerRef.current) window.clearInterval(timerRef.current); }, []);
@@ -443,7 +634,7 @@ function CrashBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (t: number
     const crashPt = Number(res.detail.crashPoint || 1.2);
     let m = 1.0;
     timerRef.current = window.setInterval(() => {
-      m = Number((m + 0.14).toFixed(2));
+      m = Number((m + 0.12).toFixed(2));
       const stopAt = Math.min(crashPt, target);
       if (m >= stopAt) {
         window.clearInterval(timerRef.current!);
@@ -457,7 +648,7 @@ function CrashBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (t: number
         setResultMsg(
           didWin
             ? `Cashed out at ${target}x (Max ${crashPt}x)! Won +${res.payoutAmount.toLocaleString()}!`
-            : `Rocket boom at ${crashPt}x before ${target}x!`
+            : `Starship boom at ${crashPt}x before ${target}x!`
         );
       } else {
         setLiveMult(m);
@@ -466,56 +657,96 @@ function CrashBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (t: number
   };
 
   const pct = Math.min(1, (liveMult - 1) / Math.max(1.5, target - 0.5));
-  const rx = 20 + pct * 230;
-  const ry = 128 - Math.pow(pct, 1.45) * 98;
+  const rx = 26 + pct * 224;
+  const ry = 134 - Math.pow(pct, 1.35) * 102;
 
   return (
-    <div style={cardBox}>
+    <div style={{ ...cardBox, border: '2px solid #818cf8' }}>
       <div
         style={{
-          height: 158,
-          borderRadius: 14,
-          background: 'radial-gradient(circle at bottom, #1e1b4b, #030712)',
+          height: 170,
+          borderRadius: 16,
+          backgroundImage: "linear-gradient(180deg, rgba(10,12,38,0.55), rgba(3,7,18,0.86)), url('/assets/art/game_crash.jpg')",
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
           position: 'relative',
           overflow: 'hidden',
           marginBottom: 12,
-          border: '1px solid rgba(129,140,248,0.45)',
+          border: '1.5px solid rgba(165,180,252,0.5)',
         }}
       >
-        <svg viewBox="0 0 280 140" style={{ width: '100%', height: '100%' }}>
+        <svg viewBox="0 0 280 150" style={{ width: '100%', height: '100%' }}>
           <defs>
-            <linearGradient id="crashGrad" x1="0" y1="0" x2="1" y2="0">
+            <linearGradient id="crashGradV98" x1="0" y1="0" x2="1" y2="0">
               <stop offset="0%" stopColor="#38bdf8" />
+              <stop offset="60%" stopColor="#c084fc" />
               <stop offset="100%" stopColor={crashed ? '#ef4444' : '#fde047'} />
             </linearGradient>
           </defs>
           <path
-            d={`M 20 128 Q ${20 + pct * 140} 126 ${rx} ${ry}`}
+            d={`M 22 134 Q ${22 + pct * 145} 130 ${rx} ${ry}`}
             fill="none"
-            stroke="url(#crashGrad)"
-            strokeWidth="4"
+            stroke="url(#crashGradV98)"
+            strokeWidth="5"
             strokeLinecap="round"
           />
-          <circle cx={rx} cy={ry} r={crashed ? 18 : 7} fill={crashed ? '#ef4444' : '#fde047'} opacity={crashed ? 0.5 : 0.9} />
+          {crashed ? (
+            <circle cx={rx} cy={ry} r={22} fill="rgba(239,68,68,0.55)" />
+          ) : null}
         </svg>
 
-        <div style={{ position: 'absolute', left: rx - 14, top: Math.max(8, ry - 20), pointerEvents: 'none' }}>
-          <AuraIcon name={crashed ? 'bolt' : 'rocket'} size={34} />
-        </div>
+        <img
+          src={crashed ? '/assets/games/sprites/sym_zeus_bolt.png' : '/assets/games/sprites/crash_starship.png'}
+          alt="Starship"
+          style={{
+            position: 'absolute',
+            left: `calc(${(rx / 280) * 100}% - 24px)`,
+            top: `calc(${(ry / 150) * 100}% - 24px)`,
+            width: 48,
+            height: 48,
+            objectFit: 'contain',
+            pointerEvents: 'none',
+            filter: crashed ? 'drop-shadow(0 0 14px #ef4444)' : 'drop-shadow(0 0 12px #38bdf8)',
+          }}
+        />
 
         <div
           style={{
             position: 'absolute',
             top: 12,
             left: 14,
-            fontSize: 30,
+            fontSize: 32,
             fontWeight: 900,
             color: crashed ? '#f87171' : wonAmt ? '#34d399' : '#fde047',
-            textShadow: '0 2px 10px rgba(0,0,0,0.8)',
+            textShadow: '0 2px 12px rgba(0,0,0,0.9)',
           }}
         >
           {liveMult.toFixed(2)}x
         </div>
+      </div>
+
+      {/* Quick Multiplier Presets */}
+      <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
+        {[1.5, 2.0, 3.0, 5.0, 10.0].map((preset) => (
+          <button
+            key={preset}
+            type="button"
+            onClick={() => !running && setTarget(preset)}
+            style={{
+              flex: 1,
+              padding: '5px 0',
+              borderRadius: 10,
+              border: `1.5px solid ${target === preset ? '#fde047' : 'rgba(255,255,255,0.2)'}`,
+              background: target === preset ? 'rgba(250,204,21,0.25)' : 'rgba(255,255,255,0.06)',
+              color: target === preset ? '#fde047' : '#cbd5e1',
+              fontSize: 11,
+              fontWeight: 900,
+              cursor: 'pointer',
+            }}
+          >
+            {preset}x
+          </button>
+        ))}
       </div>
 
       <div style={{ marginBottom: 10 }}>
@@ -527,30 +758,30 @@ function CrashBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (t: number
       </div>
       <div style={statusLine}>{resultMsg}</div>
       <button disabled={running || busy} onClick={launch} className="gold-btn" style={{ width: '100%' }}>
-        {running ? 'Rocket Flying...' : `Launch Rocket (${wager})`}
+        {running ? '🚀 Starship Ascending...' : `Launch Starship (${wager})`}
       </button>
     </div>
   );
 }
 
-/* 4. Live Ocean Fishing with Swimming Targets + Laser Net Shot */
+/* 4. Ocean Fishing with Gemini Sea Creatures & Rotating Plasma Cannon Turret */
 function FishingBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (t: string) => Promise<any>; wager: number }) {
-  const [msg, setMsg] = useState('Tap any swimming target to fire Cannon Net!');
-  const [laserTarget, setLaserTarget] = useState<string | null>(null);
+  const [msg, setMsg] = useState('Tap any swimming Sea Creature to fire Plasma Net!');
+  const [laserTarget, setLaserTarget] = useState<{ id: string; angle: number } | null>(null);
   const [hitBurst, setHitBurst] = useState<{ id: string; text: string; won: boolean } | null>(null);
 
   const fishes = [
-    { id: 'goldfish', name: 'Goldfish', icon: 'fish' as AuraIconName, mult: '2x', top: 18, anim: 'swimPatrolA 7.5s linear infinite' },
-    { id: 'clownfish', name: 'Sea Reef', icon: 'shrimp' as AuraIconName, mult: '4x', top: 68, anim: 'swimPatrolB 6.2s linear infinite' },
-    { id: 'puffer', name: 'Ocean King', icon: 'fish' as AuraIconName, mult: '8x', top: 118, anim: 'swimPatrolA 5.2s linear infinite' },
-    { id: 'shark', name: 'Gold Shark', icon: 'shark' as AuraIconName, mult: '20x', top: 168, anim: 'swimPatrolB 4.4s linear infinite' },
+    { id: 'goldfish', name: 'Crown Koi', sprite: '/assets/games/sprites/fish_goldfish.png', mult: '2x', top: 18, angle: -24, anim: 'swimPatrolA 7.2s linear infinite' },
+    { id: 'clownfish', name: 'King Prawn', sprite: '/assets/games/sprites/food_shrimp.png', mult: '4x', top: 68, angle: 18, anim: 'swimPatrolB 6.0s linear infinite' },
+    { id: 'puffer', name: 'Emperor Fish', sprite: '/assets/games/sprites/food_fish.png', mult: '8x', top: 118, angle: -12, anim: 'swimPatrolA 5.0s linear infinite' },
+    { id: 'shark', name: 'Gold Shark', sprite: '/assets/games/sprites/fish_shark.png', mult: '20x', top: 168, angle: 8, anim: 'swimPatrolB 4.2s linear infinite' },
   ];
 
-  const shoot = async (targetId: string) => {
+  const shoot = async (targetId: string, angle: number) => {
     if (busy) return;
-    setLaserTarget(targetId);
+    setLaserTarget({ id: targetId, angle });
     playGameFx('dice');
-    setTimeout(() => setLaserTarget(null), 320);
+    setTimeout(() => setLaserTarget(null), 360);
 
     const res = await onPlay(targetId);
     if (!res) return;
@@ -559,65 +790,74 @@ function FishingBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (t: stri
     else playGameFx('lose');
     setHitBurst({
       id: targetId,
-      text: won ? `+${res.payoutAmount}!` : 'Missed!',
+      text: won ? `+${res.payoutAmount}!` : 'Escaped!',
       won,
     });
-    setTimeout(() => setHitBurst(null), 1100);
-    setMsg(won ? `Caught ${res.detail.targetName}! Won +${res.payoutAmount.toLocaleString()}!` : `${res.detail.targetName} escaped!`);
+    setTimeout(() => setHitBurst(null), 1150);
+    setMsg(won ? `Captured ${res.detail.targetName}! Won +${res.payoutAmount.toLocaleString()}!` : `${res.detail.targetName} escaped the net!`);
   };
 
   return (
-    <div style={cardBox}>
+    <div style={{ ...cardBox, border: '2px solid #22d3ee' }}>
       <div
         style={{
           position: 'relative',
-          height: 245,
+          height: 268,
           borderRadius: 16,
-          background: 'linear-gradient(180deg, #0369a1 0%, #082f49 100%)',
-          border: '1.5px solid #22d3ee',
+          backgroundImage: "linear-gradient(180deg, rgba(3,105,161,0.52) 0%, rgba(4,28,46,0.82) 100%), url('/assets/art/game_fishing.png')",
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          border: '1.5px solid #38bdf8',
           overflow: 'hidden',
           marginBottom: 10,
         }}
       >
-        {fishes.map((f) => (
-          <button
-            key={f.id}
-            disabled={busy}
-            onClick={() => shoot(f.id)}
-            style={{
-              position: 'absolute',
-              top: f.top,
-              left: 12,
-              background: laserTarget === f.id ? 'rgba(34,211,238,0.4)' : 'rgba(0,0,0,0.35)',
-              border: '1.5px solid rgba(56,189,248,0.65)',
-              borderRadius: 999,
-              padding: '4px 10px',
-              color: '#fff',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              cursor: 'pointer',
-              animation: f.anim,
-            }}
-          >
-            <AuraIcon name={f.icon} size={28} />
-            <span style={{ fontSize: 11, fontWeight: 900, color: '#fde047' }}>{f.mult}</span>
-          </button>
-        ))}
+        {fishes.map((f) => {
+          const hit = laserTarget?.id === f.id;
+          return (
+            <button
+              key={f.id}
+              disabled={busy}
+              onClick={() => shoot(f.id, f.angle)}
+              style={{
+                position: 'absolute',
+                top: f.top,
+                left: 12,
+                background: hit ? 'rgba(34,211,238,0.45)' : 'rgba(4,20,38,0.55)',
+                border: `1.5px solid ${hit ? '#fde047' : 'rgba(103,232,249,0.7)'}`,
+                borderRadius: 999,
+                padding: '3px 10px 3px 6px',
+                color: '#fff',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                cursor: 'pointer',
+                animation: f.anim,
+                boxShadow: hit ? '0 0 18px #38bdf8' : '0 4px 10px rgba(0,0,0,0.45)',
+              }}
+            >
+              <img src={f.sprite} alt={f.name} style={{ width: 38, height: 38, objectFit: 'contain' }} />
+              <div style={{ textAlign: 'left', lineHeight: 1.1 }}>
+                <div style={{ fontSize: 10, fontWeight: 900, color: '#e0f2fe' }}>{f.name}</div>
+                <div style={{ fontSize: 11, fontWeight: 900, color: '#fde047' }}>{f.mult}</div>
+              </div>
+            </button>
+          );
+        })}
 
-        {/* Floating Capture Result */}
+        {/* Floating Capture Burst */}
         {hitBurst ? (
           <div
             style={{
               position: 'absolute',
-              top: 85,
+              top: 90,
               left: '50%',
               transform: 'translateX(-50%)',
-              fontSize: 22,
+              fontSize: 24,
               fontWeight: 900,
               color: hitBurst.won ? '#fde047' : '#fca5a5',
-              textShadow: '0 2px 10px #000',
-              animation: 'floatScoreUp 1.05s ease-out forwards',
+              textShadow: '0 2px 12px #000',
+              animation: 'floatScoreUp 1.1s ease-out forwards',
               pointerEvents: 'none',
             }}
           >
@@ -625,10 +865,41 @@ function FishingBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (t: stri
           </div>
         ) : null}
 
-        {/* Bottom Energy Cannon */}
+        {/* Plasma Net Beam Flash */}
+        {laserTarget ? (
+          <div
+            style={{
+              position: 'absolute',
+              bottom: 36,
+              left: '50%',
+              width: 6,
+              height: 185,
+              marginLeft: -3,
+              background: 'linear-gradient(180deg, rgba(103,232,249,0), #22d3ee 45%, #fde047)',
+              borderRadius: 99,
+              transformOrigin: 'bottom center',
+              transform: `rotate(${laserTarget.angle}deg)`,
+              boxShadow: '0 0 16px #22d3ee',
+              pointerEvents: 'none',
+            }}
+          />
+        ) : null}
+
+        {/* Bottom Gemini Plasma Turret Cannon */}
         <div style={{ position: 'absolute', bottom: 4, left: '50%', transform: 'translateX(-50%)', textAlign: 'center', pointerEvents: 'none' }}>
-          <AuraIcon name="rocket" size={30} />
-          <div style={{ fontSize: 9, fontWeight: 900, color: '#bae6fd' }}>CANNON ({wager})</div>
+          <img
+            src="/assets/games/sprites/cannon_turret.png"
+            alt="Plasma Cannon"
+            style={{
+              width: 54,
+              height: 54,
+              objectFit: 'contain',
+              transform: `rotate(${laserTarget ? laserTarget.angle : 0}deg)`,
+              transition: 'transform 0.14s ease',
+              filter: 'drop-shadow(0 0 10px #38bdf8)',
+            }}
+          />
+          <div style={{ fontSize: 9, fontWeight: 900, color: '#bae6fd', marginTop: -4 }}>TURRET ({wager})</div>
         </div>
       </div>
       <div style={statusLine}>{msg}</div>
@@ -636,18 +907,11 @@ function FishingBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (t: stri
   );
 }
 
-/* 5. Slot Frenzy 777 with Staggered Reel Stops & Payline Glow */
+/* 5. Slot Frenzy 777 with Gemini 3D Jewels & Payline Laser */
 function SlotFrenzyBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () => Promise<any>; wager: number }) {
-  const mapSym: Record<string, AuraIconName> = {
-    '7️⃣': 'seven',
-    '💎': 'diamond',
-    '👑': 'crown',
-    '🔔': 'bell',
-    '🍒': 'cherry',
-  };
-  const [reels, setReels] = useState<AuraIconName[]>(['seven', 'diamond', 'crown']);
+  const [reels, setReels] = useState<string[]>(['7️⃣', '💎', '👑']);
   const [spinningIdx, setSpinningIdx] = useState<number>(-1);
-  const [msg, setMsg] = useState('Spin 777 Reels for up to 25x Jackpot!');
+  const [msg, setMsg] = useState('Spin Royal 777 Reels for up to 25x Jackpot!');
 
   const pull = async () => {
     if (spinningIdx >= 0 || busy) return;
@@ -658,8 +922,8 @@ function SlotFrenzyBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () =>
       setSpinningIdx(-1);
       return;
     }
-    const target = (res.detail.reels as string[]).map((s) => mapSym[s] || 'seven');
-    setTimeout(() => setSpinningIdx(1), 250);
+    const target = (res.detail.reels as string[]) || ['7️⃣', '💎', '👑'];
+    setTimeout(() => setSpinningIdx(1), 240);
     setTimeout(() => {
       setReels((prev) => [target[0], prev[1], prev[2]]);
       setSpinningIdx(2);
@@ -680,45 +944,80 @@ function SlotFrenzyBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () =>
   };
 
   return (
-    <div style={cardBox}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 14 }}>
-        {reels.map((r, i) => {
-          const isRolling = spinningIdx >= 0 && spinningIdx <= i;
-          return (
-            <div
-              key={i}
-              style={{
-                background: '#052e16',
-                border: '2.5px solid #fde047',
-                borderRadius: 16,
-                height: 86,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                overflow: 'hidden',
-              }}
-            >
-              <div className={isRolling ? 'reel-spinning' : 'card-flip-in'}>
-                <AuraIcon name={r} size={46} />
+    <div style={{ ...cardBox, border: '2px solid #fbbf24' }}>
+      <div
+        style={{
+          position: 'relative',
+          padding: 12,
+          borderRadius: 16,
+          background: 'linear-gradient(180deg, #14532d 0%, #052e16 100%)',
+          border: '2px solid #fde047',
+          boxShadow: 'inset 0 0 24px rgba(0,0,0,0.6)',
+          marginBottom: 12,
+        }}
+      >
+        {/* Horizontal Payline Laser */}
+        <div
+          style={{
+            position: 'absolute',
+            left: 10,
+            right: 10,
+            top: '50%',
+            height: 2,
+            background: 'linear-gradient(90deg, transparent, rgba(250,204,21,0.7), transparent)',
+            pointerEvents: 'none',
+          }}
+        />
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, position: 'relative', zIndex: 2 }}>
+          {reels.map((sym, i) => {
+            const isRolling = spinningIdx >= 0 && spinningIdx <= i;
+            return (
+              <div
+                key={i}
+                style={{
+                  background: 'radial-gradient(circle, #064e3b, #021d14)',
+                  border: '2.5px solid #fde047',
+                  borderRadius: 14,
+                  height: 94,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  overflow: 'hidden',
+                  boxShadow: 'inset 0 6px 14px rgba(0,0,0,0.55)',
+                }}
+              >
+                <img
+                  src={SLOT_SPRITES[sym] || SLOT_SPRITES['7️⃣']}
+                  alt={sym}
+                  className={isRolling ? 'reel-spinning' : 'card-flip-in'}
+                  style={{ width: 64, height: 64, objectFit: 'contain', filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.65))' }}
+                />
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
+
+      <div style={{ display: 'flex', justifyContent: 'space-around', fontSize: 10, color: '#fde047', fontWeight: 800, marginBottom: 8 }}>
+        <span>777 ×3 = 25x</span>
+        <span>💎 ×3 = 15x</span>
+        <span>👑/🔔 ×3 = 8x</span>
+      </div>
+
       <div style={statusLine}>{msg}</div>
       <button disabled={spinningIdx >= 0 || busy} onClick={pull} className="gold-btn" style={{ width: '100%' }}>
-        {spinningIdx >= 0 ? 'Spinning Reels...' : `Spin 777 (${wager})`}
+        {spinningIdx >= 0 ? '🎰 Spinning Royal Reels...' : `Spin 777 (${wager})`}
       </button>
     </div>
   );
 }
 
-/* 6. Chicken Cross with Animated Lane-by-Lane Hopping */
+/* 6. Chicken Cross Highway with Gemini Chicken Hero & Racing Supercars */
 function ChickenCrossBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (s: number) => Promise<any>; wager: number }) {
   const [steps, setSteps] = useState(2);
   const [chickenLane, setChickenLane] = useState(0);
   const [running, setRunning] = useState(false);
-  const [msg, setMsg] = useState('Choose target lanes and tap Dash!');
+  const [msg, setMsg] = useState('Choose Highway Lanes & tap Dash!');
   const laneMults = [1.25, 1.65, 2.25, 3.2, 5.0, 9.0];
 
   const runCross = async () => {
@@ -746,15 +1045,26 @@ function ChickenCrossBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (s:
           setMsg(`Cleared ${steps} lanes (${laneMults[steps - 1]}x)! Won +${res.payoutAmount.toLocaleString()}!`);
         } else {
           playGameFx('lose');
-          setMsg(`Blocked at lane #${trap}! Try again!`);
+          setMsg(`Traffic block at lane #${trap}! Try again!`);
         }
       }
-    }, 240);
+    }, 250);
   };
 
   return (
-    <div style={cardBox}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 6, marginBottom: 14 }}>
+    <div style={{ ...cardBox, border: '2px solid #38bdf8' }}>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(6, 1fr)',
+          gap: 5,
+          marginBottom: 12,
+          padding: 8,
+          borderRadius: 14,
+          background: 'linear-gradient(180deg, #1e293b 0%, #0f172a 100%)',
+          border: '1.5px solid rgba(255,255,255,0.2)',
+        }}
+      >
         {laneMults.map((m, idx) => {
           const lane = idx + 1;
           const active = lane <= steps;
@@ -764,32 +1074,42 @@ function ChickenCrossBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (s:
               key={lane}
               onClick={() => !running && setSteps(lane)}
               style={{
-                padding: '12px 2px',
-                borderRadius: 12,
-                border: `2px solid ${isHere ? '#34d399' : active ? '#fde047' : 'rgba(255,255,255,0.2)'}`,
-                background: isHere ? 'rgba(52,211,153,0.28)' : active ? 'rgba(250,204,21,0.16)' : 'rgba(255,255,255,0.06)',
+                padding: '10px 2px',
+                borderRadius: 10,
+                borderTop: `2px solid ${isHere ? '#34d399' : active ? '#fde047' : 'rgba(255,255,255,0.2)'}`,
+                borderBottom: `2px solid ${isHere ? '#34d399' : active ? '#fde047' : 'rgba(255,255,255,0.2)'}`,
+                borderLeft: '2px dashed rgba(255,255,255,0.25)',
+                borderRight: '2px dashed rgba(255,255,255,0.25)',
+                background: isHere ? 'rgba(52,211,153,0.28)' : active ? 'rgba(250,204,21,0.16)' : '#1e293b',
                 color: '#fff',
                 cursor: 'pointer',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
+                justifyContent: 'space-between',
+                height: 92,
               }}
             >
-              <AuraIcon name={isHere ? 'chicken' : 'sportscar'} size={24} />
-              <div style={{ fontSize: 10, fontWeight: 900, marginTop: 4 }}>{m}x</div>
+              <span style={{ fontSize: 9, fontWeight: 900, color: '#fde047' }}>{m}x</span>
+              <img
+                src={isHere ? '/assets/games/sprites/chicken_hero.png' : '/assets/games/sprites/traffic_sportscar.png'}
+                alt={isHere ? 'Chicken Hero' : 'Traffic Car'}
+                style={{ width: 42, height: 42, objectFit: 'contain' }}
+              />
+              <span style={{ fontSize: 8, color: '#94a3b8', fontWeight: 800 }}>L{lane}</span>
             </button>
           );
         })}
       </div>
       <div style={statusLine}>{msg}</div>
       <button disabled={running || busy} onClick={runCross} className="gold-btn" style={{ width: '100%' }}>
-        {running ? `Hopping Lane ${chickenLane}...` : `Dash ${steps} Lanes (${laneMults[steps - 1]}x) • ${wager}`}
+        {running ? `🐔 Hopping Lane ${chickenLane}...` : `Dash ${steps} Lanes (${laneMults[steps - 1]}x) • ${wager}`}
       </button>
     </div>
   );
 }
 
-/* 7. Teen Patti with Sequential Card Flip Reveal + Winner Crest */
+/* 7. Teen Patti Royal with Gemini Mandala Card Backs & Gilded Show Table */
 function TeenPattiBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () => Promise<any>; wager: number }) {
   const [hand, setHand] = useState<any>(null);
   const [dealing, setDealing] = useState(false);
@@ -807,37 +1127,65 @@ function TeenPattiBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () => 
       if (!res) return;
       setHand({ ...res.detail, payout: res.payoutAmount });
       setShowWinOverlay(true);
-      setTimeout(() => setShowWinOverlay(false), 2100);
+      setTimeout(() => setShowWinOverlay(false), 2200);
       if (res.payoutAmount > 0) playGameFx('win');
       else playGameFx('lose');
-    }, 450);
+    }, 480);
   };
 
   return (
-    <div style={{ ...cardBox, position: 'relative', overflow: 'hidden' }}>
+    <div
+      style={{
+        ...cardBox,
+        position: 'relative',
+        overflow: 'hidden',
+        background: 'radial-gradient(circle at center, #065f46 0%, #06281e 75%, #090d16 100%)',
+        border: '2px solid #eab308',
+      }}
+    >
       <div style={{ marginBottom: 12 }}>
-        <div style={{ fontSize: 11, color: '#fca5a5', textAlign: 'center', marginBottom: 4 }}>
-          Dealer Hand {hand ? `(${hand.dealerHand})` : ''}
+        <div style={{ fontSize: 11, color: '#fca5a5', textAlign: 'center', marginBottom: 6, fontWeight: 800 }}>
+          DEALER HAND {hand ? `(${hand.dealerHand})` : ''}
         </div>
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 8 }}>
-          {(hand?.dealerCards || [0, 0, 0]).map((c: number, i: number) => (
-            <div key={i} className={hand && !dealing ? 'card-flip-in' : ''} style={playingCardStyle}>
-              {c ? `${fmt(c)} ♠` : '?'}
-            </div>
-          ))}
+        <div style={{ display: 'flex', justifyContent: 'center', gap: 10 }}>
+          {(hand?.dealerCards || [0, 0, 0]).map((c: number, i: number) =>
+            c && !dealing ? (
+              <div key={i} className="card-flip-in" style={{ ...playingCardStyle, background: '#fffbeb', color: '#0f172a' }}>
+                {fmt(c)} ♠
+              </div>
+            ) : (
+              <img
+                key={i}
+                src="/assets/games/sprites/card_back_royal.png"
+                alt="Dealer Card"
+                className={dealing ? 'reel-spinning' : undefined}
+                style={{ width: 56, height: 78, borderRadius: 10, border: '1.5px solid #fde047', objectFit: 'cover' }}
+              />
+            )
+          )}
         </div>
       </div>
 
       <div style={{ marginBottom: 12 }}>
-        <div style={{ fontSize: 11, color: '#fde047', textAlign: 'center', marginBottom: 4 }}>
-          Your Hand {hand ? `(${hand.playerHand})` : ''}
+        <div style={{ fontSize: 11, color: '#fde047', textAlign: 'center', marginBottom: 6, fontWeight: 800 }}>
+          YOUR ROYAL HAND {hand ? `(${hand.playerHand})` : ''}
         </div>
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 8 }}>
-          {(hand?.playerCards || [0, 0, 0]).map((c: number, i: number) => (
-            <div key={i} className={hand && !dealing ? 'card-flip-in' : ''} style={{ ...playingCardStyle, background: '#fffbeb', color: '#991b1b' }}>
-              {c ? `${fmt(c)} ♥` : 'A'}
-            </div>
-          ))}
+        <div style={{ display: 'flex', justifyContent: 'center', gap: 10 }}>
+          {(hand?.playerCards || [0, 0, 0]).map((c: number, i: number) =>
+            c && !dealing ? (
+              <div key={i} className="card-flip-in" style={{ ...playingCardStyle, background: '#fffbeb', color: '#991b1b' }}>
+                {fmt(c)} ♥
+              </div>
+            ) : (
+              <img
+                key={i}
+                src="/assets/games/sprites/card_back_royal.png"
+                alt="Your Card"
+                className={dealing ? 'reel-spinning' : undefined}
+                style={{ width: 56, height: 78, borderRadius: 10, border: '2px solid #fde047', objectFit: 'cover' }}
+              />
+            )
+          )}
         </div>
       </div>
 
@@ -847,7 +1195,7 @@ function TeenPattiBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () => 
           style={{
             position: 'absolute',
             inset: 0,
-            background: hand.payout > 0 ? 'radial-gradient(circle, rgba(245,158,11,0.92), rgba(127,29,29,0.94))' : 'radial-gradient(circle, rgba(30,41,59,0.9), rgba(15,23,42,0.95))',
+            background: hand.payout > 0 ? 'radial-gradient(circle, rgba(245,158,11,0.92), rgba(127,29,29,0.94))' : 'radial-gradient(circle, rgba(15,23,42,0.92), rgba(15,23,42,0.96))',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
@@ -856,7 +1204,11 @@ function TeenPattiBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () => 
             pointerEvents: 'none',
           }}
         >
-          <AuraIcon name={hand.payout > 0 ? 'crown' : 'swords'} size={66} />
+          <img
+            src={hand.payout > 0 ? '/assets/games/sprites/sym_royal_crown.png' : '/assets/games/sprites/beast_tiger_crest.png'}
+            alt="Result"
+            style={{ width: 84, height: 84, objectFit: 'contain' }}
+          />
           <div style={{ fontSize: 20, fontWeight: 900, color: '#fde047', marginTop: 6 }}>
             {hand.payout > 0 ? `${hand.playerHand.toUpperCase()} WINS!` : `${hand.dealerHand.toUpperCase()} WON`}
           </div>
@@ -868,19 +1220,19 @@ function TeenPattiBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () => 
         {hand ? (hand.payout > 0 ? `WON +${hand.payout.toLocaleString()} Coins!` : 'Dealer won this Show!') : 'Tap Chaal & Show to reveal 3 Cards!'}
       </div>
       <button disabled={dealing || busy} onClick={show} className="gold-btn" style={{ width: '100%' }}>
-        {dealing ? 'Dealing 3 Cards...' : `Chaal & Show (${wager})`}
+        {dealing ? '🃏 Dealing 3 Royal Cards...' : `Chaal & Show (${wager})`}
       </button>
     </div>
   );
 }
 
-/* 8. Interactive Ludo with Rolling 3D Dice & Hopping Pawns */
+/* 8. Interactive Ludo Royal Circuit with Gemini Crowned Pawn & Bot Lion */
 function LudoBoard({ busy, onReward }: { busy: boolean; onReward: (didWin: boolean) => Promise<any> }) {
   const [youPos, setYouPos] = useState(0);
   const [botPos, setBotPos] = useState(0);
   const [lastDice, setLastDice] = useState<number>(6);
   const [rolling, setRolling] = useState(false);
-  const [msg, setMsg] = useState('Roll Dice! Reach Step 24 Home Crown first to win!');
+  const [msg, setMsg] = useState('Roll Dice! Reach Crown Home Step 24 first to win!');
   const GOAL = 24;
 
   const rollDice = async () => {
@@ -907,14 +1259,14 @@ function LudoBoard({ busy, onReward }: { busy: boolean; onReward: (didWin: boole
         setYouPos(0);
         setBotPos(0);
       } else {
-        setMsg(`You rolled ${youRoll} (Step ${nextYou}/${GOAL}) • Bot rolled ${botRoll} (Step ${nextBot}/${GOAL})`);
+        setMsg(`You rolled ${youRoll} (Step ${nextYou}/${GOAL}) • Lion Bot rolled ${botRoll} (Step ${nextBot}/${GOAL})`);
       }
     }, 360);
   };
 
   return (
-    <div style={cardBox}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 4, marginBottom: 12 }}>
+    <div style={{ ...cardBox, border: '2px solid #eab308' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 5, marginBottom: 12 }}>
         {Array.from({ length: 24 }, (_, idx) => {
           const step = idx + 1;
           const isYou = youPos === step;
@@ -924,10 +1276,19 @@ function LudoBoard({ busy, onReward }: { busy: boolean; onReward: (didWin: boole
             <div
               key={step}
               style={{
-                height: 36,
-                borderRadius: 8,
-                background: step === 24 ? '#d97706' : isYou ? '#059669' : isBot ? '#b91c1c' : isSafe ? 'rgba(52,211,153,0.22)' : 'rgba(255,255,255,0.08)',
-                border: '1px solid rgba(255,255,255,0.2)',
+                height: 40,
+                borderRadius: 10,
+                background:
+                  step === 24
+                    ? 'linear-gradient(135deg, #f59e0b, #b45309)'
+                    : isYou
+                    ? '#065f46'
+                    : isBot
+                    ? '#7f1d1d'
+                    : isSafe
+                    ? 'rgba(52,211,153,0.22)'
+                    : 'rgba(255,255,255,0.08)',
+                border: `1.5px solid ${step === 24 || isYou ? '#fde047' : 'rgba(255,255,255,0.2)'}`,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -935,7 +1296,17 @@ function LudoBoard({ busy, onReward }: { busy: boolean; onReward: (didWin: boole
                 fontWeight: 900,
               }}
             >
-              {isYou ? <AuraIcon name="crown" size={18} /> : isBot ? <AuraIcon name="lion" size={18} /> : step === 24 ? <AuraIcon name="trophy" size={18} /> : isSafe ? '★' : step}
+              {isYou ? (
+                <img src="/assets/games/sprites/piece_ludo_crown.png" alt="You" style={{ width: 28, height: 28, objectFit: 'contain' }} />
+              ) : isBot ? (
+                <img src="/assets/games/sprites/beast_lion_crest.png" alt="Bot" style={{ width: 26, height: 26, objectFit: 'contain' }} />
+              ) : step === 24 ? (
+                <img src="/assets/games/sprites/sym_royal_crown.png" alt="Home" style={{ width: 28, height: 28, objectFit: 'contain' }} />
+              ) : isSafe ? (
+                '★'
+              ) : (
+                step
+              )}
             </div>
           );
         })}
@@ -945,11 +1316,11 @@ function LudoBoard({ busy, onReward }: { busy: boolean; onReward: (didWin: boole
         <div className={rolling ? 'dice-tumbling' : ''}>
           <AuraIcon name="ludo_dice" size={44} />
         </div>
-        <span style={{ fontSize: 24, fontWeight: 900, color: '#fde047' }}>{rolling ? '...' : lastDice}</span>
+        <span style={{ fontSize: 26, fontWeight: 900, color: '#fde047' }}>{rolling ? '...' : lastDice}</span>
       </div>
       <div style={statusLine}>{msg}</div>
       <button disabled={rolling || busy} onClick={rollDice} className="gold-btn" style={{ width: '100%' }}>
-        {rolling ? 'Rolling...' : 'Roll Dice & Move Pawn'}
+        {rolling ? 'Rolling Ivory Dice...' : '🎲 Roll Dice & Move Pawn'}
       </button>
     </div>
   );
@@ -967,17 +1338,17 @@ const pillBtn: React.CSSProperties = {
 };
 
 const cardBox: React.CSSProperties = {
-  background: 'rgba(8,12,28,0.82)',
+  background: 'rgba(8,12,28,0.86)',
   borderRadius: 18,
   border: '1.5px solid rgba(245,194,66,0.45)',
-  padding: 14,
+  padding: 12,
 };
 
 const cellTile: React.CSSProperties = {
   background: 'rgba(255,255,255,0.08)',
   borderRadius: 10,
-  border: '1px solid rgba(250,204,21,0.3)',
-  height: 46,
+  border: '1px solid rgba(250,204,21,0.34)',
+  height: 50,
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
@@ -996,7 +1367,7 @@ const arenaCard = (bg: string): React.CSSProperties => ({
   background: bg,
   borderRadius: 14,
   border: '2px solid #fde047',
-  padding: '12px 8px',
+  padding: '10px 6px',
   textAlign: 'center',
 });
 

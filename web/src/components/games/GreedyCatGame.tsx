@@ -11,20 +11,21 @@ interface GreedyItem {
   id: string;
   name: string;
   iconName: AuraIconName;
+  spriteUrl: string;
   multiplier: number;
   group: string;
   angle: number;
 }
 
 const ITEMS: GreedyItem[] = [
-  { id: 'chicken', name: 'Chicken', iconName: 'chicken', multiplier: 45, group: 'pizza', angle: 0 },
-  { id: 'tomato', name: 'Tomato', iconName: 'tomato', multiplier: 5, group: 'salad', angle: 45 },
-  { id: 'meat', name: 'Lamb', iconName: 'meat', multiplier: 15, group: 'pizza', angle: 90 },
-  { id: 'pepper', name: 'Pepper', iconName: 'pepper', multiplier: 5, group: 'salad', angle: 135 },
-  { id: 'fish', name: 'Fish', iconName: 'fish', multiplier: 25, group: 'pizza', angle: 180 },
-  { id: 'carrot', name: 'Carrot', iconName: 'carrot', multiplier: 5, group: 'salad', angle: 225 },
-  { id: 'shrimp', name: 'Shrimp', iconName: 'shrimp', multiplier: 10, group: 'pizza', angle: 270 },
-  { id: 'corn', name: 'Corn', iconName: 'corn', multiplier: 5, group: 'salad', angle: 315 },
+  { id: 'chicken', name: 'Roast Chicken', iconName: 'chicken', spriteUrl: '/assets/games/sprites/food_chicken.png', multiplier: 45, group: 'pizza', angle: 0 },
+  { id: 'tomato', name: 'Ruby Tomato', iconName: 'tomato', spriteUrl: '/assets/games/sprites/food_tomato.png', multiplier: 5, group: 'salad', angle: 45 },
+  { id: 'meat', name: 'Prime Steak', iconName: 'meat', spriteUrl: '/assets/games/sprites/food_meat.png', multiplier: 15, group: 'pizza', angle: 90 },
+  { id: 'pepper', name: 'Bell Pepper', iconName: 'pepper', spriteUrl: '/assets/games/sprites/food_pepper.png', multiplier: 5, group: 'salad', angle: 135 },
+  { id: 'fish', name: 'Emperor Fish', iconName: 'fish', spriteUrl: '/assets/games/sprites/food_fish.png', multiplier: 25, group: 'pizza', angle: 180 },
+  { id: 'carrot', name: 'Gold Carrot', iconName: 'carrot', spriteUrl: '/assets/games/sprites/food_carrot.png', multiplier: 5, group: 'salad', angle: 225 },
+  { id: 'shrimp', name: 'Tiger Shrimp', iconName: 'shrimp', spriteUrl: '/assets/games/sprites/food_shrimp.png', multiplier: 10, group: 'pizza', angle: 270 },
+  { id: 'corn', name: 'Royal Corn', iconName: 'corn', spriteUrl: '/assets/games/sprites/food_corn.png', multiplier: 5, group: 'salad', angle: 315 },
 ];
 
 const WAGERS = [10, 100, 1000, 10000, 50000];
@@ -319,13 +320,22 @@ export function GreedyCatGame({
                   padding: 2,
                 }}
               >
-                <AuraIcon name={item.iconName} size={31} />
+                <img
+                  src={item.spriteUrl}
+                  alt={item.name}
+                  style={{
+                    width: 44,
+                    height: 44,
+                    objectFit: 'contain',
+                    filter: isLit ? 'drop-shadow(0 0 8px #fff)' : 'drop-shadow(0 2px 4px rgba(0,0,0,0.65))',
+                  }}
+                />
                 <span
                   style={{
                     fontSize: 9,
                     fontWeight: 900,
                     color: isWin || isLit ? '#451a03' : '#fde047',
-                    marginTop: 1,
+                    marginTop: -2,
                   }}
                 >
                   {item.multiplier}x
@@ -352,28 +362,31 @@ export function GreedyCatGame({
             );
           })}
 
-          {/* Center Greedy Cat Mascot Hub */}
+          {/* Center Gemini Crowned Lucky Cat Mascot Hub */}
           <div
             style={{
               position: 'absolute',
-              left: 149 - 45,
-              top: 149 - 45,
-              width: 90,
-              height: 90,
+              left: 149 - 46,
+              top: 149 - 46,
+              width: 92,
+              height: 92,
               borderRadius: '50%',
-              background: 'linear-gradient(135deg, #ffe994, #d97706)',
-              border: '3px solid #fff',
+              background: 'radial-gradient(circle, #fffbeb 0%, #f59e0b 75%, #92400e 100%)',
+              border: '3px solid #fde047',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
               textAlign: 'center',
-              boxShadow: '0 6px 20px rgba(0,0,0,0.45)',
+              boxShadow: '0 6px 24px rgba(245,158,11,0.55)',
             }}
           >
-            <AuraIcon name="cat" size={38} />
-            <span style={{ fontSize: 9, fontWeight: 900, color: '#451a03' }}>Samay chunen</span>
-            <span style={{ fontSize: 12, fontWeight: 900, color: '#7c2d12' }}>{countdown}s</span>
+            <img
+              src="/assets/games/sprites/cat_mascot_king.png"
+              alt="Lucky Cat"
+              style={{ width: 52, height: 52, objectFit: 'contain', marginBottom: -4 }}
+            />
+            <span style={{ fontSize: 12, fontWeight: 900, color: '#7c2d12', lineHeight: 1.1 }}>{countdown}s</span>
           </div>
 
           {/* Animated Winner Pop Overlay on Wheel */}
@@ -400,7 +413,11 @@ export function GreedyCatGame({
               }}
               onClick={resetRoundNow}
             >
-              <AuraIcon name={lastResult.winner.iconName} size={68} />
+              <img
+                src={lastResult.winner.spriteUrl}
+                alt={lastResult.winner.name}
+                style={{ width: 88, height: 88, objectFit: 'contain', filter: 'drop-shadow(0 4px 12px rgba(0,0,0,0.55))' }}
+              />
               <div style={{ fontSize: 16, fontWeight: 900, color: lastResult.payout > 0 ? '#451a03' : '#fde047', marginTop: 4 }}>
                 {lastResult.winner.name.toUpperCase()} ({lastResult.winner.multiplier}x)
               </div>
@@ -444,7 +461,7 @@ export function GreedyCatGame({
               cursor: 'pointer',
             }}
           >
-            <AuraIcon name="salad" size={24} />
+            <img src="/assets/games/sprites/food_tomato.png" alt="Salad" style={{ width: 28, height: 28, objectFit: 'contain' }} />
             <div style={{ textAlign: 'left', lineHeight: 1.15 }}>
               <div>SALAD (5x All 4)</div>
               <div style={{ fontSize: 9, opacity: 0.9 }}>Multi-Apply +{chip}</div>
@@ -468,7 +485,7 @@ export function GreedyCatGame({
               cursor: 'pointer',
             }}
           >
-            <AuraIcon name="pizza" size={24} />
+            <img src="/assets/games/sprites/food_chicken.png" alt="Non-Veg" style={{ width: 28, height: 28, objectFit: 'contain' }} />
             <div style={{ textAlign: 'left', lineHeight: 1.15 }}>
               <div>NON-VEG (10–45x)</div>
               <div style={{ fontSize: 9, opacity: 0.9 }}>Multi-Apply +{chip}</div>

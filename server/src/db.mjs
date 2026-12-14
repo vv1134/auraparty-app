@@ -439,6 +439,13 @@ export function initDatabase(dbPath, config = {}) {
 
     CREATE INDEX IF NOT EXISTS idx_mp_room ON multiplayer_tables(room_id, status, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_mp_host ON multiplayer_tables(host_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS media_blobs (
+      id TEXT PRIMARY KEY,
+      mime_type TEXT NOT NULL,
+      data_b64 TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
   `);
 
   seedInitialData(db);
@@ -493,6 +500,14 @@ function ensureRoleColumnAndAdmin(db, config) {
     db.exec(
       "ALTER TABLE rooms ADD COLUMN rules TEXT NOT NULL DEFAULT '1. Respect all room members. 2. No spam or abuse on mic. 3. Enjoy games fairly!';"
     );
+  }
+  if (!roomCols.some((c) => c.name === 'peak_visitors')) {
+    db.exec('ALTER TABLE rooms ADD COLUMN peak_visitors INTEGER NOT NULL DEFAULT 1;');
+  }
+
+  const dmCols = db.prepare('PRAGMA table_info(direct_messages)').all();
+  if (!dmCols.some((c) => c.name === 'image_url')) {
+    db.exec("ALTER TABLE direct_messages ADD COLUMN image_url TEXT DEFAULT '';");
   }
 
   const noticeCols = db.prepare('PRAGMA table_info(notices)').all();

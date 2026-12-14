@@ -133,3 +133,108 @@ export function computeRoomAuraLevel(heatScore = 0): { level: number; label: str
   if (h >= 500) return { level: 2, label: 'Crimson Flame Aura', nextAt: 2000 };
   return { level: 1, label: 'Awakening Spark', nextAt: 500 };
 }
+
+export interface RoomThroneTier {
+  level: number;
+  title: string;
+  badgeText: string;
+  throneImage?: string;
+  seatFrameImage?: string;
+  throneBg: string;
+  throneBorder: string;
+  seatBorder: string;
+  seatGlow: string;
+  accentColor: string;
+  nextRequirement: string;
+  progressPct: number;
+}
+
+/**
+ * Progressively upgrades a room's Owner Throne & Guest Mic Seats as more visitors enter & heat grows.
+ */
+export function getRoomThroneTier(
+  heatScore = 0,
+  visitorCount = 1,
+  peakVisitors = 1
+): RoomThroneTier {
+  const heat = Math.max(0, Number(heatScore || 0));
+  const crowd = Math.max(Number(visitorCount || 1), Number(peakVisitors || 1));
+  const power = heat + Math.max(0, crowd - 1) * 140;
+
+  if (power >= 7500 || crowd >= 10) {
+    return {
+      level: 5,
+      title: 'Imperial Phoenix Throne',
+      badgeText: 'IMPERIAL LV.5',
+      throneImage: '/assets/store/throne_imperial.png',
+      seatFrameImage: '/assets/store/seat_imperial.png',
+      throneBg: 'linear-gradient(135deg, rgba(88,28,135,0.92) 0%, rgba(120,53,15,0.88) 100%)',
+      throneBorder: '#facc15',
+      seatBorder: '#c084fc',
+      seatGlow: '0 0 16px rgba(192,132,252,0.75)',
+      accentColor: '#fde047',
+      nextRequirement: 'MAX IMPERIAL THRONE UNLOCKED!',
+      progressPct: 100,
+    };
+  }
+  if (power >= 2500 || crowd >= 6) {
+    return {
+      level: 4,
+      title: 'Diamond Crystal Throne',
+      badgeText: 'DIAMOND LV.4',
+      throneImage: '/assets/store/throne_diamond.png',
+      seatFrameImage: '/assets/store/seat_diamond.png',
+      throneBg: 'linear-gradient(135deg, rgba(12,74,110,0.92) 0%, rgba(30,58,138,0.88) 100%)',
+      throneBorder: '#67e8f9',
+      seatBorder: '#38bdf8',
+      seatGlow: '0 0 15px rgba(56,189,248,0.72)',
+      accentColor: '#bae6fd',
+      nextRequirement: '10 Visitors or 7,500 Heat → Imperial Throne',
+      progressPct: Math.min(99, Math.round((power / 7500) * 100)),
+    };
+  }
+  if (power >= 800 || crowd >= 4) {
+    return {
+      level: 3,
+      title: 'Emerald Royal Throne',
+      badgeText: 'EMERALD LV.3',
+      throneImage: '/assets/store/throne_golden.png',
+      seatFrameImage: '/assets/store/seat_golden.png',
+      throneBg: 'linear-gradient(135deg, rgba(6,78,59,0.92) 0%, rgba(120,53,15,0.72) 100%)',
+      throneBorder: '#34d399',
+      seatBorder: '#34d399',
+      seatGlow: '0 0 13px rgba(52,211,153,0.65)',
+      accentColor: '#6ee7b7',
+      nextRequirement: '6 Visitors or 2,500 Heat → Diamond Throne',
+      progressPct: Math.min(99, Math.round((power / 2500) * 100)),
+    };
+  }
+  if (power >= 120 || crowd >= 2) {
+    return {
+      level: 2,
+      title: 'Golden Sun Throne',
+      badgeText: 'GOLDEN LV.2',
+      throneImage: '/assets/store/throne_golden.png',
+      seatFrameImage: '/assets/store/seat_golden.png',
+      throneBg: 'linear-gradient(135deg, rgba(146,64,14,0.9) 0%, rgba(69,26,3,0.92) 100%)',
+      throneBorder: '#fbbf24',
+      seatBorder: '#f59e0b',
+      seatGlow: '0 0 12px rgba(245,158,11,0.65)',
+      accentColor: '#fde047',
+      nextRequirement: '4 Visitors or 800 Heat → Emerald Throne',
+      progressPct: Math.min(99, Math.round((power / 800) * 100)),
+    };
+  }
+  return {
+    level: 1,
+    title: 'Crimson Sanctuary',
+    badgeText: 'SANCTUARY LV.1',
+    throneBg: 'linear-gradient(135deg, rgba(112,16,38,0.88) 0%, rgba(11,58,40,0.6) 100%)',
+    throneBorder: '#dfb04c',
+    seatBorder: '#dfb04c',
+    seatGlow: '0 0 8px rgba(223,176,76,0.35)',
+    accentColor: '#fde8a3',
+    nextRequirement: '2+ Visitors or 120 Heat → Golden Throne',
+    progressPct: Math.max(12, Math.min(99, Math.round((power / 120) * 100))),
+  };
+}

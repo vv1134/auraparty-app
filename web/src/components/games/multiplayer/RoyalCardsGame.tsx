@@ -150,11 +150,12 @@ export function RoyalCardsGame({ players, currentUserId, state, disabled, onActi
             onAction('cards_draw', {}).catch(() => {});
           }}
           style={{
-            width: 78,
-            height: 112,
+            position: 'relative',
+            width: 82,
+            height: 116,
             borderRadius: 12,
-            background: 'repeating-linear-gradient(45deg, #1e1b4b, #1e1b4b 6px, #312e81 6px, #312e81 12px)',
-            border: '2.5px solid #fde047',
+            border: '2px solid #fde047',
+            background: '#0f172a',
             color: '#fde047',
             fontWeight: 900,
             fontSize: 11,
@@ -163,13 +164,30 @@ export function RoyalCardsGame({ players, currentUserId, state, disabled, onActi
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: 4,
-            boxShadow: isMyTurn ? '0 0 18px rgba(250,204,21,0.4)' : '0 6px 14px rgba(0,0,0,0.5)',
+            overflow: 'hidden',
+            boxShadow: isMyTurn ? '0 0 22px rgba(250,204,21,0.52)' : '0 6px 14px rgba(0,0,0,0.5)',
           }}
         >
-          <span style={{ fontSize: 22 }}>👑</span>
-          <span>DRAW</span>
-          <span style={{ fontSize: 9, color: '#cbd5e1' }}>{state.deckCount ?? 0} cards</span>
+          <img
+            src="/assets/games/sprites/card_back_royal.png"
+            alt="Draw"
+            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+          />
+          <div
+            style={{
+              position: 'relative',
+              zIndex: 2,
+              background: 'rgba(10,14,32,0.82)',
+              border: '1px solid #fde047',
+              borderRadius: 8,
+              padding: '3px 7px',
+              textAlign: 'center',
+              lineHeight: 1.2,
+            }}
+          >
+            <div>DRAW</div>
+            <div style={{ fontSize: 9, color: '#6ee7b7' }}>{state.deckCount ?? 0}</div>
+          </div>
         </button>
 
         {top ? (

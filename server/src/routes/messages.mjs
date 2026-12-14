@@ -1,16 +1,18 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
+import { saveMediaDataUrl } from '../mediaStore.mjs';
 
 const dmSchema = z.object({
   receiverId: z.string().min(1),
-  content: z.string().trim().min(1).max(500),
+  content: z.string().trim().max(500).optional().default(''),
+  imageDataUrl: z.string().max(3_500_000).optional().default(''),
 });
 
 /**
  * Creates system notices, verified ledger reward records, friends list, and direct messages routes.
  */
-export function createMessagesRouter({ db, requireAuth, notifyUser }) {
+export function createMessagesRouter({ db, requireAuth, notifyUser, uploadsDir }) {
   const router = Router();
 
   router.get('/summary', requireAuth, (req, res) => {
@@ -44,7 +46,8 @@ export function createMessagesRouter({ db, requireAuth, notifyUser }) {
       .prepare(
         `SELECT peer.id AS peer_id, peer.uid AS peer_uid, peer.name AS peer_name, peer.avatar_url AS peer_avatar,
                 peer.vip_level AS peer_vip, peer.user_level AS peer_level, peer.equipped_badge AS peer_badge,
-                dm.content AS last_message, dm.created_at AS last_at,
+                COALESCE(NULLIF(dm.content, ''), CASE WHEN dm.image_url != '' THEN '📷 Photo' ELSE '' END) AS last_message,
+                dm.image_url AS last_image, dm.created_at AS last_at,
                 (SELECT COUNT(*) FROM direct_messages u2 WHERE u2.sender_id = peer.id AND u2.receiver_id = ? AND u2.is_read = 0) AS unread_count
          FROM users peer
          JOIN direct_messages dm ON dm.id = (
@@ -106,16 +109,36 @@ export function createMessagesRouter({ db, requireAuth, notifyUser }) {
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0].message });
     }
-    const { receiverId, content } = parsed.data;
+    const { receiverId, content, imageDataUrl } = parsed.data;
+    if (!content && !imageDataUrl) {
+      return res.status(400).json({ error: 'Please write a message or select a photo.' });
+    }
     const peer = db.prepare('SELECT id FROM users WHERE id = ?').get(receiverId);
     if (!peer) return res.status(404).json({ error: 'Recipient not found' });
 
+    let imageUrl = '';
+    if (imageDataUrl) {
+      try {
+        imageUrl = saveMediaDataUrl({
+          db,
+          uploadsDir,
+          dataUrl: imageDataUrl,
+          prefix: 'dm',
+          suffix: req.user.id,
+          errorLabel: 'Chat photo',
+        });
+      } catch (err) {
+        return res.status(err.statusCode || 400).json({ error: err.message });
+      }
+    }
+
     const id = `dm_${crypto.randomUUID()}`;
     const now = new Date().toISOString();
+    const previewText = content || '📷 Sent a photo';
     db.prepare(
-      `INSERT INTO direct_messages (id, sender_id, receiver_id, content, is_read, created_at)
-       VALUES (?, ?, ?, ?, 0, ?)`
-    ).run(id, req.user.id, receiverId, content, now);
+      `INSERT INTO direct_messages (id, sender_id, receiver_id, content, image_url, is_read, created_at)
+       VALUES (?, ?, ?, ?, ?, 0, ?)`
+    ).run(id, req.user.id, receiverId, content, imageUrl, now);
 
     db.prepare(
       `INSERT INTO notices (id, user_id, title, body, category, action_route, meta_json, is_read, created_at)
@@ -124,7 +147,7 @@ export function createMessagesRouter({ db, requireAuth, notifyUser }) {
       `ntc_${crypto.randomUUID()}`,
       receiverId,
       `✉️ Message from ${req.user.name}`,
-      content.slice(0, 100),
+      previewText.slice(0, 100),
       JSON.stringify({ peerId: req.user.id }),
       now
     );
@@ -138,6 +161,7 @@ export function createMessagesRouter({ db, requireAuth, notifyUser }) {
         sender_name: req.user.name,
         sender_avatar: req.user.avatar_url,
         content,
+        image_url: imageUrl,
         created_at: now,
       },
     });
@@ -146,7 +170,7 @@ export function createMessagesRouter({ db, requireAuth, notifyUser }) {
       type: 'notification_push',
       notification: {
         title: `✉️ ${req.user.name}`,
-        body: content.slice(0, 100),
+        body: previewText.slice(0, 100),
         category: 'dm',
         actionRoute: 'message',
         createdAt: now,
@@ -159,6 +183,7 @@ export function createMessagesRouter({ db, requireAuth, notifyUser }) {
         sender_id: req.user.id,
         receiver_id: receiverId,
         content,
+        image_url: imageUrl,
         is_read: 0,
         created_at: now,
       },

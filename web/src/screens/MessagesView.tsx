@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Bell, CheckCheck, MessageCircle, Settings } from 'lucide-react';
-import { apiRequest } from '../api';
+import { Bell, CheckCheck, ImagePlus, MessageCircle, Settings } from 'lucide-react';
+import { apiRequest, resolveMediaUrl } from '../api';
+import { resizeImageToDataUrl } from '../utils/imageResize';
 import { OrnateHeader } from '../components/OrnateHeader';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { PullToRefresh } from '../components/PullToRefresh';
@@ -38,6 +39,7 @@ interface DmRow {
   id: string;
   sender_id: string;
   content: string;
+  image_url?: string;
 }
 
 interface ConversationRow {
@@ -85,6 +87,7 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
   const [activePeer, setActivePeer] = useState<FriendRow | null>(null);
   const [dmMessages, setDmMessages] = useState<DmRow[]>([]);
   const [dmText, setDmText] = useState('');
+  const [dmPhoto, setDmPhoto] = useState('');
   const [showPrefs, setShowPrefs] = useState(false);
   const [prefs, setPrefs] = useState<NotifyPrefs>(getNotifyPrefs());
 
@@ -153,13 +156,25 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
 
   const sendDm = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activePeer || !dmText.trim()) return;
+    if (!activePeer || (!dmText.trim() && !dmPhoto)) return;
     const res = await apiRequest<{ message: DmRow }>('/api/messages/dm', {
       method: 'POST',
-      body: { receiverId: activePeer.id, content: dmText.trim() },
+      body: { receiverId: activePeer.id, content: dmText.trim(), imageDataUrl: dmPhoto || undefined },
     });
     setDmMessages((prev) => [...prev, res.message]);
     setDmText('');
+    setDmPhoto('');
+  };
+
+  const handlePickDmPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      setDmPhoto(await resizeImageToDataUrl(file));
+    } catch {
+      // ignore invalid image
+    }
   };
 
   const unreadNotices = notices.filter((n) => !n.is_read);
@@ -572,6 +587,13 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
                           fontSize: 13,
                         }}
                       >
+                        {m.image_url ? (
+                          <img
+                            src={resolveMediaUrl(m.image_url)}
+                            alt="Photo"
+                            style={{ maxWidth: 190, maxHeight: 200, borderRadius: 10, display: 'block', marginBottom: m.content ? 6 : 0 }}
+                          />
+                        ) : null}
                         {m.content}
                       </div>
                     </div>
@@ -580,7 +602,35 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
               )}
             </div>
 
-            <form onSubmit={sendDm} style={{ display: 'flex', gap: 8 }}>
+            {dmPhoto ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                <img src={dmPhoto} alt="Preview" style={{ width: 44, height: 44, borderRadius: 8, objectFit: 'cover', border: '1px solid #fde047' }} />
+                <button type="button" onClick={() => setDmPhoto('')} style={{ border: 'none', background: 'rgba(239,68,68,0.8)', color: '#fff', borderRadius: 8, padding: '2px 7px', fontSize: 11, cursor: 'pointer' }}>
+                  Remove
+                </button>
+              </div>
+            ) : null}
+
+            <form onSubmit={sendDm} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <label
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 12,
+                  background: 'rgba(255,255,255,0.12)',
+                  border: '1px solid rgba(250,204,21,0.45)',
+                  color: '#fde047',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                }}
+                title="Send Photo"
+              >
+                <ImagePlus size={18} />
+                <input type="file" accept="image/*" onChange={handlePickDmPhoto} style={{ display: 'none' }} />
+              </label>
               <input
                 className="input-sand"
                 value={dmText}

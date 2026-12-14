@@ -15,6 +15,7 @@ export function isImageAvatar(value?: string | null): boolean {
   if (!value) return false;
   return (
     value.startsWith('/uploads/') ||
+    value.startsWith('/assets/') ||
     value.startsWith('http://') ||
     value.startsWith('https://') ||
     value.startsWith('data:image/')
@@ -279,11 +280,13 @@ export function AvatarDisplay({
   userLevel,
 }: AvatarDisplayProps) {
   const [imgError, setImgError] = useState(false);
+  const [imgRetry, setImgRetry] = useState(0);
   const [frameImgErr, setFrameImgErr] = useState(false);
   const [micImgErr, setMicImgErr] = useState(false);
 
   useEffect(() => {
     setImgError(false);
+    setImgRetry(0);
   }, [avatarUrl]);
 
   useEffect(() => {
@@ -302,9 +305,17 @@ export function AvatarDisplay({
 
   const core = isImageAvatar(avatarUrl) && !imgError ? (
     <img
-      src={src}
+      src={imgRetry > 0 && src.startsWith('http') ? `${src}${src.includes('?') ? '&' : '?'}r=${imgRetry}` : src}
       alt=""
-      onError={() => setImgError(true)}
+      onError={() => {
+        if (imgRetry < 2 && (avatarUrl?.startsWith('/uploads/') || avatarUrl?.startsWith('http'))) {
+          window.setTimeout(() => {
+            setImgRetry((n) => n + 1);
+            setImgError(false);
+          }, 3000);
+        }
+        setImgError(true);
+      }}
       style={{
         width: size,
         height: size,

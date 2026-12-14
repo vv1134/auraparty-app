@@ -127,7 +127,7 @@ public class MainActivity extends Activity {
         float dp = getResources().getDisplayMetrics().density;
 
         TextView vipPill = new TextView(this);
-        vipPill.setText("AURAPARTY VIP • v9.3");
+        vipPill.setText("AURAPARTY VIP • v9.8");
         vipPill.setTextColor(Color.parseColor("#fde047"));
         vipPill.setTextSize(10);
         vipPill.setTypeface(Typeface.DEFAULT_BOLD);
@@ -234,7 +234,7 @@ public class MainActivity extends Activity {
         try {
             AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
             if (am != null) {
-                am.setMode(AudioManager.MODE_IN_COMMUNICATION);
+                am.setMode(AudioManager.MODE_NORMAL);
                 am.setSpeakerphoneOn(true);
             }
         } catch (Exception ignored) {

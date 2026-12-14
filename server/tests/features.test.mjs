@@ -500,4 +500,33 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
     .prepare("SELECT content FROM room_messages WHERE room_id = ? AND type = 'game' ORDER BY created_at DESC LIMIT 5")
     .all(roomId);
   assert.ok(roomMsgs.some((m) => m.content.includes('LUDO')));
+
+  // Persistent SQLite Media Blobs + 1-to-1 Private DM Photo Verification
+  const tinyPngB64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const tinyPngUrl = `data:image/png;base64,${tinyPngB64}`;
+
+  const avRes = await api(srv.baseUrl, '/api/auth/avatar', {
+    method: 'POST',
+    token: fanToken,
+    body: { imageDataUrl: tinyPngUrl },
+  });
+  assert.equal(avRes.status, 200);
+  assert.ok(avRes.data.avatarUrl.startsWith('/uploads/'));
+
+  const dmPhotoRes = await api(srv.baseUrl, '/api/messages/dm', {
+    method: 'POST',
+    token: fanToken,
+    body: { receiverId: hostRes.data.user.id, content: 'Check this photo', imageDataUrl: tinyPngUrl },
+  });
+  assert.equal(dmPhotoRes.status, 201);
+  assert.ok(dmPhotoRes.data.message.image_url.startsWith('/uploads/'));
+
+  // Simulate ephemeral server disk wipe (Render sleep/redeploy) and confirm SQLite fallback still serves both
+  for (const f of fs.readdirSync(srv.uploadsDir)) {
+    fs.rmSync(path.join(srv.uploadsDir, f), { force: true });
+  }
+  const avFetch = await fetch(`${srv.baseUrl}${avRes.data.avatarUrl}`);
+  assert.equal(avFetch.status, 200);
+  const dmFetch = await fetch(`${srv.baseUrl}${dmPhotoRes.data.message.image_url}`);
+  assert.equal(dmFetch.status, 200);
 });

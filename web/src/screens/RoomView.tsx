@@ -11,7 +11,7 @@ import { BadgeChip } from '../components/badges/BadgeChip';
 import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
 import { resizeImageToDataUrl } from '../utils/imageResize';
 import { AppThemeId, getAppTheme } from '../utils/appTheme';
-import { computeRoomAuraLevel } from '../utils/profileTier';
+import { computeRoomAuraLevel, getRoomThroneTier } from '../utils/profileTier';
 
 const ROOM_LOGO_PRESETS: Array<{ id: string; label: string; icon: AuraIconName }> = [
   { id: 'crown_emerald', label: 'Crown', icon: 'crown' },
@@ -34,7 +34,13 @@ import {
   SeatMember,
   UserProfile,
 } from '../types';
-import { isAmbientMusicPlaying, isEffectsEnabled, playGiftFanfare, toggleAmbientMusic } from '../utils/soundFx';
+import {
+  isAmbientMusicPlaying,
+  isEffectsEnabled,
+  playEntranceFanfare,
+  playGiftFanfare,
+  toggleAmbientMusic,
+} from '../utils/soundFx';
 
 interface RoomDetail {
   id: string;
@@ -48,6 +54,8 @@ interface RoomDetail {
   rules?: string;
   announcement: string;
   heat_score: number;
+  member_count?: number;
+  peak_visitors?: number;
 }
 
 interface VisitorMember {
@@ -165,6 +173,7 @@ export function RoomView({
   const [connectedPeersCount, setConnectedPeersCount] = useState(0);
 
   const wsRef = useRef<WebSocket | null>(null);
+  const roomThroneLevelRef = useRef<number>(0);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
@@ -556,7 +565,7 @@ export function RoomView({
               const tier = data.gift.tier || 'standard';
               const sLevel = Number(data.gift.senderLevel || 1);
               const sVip = Number(data.gift.senderVip || 0);
-              playGiftFanfare(tier, sVip);
+              playGiftFanfare(tier, sVip, data.gift.id);
               nativeVibrate(tier === 'SS' || tier === 'S' ? 120 : 45);
               setGiftAnim({
                 id: `${Date.now()}_${Math.random()}`,
@@ -580,13 +589,16 @@ export function RoomView({
           onRefreshUser();
         } else if (data.type === 'room_entrance') {
           if (isEffectsEnabled()) {
+            const enterId = data.enterEffectId || 'enter_fire_bike';
+            playEntranceFanfare(enterId);
+            nativeVibrate(60);
             setEntranceAnim({
               id: `${Date.now()}_${data.userId}`,
               userName: data.userName,
               userAvatar: data.userAvatar,
               vipLevel: Number(data.vipLevel || 0),
               userLevel: Number(data.userLevel || 1),
-              enterEffectId: data.enterEffectId || 'enter_fire_bike',
+              enterEffectId: enterId,
             });
             setTimeout(() => setEntranceAnim(null), 3300);
           }
@@ -600,6 +612,17 @@ export function RoomView({
           setRoom((prev) => (prev ? { ...prev, theme_id: data.themeId } : prev));
         } else if (data.type === 'room_settings_updated' && data.room) {
           setRoom(data.room);
+        } else if (data.type === 'room_stats_updated') {
+          setRoom((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  heat_score: Number(data.heat_score ?? prev.heat_score),
+                  member_count: Number(data.member_count ?? prev.member_count ?? 1),
+                  peak_visitors: Number(data.peak_visitors ?? prev.peak_visitors ?? 1),
+                }
+              : prev
+          );
         } else if (data.type === 'room_visitors' && Array.isArray(data.visitors)) {
           setVisitors(data.visitors);
         } else if (data.type === 'mic_requests' && Array.isArray(data.requests)) {
@@ -1262,34 +1285,93 @@ export function RoomView({
         </div>
       ) : null}
 
-      {/* Dedicated Exclusive Top Crown Throne (Seat #1) + 7 Stage Seats (#2-#8) */}
+      {/* Dedicated Evolving Royal Throne (Seat #1) + 7 Stage Seats (#2-#8) */}
       {(() => {
         const throneSeat = seats.find((s) => s.seat_number === 1);
         const guestSeats = seats.filter((s) => s.seat_number >= 2);
         const throneOccupied = Boolean(throneSeat?.user_id);
         const throneSpeaking = Boolean(throneSeat?.user_id && speakingUsers[throneSeat.user_id]);
+        const throneTier = getRoomThroneTier(
+          room?.heat_score || 0,
+          Math.max(visitors.length, 1),
+          room?.peak_visitors || room?.member_count || 1
+        );
+        if (roomThroneLevelRef.current > 0 && throneTier.level > roomThroneLevelRef.current) {
+          playGiftFanfare('A', 2, 'gift_crown');
+          onToast(`👑 Room Leveled Up to Lv.${throneTier.level}: ${throneTier.title}!`);
+        }
+        roomThroneLevelRef.current = throneTier.level;
+
         return (
           <div style={{ padding: '2px 8px 4px', flexShrink: 0 }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                padding: '3px 10px',
+                margin: '0 6px 6px',
+                borderRadius: 999,
+                background: 'rgba(0,0,0,0.42)',
+                border: `1px solid ${throneTier.throneBorder}`,
+                fontSize: 10,
+                fontWeight: 800,
+              }}
+            >
+              <span style={{ color: throneTier.accentColor, whiteSpace: 'nowrap' }}>
+                👑 {throneTier.badgeText} • {throneTier.title}
+              </span>
+              <div style={{ flex: 1, height: 4, borderRadius: 999, background: 'rgba(255,255,255,0.14)', overflow: 'hidden', minWidth: 36 }}>
+                <div
+                  style={{
+                    width: `${throneTier.progressPct}%`,
+                    height: '100%',
+                    borderRadius: 999,
+                    background: `linear-gradient(90deg, ${throneTier.throneBorder}, #fde047)`,
+                  }}
+                />
+              </div>
+              <span style={{ color: '#cbd5e1', fontSize: 9, whiteSpace: 'nowrap' }}>
+                👥 {Math.max(visitors.length, 1)}
+              </span>
+            </div>
+
             {throneSeat ? (
               <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 8 }}>
                 <button
                   onClick={() => handleSeatTap(throneSeat)}
                   className="damask-gold-frame"
                   style={{
-                    background: isDamaskMode
+                    background: throneTier.level >= 2
+                      ? throneTier.throneBg
+                      : isDamaskMode
                       ? 'linear-gradient(135deg, rgba(112,16,38,0.92), rgba(52,6,17,0.94))'
-                      : 'linear-gradient(135deg, rgba(229,184,66,0.16), rgba(11,58,40,0.55))',
-                    border: `1.5px solid ${throneSpeaking ? '#4eff9f' : '#dfb04c'}`,
+                      : throneTier.throneBg,
+                    border: `2px solid ${throneSpeaking ? '#4eff9f' : throneTier.throneBorder}`,
                     borderRadius: 20,
-                    padding: '6px 18px',
+                    padding: '6px 14px',
                     color: '#fff',
                     display: 'flex',
                     alignItems: 'center',
                     gap: 10,
                     cursor: 'pointer',
-                    boxShadow: throneSpeaking ? '0 0 18px rgba(78,255,159,0.55)' : '0 4px 14px rgba(0,0,0,0.35)',
+                    boxShadow: throneSpeaking ? '0 0 20px rgba(78,255,159,0.6)' : throneTier.seatGlow,
                   }}
                 >
+                  {throneTier.throneImage ? (
+                    <img
+                      src={throneTier.throneImage}
+                      alt={throneTier.title}
+                      style={{
+                        width: 44,
+                        height: 44,
+                        objectFit: 'contain',
+                        flexShrink: 0,
+                        filter: `drop-shadow(0 0 8px ${throneTier.throneBorder})`,
+                      }}
+                    />
+                  ) : null}
                   <AvatarDisplay
                     avatarUrl={throneOccupied ? throneSeat.avatar_url : room?.host_avatar}
                     size={46}
@@ -1300,8 +1382,8 @@ export function RoomView({
                     isSpeaking={throneSpeaking}
                   />
                   <div style={{ textAlign: 'left' }}>
-                    <div style={{ fontSize: 9, fontWeight: 900, color: '#fde047', letterSpacing: 0.6 }}>
-                      OWNER THRONE
+                    <div style={{ fontSize: 9, fontWeight: 900, color: throneTier.accentColor, letterSpacing: 0.6 }}>
+                      {throneTier.level >= 2 ? throneTier.title.toUpperCase() : 'OWNER THRONE'}
                     </div>
                     <div style={{ fontSize: 13, fontWeight: 900 }}>
                       {throneOccupied ? throneSeat.name : room?.host_name || 'Host Throne'}
@@ -1344,22 +1426,24 @@ export function RoomView({
                   >
                     <div
                       style={{
-                        width: 52,
-                        height: 52,
+                        width: 54,
+                        height: 54,
                         borderRadius: '50%',
                         border: `2px solid ${
                           isSpeaking
                             ? '#4eff9f'
                             : seatIsRoomAdmin
                             ? '#38bdf8'
-                            : isDamaskMode
-                            ? '#dfb04c'
+                            : throneTier.level >= 2
+                            ? throneTier.seatBorder
                             : occupied
                             ? '#2ec96b'
                             : 'rgba(229,184,66,0.45)'
                         }`,
                         boxShadow: isSpeaking
                           ? '0 0 14px rgba(78, 255, 159, 0.85)'
+                          : throneTier.level >= 2
+                          ? throneTier.seatGlow
                           : isDamaskMode
                           ? 'inset 0 0 0 2px rgba(255,224,140,0.28), 0 4px 10px rgba(0,0,0,0.45)'
                           : 'none',
@@ -1381,10 +1465,27 @@ export function RoomView({
                         position: 'relative',
                       }}
                     >
+                      {throneTier.seatFrameImage ? (
+                        <img
+                          src={throneTier.seatFrameImage}
+                          alt=""
+                          style={{
+                            position: 'absolute',
+                            top: '50%',
+                            left: '50%',
+                            width: 74,
+                            height: 74,
+                            transform: 'translate(-50%, -50%)',
+                            objectFit: 'contain',
+                            pointerEvents: 'none',
+                            zIndex: 2,
+                          }}
+                        />
+                      ) : null}
                       {occupied ? (
                         <AvatarDisplay
                           avatarUrl={seat.avatar_url}
-                          size={46}
+                          size={44}
                           fallback="🎤"
                           frameId={seat.equipped_frame}
                           micWaveId={seat.equipped_mic_wave}
@@ -1394,7 +1495,9 @@ export function RoomView({
                       ) : seat.is_locked ? (
                         <Lock size={18} color="#fbbf24" />
                       ) : (
-                        <span style={{ fontSize: 19 }}>🪑</span>
+                        <span style={{ fontSize: 18 }}>
+                          {throneTier.level >= 4 ? '💎' : throneTier.level >= 2 ? '👑' : '🪑'}
+                        </span>
                       )}
                       {occupied && seat.is_muted ? (
                         <span

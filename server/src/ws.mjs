@@ -30,6 +30,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
   const roomSockets = new Map(); // roomId -> Set<WebSocket>
   const userSockets = new Map(); // userId -> Set<WebSocket>
   const roomGames = new Map(); // roomId -> { quiz, ttt, word, party }
+  const roomVisitedUsers = new Map(); // roomId -> Set<userId> for fair per-visitor heat boosts
 
   function attachUpgradeServer(httpOrHttpsServer) {
     httpOrHttpsServer.on('upgrade', (req, socket, head) => {
@@ -152,11 +153,22 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
         roomId: prevRoomId,
         fromUserId: ws.user.id,
       });
+      const remVisitors = getRoomVisitors(prevRoomId);
+      const nextMembers = Math.max(1, remVisitors.length);
+      db.prepare('UPDATE rooms SET member_count = ? WHERE id = ?').run(nextMembers, prevRoomId);
+      const statsRow = db.prepare('SELECT heat_score, member_count, peak_visitors FROM rooms WHERE id = ?').get(prevRoomId);
       broadcastToRoom(prevRoomId, {
         type: 'room_visitors',
         roomId: prevRoomId,
-        visitors: getRoomVisitors(prevRoomId),
+        visitors: remVisitors,
       });
+      if (statsRow) {
+        broadcastToRoom(prevRoomId, {
+          type: 'room_stats_updated',
+          roomId: prevRoomId,
+          ...statsRow,
+        });
+      }
     }
     ws.hasMic = false;
     ws.roomId = null;
@@ -245,11 +257,36 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
           .get(user.id) || user;
         ws.user = { ...ws.user, ...freshJoinUser };
 
+        const visitors = getRoomVisitors(room.id);
+        const visitorCount = Math.max(1, visitors.length);
+        if (!roomVisitedUsers.has(room.id)) roomVisitedUsers.set(room.id, new Set());
+        const visitedSet = roomVisitedUsers.get(room.id);
+        const firstVisit = !visitedSet.has(user.id);
+        visitedSet.add(user.id);
+        const visitorHeatBonus = firstVisit ? 25 : 0;
+
+        db.prepare(
+          `UPDATE rooms
+           SET member_count = ?,
+               peak_visitors = MAX(COALESCE(peak_visitors, 1), ?),
+               heat_score = heat_score + ?
+           WHERE id = ?`
+        ).run(visitorCount, visitorCount, visitorHeatBonus, room.id);
+
+        const roomStats = db.prepare('SELECT heat_score, member_count, peak_visitors FROM rooms WHERE id = ?').get(room.id);
+
         broadcastToRoom(room.id, {
           type: 'room_visitors',
           roomId: room.id,
-          visitors: getRoomVisitors(room.id),
+          visitors,
         });
+        if (roomStats) {
+          broadcastToRoom(room.id, {
+            type: 'room_stats_updated',
+            roomId: room.id,
+            ...roomStats,
+          });
+        }
 
         const sysMsg = {
           id: `sys_${crypto.randomUUID()}`,

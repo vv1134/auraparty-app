@@ -12,6 +12,7 @@ import {
   unsealAccountBackup,
 } from '../auth.mjs';
 import { generateUid, getUserBadges, runInTransaction, adjustBalance } from '../db.mjs';
+import { saveMediaDataUrl } from '../mediaStore.mjs';
 import { getUserRelationships } from './relationships.mjs';
 
 function buildRecoveryBlob(db, user, jwtSecret) {
@@ -112,24 +113,15 @@ const profileUpdateSchema = z.object({
   bio: z.string().trim().max(180).optional(),
 });
 
-function saveAvatarDataUrl(dataUrl, userId, uploadsDir) {
-  const match = /^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)$/i.exec(dataUrl);
-  if (!match) {
-    const err = new Error('Please choose a valid PNG, JPG, or WEBP image.');
-    err.statusCode = 400;
-    throw err;
-  }
-  const ext = match[1].toLowerCase() === 'jpeg' ? 'jpg' : match[1].toLowerCase();
-  const buffer = Buffer.from(match[2], 'base64');
-  if (buffer.length > 2_500_000) {
-    const err = new Error('Profile photo must be under 2.5 MB.');
-    err.statusCode = 400;
-    throw err;
-  }
-  fs.mkdirSync(uploadsDir, { recursive: true });
-  const filename = `avatar_${userId.replace(/[^a-zA-Z0-9_-]/g, '')}_${Date.now()}.${ext}`;
-  fs.writeFileSync(path.join(uploadsDir, filename), buffer);
-  return `/uploads/${filename}`;
+function saveAvatarDataUrl(db, dataUrl, userId, uploadsDir) {
+  return saveMediaDataUrl({
+    db,
+    uploadsDir,
+    dataUrl,
+    prefix: 'avatar',
+    suffix: userId,
+    errorLabel: 'Profile photo',
+  });
 }
 
 /**
@@ -246,7 +238,7 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir, verifyGo
     let avatarValue = gender === 'female' ? '🌟' : '🎧';
     if (avatarDataUrl && uploadsDir) {
       try {
-        avatarValue = saveAvatarDataUrl(avatarDataUrl, userId, uploadsDir);
+        avatarValue = saveAvatarDataUrl(db, avatarDataUrl, userId, uploadsDir);
       } catch (err) {
         return res.status(err.statusCode || 400).json({ error: err.message });
       }
@@ -492,6 +484,7 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir, verifyGo
     }
     try {
       const avatarPath = saveAvatarDataUrl(
+        db,
         parsed.data.imageDataUrl,
         req.user.id,
         uploadsDir

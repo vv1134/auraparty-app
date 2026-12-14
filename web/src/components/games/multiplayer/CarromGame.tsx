@@ -50,6 +50,7 @@ function canonicalBaseYForSeat(seatIdx: number): number {
 export function CarromGame({ tableId, players, currentUserId, state, disabled, onShootComplete }: CarromGameProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const boardImgRef = useRef<HTMLImageElement | null>(null);
+  const strikerImgRef = useRef<HTMLImageElement | null>(null);
   const [boardLoaded, setBoardLoaded] = useState(false);
 
   const mySeat = players.findIndex((p) => p.id === currentUserId);
@@ -113,6 +114,11 @@ export function CarromGame({ tableId, players, currentUserId, state, disabled, o
     img.onload = () => {
       boardImgRef.current = img;
       setBoardLoaded(true);
+    };
+    const sImg = new Image();
+    sImg.src = '/assets/games/sprites/piece_carrom_striker.png';
+    sImg.onload = () => {
+      strikerImgRef.current = sImg;
     };
   }, []);
 
@@ -455,34 +461,49 @@ export function CarromGame({ tableId, players, currentUserId, state, disabled, o
         }
       }
 
-      // Render Striker (Gold when local turn, Cyan Halo when opponent turn)
+      // Render Sculpted Royal Gemini Striker (Gold halo when local turn, Cyan Halo when opponent turn)
       if (!sim.striker.pocketed) {
         ctx.save();
-        ctx.shadowColor = isMyTurnRef.current ? 'rgba(250,204,21,0.55)' : 'rgba(56,189,248,0.6)';
-        ctx.shadowBlur = 7;
-        ctx.beginPath();
-        ctx.arc(sim.striker.x, sim.striker.y, STRIKER_R, 0, Math.PI * 2);
-        const sGrad = ctx.createRadialGradient(sim.striker.x - 4, sim.striker.y - 4, 2, sim.striker.x, sim.striker.y, STRIKER_R);
-        if (isMyTurnRef.current || animatingRef.current === 'local') {
-          sGrad.addColorStop(0, '#fffbeb');
-          sGrad.addColorStop(0.55, '#facc15');
-          sGrad.addColorStop(1, '#92400e');
+        ctx.shadowColor = isMyTurnRef.current ? 'rgba(250,204,21,0.72)' : 'rgba(56,189,248,0.72)';
+        ctx.shadowBlur = 9;
+        if (strikerImgRef.current) {
+          ctx.beginPath();
+          ctx.arc(sim.striker.x, sim.striker.y, STRIKER_R, 0, Math.PI * 2);
+          ctx.strokeStyle = isMyTurnRef.current || animatingRef.current === 'local' ? '#fde047' : '#38bdf8';
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+          ctx.drawImage(
+            strikerImgRef.current,
+            sim.striker.x - STRIKER_R,
+            sim.striker.y - STRIKER_R,
+            STRIKER_R * 2,
+            STRIKER_R * 2
+          );
         } else {
-          sGrad.addColorStop(0, '#e0f2fe');
-          sGrad.addColorStop(0.55, '#38bdf8');
-          sGrad.addColorStop(1, '#0369a1');
+          ctx.beginPath();
+          ctx.arc(sim.striker.x, sim.striker.y, STRIKER_R, 0, Math.PI * 2);
+          const sGrad = ctx.createRadialGradient(sim.striker.x - 4, sim.striker.y - 4, 2, sim.striker.x, sim.striker.y, STRIKER_R);
+          if (isMyTurnRef.current || animatingRef.current === 'local') {
+            sGrad.addColorStop(0, '#fffbeb');
+            sGrad.addColorStop(0.55, '#facc15');
+            sGrad.addColorStop(1, '#92400e');
+          } else {
+            sGrad.addColorStop(0, '#e0f2fe');
+            sGrad.addColorStop(0.55, '#38bdf8');
+            sGrad.addColorStop(1, '#0369a1');
+          }
+          ctx.fillStyle = sGrad;
+          ctx.fill();
+          ctx.shadowColor = 'transparent';
+          ctx.lineWidth = 2.2;
+          ctx.strokeStyle = '#fff';
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(sim.striker.x, sim.striker.y, STRIKER_R * 0.55, 0, Math.PI * 2);
+          ctx.strokeStyle = isMyTurnRef.current || animatingRef.current === 'local' ? '#dc2626' : '#0c4a6e';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
         }
-        ctx.fillStyle = sGrad;
-        ctx.fill();
-        ctx.shadowColor = 'transparent';
-        ctx.lineWidth = 2.2;
-        ctx.strokeStyle = '#fff';
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(sim.striker.x, sim.striker.y, STRIKER_R * 0.55, 0, Math.PI * 2);
-        ctx.strokeStyle = isMyTurnRef.current || animatingRef.current === 'local' ? '#dc2626' : '#0c4a6e';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
         ctx.restore();
       }
 
