@@ -92,7 +92,11 @@ export type AuraIconName =
   | 'gift_yacht'
   | 'gift_cruiser'
   | 'gift_chopper'
-  | 'gift_jet';
+  | 'gift_jet'
+  | 'gift_kiss'
+  | 'gift_lucky_clover'
+  | 'gift_magic_wand'
+  | 'gift_ferris_wheel';
 
 interface AuraIconProps {
   name: AuraIconName | string;
@@ -971,6 +975,42 @@ export function AuraIcon({ name, size = 24, className }: AuraIconProps) {
         <>
           <path d="M6 26L41 18L29 29L33 38L23 31L13 36L17 28Z" fill={`url(#gCyan_${uid})`} stroke="#fff" strokeWidth="1.8" />
           <path d="M22 14L27 22L19 23Z" fill={`url(#gGold_${uid})`} />
+        </>
+      );
+
+    case 'gift_kiss':
+      return svg(
+        <>
+          <path d="M8 24C14 15 20 18 24 20C28 18 34 15 40 24C34 26 29 25 24 25C19 25 14 26 8 24Z" fill="#f43f5e" stroke="#fecdd3" strokeWidth="1.8" />
+          <path d="M9 26C15 35 33 35 39 26C33 27 28 28 24 28C20 28 15 27 9 26Z" fill="#be123c" stroke="#fda4af" strokeWidth="1.8" />
+        </>
+      );
+
+    case 'gift_lucky_clover':
+      return svg(
+        <>
+          <circle cx="19" cy="18" r="6" fill={`url(#gEm_${uid})`} />
+          <circle cx="29" cy="18" r="6" fill={`url(#gEm_${uid})`} />
+          <circle cx="19" cy="28" r="6" fill={`url(#gEm_${uid})`} />
+          <circle cx="29" cy="28" r="6" fill={`url(#gEm_${uid})`} />
+          <path d="M24 26V40" stroke="#fde047" strokeWidth="3" strokeLinecap="round" />
+        </>
+      );
+
+    case 'gift_magic_wand':
+      return svg(
+        <>
+          <line x1="11" y1="37" x2="29" y2="19" stroke={`url(#gGold_${uid})`} strokeWidth="4" strokeLinecap="round" />
+          <circle cx="32" cy="16" r="7" fill={`url(#gCyan_${uid})`} stroke="#fde047" strokeWidth="2" />
+        </>
+      );
+
+    case 'gift_ferris_wheel':
+      return svg(
+        <>
+          <circle cx="24" cy="22" r="13" stroke={`url(#gGold_${uid})`} strokeWidth="3" />
+          <circle cx="24" cy="22" r="3.5" fill="#fde047" />
+          <path d="M16 39L24 24L32 39" stroke="#fde047" strokeWidth="2.8" strokeLinecap="round" />
         </>
       );
 

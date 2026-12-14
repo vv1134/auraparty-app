@@ -304,18 +304,19 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
         };
         broadcastToRoom(room.id, { type: 'chat_message', roomId: room.id, message: sysMsg });
 
-        if (ws.user.equipped_enter_effect || ws.user.vip_level > 0) {
-          broadcastToRoom(room.id, {
-            type: 'room_entrance',
-            roomId: room.id,
-            userId: user.id,
-            userName: ws.user.name,
-            userAvatar: ws.user.avatar_url,
-            vipLevel: ws.user.vip_level || 0,
-            userLevel: ws.user.user_level || 1,
-            enterEffectId: ws.user.equipped_enter_effect || 'enter_fire_bike',
-          });
-        }
+        const enterEffectId =
+          ws.user.equipped_enter_effect ||
+          (ws.user.vip_level > 0 ? 'enter_golden_knight' : 'welcome_aura_carpet');
+        broadcastToRoom(room.id, {
+          type: 'room_entrance',
+          roomId: room.id,
+          userId: user.id,
+          userName: ws.user.name,
+          userAvatar: ws.user.avatar_url,
+          vipLevel: ws.user.vip_level || 0,
+          userLevel: ws.user.user_level || 1,
+          enterEffectId,
+        });
         return;
       }
 

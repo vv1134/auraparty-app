@@ -653,9 +653,9 @@ export function RoomView({
           onRefreshUser();
         } else if (data.type === 'room_entrance') {
           if (isEffectsEnabled()) {
-            const enterId = data.enterEffectId || 'enter_fire_bike';
+            const enterId = data.enterEffectId || 'welcome_aura_carpet';
             playEntranceFanfare(enterId);
-            nativeVibrate(60);
+            nativeVibrate(enterId === 'welcome_aura_carpet' ? 28 : 60);
             setEntranceAnim({
               id: `${Date.now()}_${data.userId}`,
               userName: data.userName,
@@ -664,7 +664,7 @@ export function RoomView({
               userLevel: Number(data.userLevel || 1),
               enterEffectId: enterId,
             });
-            setTimeout(() => setEntranceAnim(null), 3300);
+            setTimeout(() => setEntranceAnim(null), enterId === 'welcome_aura_carpet' ? 2550 : 3450);
           }
         } else if (data.type === 'lucky_bag_banner' && data.bag) {
           onLuckyBagEvent(data.bag);
@@ -2212,6 +2212,35 @@ export function RoomView({
           setGiftModalVisible(false);
           setGiftTargetUser(null);
           onOpenWallet();
+        }}
+        onPreviewGift={(g, recipientId) => {
+          setGiftModalVisible(false);
+          setGiftTargetUser(null);
+          const tier = g.tier || (g.coinCost >= 4000 ? 'SS' : g.coinCost >= 1500 ? 'S' : g.coinCost >= 450 ? 'A' : g.coinCost >= 100 ? 'B' : 'standard');
+          playGiftFanfare(tier, user.vipLevel || 0, g.id);
+          const targetSeat = seats.find((s) => s.user_id === recipientId) || seats.find((s) => s.user_id && s.user_id !== user.id);
+          const cr = roomContainerRef.current?.getBoundingClientRect();
+          setGiftAnim({
+            id: `preview_${Date.now()}_${g.id}`,
+            giftId: g.id,
+            giftName: g.name,
+            giftIcon: g.icon,
+            tier,
+            quantity: 1,
+            totalCoins: g.coinCost,
+            senderId: user.id,
+            senderName: user.name,
+            senderAvatar: user.avatarUrl,
+            senderLevel: user.userLevel || 1,
+            senderVip: user.vipLevel || 0,
+            recipientId: targetSeat?.user_id || user.id,
+            recipientName: targetSeat?.name || user.name,
+            recipientAvatar: targetSeat?.avatar_url || user.avatarUrl,
+            creatorDiamonds: Math.floor(g.coinCost * 0.7),
+            sourcePoint: cr ? { x: Math.round(cr.width * 0.82), y: Math.round(Math.max(120, cr.height - 40)) } : undefined,
+            targetPoint: cr ? { x: Math.round(cr.width * 0.5), y: Math.round(Math.min(210, cr.height * 0.28)) } : undefined,
+          });
+          setTimeout(() => setGiftAnim(null), tier === 'SS' ? 4500 : tier === 'S' ? 3900 : 3000);
         }}
         onSendGift={async ({ recipientId, giftId, quantity }) => {
           await apiRequest('/api/gifts/send', {

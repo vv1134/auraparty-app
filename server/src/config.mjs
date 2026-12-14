@@ -389,6 +389,12 @@ export const GIFT_CATALOG = [
   { id: 'gift_palace', name: 'Golden Palace', icon: '🕌', coinCost: 3000, category: 'Luxury' },
   { id: 'gift_castle', name: 'Emperor Castle', icon: '🏰', coinCost: 5000, category: 'Luxury' },
 
+  // Signature Animated Showcases: Kiss, Magic, Lucky & Popular (4)
+  { id: 'gift_kiss', name: 'Velvet Flying Kiss', icon: '💋', coinCost: 650, category: 'Classic' },
+  { id: 'gift_lucky_clover', name: 'Fortune Lucky Chest', icon: '🍀', coinCost: 900, category: 'Lucky' },
+  { id: 'gift_magic_wand', name: 'Arcane Aura Wand', icon: '🪄', coinCost: 1600, category: 'Magic' },
+  { id: 'gift_ferris_wheel', name: 'Royal Ferris Wheel', icon: '🎡', coinCost: 2800, category: 'Popular' },
+
   // Vehicles & Grand (8)
   { id: 'gift_bike', name: 'Superbike', icon: '🏍️', coinCost: 1100, category: 'Grand' },
   { id: 'gift_sportscar', name: 'Hypercar', icon: '🏎️', coinCost: 1800, category: 'Grand' },
@@ -487,8 +493,12 @@ export const STORE_CATALOG = [
   { id: 'frame_cyber_matrix', name: 'Emerald Cyber Tech', category: 'frames', storeType: 'store', tier: 'A', coinCost: 180, days: 7, previewEmoji: '💠', primaryColor: '#10b981', secondaryColor: '#22d3ee' },
   { id: 'frame_love_rose', name: 'Soulmate Rose Ring', category: 'frames', storeType: 'love', tier: 'A', coinCost: 150, days: 7, previewEmoji: '💖', primaryColor: '#ec4899', secondaryColor: '#fde047' },
 
-  // Enter Effects (Screenshot #8)
+  // Enter & Welcome Admission Effects (9)
   { id: 'enter_golden_knight', name: 'Golden Lion Knight', category: 'enter_effect', storeType: 'store', tier: 'SS', coinCost: 1800, days: 7, previewEmoji: '🛡️', primaryColor: '#f59e0b', secondaryColor: '#fef08a' },
+  { id: 'enter_neon_phoenix', name: 'Cosmic Aura Phoenix', category: 'enter_effect', storeType: 'store', tier: 'SS', coinCost: 2800, days: 7, previewEmoji: '🦅', primaryColor: '#9333ea', secondaryColor: '#fbbf24' },
+  { id: 'enter_royal_chariot', name: 'Golden Winged Chariot', category: 'enter_effect', storeType: 'store', tier: 'SS', coinCost: 2200, days: 7, previewEmoji: '🐎', primaryColor: '#d97706', secondaryColor: '#fef08a' },
+  { id: 'enter_butterfly', name: 'Monarch Aura Butterfly', category: 'enter_effect', storeType: 'store', tier: 'S', coinCost: 650, days: 7, previewEmoji: '🦋', primaryColor: '#10b981', secondaryColor: '#fde047' },
+  { id: 'enter_love_car', name: 'Velvet Love Roadster', category: 'enter_effect', storeType: 'love', tier: 'S', coinCost: 750, days: 7, previewEmoji: '💖', primaryColor: '#ec4899', secondaryColor: '#fde047' },
   { id: 'enter_hypercar', name: 'Carbon Hypercar Arrival', category: 'enter_effect', storeType: 'store', tier: 'A', coinCost: 450, days: 7, previewEmoji: '🏎️', primaryColor: '#ef4444', secondaryColor: '#fbbf24' },
   { id: 'enter_balloon_car', name: 'Love Balloon Roadster', category: 'enter_effect', storeType: 'love', tier: 'A', coinCost: 350, days: 7, previewEmoji: '🎈', primaryColor: '#ec4899', secondaryColor: '#60a5fa' },
   { id: 'enter_fire_bike', name: 'Inferno Superbike', category: 'enter_effect', storeType: 'store', tier: 'B', coinCost: 200, days: 7, previewEmoji: '🏍️', primaryColor: '#f97316', secondaryColor: '#38bdf8' },

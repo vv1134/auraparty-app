@@ -57,7 +57,18 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   // Give fan 5000 test coins in memory DB for lifecycle test
   srv.db.prepare('UPDATE users SET coin_balance = 5000 WHERE id = ?').run(fanId);
 
-  // 1. Store buy + equip + custom ID
+  // 1. Store buy + equip + custom ID + New Gift & Welcome Mount catalogs
+  const storeCatRes = await api(srv.baseUrl, '/api/store', { token: fanToken });
+  assert.equal(storeCatRes.status, 200);
+  for (const eid of ['enter_butterfly', 'enter_royal_chariot', 'enter_love_car', 'enter_neon_phoenix']) {
+    assert.ok(storeCatRes.data.catalog.some((x) => x.id === eid), `Missing store entrance ${eid}`);
+  }
+  const giftsCatRes = await api(srv.baseUrl, '/api/gifts', { token: fanToken });
+  assert.equal(giftsCatRes.status, 200);
+  for (const gid of ['gift_kiss', 'gift_lucky_clover', 'gift_magic_wand', 'gift_ferris_wheel']) {
+    assert.ok(giftsCatRes.data.gifts.some((x) => x.id === gid), `Missing gift ${gid}`);
+  }
+
   const buyRes = await api(srv.baseUrl, '/api/store/buy', {
     method: 'POST',
     token: fanToken,
@@ -65,6 +76,14 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   });
   assert.equal(buyRes.status, 201);
   assert.equal(buyRes.data.user.equippedFrame, 'frame_golden_laurel');
+
+  const buyEnterRes = await api(srv.baseUrl, '/api/store/buy', {
+    method: 'POST',
+    token: fanToken,
+    body: { itemId: 'enter_butterfly', autoEquip: true },
+  });
+  assert.equal(buyEnterRes.status, 201);
+  assert.equal(buyEnterRes.data.user.equippedEnterEffect, 'enter_butterfly');
 
   const cidRes = await api(srv.baseUrl, '/api/store/custom-id', {
     method: 'POST',

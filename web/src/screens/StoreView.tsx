@@ -5,6 +5,7 @@ import { StoreItem, UserProfile } from '../types';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
 import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
 import { StorePropArtwork } from '../components/StorePropArtwork';
+import { playEntranceFanfare } from '../utils/soundFx';
 
 interface StoreViewProps {
   user: UserProfile;
@@ -62,6 +63,12 @@ export function StoreView({
   useEffect(() => {
     loadStore().catch(() => {});
   }, [loadStore]);
+
+  useEffect(() => {
+    if (previewItem?.category === 'enter_effect') {
+      playEntranceFanfare(previewItem.id);
+    }
+  }, [previewItem]);
 
   const handleBuy = async (item: StoreItem, recipientId?: string) => {
     setBusyId(item.id);
@@ -461,6 +468,17 @@ export function StoreView({
               Tier <strong style={{ color: '#fde047' }}>{previewItem.tier}</strong> • {previewItem.days} Days • <AuraIcon name="coin" size={14} />
               <strong>{previewItem.coinCost}</strong>
             </p>
+            {previewItem.category === 'enter_effect' ? (
+              <button
+                type="button"
+                onClick={() => playEntranceFanfare(previewItem.id)}
+                className="emerald-btn"
+                style={{ width: '100%', marginBottom: 8 }}
+              >
+                <Play size={14} style={{ marginRight: 6, verticalAlign: 'middle' }} />
+                Replay Welcome Sound & VFX
+              </button>
+            ) : null}
             <button onClick={() => setPreviewItem(null)} className="gold-btn" style={{ width: '100%' }}>
               Close Stage Preview
             </button>

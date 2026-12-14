@@ -12,6 +12,10 @@ const STORE_PNG_ITEMS = new Set([
   'frame_cyber_matrix',
   'frame_love_rose',
   'enter_golden_knight',
+  'enter_neon_phoenix',
+  'enter_royal_chariot',
+  'enter_butterfly',
+  'enter_love_car',
   'enter_hypercar',
   'enter_balloon_car',
   'enter_fire_bike',
@@ -93,6 +97,14 @@ export function StorePropArtwork({ item, user, large = false }: StorePropArtwork
   if (STORE_PNG_ITEMS.has(item.id) && !imgErr) {
     const isBubble = item.category === 'chat_bubble';
     const isCard = item.category === 'chat_card';
+    const enterAnim =
+      item.id === 'enter_butterfly'
+        ? 'butterflyFlutterIn 3.4s ease-in-out infinite'
+        : item.id === 'enter_royal_chariot' || item.id === 'enter_golden_knight'
+          ? 'chariotGallopIn 3.4s ease-in-out infinite'
+          : item.id === 'enter_neon_phoenix' || item.id === 'enter_ice_wolf'
+            ? 'phoenixSoarIn 3.4s ease-in-out infinite'
+            : 'hypercarDriveIn 3.2s ease-in-out infinite';
     return (
       <div style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%' }}>
         <img
@@ -100,14 +112,14 @@ export function StorePropArtwork({ item, user, large = false }: StorePropArtwork
           alt={item.name}
           onError={() => setImgErr(true)}
           style={{
-            width: isBubble || isCard ? (large ? 228 : '92%') : item.id === 'enter_hypercar' ? (large ? 225 : 138) : large ? 138 : 82,
+            width: isBubble || isCard ? (large ? 228 : '92%') : ['enter_hypercar', 'enter_love_car', 'enter_royal_chariot'].includes(item.id) ? (large ? 225 : 138) : large ? 138 : 82,
             height: isBubble || isCard ? 'auto' : large ? 116 : 74,
             maxHeight: large ? 122 : 80,
             objectFit: 'contain',
             filter: `drop-shadow(0 8px 18px rgba(0,0,0,0.8)) drop-shadow(0 0 12px ${item.primaryColor}aa)`,
             animation:
               large && item.category === 'enter_effect'
-                ? 'hypercarDriveIn 3.2s ease-in-out infinite'
+                ? enterAnim
                 : large
                 ? 'stageBeatPulse 2s ease-in-out infinite'
                 : undefined,

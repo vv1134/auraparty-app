@@ -13,6 +13,7 @@ interface GiftModalProps {
   coinBalance: number;
   directRecipient?: { id: string; name: string; avatar_url?: string; user_level?: number } | null;
   onOpenWallet: () => void;
+  onPreviewGift?: (gift: GiftItem, recipientId?: string) => void;
   onSendGift: (payload: { recipientId: string; giftId: string; quantity: number }) => Promise<void>;
 }
 
@@ -25,6 +26,7 @@ export function GiftModal({
   coinBalance,
   directRecipient,
   onOpenWallet,
+  onPreviewGift,
   onSendGift,
 }: GiftModalProps) {
   const seatRecipients = seats.filter((s) => s.user_id && s.user_id !== currentUserId);
@@ -264,21 +266,42 @@ export function GiftModal({
           </div>
         ) : null}
 
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div style={{ display: 'flex', gap: 8 }}>
           <button
             onClick={onOpenWallet}
             style={{
-              padding: '10px 14px',
+              padding: '10px 12px',
               borderRadius: 22,
               background: 'none',
               border: '1px solid var(--gold-primary)',
               color: 'var(--gold-primary)',
               fontWeight: 800,
+              fontSize: 12,
               cursor: 'pointer',
+              flexShrink: 0,
             }}
           >
-            + Recharge
+            + Coins
           </button>
+          {onPreviewGift && activeGift ? (
+            <button
+              type="button"
+              onClick={() => onPreviewGift(activeGift, targetId)}
+              style={{
+                padding: '10px 12px',
+                borderRadius: 22,
+                background: 'rgba(147, 51, 234, 0.25)',
+                border: '1px solid rgba(192, 132, 252, 0.65)',
+                color: '#f3e8ff',
+                fontWeight: 800,
+                fontSize: 12,
+                cursor: 'pointer',
+                flexShrink: 0,
+              }}
+            >
+              ▶ Preview
+            </button>
+          ) : null}
           <button
             disabled={busy || !targetId}
             onClick={handleSend}

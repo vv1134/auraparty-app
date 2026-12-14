@@ -221,10 +221,15 @@ function playNoiseSweep(delaySec: number, durationSec: number, startHz: number, 
 }
 
 const ENTRANCE_SFX_MAP: Record<string, string> = {
+  welcome_aura_carpet: '/assets/audio/sfx_flower_bloom.wav',
   enter_hypercar: '/assets/audio/sfx_car_roar.wav',
+  enter_love_car: '/assets/audio/sfx_car_roar.wav',
   enter_balloon_car: '/assets/audio/sfx_car_roar.wav',
   enter_fire_bike: '/assets/audio/sfx_car_roar.wav',
   enter_golden_knight: '/assets/audio/sfx_lion_roar.wav',
+  enter_royal_chariot: '/assets/audio/sfx_royal_imperial.wav',
+  enter_neon_phoenix: '/assets/audio/sfx_royal_imperial.wav',
+  enter_butterfly: '/assets/audio/sfx_flower_bloom.wav',
   enter_ice_wolf: '/assets/audio/sfx_wolf_howl.wav',
 };
 
@@ -252,6 +257,10 @@ const GIFT_SFX_MAP: Record<string, string> = {
   gift_egg_splat: '/assets/audio/sfx_prank_splat.wav',
   // Flowers, Hearts & Sky Grace
   gift_rose: '/assets/audio/sfx_flower_bloom.wav',
+  gift_kiss: '/assets/audio/sfx_flower_bloom.wav',
+  gift_magic_wand: '/assets/audio/sfx_royal_imperial.wav',
+  gift_lucky_clover: '/assets/audio/sfx_jackpot.wav',
+  gift_ferris_wheel: '/assets/audio/sfx_dholak_party.wav',
   gift_tulip: '/assets/audio/sfx_flower_bloom.wav',
   gift_hibiscus: '/assets/audio/sfx_flower_bloom.wav',
   gift_sunflower: '/assets/audio/sfx_flower_bloom.wav',

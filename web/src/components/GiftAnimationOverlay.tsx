@@ -48,12 +48,66 @@ function getLevelAura(userLevel: number, vipLevel: number) {
 
 const ENTER_META: Record<
   string,
-  { label: string; svgIcon: AuraIconName; png: string; isCar?: boolean; gradient: string; aura: string }
+  {
+    label: string;
+    svgIcon: AuraIconName;
+    png: string;
+    isCar?: boolean;
+    isCarpet?: boolean;
+    animName: string;
+    gradient: string;
+    aura: string;
+  }
 > = {
+  welcome_aura_carpet: {
+    label: 'Aura Stage Welcome!',
+    svgIcon: 'crown',
+    png: '/assets/store/aura_core_emblem.png',
+    isCarpet: true,
+    animName: 'welcomeCarpetUnroll',
+    gradient: 'linear-gradient(135deg, #065f46 0%, #0f766e 50%, #f59e0b 100%)',
+    aura: '#34d399',
+  },
+  enter_butterfly: {
+    label: 'Monarch Aura Butterfly Glides In!',
+    svgIcon: 'gift_butterfly',
+    png: '/assets/store/enter_butterfly.png',
+    animName: 'butterflyFlutterIn',
+    gradient: 'linear-gradient(135deg, #065f46 0%, #10b981 52%, #fde047 100%)',
+    aura: '#34d399',
+  },
+  enter_royal_chariot: {
+    label: 'Golden Winged Chariot Arrives!',
+    svgIcon: 'crown',
+    png: '/assets/store/enter_royal_chariot.png',
+    isCar: true,
+    animName: 'chariotGallopIn',
+    gradient: 'linear-gradient(135deg, #7f1d1d 0%, #d97706 55%, #fde047 100%)',
+    aura: '#f59e0b',
+  },
+  enter_love_car: {
+    label: 'Velvet Love Roadster Cruised In!',
+    svgIcon: 'sportscar',
+    png: '/assets/store/enter_love_car.png',
+    isCar: true,
+    animName: 'hypercarDriveIn',
+    gradient: 'linear-gradient(135deg, #9d174d 0%, #ec4899 55%, #fde047 100%)',
+    aura: '#f472b6',
+  },
+  enter_neon_phoenix: {
+    label: 'Cosmic Aura Phoenix Soars In!',
+    svgIcon: 'rocket',
+    png: '/assets/store/enter_neon_phoenix.png',
+    isCar: true,
+    animName: 'phoenixSoarIn',
+    gradient: 'linear-gradient(135deg, #581c87 0%, #9333ea 55%, #f59e0b 100%)',
+    aura: '#c084fc',
+  },
   enter_golden_knight: {
     label: 'Golden Lion Knight Rides In!',
     svgIcon: 'lion',
     png: '/assets/store/enter_golden_knight.png',
+    animName: 'chariotGallopIn',
     gradient: 'linear-gradient(135deg, #b45309 0%, #f59e0b 55%, #fde047 100%)',
     aura: '#fbbf24',
   },
@@ -62,6 +116,7 @@ const ENTER_META: Record<
     svgIcon: 'sportscar',
     png: '/assets/store/enter_hypercar.png',
     isCar: true,
+    animName: 'hypercarDriveIn',
     gradient: 'linear-gradient(135deg, #991b1b 0%, #ef4444 55%, #f59e0b 100%)',
     aura: '#ef4444',
   },
@@ -70,6 +125,7 @@ const ENTER_META: Record<
     svgIcon: 'sportscar',
     png: '/assets/store/enter_balloon_car.png',
     isCar: true,
+    animName: 'hypercarDriveIn',
     gradient: 'linear-gradient(135deg, #be185d 0%, #f472b6 55%, #60a5fa 100%)',
     aura: '#f472b6',
   },
@@ -78,6 +134,7 @@ const ENTER_META: Record<
     svgIcon: 'rocket',
     png: '/assets/store/enter_fire_bike.png',
     isCar: true,
+    animName: 'hypercarDriveIn',
     gradient: 'linear-gradient(135deg, #c2410c 0%, #fb923c 55%, #38bdf8 100%)',
     aura: '#fb923c',
   },
@@ -85,6 +142,7 @@ const ENTER_META: Record<
     label: 'Frost Spirit Wolf Appeared!',
     svgIcon: 'tiger',
     png: '/assets/store/enter_ice_wolf.png',
+    animName: 'phoenixSoarIn',
     gradient: 'linear-gradient(135deg, #0369a1 0%, #38bdf8 60%, #e0f2fe 100%)',
     aura: '#38bdf8',
   },
@@ -108,6 +166,38 @@ function resolveGiftChoreography(
       duration: '3.1s',
       motifLabel: giftId === 'gift_slipper' ? 'BOOM! Couture Chappal!' : 'Direct Prank Hit!',
       particleMode: 'gift_rain',
+    };
+  }
+  if (giftId === 'gift_kiss') {
+    return {
+      anim: 'kissBurstFloat',
+      duration: '3.5s',
+      motifLabel: 'Flying Velvet Kiss!',
+      particleMode: 'rose_petal_bloom',
+    };
+  }
+  if (giftId === 'gift_magic_wand') {
+    return {
+      anim: 'magicOrbitSpin',
+      duration: '3.8s',
+      motifLabel: 'Arcane Aura Spell!',
+      particleMode: 'royal_shower',
+    };
+  }
+  if (giftId === 'gift_lucky_clover') {
+    return {
+      anim: 'flowerBloom',
+      duration: '3.5s',
+      motifLabel: 'Fortune Clover Jackpot!',
+      particleMode: 'royal_shower',
+    };
+  }
+  if (giftId === 'gift_ferris_wheel') {
+    return {
+      anim: 'ferrisGlowSpin',
+      duration: '4.1s',
+      motifLabel: 'Royal Carnival Wheel!',
+      particleMode: 'speed_blaze',
     };
   }
   if (['gift_rose', 'gift_tulip', 'gift_hibiscus', 'gift_sunflower', 'gift_bouquet', 'gift_heart'].includes(giftId)) {
@@ -151,7 +241,8 @@ function resolveGiftChoreography(
 }
 
 export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimationOverlayProps) {
-  const [enterErr, setEnterErr] = useState(false);
+  const [failedEnterId, setFailedEnterId] = useState('');
+  const enterErr = Boolean(entranceEvent && failedEnterId === entranceEvent.id);
 
   return (
     <div
@@ -163,10 +254,58 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
         overflow: 'hidden',
       }}
     >
-      {/* Premium Cutout Vehicle / Beast Entrance Animation */}
+      {/* Premium Welcome Carpet & VIP Admission Mount Animations */}
       {entranceEvent ? (
         (() => {
-          const meta = ENTER_META[entranceEvent.enterEffectId] || ENTER_META.enter_hypercar;
+          const meta = ENTER_META[entranceEvent.enterEffectId] || ENTER_META.welcome_aura_carpet;
+          if (meta.isCarpet) {
+            return (
+              <div
+                key={entranceEvent.id}
+                style={{
+                  position: 'absolute',
+                  top: 76,
+                  left: 14,
+                  right: 14,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  pointerEvents: 'none',
+                }}
+              >
+                <div
+                  style={{
+                    animation: 'welcomeCarpetUnroll 2.5s cubic-bezier(0.22, 0.88, 0.32, 1) forwards',
+                    background: 'linear-gradient(90deg, rgba(6,78,59,0.92) 0%, rgba(16,185,129,0.88) 48%, rgba(217,119,6,0.92) 100%)',
+                    borderRadius: 999,
+                    border: '1.5px solid #fde047',
+                    boxShadow: '0 8px 26px rgba(16, 185, 129, 0.42)',
+                    padding: '6px 14px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    maxWidth: '100%',
+                  }}
+                >
+                  <AvatarDisplay avatarUrl={entranceEvent.userAvatar} size={30} />
+                  <div style={{ color: '#fff', minWidth: 0 }}>
+                    <div style={{ fontSize: 11.5, fontWeight: 900, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      Welcome, {entranceEvent.userName}! • Lv.{entranceEvent.userLevel}
+                    </div>
+                    <div style={{ fontSize: 9.5, fontWeight: 700, color: '#fef08a' }}>
+                      ✨ Stepped onto the Aura Stage
+                    </div>
+                  </div>
+                  <img
+                    src={meta.png}
+                    alt=""
+                    style={{ width: 28, height: 28, objectFit: 'contain', flexShrink: 0 }}
+                  />
+                </div>
+              </div>
+            );
+          }
+
           return (
             <div
               key={entranceEvent.id}
@@ -205,7 +344,7 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
                 </div>
               </div>
 
-              {/* Isolated Studio Hypercar / Beast Cruising over Rotating Holographic Pedestal */}
+              {/* Isolated Studio Mount / Winged Butterfly / Chariot over Holographic Pedestal */}
               <div style={{ position: 'relative', width: 310, height: 210, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 {/* Speed streaks */}
                 <div
@@ -235,7 +374,7 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
                   style={{
                     position: 'relative',
                     zIndex: 2,
-                    animation: 'hypercarDriveIn 3.4s cubic-bezier(0.22, 0.85, 0.36, 1) forwards',
+                    animation: `${meta.animName} 3.4s cubic-bezier(0.22, 0.85, 0.36, 1) forwards`,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -245,13 +384,13 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
                     <img
                       src={meta.png}
                       alt=""
-                      onError={() => setEnterErr(true)}
+                      onError={() => setFailedEnterId(entranceEvent.id)}
                       style={{
-                        width: meta.isCar ? 275 : 210,
+                        width: meta.isCar ? 265 : 215,
                         height: 'auto',
-                        maxHeight: 190,
+                        maxHeight: 195,
                         objectFit: 'contain',
-                        filter: `drop-shadow(0 14px 26px rgba(0,0,0,0.88)) drop-shadow(0 0 24px ${meta.aura}aa)`,
+                        filter: `drop-shadow(0 14px 26px rgba(0,0,0,0.88)) drop-shadow(0 0 22px ${meta.aura}aa)`,
                       }}
                     />
                   ) : (
