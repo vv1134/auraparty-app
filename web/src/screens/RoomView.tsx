@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Hand, Lock, Mic, MicOff, Minimize2, Power, RefreshCw, Rocket, Send, Shield, Smile, Unlock, Users, Volume2 } from 'lucide-react';
+import { Hand, Lock, Mic, MicOff, Minimize2, Power, RefreshCw, Rocket, Send, Settings, Shield, Smile, Unlock, Users, Volume2 } from 'lucide-react';
 import { apiRequest, getWsUrl, nativeVibrate } from '../api';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { GiftModal } from '../components/GiftModal';
@@ -21,6 +21,26 @@ const ROOM_LOGO_PRESETS: Array<{ id: string; label: string; icon: AuraIconName }
   { id: 'music_party', label: 'Stage', icon: 'party' },
   { id: 'game_arena', label: 'Games', icon: 'gamepad' },
   { id: 'palace_royal', label: 'Palace', icon: 'palace' },
+];
+
+const ROOM_PROMO_GAMES: Array<{
+  id: string;
+  title: string;
+  hook: string;
+  tag: string;
+  thumb: string;
+  action: 'center' | 'drawer';
+}> = [
+  { id: 'greedy_cat', title: 'Greedy Cat', hook: '45x Food Feast', tag: 'HOT', thumb: '/assets/games/sprites/cat_mascot_king.png', action: 'center' },
+  { id: 'teen_patti', title: 'Teen Patti', hook: '3-Chair 2.85x', tag: 'NEW', thumb: '/assets/games/sprites/tp_throne_sapphire.png', action: 'center' },
+  { id: 'ludo', title: 'Royal Ludo', hook: '1v1 & 4P Match', tag: 'LIVE', thumb: '/assets/games/sprites/piece_ludo_crown.png', action: 'center' },
+  { id: 'carrom', title: 'Carrom Arena', hook: 'Live Striker PvP', tag: 'PVP', thumb: '/assets/games/sprites/piece_carrom_striker.png', action: 'drawer' },
+  { id: 'lucky_olympus', title: 'Lucky Olympus', hook: 'Zeus Jackpot', tag: 'WIN', thumb: '/assets/games/sprites/piece_olympus_orb.png', action: 'center' },
+  { id: 'lion_tiger', title: 'Lion vs Tiger', hook: 'Royal Arena', tag: 'HOT', thumb: '/assets/games/sprites/beast_lion_crest.png', action: 'center' },
+  { id: 'crash', title: 'Space Crash', hook: 'Up to 25x', tag: 'TURBO', thumb: '/assets/games/sprites/crash_starship.png', action: 'center' },
+  { id: 'fishing', title: 'Ocean Fishing', hook: 'Gold Cannon', tag: 'FUN', thumb: '/assets/games/sprites/fish_shark.png', action: 'center' },
+  { id: 'slot_frenzy', title: 'Slot Frenzy', hook: 'Triple 777', tag: 'SPIN', thumb: '/assets/games/sprites/sym_lucky_777.png', action: 'center' },
+  { id: 'chicken_cross', title: 'Chicken Cross', hook: 'Dash Lanes', tag: 'NEW', thumb: '/assets/games/sprites/chicken_hero.png', action: 'center' },
 ];
 import {
   EntranceEvent,
@@ -158,6 +178,9 @@ export function RoomView({
   const [editAnn, setEditAnn] = useState('');
   const [floatingReaction, setFloatingReaction] = useState('');
   const [gamesState, setGamesState] = useState<RoomGamesState | null>(null);
+  const [roomToolsOpen, setRoomToolsOpen] = useState(false);
+  const [promoVisible, setPromoVisible] = useState(true);
+  const [promoGameIdx, setPromoGameIdx] = useState(0);
   const [giftBanner, setGiftBanner] = useState('');
   const [giftBannerInfo, setGiftBannerInfo] = useState<{
     senderName: string;
@@ -178,6 +201,13 @@ export function RoomView({
       window.removeEventListener('auraparty_theme_change', onThemeChange);
       if (giftBannerTimerRef.current) window.clearTimeout(giftBannerTimerRef.current);
     };
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setPromoGameIdx((idx) => (idx + 1) % ROOM_PROMO_GAMES.length);
+    }, 3200);
+    return () => window.clearInterval(timer);
   }, []);
 
   // Live WebRTC Voice State
@@ -1187,16 +1217,16 @@ export function RoomView({
         </div>
       </div>
 
-      {/* Sub-bar: Living Room Aura, Coins, Live Mic Control & Audio Unlock */}
+      {/* Ultra-Slim Single-Line Top Info Strip (Aura, Coins, Online, Seat Hand) */}
       {(() => {
         const roomAura = computeRoomAuraLevel(room?.heat_score);
         return (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '2px 10px 6px', flexWrap: 'wrap', flexShrink: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '2px 10px 4px', flexWrap: 'nowrap', overflowX: 'auto', flexShrink: 0 }}>
             <button
               type="button"
               onClick={() =>
                 onToast(
-                  `✨ Room Aura Lv.${roomAura.level} (${roomAura.label}) • Next Surge at ${roomAura.nextAt.toLocaleString()} Aura! Send ✨ or Gifts.`
+                  `✨ Room Aura Lv.${roomAura.level} (${roomAura.label}) • Next Surge at ${roomAura.nextAt.toLocaleString()} Aura!`
                 )
               }
               style={{
@@ -1205,148 +1235,105 @@ export function RoomView({
                 alignItems: 'center',
                 gap: 4,
                 cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
                 background: 'linear-gradient(135deg, rgba(168,85,247,0.32), rgba(245,194,66,0.24))',
                 borderColor: '#fde047',
               }}
             >
-              <span>✨ Aura Lv.{roomAura.level}</span>
+              <span>✨ Lv.{roomAura.level}</span>
               <span style={{ color: '#fde047' }}>• {(room?.heat_score || 0).toLocaleString()}</span>
             </button>
-        <span style={chipStyle}>🪙 {user.coinBalance.toLocaleString()}</span>
-        <button
-          onClick={() => setVisitorsModalVisible(true)}
-          style={{
-            ...chipStyle,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 4,
-            cursor: 'pointer',
-            background: micRequests.length > 0 && isHostOrAdmin ? 'rgba(245,194,66,0.28)' : 'rgba(0,0,0,0.34)',
-          }}
-        >
-          <Users size={12} />
-          <span>{Math.max(visitors.length, 1)}</span>
-          {micRequests.length > 0 && isHostOrAdmin ? (
-            <span style={{ color: '#fde047', fontWeight: 900 }}>• {micRequests.length} ✋</span>
-          ) : null}
-        </button>
-        {!mySeat && !isHostOrAdmin ? (
-          <button
-            onClick={() => {
-              sendWs({ type: 'raise_hand' });
-              onToast('Raised hand for mic seat!');
-            }}
-            style={{
-              ...chipStyle,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 4,
-              cursor: 'pointer',
-              background: 'rgba(56,189,248,0.22)',
-              borderColor: '#38bdf8',
-              color: '#e0f2fe',
-            }}
-          >
-            <Hand size={12} />
-            <span>Raise Hand</span>
-          </button>
-        ) : null}
-
-        <button
-          onClick={handleQuickMicToggle}
-          style={{
-            ...chipStyle,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 4,
-            cursor: 'pointer',
-            background:
-              micStatus === 'live'
-                ? 'rgba(46, 201, 107, 0.35)'
-                : micStatus === 'denied' || micStatus === 'insecure'
-                ? 'rgba(220, 38, 38, 0.35)'
-                : 'rgba(245, 194, 66, 0.2)',
-            borderColor: micStatus === 'live' ? '#2ec96b' : 'rgba(245,194,66,0.45)',
-          }}
-        >
-          {micStatus === 'live' ? <Mic size={12} /> : <MicOff size={12} />}
-          <span>
-            {micStatus === 'live'
-              ? `Mic Live (${micLevel}%)`
-              : micStatus === 'muted'
-              ? 'Mic Muted'
-              : micStatus === 'denied'
-              ? 'Mic Blocked'
-              : micStatus === 'insecure'
-              ? 'HTTPS Needed for Mic'
-              : 'Tap to Speak'}
-          </span>
-        </button>
-
-        {audioBlocked ? (
-          <button
-            onClick={unlockRemoteAudio}
-            style={{
-              ...chipStyle,
-              background: 'var(--gold-primary)',
-              color: 'var(--text-dark)',
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 4,
-            }}
-          >
-            <Volume2 size={12} />
-            <span>Enable Audio</span>
-          </button>
-        ) : connectedPeersCount > 0 ? (
-          <span style={chipStyle}>🔊 {connectedPeersCount} Voice Peer</span>
-        ) : null}
+            <button
+              type="button"
+              onClick={onOpenWallet}
+              style={{ ...chipStyle, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}
+            >
+              🪙 {user.coinBalance.toLocaleString()}
+            </button>
+            <button
+              onClick={() => setVisitorsModalVisible(true)}
+              style={{
+                ...chipStyle,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+                background: micRequests.length > 0 && isHostOrAdmin ? 'rgba(245,194,66,0.28)' : 'rgba(0,0,0,0.34)',
+              }}
+            >
+              <Users size={11} />
+              <span>{Math.max(visitors.length, 1)}</span>
+              {micRequests.length > 0 && isHostOrAdmin ? (
+                <span style={{ color: '#fde047', fontWeight: 900 }}>• {micRequests.length} ✋</span>
+              ) : null}
+            </button>
+            {!mySeat && !isHostOrAdmin ? (
+              <button
+                onClick={() => {
+                  sendWs({ type: 'raise_hand' });
+                  onToast('Raised hand for mic seat!');
+                }}
+                style={{
+                  ...chipStyle,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                  background: 'rgba(56,189,248,0.22)',
+                  borderColor: '#38bdf8',
+                  color: '#e0f2fe',
+                }}
+              >
+                <Hand size={11} />
+                <span>Seat</span>
+              </button>
+            ) : null}
+            {audioBlocked ? (
+              <button
+                onClick={unlockRemoteAudio}
+                style={{
+                  ...chipStyle,
+                  background: 'var(--gold-primary)',
+                  color: 'var(--text-dark)',
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
+              >
+                <Volume2 size={11} />
+                <span>Audio</span>
+              </button>
+            ) : connectedPeersCount > 0 ? (
+              <span style={{ ...chipStyle, whiteSpace: 'nowrap', flexShrink: 0 }}>🔊 {connectedPeersCount}</span>
+            ) : null}
           </div>
         );
       })()}
 
-      {micStatus === 'idle' ? (
-        <div style={{ padding: '0 10px 6px', flexShrink: 0 }}>
-          <button
-            onClick={handleQuickMicToggle}
-            className="gold-btn"
-            style={{
-              width: '100%',
-              padding: '9px 14px',
-              fontSize: 13,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 8,
-            }}
-          >
-            <Mic size={16} />
-            <span>
-              {mySeat
-                ? 'Allow Microphone Permission to Talk Live'
-                : 'Take Seat & Allow Microphone to Talk'}
-            </span>
-          </button>
-        </div>
-      ) : null}
-
       {micStatus === 'insecure' || micStatus === 'denied' ? (
         <div
           style={{
-            margin: '0 14px 8px',
-            padding: '8px 10px',
-            borderRadius: 12,
+            margin: '0 12px 4px',
+            padding: '6px 10px',
+            borderRadius: 10,
             background: 'rgba(220, 38, 38, 0.22)',
             border: '1px solid rgba(255, 148, 148, 0.5)',
-            fontSize: 11,
+            fontSize: 10.5,
             color: '#ffd6d6',
-            lineHeight: 1.4,
+            lineHeight: 1.35,
           }}
         >
           {micStatus === 'insecure'
-            ? `Browser blocked mic on ${window.location.origin} (plain HTTP). Open the HTTPS URL on port 4443 (https://<LAN-IP>:4443) or http://localhost:4000 so Chrome asks for Mic Permission!`
-            : 'Microphone permission was denied. Enable Microphone in your browser site settings and tap Mic again.'}
+            ? `Mic needs HTTPS (${window.location.origin}). Use HTTPS or localhost.`
+            : 'Mic permission denied. Enable Microphone in settings and tap Mic below.'}
         </div>
       ) : null}
 
@@ -1369,41 +1356,8 @@ export function RoomView({
 
         return (
           <div style={{ padding: '2px 8px 4px', flexShrink: 0 }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 8,
-                padding: '3px 10px',
-                margin: '0 6px 6px',
-                borderRadius: 999,
-                background: 'rgba(0,0,0,0.42)',
-                border: `1px solid ${throneTier.throneBorder}`,
-                fontSize: 10,
-                fontWeight: 800,
-              }}
-            >
-              <span style={{ color: throneTier.accentColor, whiteSpace: 'nowrap' }}>
-                👑 {throneTier.badgeText} • {throneTier.title}
-              </span>
-              <div style={{ flex: 1, height: 4, borderRadius: 999, background: 'rgba(255,255,255,0.14)', overflow: 'hidden', minWidth: 36 }}>
-                <div
-                  style={{
-                    width: `${throneTier.progressPct}%`,
-                    height: '100%',
-                    borderRadius: 999,
-                    background: `linear-gradient(90deg, ${throneTier.throneBorder}, #fde047)`,
-                  }}
-                />
-              </div>
-              <span style={{ color: '#cbd5e1', fontSize: 9, whiteSpace: 'nowrap' }}>
-                👥 {Math.max(visitors.length, 1)}
-              </span>
-            </div>
-
             {throneSeat ? (
-              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 6 }}>
                 <button
                   data-seat-user={throneOccupied ? throneSeat.user_id || '' : room?.host_id || ''}
                   onClick={() => handleSeatTap(throneSeat)}
@@ -1743,8 +1697,8 @@ export function RoomView({
 
       {/* Chat Area */}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '0 10px', minHeight: 0, overflow: 'hidden', position: 'relative' }}>
-        {/* Compact Room Action & Shortcut Row (No overlap on seats or chat) */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexShrink: 0, overflowX: 'auto' }}>
+        {/* Single Compact Utility Bar (Chat filter + Daily + Settings Drawer Toggle) */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexShrink: 0, overflowX: 'auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
             {(['all', 'chat'] as const).map((f) => (
               <button
@@ -1756,7 +1710,7 @@ export function RoomView({
                   borderBottom: chatFilter === f ? '2px solid var(--gold-primary)' : '2px solid transparent',
                   color: chatFilter === f ? '#fff' : 'rgba(255,255,255,0.55)',
                   fontWeight: 700,
-                  fontSize: 13,
+                  fontSize: 12.5,
                   padding: '2px 0',
                   cursor: 'pointer',
                   flexShrink: 0,
@@ -1767,23 +1721,41 @@ export function RoomView({
             ))}
           </div>
 
-          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
-            <button onClick={() => setRocketModalVisible(true)} style={{ ...chipStyle, padding: '3px 7px', fontSize: 10, display: 'inline-flex', alignItems: 'center', gap: 3, cursor: 'pointer' }}>
-              <Rocket size={11} color="#38bdf8" /> LV.{rocket?.level || 1}
-            </button>
-            <button onClick={() => setCheckinVisible(true)} style={{ ...chipStyle, padding: '3px 7px', fontSize: 10, display: 'inline-flex', alignItems: 'center', gap: 3, cursor: 'pointer' }}>
+          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+            <button onClick={() => setCheckinVisible(true)} style={{ ...chipStyle, padding: '2px 7px', fontSize: 10, display: 'inline-flex', alignItems: 'center', gap: 3, cursor: 'pointer' }}>
               🎁 Daily
             </button>
-            <button onClick={() => onOpenGameCenter('greedy_cat')} style={{ ...chipStyle, padding: '3px 7px', fontSize: 10, display: 'inline-flex', alignItems: 'center', gap: 3, cursor: 'pointer' }}>
-              🐱 Greedy
-            </button>
+            {isHostOrAdmin ? (
+              <button
+                type="button"
+                onClick={() => setRoomToolsOpen((v) => !v)}
+                style={{
+                  ...chipStyle,
+                  padding: '2px 8px',
+                  fontSize: 10,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  cursor: 'pointer',
+                  borderColor: roomToolsOpen ? '#fde047' : undefined,
+                  background: roomToolsOpen ? 'rgba(245,194,66,0.28)' : 'rgba(0,0,0,0.34)',
+                }}
+              >
+                <Settings size={11} />
+                <span>Settings</span>
+              </button>
+            ) : null}
           </div>
         </div>
 
-        {isHostOrAdmin ? (
-          <div style={{ display: 'flex', gap: 5, marginBottom: 6, flexShrink: 0, overflowX: 'auto', paddingBottom: 2 }}>
+        {/* Collapsible Host Settings Row (Hidden by default so Room stays clean!) */}
+        {isHostOrAdmin && roomToolsOpen ? (
+          <div style={{ display: 'flex', gap: 5, marginBottom: 5, flexShrink: 0, overflowX: 'auto', paddingBottom: 2 }}>
             <button
-              onClick={() => handleSeatControl(2, 'mute_all')}
+              onClick={() => {
+                handleSeatControl(2, 'mute_all');
+                setRoomToolsOpen(false);
+              }}
               className="room-damask-pill"
               style={{
                 background: 'rgba(239,68,68,0.25)',
@@ -1807,6 +1779,7 @@ export function RoomView({
                 setEditRules(room?.rules || '1. Respect all guests. 2. Clean audio. 3. Have fun!');
                 setEditAnn(room?.announcement || '');
                 setSettingsModalVisible(true);
+                setRoomToolsOpen(false);
               }}
               className="room-damask-pill-emerald"
               style={{
@@ -1815,7 +1788,7 @@ export function RoomView({
                 borderRadius: 12,
                 padding: '4px 8px',
                 color: '#ecfdf5',
-                fontSize: 10.5,
+                fontSize: 10,
                 fontWeight: 800,
                 cursor: 'pointer',
                 whiteSpace: 'nowrap',
@@ -1828,6 +1801,7 @@ export function RoomView({
               onClick={() => {
                 setAnnouncementInput(room?.announcement || '');
                 setAnnouncementModalVisible(true);
+                setRoomToolsOpen(false);
               }}
               className="room-damask-pill"
               style={{
@@ -1836,7 +1810,7 @@ export function RoomView({
                 borderRadius: 12,
                 padding: '4px 8px',
                 color: 'var(--gold-light)',
-                fontSize: 10.5,
+                fontSize: 10,
                 fontWeight: 700,
                 cursor: 'pointer',
                 whiteSpace: 'nowrap',
@@ -1846,7 +1820,10 @@ export function RoomView({
               📢 Notice
             </button>
             <button
-              onClick={() => setThemeModalVisible(true)}
+              onClick={() => {
+                setThemeModalVisible(true);
+                setRoomToolsOpen(false);
+              }}
               className="room-damask-pill"
               style={{
                 background: 'rgba(245,194,66,0.2)',
@@ -1854,7 +1831,7 @@ export function RoomView({
                 borderRadius: 12,
                 padding: '4px 8px',
                 color: 'var(--gold-light)',
-                fontSize: 10.5,
+                fontSize: 10,
                 fontWeight: 700,
                 cursor: 'pointer',
                 whiteSpace: 'nowrap',
@@ -1866,42 +1843,24 @@ export function RoomView({
           </div>
         ) : null}
 
+        {/* Sleek Single-Line Room Notice Ticker */}
         <div
           className="damask-parchment"
           style={{
-            background: 'rgba(0,0,0,0.34)',
-            borderRadius: 12,
-            padding: '6px 10px',
-            marginBottom: 5,
-            border: '1px solid rgba(166,222,193,0.22)',
-            fontSize: 11,
+            background: 'rgba(0,0,0,0.28)',
+            borderRadius: 10,
+            padding: '4px 9px',
+            marginBottom: 4,
+            border: '1px solid rgba(166,222,193,0.18)',
+            fontSize: 10.5,
             color: '#bde7d2',
-            lineHeight: 1.35,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
             flexShrink: 0,
           }}
         >
-          📢 {room?.announcement || 'Tap any seat to grant Microphone permission & speak live via WebRTC.'}
-        </div>
-
-        {/* Live Reaction Strip */}
-        <div style={{ display: 'flex', gap: 5, marginBottom: 5, flexShrink: 0, overflowX: 'auto' }}>
-          {['✨', '👏', '❤️', '🔥', '😂', '👑', '🎉'].map((emoji) => (
-            <button
-              key={emoji}
-              onClick={() => sendWs({ type: 'reaction', emoji })}
-              style={{
-                background: isDamaskMode ? 'rgba(72,10,24,0.85)' : 'rgba(255,255,255,0.1)',
-                border: '1px solid rgba(223,176,76,0.45)',
-                borderRadius: 14,
-                padding: '3px 8px',
-                fontSize: 13,
-                cursor: 'pointer',
-                flexShrink: 0,
-              }}
-            >
-              {emoji}
-            </button>
-          ))}
+          📢 {room?.announcement || 'Welcome! Tap 🎤 at bottom to talk or play games.'}
         </div>
 
         {/* Live Room Multiplayer Game Invite Banner */}
@@ -1936,7 +1895,7 @@ export function RoomView({
           </div>
         ) : null}
 
-        <div className="scroll-area" style={{ paddingRight: 2, paddingBottom: 8 }}>
+        <div className="scroll-area" style={{ paddingRight: promoVisible ? 128 : 2, paddingBottom: 8 }}>
           {displayedMessages.map((m) => {
             let meta: any = {};
             try {
@@ -2048,6 +2007,151 @@ export function RoomView({
           })}
           <div ref={chatEndRef} />
         </div>
+
+        {/* Compact Floating Bottom-Right Game Showcase Bubble (Cycles All Games Line-Wise) */}
+        {(() => {
+          const promo = ROOM_PROMO_GAMES[promoGameIdx % ROOM_PROMO_GAMES.length];
+          if (!promoVisible) {
+            return (
+              <button
+                type="button"
+                onClick={() => setPromoVisible(true)}
+                style={{
+                  position: 'absolute',
+                  right: 6,
+                  bottom: 8,
+                  zIndex: 10,
+                  padding: '5px 10px',
+                  borderRadius: 999,
+                  background: 'linear-gradient(135deg, rgba(16,185,129,0.9), rgba(15,23,42,0.94))',
+                  border: '1px solid #fde047',
+                  color: '#fef08a',
+                  fontSize: 10,
+                  fontWeight: 900,
+                  cursor: 'pointer',
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.45)',
+                }}
+              >
+                🎮 Games
+              </button>
+            );
+          }
+
+          return (
+            <div
+              style={{
+                position: 'absolute',
+                right: 6,
+                bottom: 8,
+                zIndex: 10,
+                width: 118,
+                borderRadius: 16,
+                background: 'linear-gradient(155deg, rgba(15,23,42,0.94) 0%, rgba(46,16,74,0.94) 100%)',
+                border: '1.5px solid #f5c242',
+                boxShadow: '0 6px 20px rgba(0,0,0,0.58)',
+                padding: '6px 7px 7px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                <span
+                  style={{
+                    fontSize: 8.5,
+                    fontWeight: 900,
+                    padding: '1px 5px',
+                    borderRadius: 99,
+                    background: '#f59e0b',
+                    color: '#111827',
+                    letterSpacing: 0.3,
+                  }}
+                >
+                  {promo.tag}
+                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <span style={{ fontSize: 8.5, color: '#cbd5e1', fontWeight: 800 }}>
+                    {promoGameIdx + 1}/{ROOM_PROMO_GAMES.length}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPromoVisible(false)}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: 'rgba(255,255,255,0.6)',
+                      fontSize: 11,
+                      lineHeight: 1,
+                      padding: 0,
+                      cursor: 'pointer',
+                    }}
+                    title="Hide game promo"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+
+              <button
+                key={promo.id}
+                type="button"
+                className="card-flip-in"
+                onClick={() => {
+                  if (promo.action === 'drawer') {
+                    setDrawerInitialTab('arena');
+                    setDrawerTableId('');
+                    setGamesVisible(true);
+                  } else {
+                    onOpenGameCenter(promo.id);
+                  }
+                }}
+                style={{
+                  width: '100%',
+                  background: 'rgba(255,255,255,0.06)',
+                  border: '1px solid rgba(253,224,71,0.28)',
+                  borderRadius: 11,
+                  padding: '6px 4px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 3,
+                  cursor: 'pointer',
+                  color: '#fff',
+                  textAlign: 'center',
+                }}
+              >
+                <img
+                  src={promo.thumb}
+                  alt={promo.title}
+                  style={{ width: 34, height: 34, objectFit: 'contain' }}
+                />
+                <div style={{ fontSize: 10.5, fontWeight: 900, color: '#fef08a', lineHeight: 1.15 }}>
+                  {promo.title}
+                </div>
+                <div style={{ fontSize: 9, fontWeight: 700, color: '#6ee7b7', lineHeight: 1.1 }}>
+                  {promo.hook}
+                </div>
+              </button>
+
+              <div style={{ display: 'flex', justifyContent: 'center', gap: 3, marginTop: 5 }}>
+                {ROOM_PROMO_GAMES.map((g, i) => (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => setPromoGameIdx(i)}
+                    style={{
+                      width: i === promoGameIdx ? 10 : 4,
+                      height: 4,
+                      borderRadius: 99,
+                      border: 'none',
+                      padding: 0,
+                      background: i === promoGameIdx ? '#fde047' : 'rgba(255,255,255,0.28)',
+                      cursor: 'pointer',
+                    }}
+                    aria-label={g.title}
+                  />
+                ))}
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* Free Normal Emoji Tray above Chat Input (Non-overlapping, compact scrollable tray) */}
@@ -2088,25 +2192,25 @@ export function RoomView({
         </div>
       ) : null}
 
-      {/* Bottom Action Bar */}
+      {/* Bottom Chat, Mic, Games & Gift Bar */}
       <form
         onSubmit={handleSendChat}
         style={{
           display: 'flex',
           alignItems: 'center',
           gap: 5,
-          padding: '6px 10px 10px',
+          padding: '6px 8px 10px',
           flexShrink: 0,
-          background: isDamaskMode ? 'rgba(38,4,11,0.85)' : 'rgba(0,0,0,0.42)',
-          borderTop: isDamaskMode ? '1px solid rgba(223,176,76,0.3)' : 'none',
+          background: isDamaskMode ? 'rgba(38,4,11,0.88)' : 'rgba(0,0,0,0.46)',
+          borderTop: isDamaskMode ? '1px solid rgba(223,176,76,0.3)' : '1px solid rgba(255,255,255,0.08)',
         }}
       >
         <button
           type="button"
           onClick={() => setEmojiPickerOpen((v) => !v)}
           style={{
-            width: 32,
-            height: 32,
+            width: 31,
+            height: 31,
             borderRadius: '50%',
             border: emojiPickerOpen ? '1px solid #f5c242' : 'none',
             background: 'rgba(255,255,255,0.12)',
@@ -2119,19 +2223,19 @@ export function RoomView({
           }}
           title="Free Emojis"
         >
-          <Smile size={17} />
+          <Smile size={16} />
         </button>
         <input
           value={chatText}
           onChange={(e) => setChatText(e.target.value)}
-          placeholder="Chat or send free emoji..."
+          placeholder="Say hi..."
           style={{
             flex: 1,
             minWidth: 0,
             background: isDamaskMode ? 'rgba(72,10,24,0.9)' : 'rgba(255,255,255,0.12)',
             border: isDamaskMode ? '1.25px solid #d4a644' : 'none',
             borderRadius: 20,
-            padding: '8px 12px',
+            padding: '7px 11px',
             color: '#fff',
             fontSize: 12.5,
             outline: 'none',
@@ -2140,11 +2244,11 @@ export function RoomView({
         <button
           type="submit"
           style={{
-            width: 32,
-            height: 32,
+            width: 30,
+            height: 30,
             borderRadius: '50%',
             border: 'none',
-            background: 'rgba(245,194,66,0.28)',
+            background: 'rgba(245,194,66,0.26)',
             color: 'var(--gold-light)',
             display: 'flex',
             alignItems: 'center',
@@ -2152,29 +2256,36 @@ export function RoomView({
             cursor: 'pointer',
             flexShrink: 0,
           }}
+          title="Send Message"
         >
-          <Send size={14} />
+          <Send size={13} />
         </button>
         <button
           type="button"
-          onClick={() => setGiftModalVisible(true)}
+          onClick={handleQuickMicToggle}
           style={{
-            width: 38,
-            height: 38,
-            borderRadius: '50%',
-            border: isDamaskMode ? '2px solid #fff3c4' : '1.5px solid var(--gold-light)',
-            background: isDamaskMode
-              ? 'radial-gradient(circle at 35% 30%, #ffe994 0%, #dfb04c 60%, #9a6507 100%)'
-              : 'linear-gradient(135deg, #27b85c 0%, #12853e 100%)',
-            boxShadow: isDamaskMode ? '0 0 16px rgba(245,194,66,0.65)' : undefined,
+            ...actionCircleStyle,
+            width: 34,
+            height: 34,
+            flexShrink: 0,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            cursor: 'pointer',
-            flexShrink: 0,
+            background:
+              micStatus === 'live'
+                ? 'linear-gradient(135deg, #10b981, #059669)'
+                : micStatus === 'denied' || micStatus === 'insecure'
+                ? 'rgba(220, 38, 38, 0.45)'
+                : micStatus === 'muted'
+                ? 'rgba(245, 158, 11, 0.34)'
+                : 'rgba(255,255,255,0.14)',
+            border: micStatus === 'live' ? '1.5px solid #86efac' : '1px solid rgba(253,224,71,0.45)',
+            color: '#fff',
+            boxShadow: micStatus === 'live' ? `0 0 ${Math.min(18, 6 + Math.round(micLevel / 8))}px rgba(16,185,129,0.8)` : undefined,
           }}
+          title={micStatus === 'live' ? `Mic Live (${micLevel}%) • Tap to Mute` : 'Tap to Speak / Toggle Mic'}
         >
-          <AuraIcon name="gift" size={22} />
+          {micStatus === 'live' ? <Mic size={16} /> : <MicOff size={16} />}
         </button>
         <button
           type="button"
@@ -2190,10 +2301,25 @@ export function RoomView({
         </button>
         <button
           type="button"
-          onClick={onOpenWallet}
-          style={{ ...actionCircleStyle, width: 34, height: 34, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+          onClick={() => setGiftModalVisible(true)}
+          style={{
+            width: 37,
+            height: 37,
+            borderRadius: '50%',
+            border: isDamaskMode ? '2px solid #fff3c4' : '1.5px solid var(--gold-light)',
+            background: isDamaskMode
+              ? 'radial-gradient(circle at 35% 30%, #ffe994 0%, #dfb04c 60%, #9a6507 100%)'
+              : 'linear-gradient(135deg, #27b85c 0%, #12853e 100%)',
+            boxShadow: isDamaskMode ? '0 0 16px rgba(245,194,66,0.65)' : undefined,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+            flexShrink: 0,
+          }}
+          title="Send Gift"
         >
-          <AuraIcon name="coin" size={19} />
+          <AuraIcon name="gift" size={21} />
         </button>
       </form>
 
