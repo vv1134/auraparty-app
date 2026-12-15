@@ -110,15 +110,11 @@ export function NotificationOverlay({
             color: '#fff',
           }}
         >
-          <div style={{ position: 'relative' }}>
-            <AvatarDisplay avatarUrl={banner.userAvatar} size={34} fallback="VIP" />
-            <span style={{ position: 'absolute', top: -7, left: 8 }}>
-              <AuraIcon name="crown" size={16} />
-            </span>
-          </div>
+          <AvatarDisplay avatarUrl={banner.userAvatar} size={34} fallback="VIP" />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 12, fontWeight: 900, color: '#fde047' }}>
-              {banner.userName} {banner.vipLevel ? `VIP${banner.vipLevel}` : ''}
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#fde047', display: 'flex', alignItems: 'center', gap: 5 }}>
+              <AuraIcon name="crown" size={13} />
+              <span>{banner.userName} {banner.vipLevel ? `VIP${banner.vipLevel}` : ''}</span>
             </div>
             <div style={{ fontSize: 11, fontWeight: 700, lineHeight: 1.25 }}>
               {banner.kind === 'big_win'

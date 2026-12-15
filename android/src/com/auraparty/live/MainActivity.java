@@ -158,7 +158,7 @@ public class MainActivity extends Activity {
         float dp = getResources().getDisplayMetrics().density;
 
         TextView vipPill = new TextView(this);
-        vipPill.setText("AURAPARTY VIP • v10.9.0");
+        vipPill.setText("AURAPARTY VIP • v10.10.0");
         vipPill.setTextColor(Color.parseColor("#fde047"));
         vipPill.setTextSize(10);
         vipPill.setTypeface(Typeface.DEFAULT_BOLD);
@@ -595,11 +595,31 @@ public class MainActivity extends Activity {
             }
             String assetPath = "www/" + path;
             try {
-                InputStream stream = assets.open(assetPath);
                 String mime = guessMime(path);
                 String encoding = isTextMime(mime) ? "UTF-8" : null;
                 Map<String, String> headers = new HashMap<>();
                 headers.put("Access-Control-Allow-Origin", "https://" + VIRTUAL_HOST);
+                headers.put("Accept-Ranges", "bytes");
+
+                String rangeHdr = request.getRequestHeaders() != null ? request.getRequestHeaders().get("Range") : null;
+                if (rangeHdr != null && rangeHdr.startsWith("bytes=")) {
+                    byte[] full = readAllBytes(assets.open(assetPath));
+                    int total = full.length;
+                    String spec = rangeHdr.substring(6).split(",")[0].trim();
+                    String[] parts = spec.split("-", -1);
+                    int start = parts[0].isEmpty() ? 0 : Integer.parseInt(parts[0]);
+                    int end = (parts.length > 1 && !parts[1].isEmpty()) ? Math.min(total - 1, Integer.parseInt(parts[1])) : (total - 1);
+                    if (start < 0 || start >= total || end < start) {
+                        headers.put("Content-Range", "bytes */" + total);
+                        return new WebResourceResponse("text/plain", "UTF-8", 416, "Range Not Satisfiable", headers, new java.io.ByteArrayInputStream(new byte[0]));
+                    }
+                    int len = end - start + 1;
+                    headers.put("Content-Range", "bytes " + start + "-" + end + "/" + total);
+                    headers.put("Content-Length", String.valueOf(len));
+                    return new WebResourceResponse(mime, encoding, 206, "Partial Content", headers, new java.io.ByteArrayInputStream(full, start, len));
+                }
+
+                InputStream stream = assets.open(assetPath);
                 return new WebResourceResponse(mime, encoding, 200, "OK", headers, stream);
             } catch (IOException e) {
                 try {
@@ -630,6 +650,17 @@ public class MainActivity extends Activity {
                 || mime.equals("application/javascript")
                 || mime.equals("application/json")
                 || mime.equals("image/svg+xml");
+        }
+
+        private byte[] readAllBytes(InputStream in) throws IOException {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) != -1) {
+                out.write(buf, 0, n);
+            }
+            in.close();
+            return out.toByteArray();
         }
     }
 }

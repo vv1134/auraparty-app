@@ -743,14 +743,17 @@ export default function App() {
                 cursor: 'pointer',
               }}
             >
-              <div className="spin-slow" style={{ flexShrink: 0 }}>
+              <div style={{ flexShrink: 0 }}>
                 {renderRoomLogo(activeRoom.avatar, undefined, 34)}
               </div>
               <div style={{ textAlign: 'left' }}>
-                <div style={{ fontSize: 11, fontWeight: 800, color: '#fef0b8', maxWidth: 105, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: '#fef0b8', maxWidth: 105, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {activeRoom.title}
                 </div>
-                <div style={{ fontSize: 9, color: '#6ee7b7', fontWeight: 700 }}>Drag / Tap • Live</div>
+                <div style={{ fontSize: 9.5, color: '#6ee7b7', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <AuraIcon name="mic" size={11} />
+                  <span>Live Voice</span>
+                </div>
               </div>
             </button>
             <button

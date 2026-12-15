@@ -357,18 +357,24 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                <div style={{ fontSize: 15, fontWeight: 900, color: '#fde047' }}>💎 Convert Diamonds → Real Coins</div>
+                <div style={{ fontSize: 15, fontWeight: 700, color: '#fde047', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <AuraIcon name="diamond" size={18} />
+                  <span>Convert Diamonds → Real Coins</span>
+                </div>
                 <span
                   style={{
                     fontSize: 10,
-                    fontWeight: 900,
+                    fontWeight: 700,
                     padding: '2px 8px',
                     borderRadius: 999,
                     background: 'rgba(250,204,21,0.2)',
                     color: '#fde047',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
                   }}
                 >
-                  {exchangeRate} 💎 = 1 Coin
+                  {exchangeRate} <AuraIcon name="diamond" size={11} /> = 1 Coin
                 </span>
               </div>
               <div style={{ fontSize: 11, color: '#cbd5e1', marginBottom: 8 }}>

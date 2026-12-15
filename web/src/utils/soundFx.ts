@@ -6,6 +6,34 @@ let sharedAudioCtx: AudioContext | null = null;
 let ambientAudio: HTMLAudioElement | null = null;
 let musicPlaying = false;
 let audioUnlockInstalled = false;
+const decodedSfxCache = new Map<string, AudioBuffer>();
+const pendingDecodeMap = new Map<string, Promise<AudioBuffer | null>>();
+
+function loadAudioBuffer(src: string, ctx: AudioContext): Promise<AudioBuffer | null> {
+  const cached = decodedSfxCache.get(src);
+  if (cached) return Promise.resolve(cached);
+  const inflight = pendingDecodeMap.get(src);
+  if (inflight) return inflight;
+
+  const p = fetch(src)
+    .then((res) => {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.arrayBuffer();
+    })
+    .then((buf) => ctx.decodeAudioData(buf))
+    .then((decoded) => {
+      decodedSfxCache.set(src, decoded);
+      pendingDecodeMap.delete(src);
+      return decoded;
+    })
+    .catch(() => {
+      pendingDecodeMap.delete(src);
+      return null;
+    });
+
+  pendingDecodeMap.set(src, p);
+  return p;
+}
 
 function installAudioUnlock() {
   if (audioUnlockInstalled || typeof window === 'undefined') return;
@@ -18,6 +46,19 @@ function installAudioUnlock() {
       }
       if (sharedAudioCtx && sharedAudioCtx.state === 'suspended') {
         sharedAudioCtx.resume().catch(() => {});
+      }
+      if (sharedAudioCtx) {
+        // Preload core vehicle/gift WAVs while user gesture is fresh
+        [
+          '/assets/audio/sfx_car_roar.wav',
+          '/assets/audio/sfx_lion_roar.wav',
+          '/assets/audio/sfx_royal_imperial.wav',
+          '/assets/audio/sfx_flower_bloom.wav',
+          '/assets/audio/sfx_rocket_jet.wav',
+          '/assets/audio/sfx_lucky_bag.wav',
+        ].forEach((src) => {
+          if (sharedAudioCtx) loadAudioBuffer(src, sharedAudioCtx);
+        });
       }
     } catch {
       // Ignore outside WebAudio contexts
@@ -108,8 +149,62 @@ export function toggleAmbientMusic(): boolean {
   return musicPlaying;
 }
 
-function playBundledWav(src: string, volume = 0.78): boolean {
+function playSynthCarRoar(volume = 0.85) {
+  // Multi-oscillator V8 engine throttle roar + exhaust noise sweep fallback
+  playTone(62, 0.0, 0.45, 'sawtooth', Math.min(0.32, volume * 0.3), 165);
+  playTone(92, 0.02, 0.52, 'sawtooth', Math.min(0.24, volume * 0.22), 210);
+  playTone(175, 0.46, 0.65, 'sawtooth', Math.min(0.28, volume * 0.25), 95);
+  playNoiseSweep(0.05, 0.9, 180, 950, Math.min(0.24, volume * 0.22));
+}
+
+function playBundledWav(src: string, volume = 0.82): boolean {
   if (!isSoundEnabled()) return false;
+  const ctx = getCtx();
+  if (ctx) {
+    const cached = decodedSfxCache.get(src);
+    if (cached) {
+      const playBuf = () => {
+        const source = ctx.createBufferSource();
+        source.buffer = cached;
+        const gain = ctx.createGain();
+        gain.gain.value = Math.min(1, Math.max(0.05, volume));
+        source.connect(gain);
+        gain.connect(ctx.destination);
+        source.start(0);
+      };
+      if (ctx.state === 'suspended') {
+        ctx.resume().then(playBuf).catch(() => {});
+      } else {
+        playBuf();
+      }
+      return true;
+    }
+
+    // Load async & play immediately once decoded, plus instant synth if it's a car roar
+    const isCarRoar = src.includes('sfx_car_roar');
+    if (isCarRoar) {
+      playSynthCarRoar(volume);
+    }
+    loadAudioBuffer(src, ctx).then((decoded) => {
+      if (!decoded || isCarRoar) return;
+      const runBuf = () => {
+        const source = ctx.createBufferSource();
+        source.buffer = decoded;
+        const gain = ctx.createGain();
+        gain.gain.value = Math.min(1, Math.max(0.05, volume));
+        source.connect(gain);
+        gain.connect(ctx.destination);
+        source.start(0);
+      };
+      if (ctx.state === 'suspended') {
+        ctx.resume().then(runBuf).catch(() => {});
+      } else {
+        runBuf();
+      }
+    });
+    return true;
+  }
+
   try {
     const audio = new Audio(src);
     audio.volume = volume;

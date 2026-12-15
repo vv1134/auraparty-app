@@ -7,6 +7,7 @@ import { AvatarDisplay } from '../components/AvatarDisplay';
 import { VipName } from '../components/VipName';
 import { BadgeChip } from '../components/badges/BadgeChip';
 import { PullToRefresh } from '../components/PullToRefresh';
+import { AuraIcon } from '../components/icons/AuraSvgIcons';
 import { resizeImageToDataUrl } from '../utils/imageResize';
 import { UserProfile } from '../types';
 
@@ -435,7 +436,9 @@ export function DiscoverView({
                   cursor: 'pointer',
                 }}
               >
-                <span>{post.liked_by_me ? '❤️' : '🤍'}</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', opacity: post.liked_by_me ? 1 : 0.45 }}>
+                  <AuraIcon name="heart" size={15} />
+                </span>
                 <span>{post.likes_count}</span>
               </button>
               <button
@@ -497,11 +500,13 @@ export function DiscoverView({
           borderRadius: '50%',
           background: '#161b36',
           border: '1.5px solid var(--gold-primary)',
-          fontSize: 22,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
           cursor: 'pointer',
         }}
       >
-        🎁
+        <AuraIcon name="gift" size={24} />
       </button>
 
       <button

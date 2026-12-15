@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { apiRequest, resolveMediaUrl } from '../api';
-import { AvatarDisplay } from './AvatarDisplay';
+import { AvatarDisplay, getFrameClearance } from './AvatarDisplay';
 import { VipName } from './VipName';
 import { BadgeChip } from './badges/BadgeChip';
 import { LuxuryGiftArt } from './gifts/LuxuryGiftArt';
@@ -219,12 +219,16 @@ export function UserProfileModal({
                 background: 'linear-gradient(135deg, rgba(6,78,59,0.92), rgba(88,28,135,0.92))',
                 border: '1px solid #fde047',
                 fontSize: 10,
-                fontWeight: 900,
+                fontWeight: 700,
                 color: '#fef08a',
                 boxShadow: '0 4px 14px rgba(0,0,0,0.65)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
               }}
             >
-              👑 IMPERIAL OVERLORD SANCTUARY • UID 100
+              <AuraIcon name="crown" size={13} />
+              <span>IMPERIAL OVERLORD SANCTUARY • UID 100</span>
             </div>
           ) : p && p.vipLevel > 0 ? (
             <div
@@ -237,11 +241,15 @@ export function UserProfileModal({
                 background: 'rgba(0,0,0,0.62)',
                 border: `1px solid ${modalTier.borderColor}`,
                 fontSize: 10,
-                fontWeight: 900,
+                fontWeight: 700,
                 color: '#fde047',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
               }}
             >
-              💎 VIP {p.vipLevel} ROYAL SANCTUM
+              <AuraIcon name="diamond" size={13} />
+              <span>VIP {p.vipLevel} ROYAL SANCTUM</span>
             </div>
           ) : null}
         </div>
@@ -266,36 +274,42 @@ export function UserProfileModal({
             </div>
           ) : (
             <>
-              <div style={{ display: 'flex', justifyContent: 'center', marginTop: -42, marginBottom: 8 }}>
-                <AvatarDisplay
-                  avatarUrl={p.avatarUrl}
-                  size={82}
-                  frameId={p.equippedFrame || (isSuperAdminTarget ? 'vip_frame_super_admin' : undefined)}
-                  userLevel={p.userLevel}
-                />
-              </div>
+              {(() => {
+                const modalFrameId = p.equippedFrame || (isSuperAdminTarget ? 'vip_frame_super_admin' : undefined);
+                const modalFc = getFrameClearance(modalFrameId, 80);
+                return (
+                  <div style={{ display: 'flex', justifyContent: 'center', marginTop: -42, marginBottom: Math.max(10, modalFc.bottom + 8) }}>
+                    <AvatarDisplay
+                      avatarUrl={p.avatarUrl}
+                      size={80}
+                      frameId={modalFrameId}
+                      userLevel={p.userLevel}
+                    />
+                  </div>
+                );
+              })()}
               <div style={{ textAlign: 'center' }}>
                 <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  <strong style={{ fontSize: 19, color: '#fff' }}>
+                  <strong style={{ fontSize: 18, fontWeight: 700, color: '#fff' }}>
                     <VipName name={p.name} vipLevel={p.vipLevel} role={p.role} uid={p.uid} showBadge />
                   </strong>
-                  <span style={{ background: modalTier.pillBg, color: '#fff', fontSize: 9, fontWeight: 900, padding: '2px 7px', borderRadius: 999 }}>
-                    {modalTier.tierIcon} {modalTier.tierName}
+                  <span style={{ background: modalTier.pillBg, color: '#fff', fontSize: 9.5, fontWeight: 600, padding: '2px 7px', borderRadius: 999 }}>
+                    {modalTier.tierName}
                   </span>
                   {p.equippedBadge ? <BadgeChip badgeId={p.equippedBadge} compact /> : null}
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'center', gap: 5, flexWrap: 'wrap', marginTop: 6 }}>
-                  <span style={{ background: '#0284c7', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 800 }}>
-                    {p.gender === 'female' ? '♀' : '♂'} {p.age}
+                  <span style={{ background: 'rgba(2,132,199,0.28)', border: '1px solid rgba(56,189,248,0.45)', color: '#bae6fd', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 600 }}>
+                    {p.gender === 'female' ? 'F' : 'M'} {p.age}
                   </span>
-                  <span style={{ background: '#16a34a', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 800 }}>
-                    Lv.{p.userLevel}
+                  <span style={{ background: 'rgba(22,163,74,0.25)', border: '1px solid rgba(74,222,128,0.45)', color: '#bbf7d0', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                    <AuraIcon name="level" size={11} /> Lv.{p.userLevel}
                   </span>
-                  <span style={{ background: '#ea580c', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 800 }}>
-                    VIP {p.vipLevel}
+                  <span style={{ background: 'rgba(234,88,12,0.25)', border: '1px solid rgba(251,146,60,0.45)', color: '#fed7aa', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                    <AuraIcon name="heart" size={11} /> VIP {p.vipLevel}
                   </span>
-                  <span style={{ background: 'rgba(245,194,66,0.18)', border: '1px solid rgba(245,194,66,0.35)', color: '#fde047', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 800 }}>
-                    ♡ {Number(p.charmScore || 0).toLocaleString()} Charm
+                  <span style={{ background: 'rgba(245,194,66,0.16)', border: '1px solid rgba(245,194,66,0.35)', color: '#fde047', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 600 }}>
+                    {Number(p.charmScore || 0).toLocaleString()} Charm
                   </span>
                 </div>
                 <button
@@ -309,13 +323,18 @@ export function UserProfileModal({
                     border: 'none',
                     color: '#93c5fd',
                     fontSize: 11,
-                    fontWeight: 700,
+                    fontWeight: 600,
                     padding: 0,
                     marginTop: 5,
                     cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
                   }}
                 >
-                  ID: {p.customUid || p.uid} 📋 {data.followsMe ? '• Follows You' : ''}
+                  <span>ID: {p.customUid || p.uid}</span>
+                  <AuraIcon name="copy" size={12} />
+                  {data.followsMe ? <span>• Follows You</span> : null}
                 </button>
               </div>
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Hand, Lock, Mic, MicOff, Minimize2, Music, Pause, Play, Power, RefreshCw, Rocket, Send, Settings, Shield, Smile, Tv, Unlock, Upload, Users, Volume2 } from 'lucide-react';
-import { apiRequest, getServerBaseUrl, getWsUrl, isNativeAndroidApk, nativeVibrate } from '../api';
+import { apiRequest, getServerBaseUrl, getWsUrl, isNativeAndroidApk, nativeVibrate, resolveMediaUrl } from '../api';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { VipName } from '../components/VipName';
 import { GiftModal } from '../components/GiftModal';
@@ -785,6 +785,12 @@ export function RoomView({
       ws.send(JSON.stringify({ type: 'join_room', roomId }));
     };
 
+    const pingTimer = window.setInterval(() => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'ping' }));
+      }
+    }, 20000);
+
     ws.onmessage = async (evt) => {
       try {
         const data = JSON.parse(evt.data);
@@ -916,12 +922,14 @@ export function RoomView({
             }
           }
           callbacksRef.current.onRefreshUser();
+        } else if (data.type === 'user_left_room' && data.userId) {
+          lastEntranceShownRef.current.delete(String(data.userId));
         } else if (data.type === 'room_entrance') {
           if (isEffectsEnabled()) {
             const enterUid = String(data.userId || '');
             const nowTs = Date.now();
             const prevShown = lastEntranceShownRef.current.get(enterUid) || 0;
-            if (enterUid && nowTs - prevShown < 15000) {
+            if (enterUid && nowTs - prevShown < 10 * 60 * 1000) {
               return;
             }
             if (enterUid) {
@@ -1087,6 +1095,7 @@ export function RoomView({
     };
 
     return () => {
+      window.clearInterval(pingTimer);
       if (entranceTimerRef.current) {
         window.clearTimeout(entranceTimerRef.current);
         entranceTimerRef.current = null;
@@ -1316,19 +1325,29 @@ export function RoomView({
       accent: '#f3c14b',
     };
 
-  const wallpaperUrl =
-    activeTheme.id === 'theme_obsidian_lounge'
-      ? '/assets/art/crest_lion.jpg'
-      : activeTheme.id === 'theme_cyber_neon'
-      ? '/assets/art/game_crash.jpg'
-      : activeTheme.id === 'theme_diamond_gala'
-      ? '/assets/art/game_olympus.jpg'
-      : activeTheme.id.includes('emperor') || activeTheme.id.includes('empress') || activeTheme.id.includes('royal_gold') || activeTheme.id === 'theme_celestial_jade'
-      ? '/assets/art/theme_emperor.jpg'
-      : '/assets/art/theme_campfire.jpg';
+  const isRoomPhotoBg = Boolean(
+    room?.logo_url &&
+      (room.logo_url.startsWith('/uploads/') ||
+        room.logo_url.startsWith('/assets/') ||
+        room.logo_url.startsWith('http') ||
+        room.logo_url.startsWith('data:image/'))
+  );
+  const wallpaperUrl = isRoomPhotoBg
+    ? resolveMediaUrl(room?.logo_url)
+    : activeTheme.id === 'theme_obsidian_lounge'
+    ? '/assets/art/crest_lion.jpg'
+    : activeTheme.id === 'theme_cyber_neon'
+    ? '/assets/art/game_crash.jpg'
+    : activeTheme.id === 'theme_diamond_gala'
+    ? '/assets/art/game_olympus.jpg'
+    : activeTheme.id.includes('emperor') || activeTheme.id.includes('empress') || activeTheme.id.includes('royal_gold') || activeTheme.id === 'theme_celestial_jade'
+    ? '/assets/art/theme_emperor.jpg'
+    : '/assets/art/theme_campfire.jpg';
 
-  const isDamaskMode = appTheme === 'damask' || activeTheme.id === 'theme_imperial_damask';
-  const roomBgImage = isDamaskMode
+  const isDamaskMode = !isRoomPhotoBg && (appTheme === 'damask' || activeTheme.id === 'theme_imperial_damask');
+  const roomBgImage = isRoomPhotoBg
+    ? `linear-gradient(180deg, rgba(6,9,18,0.46) 0%, rgba(7,11,22,0.56) 50%, rgba(5,8,16,0.84) 100%), url('${wallpaperUrl}')`
+    : isDamaskMode
     ? `url('/assets/art/damask_pattern.svg'), linear-gradient(180deg, rgba(84,10,25,0.92) 0%, rgba(44,4,13,0.96) 55%, rgba(28,3,8,0.98) 100%)`
     : `linear-gradient(180deg, ${activeTheme.bgTop}d8 0%, ${activeTheme.bgBottom}b8 55%, ${activeTheme.bgTop}ee 100%), url('${wallpaperUrl}')`;
 
@@ -1348,7 +1367,7 @@ export function RoomView({
         height: '100%',
         overflow: 'hidden',
         backgroundImage: roomBgImage,
-        backgroundSize: isDamaskMode ? '160px 160px, 100% 100%' : 'cover',
+        backgroundSize: isRoomPhotoBg ? 'cover' : isDamaskMode ? '160px 160px, 100% 100%' : 'cover',
         backgroundPosition: 'center',
         color: '#fff',
         position: 'relative',
@@ -1389,7 +1408,7 @@ export function RoomView({
                     style={{
                       width: 34,
                       height: 34,
-                      borderRadius: '50%',
+                      borderRadius: 9,
                       background: 'linear-gradient(135deg, rgba(16,185,129,0.3), rgba(245,194,66,0.3))',
                       border: '1.5px solid var(--gold-primary)',
                       display: 'flex',
@@ -1400,7 +1419,7 @@ export function RoomView({
                     <AuraIcon name={preset.icon} size={22} />
                   </div>
                 ) : (
-                  <AvatarDisplay avatarUrl={room?.logo_url || room?.host_avatar} size={34} fallback="👑" />
+                  <AvatarDisplay avatarUrl={room?.logo_url || room?.host_avatar} size={34} shape="square" />
                 );
               })()}
               <span
@@ -1409,10 +1428,11 @@ export function RoomView({
                   bottom: -2,
                   right: -2,
                   background: '#10b981',
-                  borderRadius: '50%',
+                  borderRadius: 6,
                   width: 14,
                   height: 14,
-                  fontSize: 8,
+                  fontSize: 9,
+                  fontWeight: 700,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -1430,7 +1450,7 @@ export function RoomView({
                 style={{
                   width: 34,
                   height: 34,
-                  borderRadius: '50%',
+                  borderRadius: 9,
                   background: 'linear-gradient(135deg, rgba(16,185,129,0.3), rgba(245,194,66,0.3))',
                   border: '1.5px solid var(--gold-primary)',
                   display: 'flex',
@@ -1441,7 +1461,7 @@ export function RoomView({
                 <AuraIcon name={preset.icon} size={22} />
               </div>
             ) : (
-              <AvatarDisplay avatarUrl={room?.logo_url || room?.host_avatar} size={34} fallback="👑" />
+              <AvatarDisplay avatarUrl={room?.logo_url || room?.host_avatar} size={34} shape="square" />
             );
           })()}
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -1516,7 +1536,9 @@ export function RoomView({
             >
               <Tv size={14} />
               {roomLevel < 5 && !roomVideo?.active ? (
-                <span style={{ position: 'absolute', bottom: -2, right: -2, fontSize: 8 }}>🔒</span>
+                <span style={{ position: 'absolute', bottom: -2, right: -2, display: 'inline-flex' }}>
+                  <Lock size={9} color="#fde047" />
+                </span>
               ) : null}
             </button>
           ) : null}
@@ -1590,15 +1612,17 @@ export function RoomView({
                 borderColor: '#fde047',
               }}
             >
-              <span>🏰 Room Lv.{roomLevel}</span>
+              <AuraIcon name="palace" size={12} />
+              <span>Room Lv.{roomLevel}</span>
               <span style={{ color: '#fde047' }}>• {(room?.heat_score || 0).toLocaleString()}</span>
             </button>
             <button
               type="button"
               onClick={onOpenWallet}
-              style={{ ...chipStyle, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}
+              style={{ ...chipStyle, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 4 }}
             >
-              🪙 {user.coinBalance.toLocaleString()}
+              <AuraIcon name="coin" size={12} />
+              <span>{user.coinBalance.toLocaleString()}</span>
             </button>
             <button
               onClick={() => setVisitorsModalVisible(true)}
@@ -1616,7 +1640,9 @@ export function RoomView({
               <Users size={11} />
               <span>{Math.max(visitors.length, 1)}</span>
               {micRequests.length > 0 && isHostOrAdmin ? (
-                <span style={{ color: '#fde047', fontWeight: 900 }}>• {micRequests.length} ✋</span>
+                <span style={{ color: '#fde047', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+                  • {micRequests.length} <Hand size={10} />
+                </span>
               ) : null}
             </button>
             {!mySeat && !isHostOrAdmin ? (
@@ -2009,17 +2035,17 @@ export function RoomView({
                   <AvatarDisplay
                     avatarUrl={throneOccupied ? throneSeat.avatar_url : room?.host_avatar}
                     size={46}
-                    fallback="👑"
                     frameId={throneSeat.equipped_frame}
                     micWaveId={throneSeat.equipped_mic_wave}
                     userLevel={throneSeat.user_level}
                     isSpeaking={throneSpeaking}
+                    reserveFrameSpace
                   />
                   <div style={{ textAlign: 'left' }}>
-                    <div style={{ fontSize: 9, fontWeight: 900, color: throneTier.accentColor, letterSpacing: 0.6 }}>
+                    <div style={{ fontSize: 9, fontWeight: 700, color: throneTier.accentColor, letterSpacing: 0.6 }}>
                       {throneTier.level >= 2 ? throneTier.title.toUpperCase() : 'OWNER THRONE'}
                     </div>
-                    <div style={{ fontSize: 13, fontWeight: 900 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700 }}>
                       <VipName
                         name={throneOccupied ? throneSeat.name : room?.host_name}
                         vipLevel={throneOccupied ? throneSeat.vip_level : 0}
@@ -2028,8 +2054,8 @@ export function RoomView({
                         fallback="Host Throne"
                       />
                     </div>
-                    <div style={{ fontSize: 10, color: '#6ee7b7', fontWeight: 700 }}>
-                      {throneOccupied ? `Mic Active • ♡ ${throneSeat.charm_in_room}` : 'Tap (Host Only)'}
+                    <div style={{ fontSize: 10, color: '#6ee7b7', fontWeight: 600 }}>
+                      {throneOccupied ? `Mic Active • ${throneSeat.charm_in_room}` : 'Tap (Host Only)'}
                     </div>
                   </div>
                 </button>
@@ -2041,7 +2067,9 @@ export function RoomView({
                 display: 'flex',
                 flexWrap: 'wrap',
                 justifyContent: 'center',
-                gap: 8,
+                rowGap: 18,
+                columnGap: 8,
+                paddingTop: 6,
               }}
             >
               {guestSeats.map((seat) => {
@@ -2118,7 +2146,6 @@ export function RoomView({
                         <AvatarDisplay
                           avatarUrl={seat.avatar_url}
                           size={44}
-                          fallback="🎤"
                           frameId={seat.equipped_frame}
                           micWaveId={seat.equipped_mic_wave}
                           userLevel={seat.user_level}
@@ -2127,9 +2154,9 @@ export function RoomView({
                       ) : seat.is_locked ? (
                         <Lock size={18} color="#fbbf24" />
                       ) : isCelebSeat ? (
-                        <span style={{ fontSize: 19 }}>👑</span>
+                        <AuraIcon name="crown" size={22} />
                       ) : (
-                        <span style={{ fontSize: 18 }}>🪑</span>
+                        <Mic size={17} color="rgba(255,255,255,0.55)" />
                       )}
                       {isCelebSeat ? (
                         <span
@@ -2141,13 +2168,13 @@ export function RoomView({
                             color: '#fff',
                             borderRadius: 8,
                             fontSize: 7.5,
-                            fontWeight: 900,
+                            fontWeight: 700,
                             padding: '1px 4px',
                             border: '1px solid #fde047',
                             boxShadow: '0 2px 6px rgba(0,0,0,0.5)',
                           }}
                         >
-                          ⭐ CELEB
+                          CELEB
                         </span>
                       ) : null}
                       {occupied && seat.is_muted ? (
@@ -2158,11 +2185,11 @@ export function RoomView({
                             right: 0,
                             background: '#111',
                             borderRadius: 8,
-                            fontSize: 10,
-                            padding: '1px 3px',
+                            padding: 2,
+                            display: 'inline-flex',
                           }}
                         >
-                          🔇
+                          <MicOff size={10} color="#f87171" />
                         </span>
                       ) : null}
                       {seatIsRoomAdmin ? (
@@ -2187,8 +2214,8 @@ export function RoomView({
                     <div
                       style={{
                         fontSize: 11,
-                        fontWeight: 700,
-                        marginTop: 4,
+                        fontWeight: 600,
+                        marginTop: occupied && seat.equipped_frame ? 16 : 6,
                         maxWidth: 72,
                         whiteSpace: 'nowrap',
                         overflow: 'hidden',
@@ -2343,8 +2370,8 @@ export function RoomView({
           </div>
 
           <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
-            <button onClick={() => setCheckinVisible(true)} style={{ ...chipStyle, padding: '2px 7px', fontSize: 10, display: 'inline-flex', alignItems: 'center', gap: 3, cursor: 'pointer' }}>
-              🎁 Daily
+            <button onClick={() => setCheckinVisible(true)} style={{ ...chipStyle, padding: '2px 7px', fontSize: 10, display: 'inline-flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}>
+              <AuraIcon name="gift" size={12} /> Daily
             </button>
             {isHostOrAdmin ? (
               <button
@@ -2391,7 +2418,7 @@ export function RoomView({
                 flexShrink: 0,
               }}
             >
-              🔇 Mute All
+              <MicOff size={11} /> Mute All
             </button>
             <button
               onClick={() => {
@@ -3553,7 +3580,7 @@ export function RoomView({
                   }}
                   onClick={() => handleSeatControl(2, 'mute_all')}
                 >
-                  🔇 Mute All Mics
+                  <MicOff size={11} /> Mute All Mics
                 </button>
               </div>
             ) : null}
@@ -4101,8 +4128,11 @@ export function RoomView({
                     cursor: 'pointer',
                   }}
                 >
-                  🎙️ Keep Room Live (Minimize)
-                </button>
+                <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                  <AuraIcon name="mic" size={16} />
+                  <span>Keep Room Live (Minimize)</span>
+                </span>
+              </button>
               ) : null}
               <button
                 type="button"
@@ -4121,13 +4151,18 @@ export function RoomView({
                   border: '1px solid rgba(248, 113, 113, 0.45)',
                   background: 'rgba(220, 38, 38, 0.24)',
                   color: '#fecaca',
-                  fontWeight: 800,
+                  fontWeight: 700,
                   fontSize: 13,
                   padding: '10px 14px',
                   cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
                 }}
               >
-                ⏻ Exit Room Completely
+                <Power size={14} />
+                <span>Exit Room Completely</span>
               </button>
               <button
                 type="button"

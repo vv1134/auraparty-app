@@ -6,6 +6,7 @@ import { OrnateHeader } from '../components/OrnateHeader';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { VipName } from '../components/VipName';
 import { PullToRefresh } from '../components/PullToRefresh';
+import { AuraIcon } from '../components/icons/AuraSvgIcons';
 import { UserProfile } from '../types';
 import { getNotifyPrefs, NotifyPrefs, saveNotifyPrefs } from '../utils/soundFx';
 
@@ -214,8 +215,9 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
             marginBottom: 14,
           }}
         >
-          <div style={{ color: 'var(--gold-light)', fontWeight: 900, fontSize: 16 }}>
-            🔔 Notifications & Inbox Center 🔔
+          <div style={{ color: 'var(--gold-light)', fontWeight: 700, fontSize: 15.5, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}>
+            <AuraIcon name="bell" size={18} />
+            <span>Notifications & Inbox Center</span>
           </div>
           <div style={{ color: '#ffe3b3', fontSize: 11, marginTop: 3 }}>
             Real-time Gift Alerts, Lucky Bags, Game Wins & Direct Messages
@@ -503,7 +505,10 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
       {showPrefs ? (
         <div className="modal-backdrop" onClick={() => setShowPrefs(false)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ margin: '0 0 12px' }}>🔔 Notification Preferences</h3>
+            <h3 style={{ margin: '0 0 12px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 7 }}>
+              <AuraIcon name="bell" size={19} />
+              <span>Notification Preferences</span>
+            </h3>
             {[
               { key: 'banners', label: 'Floating Top Banners (Lucky Bag & Gifts)' },
               { key: 'bigWins', label: 'Global Game Jackpot Announcements' },

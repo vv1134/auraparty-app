@@ -9,7 +9,7 @@ import {
   setServerBaseUrl,
 } from '../api';
 import { OrnateHeader } from '../components/OrnateHeader';
-import { AVATAR_PRESETS, AvatarDisplay } from '../components/AvatarDisplay';
+import { AVATAR_PRESETS, AvatarDisplay, getFrameClearance } from '../components/AvatarDisplay';
 import { VipName } from '../components/VipName';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
 import { PullToRefresh } from '../components/PullToRefresh';
@@ -239,31 +239,31 @@ export function ProfileView({
     { icon: 'ludo_dice', label: 'LUDO', sub: 'Play Now', onClick: () => onOpenGames('ludo') },
   ];
 
-  const menuItems = [
+  const menuItems: Array<{ icon: AuraIconName; label: string; badge?: string; onPress: () => void }> = [
     {
-      icon: '🪪',
+      icon: 'badge_shield',
       label: 'Creator KYC & Payouts',
-      badge: user.kycStatus === 'verified' ? 'Verified ✓' : 'Action Needed',
+      badge: user.kycStatus === 'verified' ? 'Verified' : 'Action Needed',
       onPress: () => setKycModalVisible(true),
     },
     {
-      icon: '🎙️',
+      icon: 'mic',
       label: 'Mera Kamra (My Rooms)',
       onPress: onOpenParty,
     },
     {
-      icon: '🏠',
+      icon: 'palace',
       label: 'Family Rankings',
       onPress: () => onOpenRankings('family'),
     },
     {
-      icon: '⚙️',
+      icon: 'settings',
       label: tr('settingsTitle', lang),
       badge: lang.toUpperCase(),
       onPress: () => setInfoModal('server'),
     },
     {
-      icon: '🗑️',
+      icon: 'lock',
       label: tr('deleteAccountBtn', lang),
       onPress: () => {
         setDeleteConfirmText('');
@@ -274,6 +274,8 @@ export function ProfileView({
 
   const auraTier = computeAuraProfile(user);
   const isSuperAdmin = user.role === 'super_admin' || String(user.uid) === '100';
+  const activeFrameId = user.equippedFrame || (isSuperAdmin ? 'vip_frame_super_admin' : undefined);
+  const frameClearance = getFrameClearance(activeFrameId, 80);
   const activeCoverUrl = user.coverUrl
     ? resolveMediaUrl(user.coverUrl)
     : isSuperAdmin
@@ -296,23 +298,36 @@ export function ProfileView({
     >
       <LiveStageCanvas variant={isSuperAdmin ? 'cosmic' : 'gold'} density={24} />
       <OrnateHeader
-        title={isSuperAdmin ? `👑 Overlord • ${tr('meHeader', lang)}` : tr('meHeader', lang)}
+        title={
+          isSuperAdmin ? (
+            <>
+              <AuraIcon name="crown" size={18} />
+              <span>Overlord • {tr('meHeader', lang)}</span>
+            </>
+          ) : (
+            tr('meHeader', lang)
+          )
+        }
         rightElement={
           <button
             type="button"
             onClick={() => setInfoModal('server')}
             style={{
-              background: isSuperAdmin ? 'linear-gradient(135deg, rgba(6,78,59,0.85), rgba(88,28,135,0.85))' : 'rgba(255,255,255,0.16)',
-              border: '1px solid var(--gold-primary)',
+              background: isSuperAdmin ? 'linear-gradient(135deg, rgba(6,78,59,0.85), rgba(88,28,135,0.85))' : 'rgba(255,255,255,0.14)',
+              border: '1px solid rgba(245,194,66,0.55)',
               color: '#fde047',
               borderRadius: 999,
               padding: '4px 10px',
               fontSize: 11,
-              fontWeight: 800,
+              fontWeight: 600,
               cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
             }}
           >
-            ⚙️ Settings
+            <AuraIcon name="settings" size={14} />
+            <span>Settings</span>
           </button>
         }
       />
@@ -343,7 +358,7 @@ export function ProfileView({
           <div
             style={{
               position: 'relative',
-              height: 146,
+              height: 152,
               backgroundImage: `linear-gradient(180deg, rgba(6,8,16,0.14) 0%, rgba(11,14,31,0.34) 55%, rgba(11,14,31,0.95) 90%, #0b0e1f 100%), url('${activeCoverUrl}')`,
               backgroundSize: 'cover',
               backgroundPosition: 'center',
@@ -360,37 +375,77 @@ export function ProfileView({
                   : auraTier.pillBg,
                 color: '#fef08a',
                 fontSize: 10,
-                fontWeight: 900,
+                fontWeight: 600,
                 padding: '3px 10px',
                 borderRadius: 999,
                 border: isSuperAdmin ? '1px solid rgba(253,224,71,0.65)' : undefined,
                 boxShadow: '0 4px 12px rgba(0,0,0,0.55)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
               }}
             >
-              {isSuperAdmin ? '👑 IMPERIAL OVERLORD • UID 100' : `${auraTier.tierIcon} ${auraTier.tierName}`}
+              <AuraIcon name={isSuperAdmin ? 'crown' : 'sparkles'} size={13} />
+              <span>{isSuperAdmin ? 'IMPERIAL OVERLORD • UID 100' : auraTier.tierName}</span>
             </span>
             <button
               type="button"
               onClick={() => setCoverModalVisible(true)}
               style={{
-                background: 'rgba(9, 12, 24, 0.72)',
+                background: 'rgba(9, 12, 24, 0.78)',
                 backdropFilter: 'blur(10px)',
-                border: '1px solid rgba(245,194,66,0.6)',
+                border: '1px solid rgba(245,194,66,0.55)',
                 borderRadius: 999,
                 padding: '4px 10px',
                 color: '#fde047',
-                fontSize: 10,
-                fontWeight: 900,
+                fontSize: 10.5,
+                fontWeight: 600,
                 cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
               }}
             >
-              🖼️ Cover Art
+              <AuraIcon name="cover_gallery" size={14} />
+              <span>Cover Art</span>
             </button>
           </div>
 
           <div style={{ padding: '0 14px 14px', position: 'relative' }}>
-            {/* Centered Portrait Hero with Unobstructed Crown Headroom */}
-            <div style={{ position: 'relative', display: 'flex', justifyContent: 'center', marginTop: -46, marginBottom: 8 }}>
+            {/* Centered Portrait Hero with Guaranteed Frame Crown & Tail Clearance */}
+            <div
+              style={{
+                position: 'relative',
+                display: 'flex',
+                justifyContent: 'center',
+                marginTop: -44,
+                marginBottom: Math.max(12, frameClearance.bottom + 10),
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setAvatarModalVisible(true)}
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  bottom: 0,
+                  background: 'rgba(16, 22, 42, 0.85)',
+                  border: '1px solid rgba(52, 211, 153, 0.5)',
+                  color: '#a7f3d0',
+                  borderRadius: 12,
+                  padding: '4px 9px',
+                  fontSize: 11,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                }}
+              >
+                <AuraIcon name="camera" size={14} />
+                <span>{uploadingPhoto ? 'Saving' : 'Photo'}</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => setAvatarModalVisible(true)}
@@ -406,32 +461,13 @@ export function ProfileView({
               >
                 <AvatarDisplay
                   avatarUrl={user.avatarUrl}
-                  size={84}
-                  frameId={user.equippedFrame || (isSuperAdmin ? 'vip_frame_super_admin' : undefined)}
+                  size={80}
+                  frameId={activeFrameId}
                   micWaveId={user.equippedMicWave}
                   userLevel={user.userLevel}
                 />
-                <span
-                  style={{
-                    position: 'absolute',
-                    bottom: 2,
-                    right: 2,
-                    background: 'linear-gradient(135deg, #22c55e, #059669)',
-                    color: '#fff',
-                    borderRadius: '50%',
-                    width: 24,
-                    height: 24,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: 11,
-                    border: '1.5px solid #fef08a',
-                    boxShadow: '0 2px 8px rgba(0,0,0,0.55)',
-                  }}
-                >
-                  {uploadingPhoto ? '⏳' : '📷'}
-                </span>
               </button>
+
               <button
                 type="button"
                 onClick={() => {
@@ -442,40 +478,57 @@ export function ProfileView({
                 style={{
                   position: 'absolute',
                   right: 0,
-                  bottom: 4,
-                  background: 'rgba(255,255,255,0.1)',
-                  border: '1px solid rgba(245,194,66,0.55)',
+                  bottom: 0,
+                  background: 'rgba(16, 22, 42, 0.85)',
+                  border: '1px solid rgba(245,194,66,0.5)',
                   color: '#fde047',
                   borderRadius: 12,
                   padding: '4px 10px',
                   fontSize: 11,
-                  fontWeight: 800,
+                  fontWeight: 600,
                   cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
                 }}
               >
-                ✏️ Edit
+                <AuraIcon name="edit" size={14} />
+                <span>Edit</span>
               </button>
             </div>
 
-            {/* Full-Width Unclipped Name, Crown Badges & Metadata */}
+            {/* Full-Width Identity, Badges & Metadata (100% Clear of Frame) */}
             <div style={{ textAlign: 'center' }}>
-              <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, flexWrap: 'wrap', fontSize: 19, fontWeight: 900 }}>
+              <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, flexWrap: 'wrap', fontSize: 18, fontWeight: 700 }}>
                 <VipName name={user.name} vipLevel={user.vipLevel} role={user.role} uid={user.uid} showBadge />
-                <span>🇮🇳</span>
+                <span
+                  style={{
+                    fontSize: 9.5,
+                    fontWeight: 700,
+                    padding: '2px 6px',
+                    borderRadius: 6,
+                    background: 'rgba(255,255,255,0.08)',
+                    border: '1px solid rgba(245,194,66,0.28)',
+                    color: '#fde047',
+                    letterSpacing: 0.4,
+                  }}
+                >
+                  IN
+                </span>
                 <BadgeChip badgeId={user.equippedBadge || user.badges?.[0]?.badge_id} compact />
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
-                <span style={{ background: '#0284c7', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 800 }}>
-                  {user.gender === 'female' ? '♀' : '♂'} {user.age}
+              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+                <span style={{ background: 'rgba(2,132,199,0.28)', border: '1px solid rgba(56,189,248,0.45)', color: '#bae6fd', borderRadius: 999, padding: '2px 9px', fontSize: 10.5, fontWeight: 600 }}>
+                  {user.gender === 'female' ? 'F' : 'M'} {user.age}
                 </span>
-                <span style={{ background: '#16a34a', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 800 }}>
-                  ★ Lv.{user.userLevel}
+                <span style={{ background: 'rgba(22,163,74,0.25)', border: '1px solid rgba(74,222,128,0.45)', color: '#bbf7d0', borderRadius: 999, padding: '2px 9px', fontSize: 10.5, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <AuraIcon name="level" size={12} /> Lv.{user.userLevel}
                 </span>
-                <span style={{ background: '#ea580c', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 800 }}>
-                  ♥ VIP {user.vipLevel}
+                <span style={{ background: 'rgba(234,88,12,0.25)', border: '1px solid rgba(251,146,60,0.45)', color: '#fed7aa', borderRadius: 999, padding: '2px 9px', fontSize: 10.5, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <AuraIcon name="heart" size={12} /> VIP {user.vipLevel}
                 </span>
-                <span style={{ background: 'rgba(245,194,66,0.16)', border: '1px solid rgba(245,194,66,0.38)', color: isSuperAdmin ? '#6ee7b7' : auraTier.accentColor, borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 800 }}>
+                <span style={{ background: 'rgba(245,194,66,0.14)', border: '1px solid rgba(245,194,66,0.35)', color: isSuperAdmin ? '#6ee7b7' : auraTier.accentColor, borderRadius: 999, padding: '2px 9px', fontSize: 10.5, fontWeight: 600 }}>
                   {user.xp.toLocaleString()} / {auraTier.nextLevelXp.toLocaleString()} XP
                 </span>
               </div>
@@ -488,29 +541,33 @@ export function ProfileView({
                   border: 'none',
                   color: '#93c5fd',
                   fontSize: 11.5,
-                  fontWeight: 700,
+                  fontWeight: 600,
                   padding: 0,
-                  marginTop: 6,
+                  marginTop: 7,
                   cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
                 }}
               >
-                ID: {user.customUid || user.uid} 📋
+                <span>ID: {user.customUid || user.uid}</span>
+                <AuraIcon name="copy" size={13} />
               </button>
             </div>
 
-          {/* Stats Row (Screenshot #13: Mitr / Anusaran / Prashansak) */}
+          {/* Stats Row */}
           <div style={{ display: 'flex', justifyContent: 'space-around', marginTop: 14, paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.12)', textAlign: 'center' }}>
             <div>
-              <div style={{ fontSize: 17, fontWeight: 900 }}>{user.charmScore.toLocaleString()}</div>
-              <div style={{ fontSize: 11, color: '#a6dec1' }}>Charm</div>
+              <div style={{ fontSize: 16, fontWeight: 700 }}>{user.charmScore.toLocaleString()}</div>
+              <div style={{ fontSize: 11, color: '#a6dec1', fontWeight: 500 }}>Charm</div>
             </div>
             <div>
-              <div style={{ fontSize: 17, fontWeight: 900 }}>{user.followCount ?? 0}</div>
-              <div style={{ fontSize: 11, color: '#a6dec1' }}>Following</div>
+              <div style={{ fontSize: 16, fontWeight: 700 }}>{user.followCount ?? 0}</div>
+              <div style={{ fontSize: 11, color: '#a6dec1', fontWeight: 500 }}>Following</div>
             </div>
             <div>
-              <div style={{ fontSize: 17, fontWeight: 900 }}>{user.fansCount ?? 0}</div>
-              <div style={{ fontSize: 11, color: '#a6dec1' }}>Prashansak</div>
+              <div style={{ fontSize: 16, fontWeight: 700 }}>{user.fansCount ?? 0}</div>
+              <div style={{ fontSize: 11, color: '#a6dec1', fontWeight: 500 }}>Prashansak</div>
             </div>
           </div>
           <div style={{ marginTop: 10 }}>
@@ -544,9 +601,10 @@ export function ProfileView({
                   className="spin-slow"
                   style={{ width: 20, height: 20, borderRadius: '50%', mixBlendMode: 'screen' }}
                 />
-                <span>✨ {auraTier.auraScore.toLocaleString()} Aura • {auraTier.auraElement}</span>
+                <AuraIcon name="sparkles" size={14} />
+                <span style={{ fontWeight: 600 }}>{auraTier.auraScore.toLocaleString()} Aura • {auraTier.auraElement}</span>
               </span>
-              <span style={{ color: auraTier.accentColor }}>Why Aura? ›</span>
+              <span style={{ color: auraTier.accentColor, fontWeight: 600 }}>Why Aura? ›</span>
             </button>
           </div>
           {onOpenPublicProfile ? (
@@ -558,11 +616,11 @@ export function ProfileView({
                 marginTop: 10,
                 padding: '7px 12px',
                 borderRadius: 12,
-                background: 'rgba(245,194,66,0.16)',
-                border: '1px solid rgba(245,194,66,0.55)',
+                background: 'rgba(245,194,66,0.14)',
+                border: '1px solid rgba(245,194,66,0.48)',
                 color: '#fde047',
                 fontSize: 12,
-                fontWeight: 900,
+                fontWeight: 600,
                 cursor: 'pointer',
               }}
             >
@@ -686,8 +744,8 @@ export function ProfileView({
             }}
           >
             <div style={{ textAlign: 'left' }}>
-              <div style={{ fontSize: 15, fontWeight: 900, color: '#fdf4ff' }}>Wallet</div>
-              <div style={{ fontSize: 11, color: '#fde047', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 2 }}>
+              <div style={{ fontSize: 15, fontWeight: 700, color: '#fdf4ff' }}>Wallet</div>
+              <div style={{ fontSize: 11, color: '#fde047', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 2 }}>
                 <AuraIcon name="coin" size={14} /> {user.coinBalance.toLocaleString()}
               </div>
             </div>
@@ -712,8 +770,8 @@ export function ProfileView({
             }}
           >
             <div style={{ textAlign: 'left' }}>
-              <div style={{ fontSize: 15, fontWeight: 900, color: '#fffbeb' }}>Store</div>
-              <div style={{ fontSize: 11, color: '#fed7aa', fontWeight: 800, marginTop: 2 }}>Frames • Cars</div>
+              <div style={{ fontSize: 15, fontWeight: 700, color: '#fffbeb' }}>Store</div>
+              <div style={{ fontSize: 11, color: '#fed7aa', fontWeight: 500, marginTop: 2 }}>Frames • Cars</div>
             </div>
             <AuraIcon name="store" size={38} />
           </button>
@@ -735,8 +793,8 @@ export function ProfileView({
             }}
           >
             <AuraIcon name="coin" size={30} />
-            <div style={{ fontSize: 10, color: '#cbd5e1', fontWeight: 700 }}>Real Coins</div>
-            <div style={{ fontSize: 14, fontWeight: 900, color: '#fde047' }}>{user.coinBalance.toLocaleString()}</div>
+            <div style={{ fontSize: 10.5, color: '#cbd5e1', fontWeight: 500 }}>Real Coins</div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: '#fde047' }}>{user.coinBalance.toLocaleString()}</div>
           </button>
           <button
             onClick={onOpenWallet}
@@ -752,8 +810,8 @@ export function ProfileView({
             }}
           >
             <AuraIcon name="fun_coin" size={30} />
-            <div style={{ fontSize: 10, color: '#cbd5e1', fontWeight: 700 }}>Fun Coins</div>
-            <div style={{ fontSize: 14, fontWeight: 900, color: '#38bdf8' }}>{(user.funCoins || 0).toLocaleString()}</div>
+            <div style={{ fontSize: 10.5, color: '#cbd5e1', fontWeight: 500 }}>Fun Coins</div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: '#38bdf8' }}>{(user.funCoins || 0).toLocaleString()}</div>
           </button>
           <button
             onClick={onOpenWallet}
@@ -769,8 +827,8 @@ export function ProfileView({
             }}
           >
             <AuraIcon name="diamond" size={30} />
-            <div style={{ fontSize: 10, color: '#cbd5e1', fontWeight: 700 }}>Diamonds</div>
-            <div style={{ fontSize: 14, fontWeight: 900, color: '#6ee7b7' }}>{user.diamondBalance.toLocaleString()}</div>
+            <div style={{ fontSize: 10.5, color: '#cbd5e1', fontWeight: 500 }}>Diamonds</div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: '#6ee7b7' }}>{user.diamondBalance.toLocaleString()}</div>
           </button>
         </div>
 
@@ -794,8 +852,8 @@ export function ProfileView({
         >
           <AuraIcon name="mic" size={34} />
           <div style={{ flex: 1, marginLeft: 12 }}>
-            <div style={{ fontSize: 15, fontWeight: 900, color: 'var(--gold-light)' }}>Host Kendra</div>
-            <div style={{ fontSize: 11, color: '#e9d5ff' }}>Live data, Host aay & Agency Pariwar ›</div>
+            <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--gold-light)' }}>Host Kendra</div>
+            <div style={{ fontSize: 11, color: '#e9d5ff', fontWeight: 500 }}>Live data, Host aay & Agency Pariwar ›</div>
           </div>
           <span style={{ fontSize: 20, color: 'var(--gold-light)' }}>›</span>
         </button>
@@ -821,8 +879,8 @@ export function ProfileView({
           >
             <AuraIcon name="badge_shield" size={34} />
             <div style={{ flex: 1, marginLeft: 12 }}>
-              <div style={{ fontSize: 15, fontWeight: 900, color: '#fde047' }}>Admin Control Panel</div>
-              <div style={{ fontSize: 11, color: '#a7f3d0' }}>Review KYC, Payouts, Orders & Rooms</div>
+              <div style={{ fontSize: 14.5, fontWeight: 700, color: '#fde047' }}>Admin Control Panel</div>
+              <div style={{ fontSize: 11, color: '#a7f3d0', fontWeight: 500 }}>Review KYC, Payouts, Orders & Rooms</div>
             </div>
             <span style={{ fontSize: 20, color: '#fde047' }}>›</span>
           </button>
@@ -882,10 +940,13 @@ export function ProfileView({
           }}
         >
           <div>
-            <div style={{ fontSize: 13, fontWeight: 900 }}>🌟 LIVE Event: Greedy Cat 45x + Lucky Star!</div>
-            <div style={{ fontSize: 10, color: '#fce7f3' }}>Tap to enter Game Center (Coins or Free Practice)</div>
+            <div style={{ fontSize: 13, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <AuraIcon name="sparkles" size={14} />
+              <span>LIVE Event: Greedy Cat 45x + Lucky Star!</span>
+            </div>
+            <div style={{ fontSize: 10.5, color: '#fce7f3', fontWeight: 500, marginTop: 2 }}>Tap to enter Game Center (Coins or Free Practice)</div>
           </div>
-          <span style={{ fontSize: 20 }}>🎮</span>
+          <AuraIcon name="gamepad" size={26} />
         </button>
 
         {/* Bottom Menu Links */}
@@ -910,18 +971,19 @@ export function ProfileView({
             >
               <span
                 style={{
-                  width: 30,
-                  height: 30,
-                  borderRadius: '50%',
-                  background: 'var(--sandstone)',
+                  width: 32,
+                  height: 32,
+                  borderRadius: 10,
+                  background: 'rgba(255,255,255,0.06)',
+                  border: '1px solid rgba(245,194,66,0.2)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                {item.icon}
+                <AuraIcon name={item.icon} size={20} />
               </span>
-              <span style={{ flex: 1, fontSize: 14, fontWeight: 700 }}>{item.label}</span>
+              <span style={{ flex: 1, fontSize: 13.5, fontWeight: 600 }}>{item.label}</span>
               {item.badge ? (
                 <span
                   style={{
@@ -966,16 +1028,19 @@ export function ProfileView({
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             {infoModal === 'level' ? (
               <>
-                <h3 style={{ margin: '0 0 8px' }}>🛡️ User Level & Gamer Evolution</h3>
+                <h3 style={{ margin: '0 0 8px', display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
+                  <AuraIcon name="badge_shield" size={20} />
+                  <span>User Level & Gamer Evolution</span>
+                </h3>
                 <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '0 0 10px' }}>
                   Current: <strong>Lv.{user.userLevel} ({auraTier.tierName})</strong> • XP: <strong>{user.xp.toLocaleString()}</strong> / {auraTier.nextLevelXp.toLocaleString()} • Wagered: <strong>{(user.totalWagered || 0).toLocaleString()} Coins</strong>
                 </p>
-                <div style={{ fontSize: 12, lineHeight: 1.55 }}>
-                  <div>🌟 <strong>Lv.1–4 (Rising Star):</strong> Sapphire Glow + 30m/3h Milestones</div>
-                  <div>🛡️ <strong>Lv.5–14 (Emerald Knight):</strong> Emerald Crest Card + Extended Particles</div>
-                  <div>🦁 <strong>Lv.15–29 (Imperial Gold):</strong> Gold Aura Frame + Full-Screen Spotlights</div>
-                  <div>🔮 <strong>Lv.30–49 (Sovereign Mystic):</strong> Violet Sovereign UI + VIP Gifts</div>
-                  <div>👑 <strong>Lv.50+ (Supreme Cosmic Emperor):</strong> Cyan-Gold Emperor UI + Meteor VFX</div>
+                <div style={{ fontSize: 12, lineHeight: 1.65 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><AuraIcon name="level" size={14} /> <span><strong>Lv.1–4 (Rising Star):</strong> Sapphire Glow + 30m/3h Milestones</span></div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><AuraIcon name="badge_shield" size={14} /> <span><strong>Lv.5–14 (Emerald Knight):</strong> Emerald Crest Card + Extended Particles</span></div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><AuraIcon name="lion" size={14} /> <span><strong>Lv.15–29 (Imperial Gold):</strong> Gold Aura Frame + Full-Screen Spotlights</span></div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><AuraIcon name="sparkles" size={14} /> <span><strong>Lv.30–49 (Sovereign Mystic):</strong> Violet Sovereign UI + VIP Gifts</span></div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><AuraIcon name="crown" size={14} /> <span><strong>Lv.50+ (Supreme Cosmic Emperor):</strong> Cyan-Gold Emperor UI + Meteor VFX</span></div>
                 </div>
               </>
             ) : infoModal === 'vip' || infoModal === 'noble' ? (
@@ -1371,7 +1436,10 @@ export function ProfileView({
                       cursor: 'pointer',
                     }}
                   >
-                    🧹 {tr('clearCacheBtn', lang)}
+                    <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
+                      <AuraIcon name="sparkles" size={13} />
+                      <span>{tr('clearCacheBtn', lang)}</span>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -1386,11 +1454,14 @@ export function ProfileView({
                       background: 'rgba(239,68,68,0.18)',
                       color: '#fca5a5',
                       fontSize: 11,
-                      fontWeight: 800,
+                      fontWeight: 700,
                       cursor: 'pointer',
                     }}
                   >
-                    🗑️ {tr('deleteAccountBtn', lang)}
+                    <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
+                      <AuraIcon name="lock" size={13} />
+                      <span>{tr('deleteAccountBtn', lang)}</span>
+                    </span>
                   </button>
                 </div>
                 {cacheNotice ? (
@@ -1398,15 +1469,15 @@ export function ProfileView({
                 ) : null}
 
                 {/* 4. App Look Theme */}
-                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 6, fontWeight: 700 }}>
-                  🎨 App Theme Look:
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 6, fontWeight: 600 }}>
+                  App Theme Look:
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 14 }}>
                   {(
                     [
-                      { id: 'damask', label: '🏰 Imperial Damask', sub: 'Ruby Crimson & Gold', bg: 'linear-gradient(135deg, #6e0f23, #3a0612)' },
-                      { id: 'emerald', label: '💎 Royal Emerald', sub: 'Deep Obsidian & Jade', bg: 'linear-gradient(135deg, #0b4a33, #071923)' },
-                    ] as Array<{ id: AppThemeId; label: string; sub: string; bg: string }>
+                      { id: 'damask', label: 'Imperial Damask', icon: 'palace' as AuraIconName, sub: 'Ruby Crimson & Gold', bg: 'linear-gradient(135deg, #6e0f23, #3a0612)' },
+                      { id: 'emerald', label: 'Royal Emerald', icon: 'diamond' as AuraIconName, sub: 'Deep Obsidian & Jade', bg: 'linear-gradient(135deg, #0b4a33, #071923)' },
+                    ] as Array<{ id: AppThemeId; label: string; icon: AuraIconName; sub: string; bg: string }>
                   ).map((opt) => {
                     const selected = getAppTheme() === opt.id;
                     return (
@@ -1428,14 +1499,17 @@ export function ProfileView({
                           textAlign: 'left',
                         }}
                       >
-                        <div style={{ fontSize: 11, fontWeight: 900, color: selected ? '#fde047' : '#fff' }}>{opt.label}</div>
+                        <div style={{ fontSize: 11, fontWeight: 700, color: selected ? '#fde047' : '#fff', display: 'flex', alignItems: 'center', gap: 5 }}>
+                          <AuraIcon name={opt.icon} size={14} />
+                          <span>{opt.label}</span>
+                        </div>
                         <div style={{ fontSize: 9, color: '#e2e8f0', marginTop: 2 }}>{opt.sub}</div>
                       </button>
                     );
                   })}
                 </div>
 
-                <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 6 }}>🔗 Server URL & App Permissions</div>
+                <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Server URL & App Permissions</div>
                 <input
                   className="input-sand"
                   value={serverUrlInput}
@@ -1478,7 +1552,10 @@ export function ProfileView({
       {editProfileVisible ? (
         <div className="modal-backdrop" onClick={() => setEditProfileVisible(false)}>
           <form className="modal-card" onSubmit={handleSaveProfile} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ margin: '0 0 12px' }}>✏️ Edit Profile</h3>
+            <h3 style={{ margin: '0 0 12px', display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
+              <AuraIcon name="edit" size={20} />
+              <span>Edit Profile</span>
+            </h3>
             <label style={{ fontSize: 12, fontWeight: 700 }}>Display Name</label>
             <input className="input-sand" value={editName} onChange={(e) => setEditName(e.target.value)} style={{ margin: '4px 0 10px' }} required />
             <label style={{ fontSize: 12, fontWeight: 700 }}>Bio</label>
@@ -1496,7 +1573,10 @@ export function ProfileView({
       {kycModalVisible ? (
         <div className="modal-backdrop" onClick={() => setKycModalVisible(false)}>
           <form className="modal-card" onSubmit={submitKyc} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ margin: '0 0 4px' }}>🪪 Creator KYC Verification</h3>
+            <h3 style={{ margin: '0 0 4px', display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
+              <AuraIcon name="badge_shield" size={20} />
+              <span>Creator KYC Verification</span>
+            </h3>
             <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '0 0 12px' }}>
               Required before withdrawing Creator Diamonds to your UPI via Cashfree Payouts.
             </p>
@@ -1520,15 +1600,19 @@ export function ProfileView({
       {avatarModalVisible ? (
         <div className="modal-backdrop bottom" onClick={() => setAvatarModalVisible(false)}>
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '78vh', display: 'flex', flexDirection: 'column' }}>
-            <h3 style={{ margin: '0 0 6px', color: '#fde047' }}>👑 Profile Portrait Studio</h3>
+            <h3 style={{ margin: '0 0 6px', color: '#fde047', display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
+              <AuraIcon name="crown" size={20} />
+              <span>Profile Portrait Studio</span>
+            </h3>
             <p style={{ fontSize: 11.5, color: '#cbd5e1', margin: '0 0 10px' }}>
               Choose a Gemini 3D royal portrait or upload your own picture from gallery.
             </p>
             <label
               className="emerald-btn"
-              style={{ width: '100%', textAlign: 'center', marginBottom: 10, cursor: 'pointer', display: 'block' }}
+              style={{ width: '100%', textAlign: 'center', marginBottom: 10, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
             >
-              {uploadingPhoto ? 'Uploading Portrait...' : '📷 Upload Photo from Phone'}
+              <AuraIcon name="camera" size={16} />
+              <span>{uploadingPhoto ? 'Uploading Portrait...' : 'Upload Photo from Phone'}</span>
               <input type="file" accept="image/*" onChange={handlePhotoUpload} disabled={uploadingPhoto} style={{ display: 'none' }} />
             </label>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8, marginBottom: 10 }}>
@@ -1572,7 +1656,10 @@ export function ProfileView({
       {coverModalVisible ? (
         <div className="modal-backdrop bottom" onClick={() => setCoverModalVisible(false)}>
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '78vh', display: 'flex', flexDirection: 'column' }}>
-            <h3 style={{ margin: '0 0 6px', color: '#fde047' }}>🖼️ Profile Cover Art</h3>
+            <h3 style={{ margin: '0 0 6px', color: '#fde047', display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
+              <AuraIcon name="cover_gallery" size={20} />
+              <span>Profile Cover Art</span>
+            </h3>
             <p style={{ fontSize: 11.5, color: '#cbd5e1', margin: '0 0 10px' }}>
               Upload a wide cover photo from your phone or choose a royal Gemini sanctuary theme.
             </p>
@@ -1582,16 +1669,18 @@ export function ProfileView({
                 disabled={uploadingCover}
                 onClick={() => handleCoverPreset(SUPER_ADMIN_COVER_URL)}
                 className="gold-btn"
-                style={{ width: '100%', marginBottom: 8 }}
+                style={{ width: '100%', marginBottom: 8, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
               >
-                ✨ Restore Overlord Sanctuary Cover
+                <AuraIcon name="sparkles" size={16} />
+                <span>Restore Overlord Sanctuary Cover</span>
               </button>
             ) : null}
             <label
               className="emerald-btn"
-              style={{ width: '100%', textAlign: 'center', marginBottom: 10, cursor: 'pointer', display: 'block' }}
+              style={{ width: '100%', textAlign: 'center', marginBottom: 10, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
             >
-              {uploadingCover ? 'Uploading Cover Art...' : '📷 Upload Cover Photo from Phone'}
+              <AuraIcon name="camera" size={16} />
+              <span>{uploadingCover ? 'Uploading Cover Art...' : 'Upload Cover Photo from Phone'}</span>
               <input type="file" accept="image/*" onChange={handleCoverUpload} disabled={uploadingCover} style={{ display: 'none' }} />
             </label>
             <div className="scroll-area" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>

@@ -142,7 +142,8 @@ export function VipName({
           WebkitTextFillColor: 'transparent',
           color: vis.color,
           filter: vis.glow,
-          fontWeight: 900,
+          fontWeight: 700,
+          letterSpacing: '-0.01em',
           ...style,
         }}
       >
@@ -154,16 +155,20 @@ export function VipName({
             background: vis.pillBg,
             border: '1px solid #fde047',
             color: '#fef08a',
-            fontSize: 8.5,
-            fontWeight: 900,
-            padding: '1px 5px',
+            fontSize: 9,
+            fontWeight: 700,
+            padding: '2px 7px',
             borderRadius: 999,
-            letterSpacing: 0.3,
+            letterSpacing: 0.4,
             flexShrink: 0,
             WebkitTextFillColor: '#fef08a',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 4,
           }}
         >
-          👑 {vis.pillText}
+          <img src="/assets/ui/icon_medallion_vip.png" alt="" style={{ width: 12, height: 12, objectFit: 'contain' }} />
+          {vis.pillText}
         </span>
       ) : null}
     </span>

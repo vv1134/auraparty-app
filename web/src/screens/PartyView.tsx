@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BarChart2, CheckSquare, Palette, Plus, Search, Share2, X } from 'lucide-react';
-import { apiRequest } from '../api';
+import { BarChart2, CheckSquare, Palette, Plus, Search, Share2, Users, X } from 'lucide-react';
+import { apiRequest, resolveMediaUrl } from '../api';
 import { getAppTheme, toggleAppTheme } from '../utils/appTheme';
 import { OrnateHeader } from '../components/OrnateHeader';
 import { DailyCheckinModal } from '../components/DailyCheckinModal';
@@ -26,6 +26,7 @@ const ROOM_LOGO_PRESETS: Array<{ id: string; label: string; icon: AuraIconName }
 ];
 
 export function renderRoomLogo(logoUrl: string | undefined, fallbackAvatar: string | undefined, size = 44) {
+  const radius = Math.max(8, Math.round(size * 0.22));
   const preset = ROOM_LOGO_PRESETS.find((p) => p.id === logoUrl);
   if (preset) {
     return (
@@ -33,7 +34,7 @@ export function renderRoomLogo(logoUrl: string | undefined, fallbackAvatar: stri
         style={{
           width: size,
           height: size,
-          borderRadius: '50%',
+          borderRadius: radius,
           background: 'linear-gradient(135deg, rgba(16,185,129,0.28), rgba(245,194,66,0.28))',
           border: '1.5px solid var(--gold-primary)',
           display: 'flex',
@@ -46,7 +47,7 @@ export function renderRoomLogo(logoUrl: string | undefined, fallbackAvatar: stri
       </div>
     );
   }
-  return <AvatarDisplay avatarUrl={logoUrl || fallbackAvatar} size={size} fallback="🎙️" />;
+  return <AvatarDisplay avatarUrl={logoUrl || fallbackAvatar} size={size} shape="square" />;
 }
 
 interface PartyViewProps {
@@ -342,13 +343,19 @@ export function PartyView({
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-              <AvatarDisplay avatarUrl={user.avatarUrl} size={42} frameId={user.equippedFrame || 'vip_frame_super_admin'} />
+              <AvatarDisplay
+                avatarUrl={user.avatarUrl}
+                size={42}
+                frameId={user.equippedFrame || 'vip_frame_super_admin'}
+                reserveFrameSpace
+              />
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 12.5, fontWeight: 900 }}>
+                <div style={{ fontSize: 13, fontWeight: 700 }}>
                   <VipName name={user.name} vipLevel={user.vipLevel} role={user.role} uid={user.uid} showBadge />
                 </div>
-                <div style={{ fontSize: 10, color: '#6ee7b7', marginTop: 2 }}>
-                  👑 Overlord Authority • Room ID: 100
+                <div style={{ fontSize: 10.5, color: '#6ee7b7', marginTop: 2, display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <AuraIcon name="crown" size={12} />
+                  <span>Overlord Authority • Room ID: 100</span>
                 </div>
               </div>
             </div>
@@ -559,8 +566,8 @@ export function PartyView({
         {/* Popular / New Filter Pills */}
         <div style={{ display: 'flex', gap: 10, marginBottom: 12 }}>
           {[
-            { key: 'popular', label: '🔥 Popular' },
-            { key: 'new', label: '✨ New' },
+            { key: 'popular', label: 'Popular', icon: 'trophy' as AuraIconName },
+            { key: 'new', label: 'New', icon: 'sparkles' as AuraIconName },
           ].map((p) => {
             const active = filterPill === p.key;
             return (
@@ -568,19 +575,23 @@ export function PartyView({
                 key={p.key}
                 onClick={() => setFilterPill(p.key as any)}
                 style={{
-                  padding: '7px 16px',
+                  padding: '7px 15px',
                   borderRadius: 18,
                   border: `1px solid ${active ? '#2ec96b' : 'var(--gold-border)'}`,
                   background: active
                     ? 'linear-gradient(135deg, #27b85c 0%, #12853e 100%)'
                     : 'rgba(255,255,255,0.08)',
                   color: active ? '#fff' : '#cbd5e1',
-                  fontWeight: active ? 800 : 700,
+                  fontWeight: active ? 700 : 500,
                   fontSize: 13,
                   cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
                 }}
               >
-                {p.label}
+                <AuraIcon name={p.icon} size={15} />
+                <span>{p.label}</span>
               </button>
             );
           })}
@@ -589,65 +600,73 @@ export function PartyView({
         {/* 2 Featured Spotlight Room Cards */}
         {featuredRooms.length > 0 ? (
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 12 }}>
-            {featuredRooms.map((room, idx) => (
+            {featuredRooms.map((room, idx) => {
+              const hasRoomBgPhoto = Boolean(
+                room.logo_url &&
+                  (room.logo_url.startsWith('/uploads/') ||
+                    room.logo_url.startsWith('/assets/') ||
+                    room.logo_url.startsWith('http') ||
+                    room.logo_url.startsWith('data:image/'))
+              );
+              const spotBgUrl = hasRoomBgPhoto ? resolveMediaUrl(room.logo_url) : '';
+              return (
               <button
                 key={room.id}
                 onClick={() => onOpenRoom(room.id)}
-                className="damask-gold-frame"
                 style={{
                   position: 'relative',
                   borderRadius: 16,
-                  padding: 10,
-                  border: '2px solid var(--gold-primary)',
-                  background:
-                    idx === 0
-                      ? 'linear-gradient(135deg, #25a852 0%, #0b5c29 100%)'
-                      : 'linear-gradient(135deg, #5fb8ff 0%, #2463b8 100%)',
+                  padding: 11,
+                  border: '1px solid rgba(245, 194, 66, 0.45)',
+                  background: hasRoomBgPhoto
+                    ? `linear-gradient(180deg, rgba(10,14,28,0.42) 0%, rgba(10,14,28,0.92) 100%), url('${spotBgUrl}') center / cover no-repeat`
+                    : idx === 0
+                    ? 'linear-gradient(145deg, rgba(16, 185, 129, 0.28) 0%, rgba(10, 26, 22, 0.94) 100%)'
+                    : 'linear-gradient(145deg, rgba(56, 189, 248, 0.28) 0%, rgba(12, 18, 40, 0.94) 100%)',
                   color: '#fff',
                   textAlign: 'left',
                   cursor: 'pointer',
-                  minHeight: 136,
+                  minHeight: 142,
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
+                  overflow: 'hidden',
+                  boxShadow: '0 8px 22px rgba(0, 0, 0, 0.35)',
                 }}
               >
-                <span
-                  style={{
-                    position: 'absolute',
-                    top: -8,
-                    left: '50%',
-                    transform: 'translateX(-50%)',
-                    width: 24,
-                    height: 24,
-                    borderRadius: '50%',
-                    background: 'var(--gold-primary)',
-                    border: '1.5px solid #fff',
-                    color: 'var(--text-dark)',
-                    fontWeight: 900,
-                    fontSize: 12,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  {idx + 1}
-                </span>
-                <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--gold-light)', textAlign: 'center', marginTop: 8 }}>
-                  {idx === 0 ? 'Recommended Room' : 'Trending Live'}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
+                  <span
+                    style={{
+                      background: 'rgba(245, 194, 66, 0.2)',
+                      border: '1px solid rgba(245, 194, 66, 0.55)',
+                      color: '#fde047',
+                      fontWeight: 700,
+                      fontSize: 9.5,
+                      padding: '2px 7px',
+                      borderRadius: 999,
+                    }}
+                  >
+                    {idx === 0 ? 'Recommended' : 'Trending'}
+                  </span>
+                  <span style={{ fontSize: 10.5, fontWeight: 700, color: '#fde047' }}>#{idx + 1}</span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'center', margin: '4px 0' }}>
-                  <AvatarDisplay avatarUrl={room.host_avatar} size={46} fallback="🎙️" />
+                <div style={{ display: 'flex', justifyContent: 'center', margin: '8px 0' }}>
+                  {renderRoomLogo(room.logo_url, room.host_avatar, 58)}
                 </div>
-                <div style={{ fontSize: 13, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  🇮🇳 {room.title}
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginTop: 4 }}>
-                  <VipName name={room.host_name} vipLevel={room.host_vip} role={room.host_role} />
-                  <span style={{ color: 'var(--gold-light)', fontWeight: 800 }}>📊 {room.member_count}</span>
+                <div>
+                  <div style={{ fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {room.title}
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10.5, marginTop: 4, color: '#cbd5e1' }}>
+                    <VipName name={room.host_name} vipLevel={room.host_vip} role={room.host_role} />
+                    <span style={{ color: 'var(--gold-light)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                      <Users size={11} /> {room.member_count}
+                    </span>
+                  </div>
                 </div>
               </button>
-            ))}
+              );
+            })}
           </div>
         ) : null}
 
@@ -655,7 +674,7 @@ export function PartyView({
         {rooms.length === 0 ? (
           <div className="card-white" style={{ textAlign: 'center', padding: 24, marginBottom: 12 }}>
             <AuraIcon name="party" size={44} />
-            <div style={{ fontSize: 15, fontWeight: 900, color: 'var(--gold-light)', marginTop: 8 }}>
+            <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--gold-light)', marginTop: 8 }}>
               No Live Rooms Open Yet
             </div>
             <div style={{ fontSize: 12, color: '#94a3b8', margin: '4px 0 12px' }}>
@@ -684,11 +703,11 @@ export function PartyView({
           >
             <div
               style={{
-                width: 66,
-                height: 66,
-                borderRadius: 12,
+                width: 68,
+                height: 68,
+                borderRadius: 14,
                 background: 'rgba(15,23,42,0.85)',
-                border: '1.5px solid var(--gold-border)',
+                border: '1px solid var(--gold-border)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -696,13 +715,13 @@ export function PartyView({
                 flexShrink: 0,
               }}
             >
-              {renderRoomLogo(room.logo_url, room.host_avatar, 54)}
+              {renderRoomLogo(room.logo_url, room.host_avatar, 66)}
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 15, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                🇮🇳 {room.title}
+              <div style={{ fontSize: 14.5, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {room.title}
               </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 3, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <div style={{ fontSize: 11.5, color: '#cbd5e1', marginTop: 3, display: 'flex', alignItems: 'center', gap: 6 }}>
                 <span>Host: <VipName name={room.host_name} vipLevel={room.host_vip} role={room.host_role} /></span>
                 <BadgeChip badgeId={room.host_badge} compact />
               </div>
@@ -712,7 +731,7 @@ export function PartyView({
                     background: 'linear-gradient(135deg,#25c961,#0e853a)',
                     color: '#fff',
                     fontSize: 10,
-                    fontWeight: 800,
+                    fontWeight: 600,
                     padding: '2px 8px',
                     borderRadius: 10,
                   }}
@@ -724,24 +743,30 @@ export function PartyView({
                     background: 'var(--sandstone)',
                     border: '1px solid var(--gold-border)',
                     fontSize: 10,
-                    fontWeight: 700,
+                    fontWeight: 600,
                     padding: '2px 8px',
                     borderRadius: 10,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
                   }}
                 >
-                  🎮 Quiz • TTT
+                  <AuraIcon name="gamepad" size={12} /> Quiz • TTT
                 </span>
                 <span
                   style={{
                     marginLeft: 'auto',
                     background: 'var(--sandstone-muted)',
                     fontSize: 11,
-                    fontWeight: 700,
+                    fontWeight: 600,
                     padding: '2px 8px',
                     borderRadius: 10,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
                   }}
                 >
-                  📊 {room.member_count}
+                  <Users size={11} /> {room.member_count}
                 </span>
               </div>
             </div>
@@ -763,7 +788,10 @@ export function PartyView({
       {createVisible ? (
         <div className="modal-backdrop" onClick={() => setCreateVisible(false)}>
           <form className="modal-card" onSubmit={handleCreateRoom} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ margin: '0 0 10px', fontSize: 17 }}>🎙 Create Live Chatroom</h3>
+            <h3 style={{ margin: '0 0 10px', fontSize: 16.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 7 }}>
+              <AuraIcon name="mic" size={20} />
+              <span>Create Live Chatroom</span>
+            </h3>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10 }}>
               <label
                 style={{

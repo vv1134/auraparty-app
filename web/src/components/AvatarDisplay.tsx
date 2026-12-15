@@ -9,6 +9,8 @@ interface AvatarDisplayProps {
   micWaveId?: string;
   isSpeaking?: boolean;
   userLevel?: number;
+  shape?: 'circle' | 'square';
+  reserveFrameSpace?: boolean;
 }
 
 export function isImageAvatar(value?: string | null): boolean {
@@ -57,6 +59,19 @@ const FRAME_LAYOUT: Record<string, { scale: number; cyPct: number }> = {
   vip_frame_10: { scale: 2.42, cyPct: 54.5 },
   vip_frame_super_admin: { scale: 2.18, cyPct: 52.5 },
 };
+
+export function getFrameClearance(frameId?: string, size = 44): { top: number; bottom: number; side: number } {
+  if (!frameId || !STORE_FRAME_IMAGES.has(frameId)) {
+    return { top: 0, bottom: 0, side: 0 };
+  }
+  const lay = FRAME_LAYOUT[frameId] || { scale: 1.85, cyPct: 52 };
+  const framePx = Math.round(size * 0.9 * lay.scale);
+  const half = size / 2;
+  const top = Math.max(0, Math.ceil(framePx * (lay.cyPct / 100) - half));
+  const bottom = Math.max(0, Math.ceil(framePx * (1 - lay.cyPct / 100) - half));
+  const side = Math.max(0, Math.ceil(framePx / 2 - half));
+  return { top, bottom, side };
+}
 
 function resolveDefaultPortrait(avatarUrl?: string | null, fallback?: string): string {
   const s = String(avatarUrl || fallback || '');
@@ -363,6 +378,8 @@ export function AvatarDisplay({
   micWaveId,
   isSpeaking = false,
   userLevel,
+  shape = 'circle',
+  reserveFrameSpace = false,
 }: AvatarDisplayProps) {
   const [imgError, setImgError] = useState(false);
   const [imgRetry, setImgRetry] = useState(0);
@@ -389,6 +406,8 @@ export function AvatarDisplay({
   const frameSpec = frameId ? FRAME_STYLES[frameId] : undefined;
   const waveColor = (micWaveId && MIC_WAVE_COLORS[micWaveId]) || '#4eff9f';
 
+  const isSquare = shape === 'square';
+  const radiusVal = isSquare ? Math.max(8, Math.round(size * 0.22)) : '50%';
   const defaultPortrait = resolveDefaultPortrait(avatarUrl, fallback);
   const core = isImageAvatar(avatarUrl) && !imgError ? (
     <img
@@ -406,44 +425,47 @@ export function AvatarDisplay({
       style={{
         width: '100%',
         height: '100%',
-        borderRadius: '50%',
+        borderRadius: radiusVal,
         objectFit: 'cover',
         display: 'block',
       }}
     />
-  ) : defaultPortrait ? (
+  ) : (
     <img
       src={defaultPortrait}
       alt=""
       style={{
         width: '100%',
         height: '100%',
-        borderRadius: '50%',
+        borderRadius: radiusVal,
         objectFit: 'cover',
         display: 'block',
       }}
     />
-  ) : (
-    <span
-      style={{
-        fontSize: Math.round(size * 0.54),
-        lineHeight: 1,
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: size,
-        height: size,
-      }}
-    >
-      {avatarUrl || fallback}
-    </span>
   );
 
   if (!frameSpec && !micWaveId && !isSpeaking) {
+    if (isSquare) {
+      return (
+        <div
+          style={{
+            width: size,
+            height: size,
+            borderRadius: radiusVal,
+            overflow: 'hidden',
+            display: 'inline-flex',
+            flexShrink: 0,
+          }}
+        >
+          {core}
+        </div>
+      );
+    }
     return core;
   }
 
   const showAuraHalo = isSpeaking;
+  const clearance = reserveFrameSpace && hasPngFrame ? getFrameClearance(frameId, size) : { top: 0, bottom: 0, side: 0 };
 
   return (
     <div
@@ -451,13 +473,17 @@ export function AvatarDisplay({
         position: 'relative',
         width: size,
         height: size,
-        borderRadius: '50%',
+        borderRadius: radiusVal,
         boxShadow: frameSpec ? frameSpec.glow : showAuraHalo ? `0 0 12px ${waveColor}55` : undefined,
         display: 'inline-flex',
         alignItems: 'center',
         justifyContent: 'center',
         overflow: 'visible',
         flexShrink: 0,
+        marginTop: clearance.top,
+        marginBottom: clearance.bottom,
+        marginLeft: clearance.side,
+        marginRight: clearance.side,
       }}
     >
       {hasPngMicWave && (isSpeaking || size >= 52) ? (
@@ -491,7 +517,7 @@ export function AvatarDisplay({
           position: 'relative',
           width: hasPngFrame ? Math.round(size * 0.9) : '100%',
           height: hasPngFrame ? Math.round(size * 0.9) : '100%',
-          borderRadius: '50%',
+          borderRadius: radiusVal,
           overflow: 'hidden',
           background: 'rgba(15, 23, 42, 0.85)',
           zIndex: 2,

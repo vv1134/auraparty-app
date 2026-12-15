@@ -51,6 +51,16 @@ export type AuraIconName =
   | 'wallet'
   | 'mic'
   | 'badge_shield'
+  | 'camera'
+  | 'cover_gallery'
+  | 'settings'
+  | 'edit'
+  | 'copy'
+  | 'sparkles'
+  | 'cinema'
+  | 'lock'
+  | 'megaphone'
+  | 'heart'
   | 'gift_heart'
   | 'gift_clap'
   | 'gift_rose'
@@ -118,6 +128,24 @@ const GEMINI_UI_PNG_MAP: Record<string, string> = {
   noble: '/assets/ui/icon_medallion_vip.png',
   crown: '/assets/ui/icon_medallion_vip.png',
   badge_shield: '/assets/ui/icon_overlord_shield.png',
+  camera: '/assets/ui/icon_camera.png',
+  cover_gallery: '/assets/ui/icon_cover_gallery.png',
+  settings: '/assets/ui/icon_settings.png',
+  edit: '/assets/ui/icon_edit_pen.png',
+  copy: '/assets/ui/icon_copy.png',
+  sparkles: '/assets/ui/icon_sparkles_aura.png',
+  level: '/assets/ui/icon_level_star.png',
+  relationship: '/assets/ui/icon_heart_vip.png',
+  heart: '/assets/ui/icon_heart_vip.png',
+  love_store: '/assets/ui/icon_heart_vip.png',
+  rocket: '/assets/ui/icon_rocket.png',
+  lucky_bag: '/assets/ui/icon_lucky_bag.png',
+  cinema: '/assets/ui/icon_cinema_tv.png',
+  trophy: '/assets/ui/icon_trophy_rank.png',
+  lock: '/assets/ui/icon_lock.png',
+  megaphone: '/assets/ui/icon_megaphone.png',
+  bell: '/assets/ui/icon_bell_notify.png',
+  gift: '/assets/ui/icon_gift_box.png',
   party: '/assets/ui/nav_party.png',
   discover: '/assets/ui/nav_discover.png',
   message: '/assets/ui/nav_message.png',

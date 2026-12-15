@@ -4,6 +4,7 @@ import { OrnateHeader } from '../components/OrnateHeader';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { VipName } from '../components/VipName';
 import { PullToRefresh } from '../components/PullToRefresh';
+import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
 
 interface RankingsViewProps {
   initialTab: 'gift' | 'cp' | 'family';
@@ -33,9 +34,9 @@ export function RankingsView({ initialTab, onBack, onOpenProfile, onOpenRoom }: 
 
       <div style={{ display: 'flex', gap: 8, padding: 12 }}>
         {[
-          { key: 'gift', label: '👑 Gift Ranking' },
-          { key: 'cp', label: '💜 Level Ranking' },
-          { key: 'family', label: '🏰 Top Rooms' },
+          { key: 'gift', label: 'Gift Ranking', icon: 'crown' as AuraIconName },
+          { key: 'cp', label: 'Level Ranking', icon: 'level' as AuraIconName },
+          { key: 'family', label: 'Top Rooms', icon: 'palace' as AuraIconName },
         ].map((item) => {
           const active = tab === item.key;
           return (
@@ -50,11 +51,16 @@ export function RankingsView({ initialTab, onBack, onOpenProfile, onOpenRoom }: 
                 background: active ? 'var(--gold-primary)' : 'rgba(255,255,255,0.08)',
                 color: active ? 'var(--text-dark)' : '#cbd5e1',
                 fontSize: 12,
-                fontWeight: 800,
+                fontWeight: 700,
                 cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 5,
               }}
             >
-              {item.label}
+              <AuraIcon name={item.icon} size={15} />
+              <span>{item.label}</span>
             </button>
           );
         })}
@@ -95,13 +101,13 @@ export function RankingsView({ initialTab, onBack, onOpenProfile, onOpenRoom }: 
           >
             <strong style={{ width: 32, fontSize: 16 }}>#{idx + 1}</strong>
             <AvatarDisplay
-              avatarUrl={tab === 'family' ? item.host_avatar : item.avatar_url}
-              size={38}
+              avatarUrl={tab === 'family' ? (item.logo_url || item.host_avatar) : item.avatar_url}
+              size={42}
+              shape={tab === 'family' ? 'square' : 'circle'}
               frameId={tab === 'family' ? undefined : item.equipped_frame}
-              fallback={tab === 'family' ? '🏰' : '👑'}
             />
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 15, fontWeight: 800 }}>
+              <div style={{ fontSize: 14.5, fontWeight: 700 }}>
                 {tab === 'family' ? (
                   item.title
                 ) : (

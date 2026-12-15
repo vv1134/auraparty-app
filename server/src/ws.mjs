@@ -279,11 +279,17 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
         return;
       }
 
+      if (msg.type === 'ping') {
+        ws.send(JSON.stringify({ type: 'pong' }));
+        return;
+      }
+
       if (msg.type === 'leave_room') {
         const prevRoomId = ws.roomId;
         leaveCurrentRoom(ws);
         if (prevRoomId) {
           roomRecentEntrances.delete(`${prevRoomId}:${user.id}`);
+          broadcastToRoom(prevRoomId, { type: 'user_left_room', roomId: prevRoomId, userId: user.id });
         }
         return;
       }
@@ -387,7 +393,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
 
         const entKey = `${room.id}:${user.id}`;
         const lastEntMs = roomRecentEntrances.get(entKey) || 0;
-        const shouldBroadcastEntrance = !wasAlreadyInSameRoom && Date.now() - lastEntMs > 15000;
+        const shouldBroadcastEntrance = !wasAlreadyInSameRoom && Date.now() - lastEntMs > 30 * 60 * 1000;
         if (shouldBroadcastEntrance) {
           roomRecentEntrances.set(entKey, Date.now());
           const sysMsg = {

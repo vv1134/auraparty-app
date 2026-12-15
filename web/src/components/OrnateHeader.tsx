@@ -8,7 +8,7 @@ interface HeaderTab {
 }
 
 interface OrnateHeaderProps {
-  title?: string;
+  title?: React.ReactNode;
   tabs?: HeaderTab[];
   activeTab?: string;
   onTabChange?: (key: string) => void;
@@ -28,9 +28,6 @@ export function OrnateHeader({
 }: OrnateHeaderProps) {
   return (
     <header className={`ornate-header ${variant === 'emerald' ? 'emerald' : ''}`}>
-      <span className="ornate-deco-left">🏮 ✦</span>
-      <span className="ornate-deco-right">☪ 🏮</span>
-
       <div className="header-row">
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1 }}>
           {onBack ? (
@@ -40,7 +37,9 @@ export function OrnateHeader({
           ) : null}
 
           {title ? (
-            <span style={{ fontSize: 18, fontWeight: 800 }}>{title}</span>
+            <span style={{ fontSize: 16.5, fontWeight: 600, letterSpacing: '-0.015em', display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+              {title}
+            </span>
           ) : null}
 
           {tabs && tabs.length > 0 ? (

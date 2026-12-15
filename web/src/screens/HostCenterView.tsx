@@ -221,12 +221,12 @@ export function HostCenterView({
                 cursor: 'pointer',
               }}
             >
-              <AvatarDisplay avatarUrl={r.host_avatar} size={44} />
+              <AvatarDisplay avatarUrl={r.logo_url || r.host_avatar} size={46} shape="square" />
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 14, fontWeight: 800 }}>{r.title}</div>
+                <div style={{ fontSize: 14, fontWeight: 700 }}>{r.title}</div>
                 <div style={{ fontSize: 11, color: '#94a3b8' }}>Host: {r.host_name}</div>
               </div>
-              <span style={{ fontSize: 12, color: '#ec4899', fontWeight: 800 }}>📶 {r.member_count}</span>
+              <span style={{ fontSize: 12, color: '#ec4899', fontWeight: 600 }}>{r.member_count} live</span>
             </button>
           ))}
         </div>
