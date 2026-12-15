@@ -197,15 +197,14 @@ export function UserProfileModal({
 
       {/* Main Full-Page Scrollable Container */}
       <div className="scroll-area" style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-        {/* Edge-to-Edge Cover Art Hero */}
+        {/* Edge-to-Edge Cover Art Hero with Seamless Fade */}
         <div
           style={{
             position: 'relative',
-            height: 158,
-            backgroundImage: `linear-gradient(180deg, rgba(6,8,16,0.18) 0%, ${isSuperAdminTarget ? 'rgba(11,7,20,0.92)' : 'rgba(10,14,28,0.94)'} 100%), url('${resolvedCover}')`,
+            height: 156,
+            backgroundImage: `linear-gradient(180deg, rgba(6,8,16,0.14) 0%, rgba(11,14,31,0.42) 55%, rgba(11,14,31,0.94) 90%, #0b0e1f 100%), url('${resolvedCover}')`,
             backgroundSize: 'cover',
             backgroundPosition: 'center',
-            borderBottom: `2px solid ${isSuperAdminTarget ? '#e5b842' : modalTier.borderColor}`,
             flexShrink: 0,
           }}
         >
@@ -252,13 +251,13 @@ export function UserProfileModal({
           style={{
             position: 'relative',
             padding: '0 14px 14px',
-            margin: '-34px 10px 10px',
+            margin: '-22px 10px 10px',
             borderRadius: 18,
             background: isSuperAdminTarget
               ? undefined
-              : 'linear-gradient(180deg, rgba(19,25,52,0.96) 0%, rgba(11,15,32,0.98) 100%)',
-            border: isSuperAdminTarget ? undefined : `1.5px solid ${modalTier.borderColor}`,
-            boxShadow: '0 12px 28px rgba(0,0,0,0.55)',
+              : 'linear-gradient(180deg, rgba(19,25,52,0.94) 0%, rgba(11,15,32,0.98) 100%)',
+            border: isSuperAdminTarget ? undefined : `1px solid ${modalTier.borderColor}`,
+            boxShadow: '0 14px 32px rgba(0,0,0,0.58)',
           }}
         >
           {loading || !p ? (
@@ -267,59 +266,57 @@ export function UserProfileModal({
             </div>
           ) : (
             <>
-              <div style={{ display: 'flex', alignItems: 'flex-end', gap: 14, paddingTop: 12 }}>
-                <div style={{ marginTop: -26, flexShrink: 0 }}>
-                  <AvatarDisplay
-                    avatarUrl={p.avatarUrl}
-                    size={76}
-                    frameId={p.equippedFrame || (isSuperAdminTarget ? 'vip_frame_super_admin' : undefined)}
-                    userLevel={p.userLevel}
-                  />
+              <div style={{ display: 'flex', justifyContent: 'center', marginTop: -42, marginBottom: 8 }}>
+                <AvatarDisplay
+                  avatarUrl={p.avatarUrl}
+                  size={82}
+                  frameId={p.equippedFrame || (isSuperAdminTarget ? 'vip_frame_super_admin' : undefined)}
+                  userLevel={p.userLevel}
+                />
+              </div>
+              <div style={{ textAlign: 'center' }}>
+                <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <strong style={{ fontSize: 19, color: '#fff' }}>
+                    <VipName name={p.name} vipLevel={p.vipLevel} role={p.role} uid={p.uid} showBadge />
+                  </strong>
+                  <span style={{ background: modalTier.pillBg, color: '#fff', fontSize: 9, fontWeight: 900, padding: '2px 7px', borderRadius: 999 }}>
+                    {modalTier.tierIcon} {modalTier.tierName}
+                  </span>
+                  {p.equippedBadge ? <BadgeChip badgeId={p.equippedBadge} compact /> : null}
                 </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <strong style={{ fontSize: 19, color: '#fff' }}>
-                      <VipName name={p.name} vipLevel={p.vipLevel} role={p.role} uid={p.uid} showBadge />
-                    </strong>
-                    <span style={{ background: modalTier.pillBg, color: '#fff', fontSize: 9, fontWeight: 900, padding: '1px 6px', borderRadius: 999 }}>
-                      {modalTier.tierIcon} {modalTier.tierName}
-                    </span>
-                    {p.equippedBadge ? <BadgeChip badgeId={p.equippedBadge} compact /> : null}
-                  </div>
-                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 4 }}>
-                    <span style={{ background: '#0284c7', borderRadius: 10, padding: '1px 7px', fontSize: 10, fontWeight: 800 }}>
-                      {p.gender === 'female' ? '♀' : '♂'} {p.age}
-                    </span>
-                    <span style={{ background: '#16a34a', borderRadius: 10, padding: '1px 7px', fontSize: 10, fontWeight: 800 }}>
-                      Lv.{p.userLevel}
-                    </span>
-                    <span style={{ background: '#ea580c', borderRadius: 10, padding: '1px 7px', fontSize: 10, fontWeight: 800 }}>
-                      VIP {p.vipLevel}
-                    </span>
-                    <span style={{ background: 'rgba(245,194,66,0.22)', color: '#fde047', borderRadius: 10, padding: '1px 7px', fontSize: 10, fontWeight: 800 }}>
-                      ♡ {Number(p.charmScore || 0).toLocaleString()} Charm
-                    </span>
-                  </div>
-                  <button
-                    onClick={() => {
-                      const uidStr = p.customUid || p.uid;
-                      navigator.clipboard?.writeText(uidStr).catch(() => {});
-                      onToast(`Copied UID: ${uidStr}`);
-                    }}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: '#93c5fd',
-                      fontSize: 11,
-                      fontWeight: 700,
-                      padding: 0,
-                      marginTop: 4,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    ID: {p.customUid || p.uid} 📋 {data.followsMe ? '• Follows You' : ''}
-                  </button>
+                <div style={{ display: 'flex', justifyContent: 'center', gap: 5, flexWrap: 'wrap', marginTop: 6 }}>
+                  <span style={{ background: '#0284c7', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 800 }}>
+                    {p.gender === 'female' ? '♀' : '♂'} {p.age}
+                  </span>
+                  <span style={{ background: '#16a34a', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 800 }}>
+                    Lv.{p.userLevel}
+                  </span>
+                  <span style={{ background: '#ea580c', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 800 }}>
+                    VIP {p.vipLevel}
+                  </span>
+                  <span style={{ background: 'rgba(245,194,66,0.18)', border: '1px solid rgba(245,194,66,0.35)', color: '#fde047', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 800 }}>
+                    ♡ {Number(p.charmScore || 0).toLocaleString()} Charm
+                  </span>
                 </div>
+                <button
+                  onClick={() => {
+                    const uidStr = p.customUid || p.uid;
+                    navigator.clipboard?.writeText(uidStr).catch(() => {});
+                    onToast(`Copied UID: ${uidStr}`);
+                  }}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: '#93c5fd',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    padding: 0,
+                    marginTop: 5,
+                    cursor: 'pointer',
+                  }}
+                >
+                  ID: {p.customUid || p.uid} 📋 {data.followsMe ? '• Follows You' : ''}
+                </button>
               </div>
 
               {data?.privacyProtected ? (

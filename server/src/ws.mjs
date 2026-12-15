@@ -32,6 +32,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
   const userSockets = new Map(); // userId -> Set<WebSocket>
   const roomGames = new Map(); // roomId -> { quiz, ttt, word, party }
   const roomVisitedUsers = new Map(); // roomId -> Set<userId> for fair per-visitor heat boosts
+  const roomRecentEntrances = new Map(); // `${roomId}:${userId}` -> timestampMs to stop duplicate vehicle replays
   const roomVideoStates = new Map(); // roomId -> { active, videoId, title, updatedBy, updatedAt }
 
   function parseRoomVideoSource(raw) {
@@ -278,6 +279,15 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
         return;
       }
 
+      if (msg.type === 'leave_room') {
+        const prevRoomId = ws.roomId;
+        leaveCurrentRoom(ws);
+        if (prevRoomId) {
+          roomRecentEntrances.delete(`${prevRoomId}:${user.id}`);
+        }
+        return;
+      }
+
       if (msg.type === 'join_room' && msg.roomId) {
         const room = db.prepare('SELECT id, host_id FROM rooms WHERE id = ?').get(msg.roomId);
         if (!room) return;
@@ -286,7 +296,18 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
           ws.send(JSON.stringify({ type: 'kicked_from_room', roomId: room.id, targetUserId: user.id, banned: true }));
           return;
         }
-        leaveCurrentRoom(ws);
+        const wasAlreadyInSameRoom =
+          ws.roomId === room.id ||
+          (roomSockets.has(room.id) &&
+            Array.from(roomSockets.get(room.id)).some((c) => c !== ws && c.user?.id === user.id));
+        if (ws.roomId && ws.roomId !== room.id) {
+          leaveCurrentRoom(ws);
+        } else if (ws.roomId === room.id) {
+          // Already joined on this exact socket — just re-sync video/games state without re-triggering entrance
+          const games = getOrInitGameState(room.id);
+          ws.send(JSON.stringify({ type: 'game_state', roomId: room.id, games: sanitizeGameState(games) }));
+          return;
+        }
         ws.roomId = room.id;
         ws.hasMic = false;
         if (!roomSockets.has(room.id)) roomSockets.set(room.id, new Set());
@@ -364,42 +385,48 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
           });
         }
 
-        const sysMsg = {
-          id: `sys_${crypto.randomUUID()}`,
-          room_id: room.id,
-          user_id: user.id,
-          sender_name: ws.user.name,
-          sender_avatar: ws.user.avatar_url,
-          sender_vip: ws.user.vip_level,
-          sender_role: ws.user.role || 'user',
-          sender_level: ws.user.user_level,
-          sender_frame: ws.user.equipped_frame || '',
-          sender_badge: ws.user.equipped_badge || '',
-          type: 'system',
-          content: `${ws.user.name} enters the room`,
-          created_at: new Date().toISOString(),
-        };
-        broadcastToRoom(room.id, { type: 'chat_message', roomId: room.id, message: sysMsg });
+        const entKey = `${room.id}:${user.id}`;
+        const lastEntMs = roomRecentEntrances.get(entKey) || 0;
+        const shouldBroadcastEntrance = !wasAlreadyInSameRoom && Date.now() - lastEntMs > 15000;
+        if (shouldBroadcastEntrance) {
+          roomRecentEntrances.set(entKey, Date.now());
+          const sysMsg = {
+            id: `sys_${crypto.randomUUID()}`,
+            room_id: room.id,
+            user_id: user.id,
+            sender_name: ws.user.name,
+            sender_avatar: ws.user.avatar_url,
+            sender_vip: ws.user.vip_level,
+            sender_role: ws.user.role || 'user',
+            sender_level: ws.user.user_level,
+            sender_frame: ws.user.equipped_frame || '',
+            sender_badge: ws.user.equipped_badge || '',
+            type: 'system',
+            content: `${ws.user.name} enters the room`,
+            created_at: new Date().toISOString(),
+          };
+          broadcastToRoom(room.id, { type: 'chat_message', roomId: room.id, message: sysMsg });
 
-        const enterEffectId =
-          ws.user.equipped_enter_effect ||
-          (ws.user.vip_level > 0
-            ? `vip_enter_${Math.min(10, Number(ws.user.vip_level))}`
-            : ws.user.role === 'super_admin'
-            ? 'vip_enter_super_admin'
-            : 'welcome_aura_carpet');
-        broadcastToRoom(room.id, {
-          type: 'room_entrance',
-          roomId: room.id,
-          userId: user.id,
-          role: ws.user.role || 'user',
-          userName: ws.user.name,
-          userAvatar: ws.user.avatar_url,
-          equippedFrame: ws.user.equipped_frame || '',
-          vipLevel: ws.user.vip_level || 0,
-          userLevel: ws.user.user_level || 1,
-          enterEffectId,
-        });
+          const enterEffectId =
+            ws.user.equipped_enter_effect ||
+            (ws.user.vip_level > 0
+              ? `vip_enter_${Math.min(10, Number(ws.user.vip_level))}`
+              : ws.user.role === 'super_admin'
+              ? 'vip_enter_super_admin'
+              : 'welcome_aura_carpet');
+          broadcastToRoom(room.id, {
+            type: 'room_entrance',
+            roomId: room.id,
+            userId: user.id,
+            role: ws.user.role || 'user',
+            userName: ws.user.name,
+            userAvatar: ws.user.avatar_url,
+            equippedFrame: ws.user.equipped_frame || '',
+            vipLevel: ws.user.vip_level || 0,
+            userLevel: ws.user.user_level || 1,
+            enterEffectId,
+          });
+        }
         return;
       }
 

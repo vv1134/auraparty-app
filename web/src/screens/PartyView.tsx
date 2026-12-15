@@ -366,15 +366,15 @@ export function PartyView({
         {/* Hero Wallet Banner: Fun Coins (1-time Claim) + Real Coins Overview */}
         <button
           onClick={() => onOpenFreeCoins?.()}
-          className="shimmer-card damask-gold-frame"
+          className="shimmer-card"
           style={{
             width: '100%',
-            backgroundImage: "linear-gradient(90deg, rgba(10,12,28,0.88) 0%, rgba(16,24,48,0.45) 60%, rgba(10,12,28,0.75) 100%), url('/assets/art/banner_treasure.jpg')",
+            backgroundImage: "linear-gradient(90deg, rgba(10,12,28,0.9) 0%, rgba(16,24,48,0.48) 60%, rgba(10,12,28,0.78) 100%), url('/assets/art/banner_treasure.jpg')",
             backgroundSize: 'cover',
             backgroundPosition: 'center',
-            borderRadius: 16,
+            borderRadius: 18,
             padding: '12px 14px',
-            border: '1.5px solid var(--gold-primary)',
+            border: '1px solid rgba(245, 194, 66, 0.45)',
             color: '#fff',
             textAlign: 'left',
             marginBottom: 12,
@@ -382,7 +382,7 @@ export function PartyView({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
+            boxShadow: '0 10px 26px rgba(0, 0, 0, 0.48)',
           }}
         >
           <div>
@@ -443,19 +443,41 @@ export function PartyView({
         {/* 3 Ranking Cards */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 10 }}>
           {[
-            { key: 'gift', title: 'Gift Ranking', icon: 'crown' as AuraIconName, sub: 'Top Creators', bg: 'linear-gradient(135deg,#f2593f,#8a1812)' },
-            { key: 'cp', title: 'CP Ranking', icon: 'relationship' as AuraIconName, sub: 'Level Leaders', bg: 'linear-gradient(135deg,#9333ea,#4c1d95)' },
-            { key: 'family', title: 'Family', icon: 'palace' as AuraIconName, sub: 'Top Rooms', bg: 'linear-gradient(135deg,#2563eb,#172554)' },
+            {
+              key: 'gift',
+              title: 'Gift Ranking',
+              icon: 'vip' as AuraIconName,
+              sub: 'Top Creators',
+              bg: 'linear-gradient(155deg, rgba(225, 29, 72, 0.28) 0%, rgba(18, 12, 24, 0.94) 100%)',
+              border: 'rgba(251, 113, 133, 0.45)',
+            },
+            {
+              key: 'cp',
+              title: 'CP Ranking',
+              icon: 'relationship' as AuraIconName,
+              sub: 'Level Leaders',
+              bg: 'linear-gradient(155deg, rgba(147, 51, 234, 0.28) 0%, rgba(16, 12, 32, 0.94) 100%)',
+              border: 'rgba(192, 132, 252, 0.45)',
+            },
+            {
+              key: 'family',
+              title: 'Family',
+              icon: 'palace' as AuraIconName,
+              sub: 'Top Rooms',
+              bg: 'linear-gradient(155deg, rgba(37, 99, 235, 0.28) 0%, rgba(12, 16, 36, 0.94) 100%)',
+              border: 'rgba(96, 165, 250, 0.45)',
+            },
           ].map((c) => (
             <button
               key={c.key}
               onClick={() => onOpenRankings(c.key as any)}
-              className="shimmer-card damask-gold-frame"
+              className="shimmer-card"
               style={{
                 background: c.bg,
-                borderRadius: 14,
+                borderRadius: 16,
                 padding: '10px 6px',
-                border: '1.5px solid var(--gold-primary)',
+                border: `1px solid ${c.border}`,
+                boxShadow: '0 8px 20px rgba(0,0,0,0.34)',
                 color: '#fff',
                 cursor: 'pointer',
                 display: 'flex',
@@ -464,7 +486,7 @@ export function PartyView({
               }}
             >
               <div style={{ fontWeight: 800, fontSize: 12, marginBottom: 4 }}>{c.title}</div>
-              <AuraIcon name={c.icon} size={32} />
+              <AuraIcon name={c.icon} size={34} />
               <div style={{ fontSize: 10, color: 'var(--gold-light)', fontWeight: 700, marginTop: 4 }}>{c.sub}</div>
             </button>
           ))}
@@ -474,13 +496,13 @@ export function PartyView({
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12 }}>
           <button
             onClick={() => onOpenGames?.()}
-            className="shimmer-card damask-gold-frame"
+            className="shimmer-card"
             style={{
-              background: 'linear-gradient(135deg, #0284c7, #1e3a8a)',
-              borderRadius: 12,
-              border: '1px solid #38bdf8',
-              padding: '8px 6px',
-              color: '#fff',
+              background: 'linear-gradient(145deg, rgba(2, 132, 199, 0.3) 0%, rgba(12, 18, 38, 0.94) 100%)',
+              borderRadius: 14,
+              border: '1px solid rgba(56, 189, 248, 0.44)',
+              padding: '9px 6px',
+              color: '#e0f2fe',
               fontSize: 11,
               fontWeight: 900,
               cursor: 'pointer',
@@ -490,16 +512,16 @@ export function PartyView({
               gap: 5,
             }}
           >
-            <AuraIcon name="gamepad" size={18} /> 9 Games
+            <AuraIcon name="gamepad" size={20} /> 9 Games
           </button>
           <button
             onClick={() => onOpenStore?.()}
-            className="shimmer-card damask-gold-frame"
+            className="shimmer-card"
             style={{
-              background: 'linear-gradient(135deg, #0e583c, #042116)',
-              borderRadius: 12,
-              border: '1px solid var(--gold-primary)',
-              padding: '8px 6px',
+              background: 'linear-gradient(145deg, rgba(16, 185, 129, 0.28) 0%, rgba(9, 24, 20, 0.94) 100%)',
+              borderRadius: 14,
+              border: '1px solid rgba(245, 194, 66, 0.44)',
+              padding: '9px 6px',
               color: 'var(--gold-light)',
               fontSize: 11,
               fontWeight: 900,
@@ -510,17 +532,17 @@ export function PartyView({
               gap: 5,
             }}
           >
-            <AuraIcon name="store" size={18} /> Props Store
+            <AuraIcon name="store" size={20} /> Props Store
           </button>
           <button
             onClick={() => onOpenAgency?.()}
-            className="shimmer-card damask-gold-frame"
+            className="shimmer-card"
             style={{
-              background: 'linear-gradient(135deg, #6d28d9, #3b0764)',
-              borderRadius: 12,
-              border: '1px solid #c084fc',
-              padding: '8px 6px',
-              color: '#fff',
+              background: 'linear-gradient(145deg, rgba(126, 34, 206, 0.3) 0%, rgba(20, 12, 36, 0.94) 100%)',
+              borderRadius: 14,
+              border: '1px solid rgba(192, 132, 252, 0.44)',
+              padding: '9px 6px',
+              color: '#f3e8ff',
               fontSize: 11,
               fontWeight: 900,
               cursor: 'pointer',
@@ -530,7 +552,7 @@ export function PartyView({
               gap: 5,
             }}
           >
-            <AuraIcon name="lion" size={18} /> Pariwar 7150
+            <AuraIcon name="lion" size={20} /> Pariwar 7150
           </button>
         </div>
 

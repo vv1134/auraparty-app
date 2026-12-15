@@ -87,18 +87,64 @@ export default function App() {
   const lang = useAppLanguage();
   const dragRef = useRef<{ startX: number; startY: number; startRight: number; startBottom: number } | null>(null);
   const wasDraggedRef = useRef(false);
+  const toastTimerRef = useRef<number | null>(null);
 
   const openLiveRoom = useCallback((roomId: string) => {
     setActiveRoom((prev) =>
-      prev?.id === roomId ? prev : { id: roomId, title: 'Live Room', avatar: '👑' }
+      prev?.id === roomId ? prev : { id: roomId, title: 'Live Room', avatar: '/assets/avatars/avatar_overlord.jpg' }
     );
     setRoomMinimized(false);
     setRoute({ name: 'tabs' });
   }, []);
 
   const showToast = useCallback((msg: string) => {
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
     setToast(msg);
-    setTimeout(() => setToast(''), 3200);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast('');
+      toastTimerRef.current = null;
+    }, 3200);
+  }, []);
+
+  const handleExitRoom = useCallback(() => {
+    setActiveRoom(null);
+    setRoomMinimized(false);
+  }, []);
+
+  const handleMinimizeRoom = useCallback((info: { id: string; title: string; avatar: string }) => {
+    setActiveRoom(info);
+    setRoomMinimized(true);
+  }, []);
+
+  const handleOpenWalletFromRoom = useCallback(() => {
+    setRoomMinimized(true);
+    setRoute({ name: 'wallet' });
+  }, []);
+
+  const handleOpenStoreFromRoom = useCallback((tab?: 'store' | 'love' | 'backpack') => {
+    setRoomMinimized(true);
+    setRoute({
+      name: 'store',
+      initialStoreTab: tab === 'love' ? 'love' : 'store',
+      initialBackpack: tab === 'backpack',
+    });
+  }, []);
+
+  const handleOpenGamesFromRoom = useCallback((gameId?: string) => {
+    setRoomMinimized(true);
+    setRoute({ name: 'games', gameId });
+  }, []);
+
+  const handleLuckyBagEvent = useCallback((bag: LuckyBag | null) => {
+    setLuckyBagBanner(bag);
+    if (bag) playNotificationChime('lucky_bag');
+  }, []);
+
+  const handleGlobalBannerEvent = useCallback((b: GlobalBanner) => {
+    setGlobalBanner(b);
   }, []);
 
   const refreshUser = useCallback(async () => {
@@ -603,45 +649,25 @@ export default function App() {
             style={{
               position: 'absolute',
               inset: 0,
-              zIndex: 180,
-              display: roomMinimized ? 'none' : 'flex',
+              zIndex: roomMinimized ? -1 : 180,
+              display: 'flex',
               flexDirection: 'column',
               background: '#060811',
+              opacity: roomMinimized ? 0 : 1,
+              pointerEvents: roomMinimized ? 'none' : 'auto',
             }}
           >
             <RoomView
               roomId={activeRoom.id}
               user={user}
               onRefreshUser={refreshUser}
-              onBack={() => {
-                setActiveRoom(null);
-                setRoomMinimized(false);
-              }}
-              onMinimize={(info) => {
-                setActiveRoom(info);
-                setRoomMinimized(true);
-              }}
-              onOpenWallet={() => {
-                setRoomMinimized(true);
-                setRoute({ name: 'wallet' });
-              }}
-              onOpenStore={(tab) => {
-                setRoomMinimized(true);
-                setRoute({
-                  name: 'store',
-                  initialStoreTab: tab === 'love' ? 'love' : 'store',
-                  initialBackpack: tab === 'backpack',
-                });
-              }}
-              onOpenGameCenter={(gameId) => {
-                setRoomMinimized(true);
-                setRoute({ name: 'games', gameId });
-              }}
-              onLuckyBagEvent={(bag) => {
-                setLuckyBagBanner(bag);
-                if (bag) playNotificationChime('lucky_bag');
-              }}
-              onGlobalBannerEvent={(b) => setGlobalBanner(b)}
+              onBack={handleExitRoom}
+              onMinimize={handleMinimizeRoom}
+              onOpenWallet={handleOpenWalletFromRoom}
+              onOpenStore={handleOpenStoreFromRoom}
+              onOpenGameCenter={handleOpenGamesFromRoom}
+              onLuckyBagEvent={handleLuckyBagEvent}
+              onGlobalBannerEvent={handleGlobalBannerEvent}
               onOpenProfile={openProfile}
               onToast={showToast}
             />
@@ -921,7 +947,7 @@ export default function App() {
                 aria-label="Invite & Creator Hub"
               >
                 <span className={`center-medallion ${activeTab === 'rewards' ? 'active' : ''}`}>
-                  $
+                  <AuraIcon name="vip" size={32} />
                 </span>
               </button>
 

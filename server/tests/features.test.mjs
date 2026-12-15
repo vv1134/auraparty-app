@@ -786,9 +786,95 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
     hostWs.close();
   }
 
-  // Persistent SQLite Media Blobs + 1-to-1 Private DM Photo Verification
+  // Room Entrance Deduplication: never replay vehicle on reconnect/rejoin unless explicit leave_room occurred
+  const obsWs = new WebSocket(`${srv.baseUrl.replace('http://', 'ws://')}/ws?token=${encodeURIComponent(hostToken)}`);
+  await new Promise((res, rej) => {
+    obsWs.once('open', res);
+    obsWs.once('error', rej);
+  });
+  obsWs.send(JSON.stringify({ type: 'join_room', roomId }));
+  await new Promise((r) => setTimeout(r, 80));
+
+  const seenFanEntrances = [];
+  obsWs.on('message', (raw) => {
+    const ev = JSON.parse(String(raw));
+    if (ev.type === 'room_entrance' && ev.userId === fanRes.data.user.id) {
+      seenFanEntrances.push(ev);
+    }
+  });
+
+  // First reset any previous fan room entrance cooldown using explicit leave_room
+  const resetWs = new WebSocket(`${srv.baseUrl.replace('http://', 'ws://')}/ws?token=${encodeURIComponent(fanToken)}`);
+  await new Promise((res, rej) => {
+    resetWs.once('open', res);
+    resetWs.once('error', rej);
+  });
+  resetWs.send(JSON.stringify({ type: 'join_room', roomId }));
+  await new Promise((r) => setTimeout(r, 80));
+  resetWs.send(JSON.stringify({ type: 'leave_room' }));
+  await new Promise((r) => setTimeout(r, 60));
+  resetWs.close();
+
+  const beforeCount = seenFanEntrances.length;
+  const fanEntWs1 = new WebSocket(`${srv.baseUrl.replace('http://', 'ws://')}/ws?token=${encodeURIComponent(fanToken)}`);
+  await new Promise((res, rej) => {
+    fanEntWs1.once('open', res);
+    fanEntWs1.once('error', rej);
+  });
+  fanEntWs1.send(JSON.stringify({ type: 'join_room', roomId }));
+  await new Promise((r) => setTimeout(r, 120));
+  assert.equal(seenFanEntrances.length, beforeCount + 1, 'Expected initial room_entrance broadcast');
+
+  // Re-sending join_room on same socket & reconnecting without leave_room must NOT replay entrance
+  fanEntWs1.send(JSON.stringify({ type: 'join_room', roomId }));
+  await new Promise((r) => setTimeout(r, 100));
+  fanEntWs1.close();
+  await new Promise((r) => setTimeout(r, 60));
+
+  const fanEntWs2 = new WebSocket(`${srv.baseUrl.replace('http://', 'ws://')}/ws?token=${encodeURIComponent(fanToken)}`);
+  await new Promise((res, rej) => {
+    fanEntWs2.once('open', res);
+    fanEntWs2.once('error', rej);
+  });
+  fanEntWs2.send(JSON.stringify({ type: 'join_room', roomId }));
+  await new Promise((r) => setTimeout(r, 120));
+  assert.equal(seenFanEntrances.length, beforeCount + 1, 'Entrance must not replay on reconnect within cooldown');
+
+  // Explicit leave_room clears cooldown, allowing a fresh entrance when truly re-entering
+  fanEntWs2.send(JSON.stringify({ type: 'leave_room' }));
+  await new Promise((r) => setTimeout(r, 60));
+  fanEntWs2.close();
+  await new Promise((r) => setTimeout(r, 60));
+
+  const fanEntWs3 = new WebSocket(`${srv.baseUrl.replace('http://', 'ws://')}/ws?token=${encodeURIComponent(fanToken)}`);
+  await new Promise((res, rej) => {
+    fanEntWs3.once('open', res);
+    fanEntWs3.once('error', rej);
+  });
+  fanEntWs3.send(JSON.stringify({ type: 'join_room', roomId }));
+  await new Promise((r) => setTimeout(r, 120));
+  assert.equal(seenFanEntrances.length, beforeCount + 2, 'Expected entrance after explicit leave_room');
+  fanEntWs3.close();
+  obsWs.close();
+
+  // Persistent SQLite Media Blobs + Gemini Avatar Presets + 1-to-1 Private DM Photo Verification
   const tinyPngB64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
   const tinyPngUrl = `data:image/png;base64,${tinyPngB64}`;
+
+  const badPresetAv = await api(srv.baseUrl, '/api/auth/avatar', {
+    method: 'POST',
+    token: fanToken,
+    body: { presetUrl: '/assets/avatars/not_allowed.png' },
+  });
+  assert.equal(badPresetAv.status, 400);
+
+  const presetAv = await api(srv.baseUrl, '/api/auth/avatar', {
+    method: 'POST',
+    token: fanToken,
+    body: { presetUrl: '/assets/avatars/avatar_prince.jpg' },
+  });
+  assert.equal(presetAv.status, 200);
+  assert.equal(presetAv.data.avatarUrl, '/assets/avatars/avatar_prince.jpg');
 
   const avRes = await api(srv.baseUrl, '/api/auth/avatar', {
     method: 'POST',

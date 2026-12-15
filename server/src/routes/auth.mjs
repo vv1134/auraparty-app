@@ -109,7 +109,8 @@ const kycSchema = z.object({
 });
 
 const avatarSchema = z.object({
-  imageDataUrl: z.string().min(20).max(3_500_000),
+  imageDataUrl: z.string().min(20).max(3_500_000).optional(),
+  presetUrl: z.string().max(240).optional(),
 });
 
 const coverSchema = z.object({
@@ -492,17 +493,30 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir, verifyGo
   });
 
   router.post('/avatar', requireAuth, (req, res) => {
-    const parsed = avatarSchema.safeParse(req.body);
+    const parsed = avatarSchema.safeParse(req.body || {});
     if (!parsed.success) {
       return res.status(400).json({ error: 'Invalid image payload' });
     }
+    const ALLOWED_AVATAR_PRESETS = new Set([
+      '/assets/avatars/avatar_prince.jpg',
+      '/assets/avatars/avatar_empress.jpg',
+      '/assets/avatars/avatar_overlord.jpg',
+      '/assets/avatars/avatar_cyber_dj.jpg',
+    ]);
     try {
-      const avatarPath = saveAvatarDataUrl(
-        db,
-        parsed.data.imageDataUrl,
-        req.user.id,
-        uploadsDir
-      );
+      let avatarPath = '';
+      if (typeof parsed.data.presetUrl === 'string' && ALLOWED_AVATAR_PRESETS.has(parsed.data.presetUrl)) {
+        avatarPath = parsed.data.presetUrl;
+      } else if (parsed.data.imageDataUrl) {
+        avatarPath = saveAvatarDataUrl(
+          db,
+          parsed.data.imageDataUrl,
+          req.user.id,
+          uploadsDir
+        );
+      } else {
+        return res.status(400).json({ error: 'Provide an avatar image or preset' });
+      }
       db.prepare('UPDATE users SET avatar_url = ? WHERE id = ?').run(
         avatarPath,
         req.user.id

@@ -30,6 +30,42 @@ interface RoyalFrameSpec {
   motif: 'wings' | 'frost' | 'flame' | 'crescent' | 'laurel' | 'cyber' | 'rose';
 }
 
+export const AVATAR_PRESETS = [
+  { id: 'prince', name: 'Royal Prince', url: '/assets/avatars/avatar_prince.jpg' },
+  { id: 'empress', name: 'Royal Empress', url: '/assets/avatars/avatar_empress.jpg' },
+  { id: 'overlord', name: 'Shadow Overlord', url: '/assets/avatars/avatar_overlord.jpg' },
+  { id: 'cyber', name: 'Neon Cyber DJ', url: '/assets/avatars/avatar_cyber_dj.jpg' },
+];
+
+const FRAME_LAYOUT: Record<string, { scale: number; cyPct: number }> = {
+  frame_royal_wings: { scale: 1.94, cyPct: 43 },
+  frame_frost_crown: { scale: 1.96, cyPct: 52 },
+  frame_speed_racer: { scale: 1.98, cyPct: 50 },
+  frame_crescent_eid: { scale: 1.94, cyPct: 47 },
+  frame_golden_laurel: { scale: 1.92, cyPct: 53 },
+  frame_cyber_matrix: { scale: 1.92, cyPct: 50 },
+  frame_love_rose: { scale: 1.84, cyPct: 50 },
+  vip_frame_1: { scale: 1.72, cyPct: 60 },
+  vip_frame_2: { scale: 2.02, cyPct: 58 },
+  vip_frame_3: { scale: 1.78, cyPct: 59 },
+  vip_frame_4: { scale: 2.04, cyPct: 59 },
+  vip_frame_5: { scale: 2.24, cyPct: 56 },
+  vip_frame_6: { scale: 2.16, cyPct: 56 },
+  vip_frame_7: { scale: 2.26, cyPct: 55.5 },
+  vip_frame_8: { scale: 2.08, cyPct: 56.5 },
+  vip_frame_9: { scale: 1.94, cyPct: 53 },
+  vip_frame_10: { scale: 2.42, cyPct: 54.5 },
+  vip_frame_super_admin: { scale: 2.18, cyPct: 52.5 },
+};
+
+function resolveDefaultPortrait(avatarUrl?: string | null, fallback?: string): string {
+  const s = String(avatarUrl || fallback || '');
+  if (s.includes('🛡') || s.includes('🦁')) return '/assets/avatars/avatar_overlord.jpg';
+  if (s.includes('👸') || s.includes('💖') || s.includes('👩') || s.includes('🌸')) return '/assets/avatars/avatar_empress.jpg';
+  if (s.includes('🎤') || s.includes('🎧') || s.includes('🎵')) return '/assets/avatars/avatar_cyber_dj.jpg';
+  return '/assets/avatars/avatar_prince.jpg';
+}
+
 const STORE_FRAME_IMAGES = new Set([
   'frame_royal_wings',
   'frame_frost_crown',
@@ -353,6 +389,7 @@ export function AvatarDisplay({
   const frameSpec = frameId ? FRAME_STYLES[frameId] : undefined;
   const waveColor = (micWaveId && MIC_WAVE_COLORS[micWaveId]) || '#4eff9f';
 
+  const defaultPortrait = resolveDefaultPortrait(avatarUrl, fallback);
   const core = isImageAvatar(avatarUrl) && !imgError ? (
     <img
       src={imgRetry > 0 && src.startsWith('http') ? `${src}${src.includes('?') ? '&' : '?'}r=${imgRetry}` : src}
@@ -367,8 +404,20 @@ export function AvatarDisplay({
         setImgError(true);
       }}
       style={{
-        width: size,
-        height: size,
+        width: '100%',
+        height: '100%',
+        borderRadius: '50%',
+        objectFit: 'cover',
+        display: 'block',
+      }}
+    />
+  ) : defaultPortrait ? (
+    <img
+      src={defaultPortrait}
+      alt=""
+      style={{
+        width: '100%',
+        height: '100%',
         borderRadius: '50%',
         objectFit: 'cover',
         display: 'block',
@@ -386,7 +435,7 @@ export function AvatarDisplay({
         height: size,
       }}
     >
-      {isImageAvatar(avatarUrl) ? fallback : avatarUrl || fallback}
+      {avatarUrl || fallback}
     </span>
   );
 
@@ -440,8 +489,8 @@ export function AvatarDisplay({
         className={isSpeaking ? 'aura-breathe-glow' : undefined}
         style={{
           position: 'relative',
-          width: '100%',
-          height: '100%',
+          width: hasPngFrame ? Math.round(size * 0.9) : '100%',
+          height: hasPngFrame ? Math.round(size * 0.9) : '100%',
           borderRadius: '50%',
           overflow: 'hidden',
           background: 'rgba(15, 23, 42, 0.85)',
@@ -463,23 +512,29 @@ export function AvatarDisplay({
       ) : null}
 
       {hasPngFrame ? (
-        <img
-          src={`/assets/store/${frameId}.png`}
-          alt=""
-          onError={() => setFrameImgErr(true)}
-          style={{
-            position: 'absolute',
-            top: '50%',
-            left: '50%',
-            width: Math.round(size * (frameId?.startsWith('vip_frame_') ? 1.54 : 1.44)),
-            height: Math.round(size * (frameId?.startsWith('vip_frame_') ? 1.54 : 1.44)),
-            transform: frameId?.startsWith('vip_frame_') ? 'translate(-50%, -53%)' : 'translate(-50%, -50%)',
-            objectFit: 'contain',
-            pointerEvents: 'none',
-            zIndex: 3,
-            filter: `drop-shadow(0 0 6px ${frameSpec?.c2 || '#f5c242'})`,
-          }}
-        />
+        (() => {
+          const lay = (frameId && FRAME_LAYOUT[frameId]) || { scale: 1.85, cyPct: 52 };
+          const framePx = Math.round(size * 0.9 * lay.scale);
+          return (
+            <img
+              src={`/assets/store/${frameId}.png`}
+              alt=""
+              onError={() => setFrameImgErr(true)}
+              style={{
+                position: 'absolute',
+                top: '50%',
+                left: '50%',
+                width: framePx,
+                height: framePx,
+                transform: `translate(-50%, -${lay.cyPct}%)`,
+                objectFit: 'contain',
+                pointerEvents: 'none',
+                zIndex: 3,
+                filter: `drop-shadow(0 0 6px ${frameSpec?.c2 || '#f5c242'})`,
+              }}
+            />
+          );
+        })()
       ) : frameSpec ? (
         <RoyalOrnamentalRingSvg spec={frameSpec} />
       ) : null}

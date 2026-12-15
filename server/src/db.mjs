@@ -640,6 +640,7 @@ function ensureRoleColumnAndAdmin(db, config) {
     db.prepare(
       `UPDATE users
        SET cover_url = CASE WHEN cover_url IS NULL OR cover_url = '' THEN '/assets/art/cover_super_admin_sovereign.jpg' ELSE cover_url END,
+           avatar_url = CASE WHEN avatar_url IS NULL OR avatar_url = '' OR avatar_url = '🛡️' OR avatar_url = '👑' THEN '/assets/avatars/avatar_overlord.jpg' ELSE avatar_url END,
            equipped_frame = CASE WHEN equipped_frame IS NULL OR equipped_frame = '' THEN 'vip_frame_super_admin' ELSE equipped_frame END,
            equipped_enter_effect = CASE WHEN equipped_enter_effect IS NULL OR equipped_enter_effect = '' THEN 'vip_enter_super_admin' ELSE equipped_enter_effect END
        WHERE id = ?`

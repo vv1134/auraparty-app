@@ -207,8 +207,27 @@ export function RoomView({
   const [roomToolsOpen, setRoomToolsOpen] = useState(false);
   const [promoVisible, setPromoVisible] = useState(true);
   const [promoGameIdx, setPromoGameIdx] = useState(0);
+  const [exitConfirmVisible, setExitConfirmVisible] = useState(false);
   const promoScrollRef = useRef<HTMLDivElement | null>(null);
   const promoPausedUntilRef = useRef<number>(0);
+  const lastEntranceShownRef = useRef<Map<string, number>>(new Map());
+  const entranceTimerRef = useRef<number | null>(null);
+  const callbacksRef = useRef({
+    onRefreshUser,
+    onToast,
+    onLuckyBagEvent,
+    onGlobalBannerEvent,
+    onBack,
+  });
+  useEffect(() => {
+    callbacksRef.current = {
+      onRefreshUser,
+      onToast,
+      onLuckyBagEvent,
+      onGlobalBannerEvent,
+      onBack,
+    };
+  }, [onBack, onGlobalBannerEvent, onLuckyBagEvent, onRefreshUser, onToast]);
 
   // Room Multi-Source Watch-Party Cinema Mode state
   const [roomVideo, setRoomVideo] = useState<{
@@ -707,6 +726,10 @@ export function RoomView({
         setVisitorsModalVisible(false);
         return true;
       }
+      if (exitConfirmVisible) {
+        setExitConfirmVisible(false);
+        return true;
+      }
       if (settingsModalVisible) {
         setSettingsModalVisible(false);
         return true;
@@ -716,7 +739,7 @@ export function RoomView({
     return () => {
       delete (window as any).__AURAPARTY_ROOM_BACK__;
     };
-  }, [gamesVisible, giftModalVisible, roomLevelModalVisible, settingsModalVisible, themeModalVisible, visitorsModalVisible]);
+  }, [exitConfirmVisible, gamesVisible, giftModalVisible, roomLevelModalVisible, settingsModalVisible, themeModalVisible, visitorsModalVisible]);
 
   const loadRoom = useCallback(async () => {
     const [roomRes, giftsRes] = await Promise.all([
@@ -740,15 +763,15 @@ export function RoomView({
     if (roomRes.rocket) setRocket(roomRes.rocket);
     if (roomRes.rocketLevels) setRocketLevels(roomRes.rocketLevels);
     if (roomRes.activeLuckyBag && !roomRes.activeLuckyBag.claimed_by_me) {
-      onLuckyBagEvent(roomRes.activeLuckyBag);
+      callbacksRef.current.onLuckyBagEvent(roomRes.activeLuckyBag);
     }
     setGifts(giftsRes.gifts);
     refreshRoomMpBanner();
-  }, [onLuckyBagEvent, refreshRoomMpBanner, roomId]);
+  }, [refreshRoomMpBanner, roomId]);
 
   useEffect(() => {
-    loadRoom().catch((err) => onToast(err.message));
-  }, [loadRoom, onToast]);
+    loadRoom().catch((err) => callbacksRef.current.onToast(err.message));
+  }, [loadRoom]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -772,12 +795,12 @@ export function RoomView({
           if (Array.isArray(data.roomAdmins)) setRoomAdmins(data.roomAdmins);
           if (data.kickedUserId === user.id) {
             stopLocalMic();
-            onToast('You were removed from the mic seat by Host/Admin.');
+            callbacksRef.current.onToast('You were removed from the mic seat by Host/Admin.');
           }
         } else if (data.type === 'kicked_from_room' && data.targetUserId === user.id) {
           stopLocalMic();
-          onToast(data.banned ? 'You were banned from this room.' : 'You were kicked from this room.');
-          onBack();
+          callbacksRef.current.onToast(data.banned ? 'You were banned from this room.' : 'You were kicked from this room.');
+          callbacksRef.current.onBack();
           return;
         } else if (data.type === 'room_announcement' && data.announcement) {
           setRoom((prev) => (prev ? { ...prev, announcement: data.announcement } : prev));
@@ -791,12 +814,12 @@ export function RoomView({
         } else if (data.type === 'multiplayer_invite' && data.table) {
           setRoomMpTable(data.table);
           window.dispatchEvent(new CustomEvent('auraparty_mp_event', { detail: data }));
-          onToast(`🎮 Room Invite: ${String(data.table.gameType || 'Game').toUpperCase()} ready to join!`);
+          callbacksRef.current.onToast(`🎮 Room Invite: ${String(data.table.gameType || 'Game').toUpperCase()} ready to join!`);
         } else if (data.type === 'multiplayer_refresh' || data.type === 'multiplayer_table') {
           window.dispatchEvent(new CustomEvent('auraparty_mp_event', { detail: data }));
           refreshRoomMpBanner();
         } else if (data.type === 'error_notice' && data.error) {
-          onToast(data.error);
+          callbacksRef.current.onToast(data.error);
         } else if (data.type === 'gift_sent') {
           if (data.message) setMessages((prev) => [...prev.slice(-79), data.message]);
           if (data.seats) setSeats(data.seats);
@@ -892,14 +915,27 @@ export function RoomView({
               setTimeout(() => setGiftAnim(null), tier === 'SS' ? 4500 : tier === 'S' ? 3900 : 2800);
             }
           }
-          onRefreshUser();
+          callbacksRef.current.onRefreshUser();
         } else if (data.type === 'room_entrance') {
           if (isEffectsEnabled()) {
+            const enterUid = String(data.userId || '');
+            const nowTs = Date.now();
+            const prevShown = lastEntranceShownRef.current.get(enterUid) || 0;
+            if (enterUid && nowTs - prevShown < 15000) {
+              return;
+            }
+            if (enterUid) {
+              lastEntranceShownRef.current.set(enterUid, nowTs);
+            }
             const enterId = data.enterEffectId || 'welcome_aura_carpet';
             playEntranceFanfare(enterId);
             nativeVibrate(enterId === 'welcome_aura_carpet' ? 28 : 60);
+            if (entranceTimerRef.current) {
+              window.clearTimeout(entranceTimerRef.current);
+              entranceTimerRef.current = null;
+            }
             setEntranceAnim({
-              id: `${Date.now()}_${data.userId}`,
+              id: `${nowTs}_${enterUid}`,
               userName: data.userName,
               userAvatar: data.userAvatar,
               role: data.role,
@@ -908,12 +944,18 @@ export function RoomView({
               userLevel: Number(data.userLevel || 1),
               enterEffectId: enterId,
             });
-            setTimeout(() => setEntranceAnim(null), enterId === 'welcome_aura_carpet' ? 2550 : 3450);
+            entranceTimerRef.current = window.setTimeout(
+              () => {
+                setEntranceAnim(null);
+                entranceTimerRef.current = null;
+              },
+              enterId === 'welcome_aura_carpet' ? 2550 : 3450
+            );
           }
         } else if (data.type === 'lucky_bag_banner' && data.bag) {
-          onLuckyBagEvent(data.bag);
+          callbacksRef.current.onLuckyBagEvent(data.bag);
         } else if (data.type === 'global_banner' && data.banner) {
-          onGlobalBannerEvent(data.banner);
+          callbacksRef.current.onGlobalBannerEvent(data.banner);
         } else if (data.type === 'game_state' && data.games) {
           setGamesState(data.games);
         } else if (data.type === 'room_video_state' && data.video) {
@@ -1045,6 +1087,10 @@ export function RoomView({
     };
 
     return () => {
+      if (entranceTimerRef.current) {
+        window.clearTimeout(entranceTimerRef.current);
+        entranceTimerRef.current = null;
+      }
       stopLocalMic();
       for (const peerId of Array.from(peersRef.current.keys())) {
         closePeer(peerId);
@@ -1052,18 +1098,7 @@ export function RoomView({
       ws.close();
       wsRef.current = null;
     };
-  }, [
-    closePeer,
-    createPeerConnection,
-    initiateOfferTo,
-    onGlobalBannerEvent,
-    onLuckyBagEvent,
-    onRefreshUser,
-    roomId,
-    sendWs,
-    stopLocalMic,
-    user.id,
-  ]);
+  }, [roomId, user.id]);
 
   const handleSeatAction = async (seatNumber: number, action: 'take' | 'leave' | 'toggle_mute') => {
     try {
@@ -1506,7 +1541,7 @@ export function RoomView({
                 onMinimize({
                   id: roomId,
                   title: room.title,
-                  avatar: room.logo_url || room.host_avatar || '👑',
+                  avatar: room.logo_url || room.host_avatar || '/assets/avatars/avatar_overlord.jpg',
                 })
               }
               style={ctrlBtnStyle}
@@ -1517,11 +1552,16 @@ export function RoomView({
           ) : null}
           <button
             onClick={() => {
-              stopLocalMic();
-              onBack();
+              if (onMinimize && room) {
+                setExitConfirmVisible(true);
+              } else {
+                sendWs({ type: 'leave_room' });
+                stopLocalMic();
+                onBack();
+              }
             }}
             style={ctrlBtnStyle}
-            title="Leave Room"
+            title="Minimize or Exit Room"
           >
             <Power size={15} />
           </button>
@@ -4013,6 +4053,99 @@ export function RoomView({
                   </div>
                 );
               })}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {exitConfirmVisible ? (
+        <div
+          className="modal-overlay"
+          style={{ alignItems: 'center', zIndex: 420 }}
+          onClick={() => setExitConfirmVisible(false)}
+        >
+          <div
+            className="modal-card"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: 340, padding: '18px 16px' }}
+          >
+            <div style={{ textAlign: 'center', marginBottom: 14 }}>
+              <div style={{ fontSize: 16, fontWeight: 900, color: '#fff6d5' }}>
+                Leave or Minimize Room?
+              </div>
+              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 6, lineHeight: 1.45 }}>
+                Minimize to browse the app while keeping your room mic & live voice active, or exit completely.
+              </div>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+              {onMinimize && room ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExitConfirmVisible(false);
+                    onMinimize({
+                      id: roomId,
+                      title: room.title,
+                      avatar: room.logo_url || room.host_avatar || '/assets/avatars/avatar_overlord.jpg',
+                    });
+                  }}
+                  style={{
+                    width: '100%',
+                    borderRadius: 12,
+                    border: '1px solid rgba(250, 204, 21, 0.55)',
+                    background: 'linear-gradient(135deg, #22c55e, #059669)',
+                    color: '#fff',
+                    fontWeight: 900,
+                    fontSize: 13,
+                    padding: '11px 14px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  🎙️ Keep Room Live (Minimize)
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => {
+                  setExitConfirmVisible(false);
+                  sendWs({ type: 'leave_room' });
+                  stopLocalMic();
+                  for (const peerId of Array.from(peersRef.current.keys())) {
+                    closePeer(peerId);
+                  }
+                  onBack();
+                }}
+                style={{
+                  width: '100%',
+                  borderRadius: 12,
+                  border: '1px solid rgba(248, 113, 113, 0.45)',
+                  background: 'rgba(220, 38, 38, 0.24)',
+                  color: '#fecaca',
+                  fontWeight: 800,
+                  fontSize: 13,
+                  padding: '10px 14px',
+                  cursor: 'pointer',
+                }}
+              >
+                ⏻ Exit Room Completely
+              </button>
+              <button
+                type="button"
+                onClick={() => setExitConfirmVisible(false)}
+                style={{
+                  width: '100%',
+                  borderRadius: 12,
+                  border: '1px solid rgba(255,255,255,0.14)',
+                  background: 'rgba(255,255,255,0.06)',
+                  color: '#e2e8f0',
+                  fontWeight: 700,
+                  fontSize: 12.5,
+                  padding: '9px 14px',
+                  cursor: 'pointer',
+                }}
+              >
+                Stay Here
+              </button>
             </div>
           </div>
         </div>

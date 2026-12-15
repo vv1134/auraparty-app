@@ -9,7 +9,7 @@ import {
   setServerBaseUrl,
 } from '../api';
 import { OrnateHeader } from '../components/OrnateHeader';
-import { AvatarDisplay } from '../components/AvatarDisplay';
+import { AVATAR_PRESETS, AvatarDisplay } from '../components/AvatarDisplay';
 import { VipName } from '../components/VipName';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
 import { PullToRefresh } from '../components/PullToRefresh';
@@ -62,6 +62,7 @@ export function ProfileView({
   const [kycBusy, setKycBusy] = useState(false);
   const [kycError, setKycError] = useState('');
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [avatarModalVisible, setAvatarModalVisible] = useState(false);
   const [coverModalVisible, setCoverModalVisible] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [editProfileVisible, setEditProfileVisible] = useState(false);
@@ -117,9 +118,27 @@ export function ProfileView({
         body: { imageDataUrl },
       });
       onRefreshUser();
+      setAvatarModalVisible(false);
       onToast('Profile photo updated!');
     } catch (err: any) {
       onToast(err.message || 'Could not upload photo');
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const handleAvatarPreset = async (presetUrl: string) => {
+    setUploadingPhoto(true);
+    try {
+      await apiRequest('/api/auth/avatar', {
+        method: 'POST',
+        body: { presetUrl },
+      });
+      onRefreshUser();
+      setAvatarModalVisible(false);
+      onToast('Royal Gemini portrait applied!');
+    } catch (err: any) {
+      onToast(err.message || 'Could not update portrait');
     } finally {
       setUploadingPhoto(false);
     }
@@ -320,16 +339,15 @@ export function ProfileView({
             marginBottom: 12,
           }}
         >
-          {/* Full-Bleed Profile Cover Banner */}
+          {/* Full-Bleed Profile Cover Banner with Seamless Bottom Fade */}
           <div
             style={{
               position: 'relative',
-              height: 118,
-              backgroundImage: `linear-gradient(180deg, rgba(6,8,16,0.16) 0%, rgba(10,14,28,0.88) 100%), url('${activeCoverUrl}')`,
+              height: 146,
+              backgroundImage: `linear-gradient(180deg, rgba(6,8,16,0.14) 0%, rgba(11,14,31,0.34) 55%, rgba(11,14,31,0.95) 90%, #0b0e1f 100%), url('${activeCoverUrl}')`,
               backgroundSize: 'cover',
               backgroundPosition: 'center',
-              borderBottom: `1.5px solid ${isSuperAdmin ? '#e5b842' : auraTier.borderColor}`,
-              padding: '9px 12px',
+              padding: '10px 12px',
               display: 'flex',
               alignItems: 'flex-start',
               justifyContent: 'space-between',
@@ -338,15 +356,15 @@ export function ProfileView({
             <span
               style={{
                 background: isSuperAdmin
-                  ? 'linear-gradient(135deg, #064e3b, #6b21a8, #b45309)'
+                  ? 'linear-gradient(135deg, rgba(6,78,59,0.92), rgba(88,28,135,0.92))'
                   : auraTier.pillBg,
-                color: '#fff',
+                color: '#fef08a',
                 fontSize: 10,
                 fontWeight: 900,
-                padding: '3px 9px',
+                padding: '3px 10px',
                 borderRadius: 999,
-                border: isSuperAdmin ? '1px solid #fde047' : undefined,
-                boxShadow: '0 2px 10px rgba(0,0,0,0.55)',
+                border: isSuperAdmin ? '1px solid rgba(253,224,71,0.65)' : undefined,
+                boxShadow: '0 4px 12px rgba(0,0,0,0.55)',
               }}
             >
               {isSuperAdmin ? '👑 IMPERIAL OVERLORD • UID 100' : `${auraTier.tierIcon} ${auraTier.tierName}`}
@@ -355,10 +373,11 @@ export function ProfileView({
               type="button"
               onClick={() => setCoverModalVisible(true)}
               style={{
-                background: 'rgba(0,0,0,0.62)',
-                border: '1px solid #fde047',
+                background: 'rgba(9, 12, 24, 0.72)',
+                backdropFilter: 'blur(10px)',
+                border: '1px solid rgba(245,194,66,0.6)',
                 borderRadius: 999,
-                padding: '3px 9px',
+                padding: '4px 10px',
                 color: '#fde047',
                 fontSize: 10,
                 fontWeight: 900,
@@ -369,105 +388,115 @@ export function ProfileView({
             </button>
           </div>
 
-          <div style={{ padding: '0 14px 14px', marginTop: -26 }}>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 4 }}>
-            <span style={{ fontSize: 10, fontWeight: 800, color: isSuperAdmin ? '#6ee7b7' : auraTier.accentColor }}>
-              {user.xp.toLocaleString()} / {auraTier.nextLevelXp.toLocaleString()} XP
-            </span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <label style={{ cursor: 'pointer', position: 'relative', flexShrink: 0 }}>
-              <AvatarDisplay
-                avatarUrl={user.avatarUrl}
-                size={72}
-                frameId={user.equippedFrame || (isSuperAdmin ? 'vip_frame_super_admin' : undefined)}
-                micWaveId={user.equippedMicWave}
-                userLevel={user.userLevel}
-              />
-              <span
+          <div style={{ padding: '0 14px 14px', position: 'relative' }}>
+            {/* Centered Portrait Hero with Unobstructed Crown Headroom */}
+            <div style={{ position: 'relative', display: 'flex', justifyContent: 'center', marginTop: -46, marginBottom: 8 }}>
+              <button
+                type="button"
+                onClick={() => setAvatarModalVisible(true)}
                 style={{
-                  position: 'absolute',
-                  bottom: -2,
-                  right: -2,
-                  background: 'var(--emerald-bright)',
-                  color: '#fff',
-                  borderRadius: '50%',
-                  width: 22,
-                  height: 22,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: 11,
-                  border: '1.5px solid #fff',
+                  background: 'none',
+                  border: 'none',
+                  padding: 0,
+                  cursor: 'pointer',
+                  position: 'relative',
+                  display: 'inline-flex',
                 }}
+                aria-label="Change Profile Photo"
               >
-                {uploadingPhoto ? '⏳' : '📷'}
-              </span>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handlePhotoUpload}
-                disabled={uploadingPhoto}
-                style={{ display: 'none' }}
-              />
-            </label>
-
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 18, fontWeight: 900, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    <VipName name={user.name} vipLevel={user.vipLevel} role={user.role} uid={user.uid} showBadge /> 🇮🇳
-                  </span>
-                  <BadgeChip badgeId={user.equippedBadge || user.badges?.[0]?.badge_id} compact />
-                </div>
-                <button
-                  onClick={() => {
-                    setEditName(user.name);
-                    setEditBio(user.bio || '');
-                    setEditProfileVisible(true);
-                  }}
+                <AvatarDisplay
+                  avatarUrl={user.avatarUrl}
+                  size={84}
+                  frameId={user.equippedFrame || (isSuperAdmin ? 'vip_frame_super_admin' : undefined)}
+                  micWaveId={user.equippedMicWave}
+                  userLevel={user.userLevel}
+                />
+                <span
                   style={{
-                    background: 'rgba(255,255,255,0.16)',
-                    border: '1px solid var(--gold-primary)',
-                    color: 'var(--gold-light)',
-                    borderRadius: 10,
-                    padding: '3px 8px',
+                    position: 'absolute',
+                    bottom: 2,
+                    right: 2,
+                    background: 'linear-gradient(135deg, #22c55e, #059669)',
+                    color: '#fff',
+                    borderRadius: '50%',
+                    width: 24,
+                    height: 24,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
                     fontSize: 11,
-                    fontWeight: 700,
-                    cursor: 'pointer',
+                    border: '1.5px solid #fef08a',
+                    boxShadow: '0 2px 8px rgba(0,0,0,0.55)',
                   }}
                 >
-                  ✏️ Edit
-                </button>
+                  {uploadingPhoto ? '⏳' : '📷'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditName(user.name);
+                  setEditBio(user.bio || '');
+                  setEditProfileVisible(true);
+                }}
+                style={{
+                  position: 'absolute',
+                  right: 0,
+                  bottom: 4,
+                  background: 'rgba(255,255,255,0.1)',
+                  border: '1px solid rgba(245,194,66,0.55)',
+                  color: '#fde047',
+                  borderRadius: 12,
+                  padding: '4px 10px',
+                  fontSize: 11,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                ✏️ Edit
+              </button>
+            </div>
+
+            {/* Full-Width Unclipped Name, Crown Badges & Metadata */}
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, flexWrap: 'wrap', fontSize: 19, fontWeight: 900 }}>
+                <VipName name={user.name} vipLevel={user.vipLevel} role={user.role} uid={user.uid} showBadge />
+                <span>🇮🇳</span>
+                <BadgeChip badgeId={user.equippedBadge || user.badges?.[0]?.badge_id} compact />
               </div>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
-                <span style={{ background: '#0284c7', borderRadius: 10, padding: '1px 7px', fontSize: 10, fontWeight: 800 }}>
+
+              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+                <span style={{ background: '#0284c7', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 800 }}>
                   {user.gender === 'female' ? '♀' : '♂'} {user.age}
                 </span>
-                <span style={{ background: '#22c55e', borderRadius: 10, padding: '1px 7px', fontSize: 10, fontWeight: 800 }}>
+                <span style={{ background: '#16a34a', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 800 }}>
                   ★ Lv.{user.userLevel}
                 </span>
-                <span style={{ background: '#ea580c', borderRadius: 10, padding: '1px 7px', fontSize: 10, fontWeight: 800 }}>
+                <span style={{ background: '#ea580c', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 800 }}>
                   ♥ VIP {user.vipLevel}
                 </span>
+                <span style={{ background: 'rgba(245,194,66,0.16)', border: '1px solid rgba(245,194,66,0.38)', color: isSuperAdmin ? '#6ee7b7' : auraTier.accentColor, borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 800 }}>
+                  {user.xp.toLocaleString()} / {auraTier.nextLevelXp.toLocaleString()} XP
+                </span>
               </div>
+
               <button
+                type="button"
                 onClick={copyId}
                 style={{
                   background: 'none',
                   border: 'none',
-                  color: '#a6dec1',
-                  fontSize: 12,
+                  color: '#93c5fd',
+                  fontSize: 11.5,
                   fontWeight: 700,
                   padding: 0,
-                  marginTop: 5,
+                  marginTop: 6,
                   cursor: 'pointer',
                 }}
               >
                 ID: {user.customUid || user.uid} 📋
               </button>
             </div>
-          </div>
 
           {/* Stats Row (Screenshot #13: Mitr / Anusaran / Prashansak) */}
           <div style={{ display: 'flex', justifyContent: 'space-around', marginTop: 14, paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.12)', textAlign: 'center' }}>
@@ -637,30 +666,32 @@ export function ProfileView({
           </div>
         ) : null}
 
-        {/* Twin Vivid Wallet & Store Gradient Hero Cards (Reference Video Match) */}
+        {/* Twin Luxury Obsidian Glass Wallet & Store Hero Cards */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
           <button
             type="button"
             onClick={onOpenWallet}
             className="shimmer-card"
             style={{
-              background: 'linear-gradient(135deg, #ec4899 0%, #9333ea 100%)',
-              borderRadius: 16,
-              padding: '12px 14px',
-              border: '1.5px solid rgba(255,255,255,0.28)',
+              background: 'linear-gradient(145deg, rgba(168, 85, 247, 0.32) 0%, rgba(18, 16, 40, 0.94) 100%)',
+              borderRadius: 18,
+              padding: '12px 13px',
+              border: '1px solid rgba(232, 121, 249, 0.42)',
               color: '#fff',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
               cursor: 'pointer',
-              boxShadow: '0 8px 20px rgba(236,72,153,0.3)',
+              boxShadow: '0 10px 24px rgba(88, 28, 135, 0.34)',
             }}
           >
             <div style={{ textAlign: 'left' }}>
-              <div style={{ fontSize: 15, fontWeight: 900 }}>Wallet</div>
-              <div style={{ fontSize: 11, color: '#fce7f3', fontWeight: 800 }}>🪙 {user.coinBalance.toLocaleString()}</div>
+              <div style={{ fontSize: 15, fontWeight: 900, color: '#fdf4ff' }}>Wallet</div>
+              <div style={{ fontSize: 11, color: '#fde047', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 2 }}>
+                <AuraIcon name="coin" size={14} /> {user.coinBalance.toLocaleString()}
+              </div>
             </div>
-            <AuraIcon name="coin" size={32} />
+            <AuraIcon name="wallet" size={38} />
           </button>
 
           <button
@@ -668,23 +699,23 @@ export function ProfileView({
             onClick={() => onOpenStore('store')}
             className="shimmer-card"
             style={{
-              background: 'linear-gradient(135deg, #fb7185 0%, #ea580c 100%)',
-              borderRadius: 16,
-              padding: '12px 14px',
-              border: '1.5px solid rgba(255,255,255,0.28)',
+              background: 'linear-gradient(145deg, rgba(245, 158, 11, 0.32) 0%, rgba(28, 15, 24, 0.94) 100%)',
+              borderRadius: 18,
+              padding: '12px 13px',
+              border: '1px solid rgba(251, 191, 36, 0.42)',
               color: '#fff',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
               cursor: 'pointer',
-              boxShadow: '0 8px 20px rgba(234,88,12,0.3)',
+              boxShadow: '0 10px 24px rgba(180, 83, 9, 0.32)',
             }}
           >
             <div style={{ textAlign: 'left' }}>
-              <div style={{ fontSize: 15, fontWeight: 900 }}>Store</div>
-              <div style={{ fontSize: 11, color: '#ffedd5', fontWeight: 800 }}>Frames • Cars</div>
+              <div style={{ fontSize: 15, fontWeight: 900, color: '#fffbeb' }}>Store</div>
+              <div style={{ fontSize: 11, color: '#fed7aa', fontWeight: 800, marginTop: 2 }}>Frames • Cars</div>
             </div>
-            <AuraIcon name="store" size={32} />
+            <AuraIcon name="store" size={38} />
           </button>
         </div>
 
@@ -694,106 +725,106 @@ export function ProfileView({
             onClick={onOpenWallet}
             className="card-white"
             style={{
-              border: '1.5px solid rgba(245, 194, 66, 0.55)',
-              padding: '10px 8px',
+              border: '1px solid rgba(245, 194, 66, 0.45)',
+              padding: '11px 8px',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
-              gap: 3,
+              gap: 4,
               cursor: 'pointer',
             }}
           >
-            <AuraIcon name="coin" size={26} />
-            <div style={{ fontSize: 10, color: '#94a3b8', fontWeight: 700 }}>Real Coins</div>
+            <AuraIcon name="coin" size={30} />
+            <div style={{ fontSize: 10, color: '#cbd5e1', fontWeight: 700 }}>Real Coins</div>
             <div style={{ fontSize: 14, fontWeight: 900, color: '#fde047' }}>{user.coinBalance.toLocaleString()}</div>
           </button>
           <button
             onClick={onOpenWallet}
             className="card-white"
             style={{
-              border: '1.5px solid rgba(56, 189, 248, 0.55)',
-              padding: '10px 8px',
+              border: '1px solid rgba(56, 189, 248, 0.45)',
+              padding: '11px 8px',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
-              gap: 3,
+              gap: 4,
               cursor: 'pointer',
             }}
           >
-            <AuraIcon name="fun_coin" size={26} />
-            <div style={{ fontSize: 10, color: '#94a3b8', fontWeight: 700 }}>Fun Coins</div>
+            <AuraIcon name="fun_coin" size={30} />
+            <div style={{ fontSize: 10, color: '#cbd5e1', fontWeight: 700 }}>Fun Coins</div>
             <div style={{ fontSize: 14, fontWeight: 900, color: '#38bdf8' }}>{(user.funCoins || 0).toLocaleString()}</div>
           </button>
           <button
             onClick={onOpenWallet}
             className="card-white"
             style={{
-              border: '1.5px solid rgba(16, 185, 129, 0.55)',
-              padding: '10px 8px',
+              border: '1px solid rgba(16, 185, 129, 0.45)',
+              padding: '11px 8px',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
-              gap: 3,
+              gap: 4,
               cursor: 'pointer',
             }}
           >
-            <AuraIcon name="diamond" size={26} />
-            <div style={{ fontSize: 10, color: '#94a3b8', fontWeight: 700 }}>Diamonds</div>
+            <AuraIcon name="diamond" size={30} />
+            <div style={{ fontSize: 10, color: '#cbd5e1', fontWeight: 700 }}>Diamonds</div>
             <div style={{ fontSize: 14, fontWeight: 900, color: '#6ee7b7' }}>{user.diamondBalance.toLocaleString()}</div>
           </button>
         </div>
 
-        {/* Host Kendra Banner Card (Screenshot #13 -> opens #11) */}
+        {/* Host Kendra Banner Card */}
         <button
           onClick={() => onOpenHostCenter('center')}
-          className="damask-gold-frame"
           style={{
             width: '100%',
-            borderRadius: 16,
+            borderRadius: 18,
             padding: '12px 14px',
             marginBottom: 10,
             display: 'flex',
             alignItems: 'center',
-            background: 'linear-gradient(135deg, #4c1d95 0%, #6d28d9 100%)',
-            border: '1.5px solid var(--gold-primary)',
+            background: 'linear-gradient(145deg, rgba(109, 40, 217, 0.38) 0%, rgba(19, 14, 42, 0.94) 100%)',
+            border: '1px solid rgba(245, 194, 66, 0.4)',
+            boxShadow: '0 10px 26px rgba(0, 0, 0, 0.35)',
             color: '#fff',
             textAlign: 'left',
             cursor: 'pointer',
           }}
         >
-          <span style={{ fontSize: 26 }}>🎙️</span>
-          <div style={{ flex: 1, marginLeft: 10 }}>
+          <AuraIcon name="mic" size={34} />
+          <div style={{ flex: 1, marginLeft: 12 }}>
             <div style={{ fontSize: 15, fontWeight: 900, color: 'var(--gold-light)' }}>Host Kendra</div>
             <div style={{ fontSize: 11, color: '#e9d5ff' }}>Live data, Host aay & Agency Pariwar ›</div>
           </div>
-          <span style={{ fontSize: 22 }}>›</span>
+          <span style={{ fontSize: 20, color: 'var(--gold-light)' }}>›</span>
         </button>
 
         {/* Admin Control Panel Card */}
         {user.role === 'admin' || user.role === 'super_admin' ? (
           <button
             onClick={onOpenAdmin}
-            className="damask-gold-frame"
             style={{
               width: '100%',
-              borderRadius: 16,
+              borderRadius: 18,
               padding: '12px 14px',
               marginBottom: 10,
               display: 'flex',
               alignItems: 'center',
-              background: 'linear-gradient(135deg, #27b85c 0%, #12853e 100%)',
-              border: '1.5px solid var(--gold-primary)',
+              background: 'linear-gradient(145deg, rgba(16, 185, 129, 0.32) 0%, rgba(10, 26, 22, 0.94) 100%)',
+              border: '1px solid rgba(52, 211, 153, 0.44)',
+              boxShadow: '0 10px 26px rgba(0, 0, 0, 0.35)',
               color: '#fff',
               textAlign: 'left',
               cursor: 'pointer',
             }}
           >
-            <span style={{ fontSize: 26 }}>🛡️</span>
-            <div style={{ flex: 1, marginLeft: 10 }}>
-              <div style={{ fontSize: 15, fontWeight: 900, color: 'var(--gold-light)' }}>Admin Control Panel</div>
-              <div style={{ fontSize: 11, color: '#d8f9e6' }}>Review KYC, Payouts, Orders & Rooms</div>
+            <AuraIcon name="badge_shield" size={34} />
+            <div style={{ flex: 1, marginLeft: 12 }}>
+              <div style={{ fontSize: 15, fontWeight: 900, color: '#fde047' }}>Admin Control Panel</div>
+              <div style={{ fontSize: 11, color: '#a7f3d0' }}>Review KYC, Payouts, Orders & Rooms</div>
             </div>
-            <span style={{ fontSize: 22 }}>›</span>
+            <span style={{ fontSize: 20, color: '#fde047' }}>›</span>
           </button>
         ) : null}
 
@@ -1486,13 +1517,76 @@ export function ProfileView({
         </div>
       ) : null}
 
+      {avatarModalVisible ? (
+        <div className="modal-backdrop bottom" onClick={() => setAvatarModalVisible(false)}>
+          <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '78vh', display: 'flex', flexDirection: 'column' }}>
+            <h3 style={{ margin: '0 0 6px', color: '#fde047' }}>👑 Profile Portrait Studio</h3>
+            <p style={{ fontSize: 11.5, color: '#cbd5e1', margin: '0 0 10px' }}>
+              Choose a Gemini 3D royal portrait or upload your own picture from gallery.
+            </p>
+            <label
+              className="emerald-btn"
+              style={{ width: '100%', textAlign: 'center', marginBottom: 10, cursor: 'pointer', display: 'block' }}
+            >
+              {uploadingPhoto ? 'Uploading Portrait...' : '📷 Upload Photo from Phone'}
+              <input type="file" accept="image/*" onChange={handlePhotoUpload} disabled={uploadingPhoto} style={{ display: 'none' }} />
+            </label>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8, marginBottom: 10 }}>
+              {AVATAR_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  disabled={uploadingPhoto}
+                  onClick={() => handleAvatarPreset(preset.url)}
+                  style={{
+                    borderRadius: 14,
+                    padding: 8,
+                    border: `1.5px solid ${user.avatarUrl === preset.url ? '#34d399' : 'rgba(245,194,66,0.42)'}`,
+                    background: 'rgba(15, 20, 42, 0.9)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    cursor: 'pointer',
+                    color: '#fff',
+                  }}
+                >
+                  <img
+                    src={preset.url}
+                    alt={preset.name}
+                    style={{ width: 46, height: 46, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid rgba(245,194,66,0.65)' }}
+                  />
+                  <div style={{ textAlign: 'left', minWidth: 0 }}>
+                    <div style={{ fontSize: 11.5, fontWeight: 900, color: '#fde047' }}>{preset.name}</div>
+                    <div style={{ fontSize: 10, color: '#94a3b8' }}>Gemini Studio</div>
+                  </div>
+                </button>
+              ))}
+            </div>
+            <button type="button" onClick={() => setAvatarModalVisible(false)} className="gold-btn" style={{ width: '100%' }}>
+              Done
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       {coverModalVisible ? (
         <div className="modal-backdrop bottom" onClick={() => setCoverModalVisible(false)}>
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '78vh', display: 'flex', flexDirection: 'column' }}>
             <h3 style={{ margin: '0 0 6px', color: '#fde047' }}>🖼️ Profile Cover Art</h3>
             <p style={{ fontSize: 11.5, color: '#cbd5e1', margin: '0 0 10px' }}>
-              Upload a wide cover photo from your phone or choose a royal AuraParty sanctuary theme.
+              Upload a wide cover photo from your phone or choose a royal Gemini sanctuary theme.
             </p>
+            {isSuperAdmin && activeCoverUrl !== SUPER_ADMIN_COVER_URL ? (
+              <button
+                type="button"
+                disabled={uploadingCover}
+                onClick={() => handleCoverPreset(SUPER_ADMIN_COVER_URL)}
+                className="gold-btn"
+                style={{ width: '100%', marginBottom: 8 }}
+              >
+                ✨ Restore Overlord Sanctuary Cover
+              </button>
+            ) : null}
             <label
               className="emerald-btn"
               style={{ width: '100%', textAlign: 'center', marginBottom: 10, cursor: 'pointer', display: 'block' }}

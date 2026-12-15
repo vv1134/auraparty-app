@@ -48,6 +48,8 @@ export type AuraIconName =
   | 'sportscar'
   | 'palace'
   | 'fun_coin'
+  | 'wallet'
+  | 'mic'
   | 'badge_shield'
   | 'gift_heart'
   | 'gift_clap'
@@ -104,9 +106,46 @@ interface AuraIconProps {
   className?: string;
 }
 
+const GEMINI_UI_PNG_MAP: Record<string, string> = {
+  coin: '/assets/ui/icon_real_coin.png',
+  fun_coin: '/assets/ui/icon_fun_coin.png',
+  diamond: '/assets/ui/icon_diamond.png',
+  wallet: '/assets/ui/icon_wallet.png',
+  store: '/assets/ui/icon_store.png',
+  mic: '/assets/ui/icon_host_mic.png',
+  agency: '/assets/ui/icon_host_mic.png',
+  vip: '/assets/ui/icon_medallion_vip.png',
+  noble: '/assets/ui/icon_medallion_vip.png',
+  crown: '/assets/ui/icon_medallion_vip.png',
+  badge_shield: '/assets/ui/icon_overlord_shield.png',
+  party: '/assets/ui/nav_party.png',
+  discover: '/assets/ui/nav_discover.png',
+  message: '/assets/ui/nav_message.png',
+  profile: '/assets/ui/nav_profile.png',
+};
+
 export function AuraIcon({ name, size = 24, className }: AuraIconProps) {
   const s = size;
   const uid = name.replace(/[^a-z0-9]/gi, '');
+  const pngSrc = GEMINI_UI_PNG_MAP[name];
+  if (pngSrc) {
+    return (
+      <img
+        src={pngSrc}
+        alt=""
+        className={className}
+        style={{
+          width: s,
+          height: s,
+          objectFit: 'contain',
+          display: 'inline-block',
+          verticalAlign: 'middle',
+          flexShrink: 0,
+          filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.45))',
+        }}
+      />
+    );
+  }
 
   const svg = (children: React.ReactNode) => (
     <svg
