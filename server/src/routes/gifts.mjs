@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import {
+  ANIMATED_STICKERS,
   currentCycleMonth,
   diamondsToAgencyInr,
   ECONOMY,
@@ -9,7 +10,7 @@ import {
   getGiftAnimationTier,
   ROCKET_LEVEL_THRESHOLDS,
 } from '../config.mjs';
-import { adjustBalance, applyFamilyXp, applyUserProgression, recomputeRoomLevel, runInTransaction } from '../db.mjs';
+import { adjustBalance, applyFamilyXp, applyUserProgression, queryRoomTopGifters, recomputeRoomLevel, runInTransaction } from '../db.mjs';
 import { recordEventProgress } from '../eventsEngine.mjs';
 
 const sendGiftSchema = z.object({
@@ -22,16 +23,18 @@ const sendGiftSchema = z.object({
 /**
  * Creates gift catalog and atomic Coins -> Creator Diamonds gifting routes.
  */
-export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser, broadcastGlobal }) {
+export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser, broadcastGlobal, recordPkGiftScore }) {
   const router = Router();
 
   router.get('/', requireAuth, (_req, res) => {
     const giftsWithTiers = GIFT_CATALOG.map((g) => ({
       ...g,
+      animatedUrl: `/assets/gifts_anim/${g.id}.webp`,
       tier: getGiftAnimationTier(g.coinCost, 1),
     }));
     res.json({
       gifts: giftsWithTiers,
+      stickers: ANIMATED_STICKERS,
       creatorShareRatio: ECONOMY.CREATOR_SHARE_RATIO,
       diamondsPerInr: ECONOMY.DIAMONDS_PER_INR,
     });
@@ -332,7 +335,10 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
       return res.status(err.statusCode || 400).json({ error: err.message });
     }
 
+    let topGifters = [];
     if (isRoomGift) {
+      recordPkGiftScore?.(roomId, recipient.id, txResult.totalCoins, req.user.name);
+      topGifters = queryRoomTopGifters(db, roomId, 3);
       const updatedSeats = db
         .prepare(
           `SELECT rs.seat_number, rs.user_id, rs.charm_in_room, rs.is_muted, rs.is_locked,
@@ -348,6 +354,7 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
         roomId,
         message: txResult.message,
         seats: updatedSeats,
+        topGifters,
         rocket: txResult.rocket,
         roomLevel: txResult.roomLevel,
         roomHeatScore: txResult.roomHeatScore,
@@ -418,7 +425,7 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
       });
     }
 
-    res.status(201).json(txResult);
+    res.status(201).json({ ...txResult, topGifters });
   });
 
   return router;

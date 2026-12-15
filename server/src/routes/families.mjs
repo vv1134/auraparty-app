@@ -66,11 +66,17 @@ function buildFamilyDetail(db, famRow, viewerUserId = '') {
     .all(famRow.id);
 
   const base = formatFamilyRow({ ...famRow, member_count: members.length });
+  const today = new Date().toISOString().slice(0, 10);
+  const checkedInToday = Boolean(
+    viewerUserId &&
+      db.prepare('SELECT value FROM schema_meta WHERE key = ?').get(`family_checkin:${famRow.id}:${viewerUserId}`)?.value === today
+  );
   return {
     ...base,
     owner: owner ? { id: owner.id, uid: owner.custom_uid || owner.uid, name: owner.name, avatar_url: owner.avatar_url, vip_level: owner.vip_level } : null,
     isLeader: Boolean(viewerUserId && viewerUserId === famRow.owner_id),
     isMember: Boolean(viewerUserId && members.some((m) => m.id === viewerUserId)),
+    checkedInToday,
     members,
     rooms,
   };
@@ -292,6 +298,35 @@ export function createFamiliesRouter({ db, requireAuth, notifyUser }) {
     } catch (err) {
       res.status(err.statusCode || 400).json({ error: err.message });
     }
+  });
+
+  // Daily Free Family Check-In (+5,000 Battle XP once per UTC day)
+  router.post('/checkin', requireAuth, (req, res) => {
+    const famId = req.user.family_id;
+    if (!famId) return res.status(400).json({ error: 'Join or create a Family first' });
+    const fam = db.prepare('SELECT * FROM families WHERE id = ?').get(famId);
+    if (!fam) return res.status(404).json({ error: 'Family not found' });
+
+    const today = new Date().toISOString().slice(0, 10);
+    const metaKey = `family_checkin:${famId}:${req.user.id}`;
+    const existing = db.prepare('SELECT value FROM schema_meta WHERE key = ?').get(metaKey);
+    if (existing?.value === today) {
+      return res.status(400).json({ error: 'Already checked in for your Family today!' });
+    }
+
+    const rewardXp = 5000;
+    const result = runInTransaction(db, () => {
+      db.prepare('INSERT OR REPLACE INTO schema_meta (key, value) VALUES (?, ?)').run(metaKey, today);
+      const prog = applyFamilyXp(db, famId, req.user.id, rewardXp);
+      const refreshed = db.prepare('SELECT * FROM families WHERE id = ?').get(famId);
+      return {
+        ok: true,
+        addedXp: rewardXp,
+        prog,
+        family: buildFamilyDetail(db, refreshed, req.user.id),
+      };
+    });
+    res.status(201).json(result);
   });
 
   return router;

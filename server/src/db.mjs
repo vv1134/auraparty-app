@@ -1207,3 +1207,28 @@ function seedInitialData(db) {
 function ensureAgencyAndRocketSeed(_db) {
   // Handled cleanly inside ensureRoleColumnAndAdmin with real owners only.
 }
+
+/**
+ * Returns top Room Supporter / Gifter podium entries (1..limit) for Masti Top-3 Podium UI.
+ */
+export function queryRoomTopGifters(db, roomId, limit = 3) {
+  if (!roomId) return [];
+  return db
+    .prepare(
+      `SELECT u.id AS userId,
+              COALESCE(NULLIF(u.custom_uid, ''), u.uid) AS uid,
+              u.name,
+              u.avatar_url AS avatarUrl,
+              u.vip_level AS vipLevel,
+              u.user_level AS userLevel,
+              u.equipped_frame AS equippedFrame,
+              SUM(gh.total_coins) AS totalCoins
+       FROM gift_history gh
+       JOIN users u ON u.id = gh.sender_id
+       WHERE gh.room_id = ?
+       GROUP BY gh.sender_id
+       ORDER BY totalCoins DESC
+       LIMIT ?`
+    )
+    .all(roomId, Math.max(1, Math.min(10, Number(limit) || 3)));
+}

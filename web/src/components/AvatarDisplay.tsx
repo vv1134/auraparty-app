@@ -58,6 +58,9 @@ const FRAME_LAYOUT: Record<string, { scale: number; cyPct: number }> = {
   vip_frame_9: { scale: 1.94, cyPct: 53 },
   vip_frame_10: { scale: 2.42, cyPct: 54.5 },
   vip_frame_super_admin: { scale: 2.18, cyPct: 52.5 },
+  frame_masti_angel_wings: { scale: 2.39, cyPct: 53.4 },
+  frame_masti_flame_crown: { scale: 2.46, cyPct: 56.3 },
+  frame_masti_sapphire_wings: { scale: 2.62, cyPct: 52.5 },
 };
 
 export function getFrameClearance(frameId?: string, size = 44): { top: number; bottom: number; side: number } {
@@ -100,6 +103,9 @@ const STORE_FRAME_IMAGES = new Set([
   'vip_frame_9',
   'vip_frame_10',
   'vip_frame_super_admin',
+  'frame_masti_angel_wings',
+  'frame_masti_flame_crown',
+  'frame_masti_sapphire_wings',
 ]);
 
 const STORE_MIC_WAVE_IMAGES = new Set([

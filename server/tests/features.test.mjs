@@ -1396,7 +1396,7 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   // 24h Rotating Competitive Events: progress tracking, milestone claim, and 24h settlement
   const eventsInitRes = await api(srv.baseUrl, '/api/events', { token: agBossToken });
   assert.equal(eventsInitRes.status, 200);
-  assert.equal(eventsInitRes.data.events.length, 4);
+  assert.equal(eventsInitRes.data.events.length, 6);
   const giftEvent = eventsInitRes.data.events.find((e) => e.metric === 'gift_coins');
   assert.ok(giftEvent);
   assert.ok(giftEvent.remainingMs > 0);
@@ -1606,4 +1606,135 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.equal(admRow.equipped_badge, 'super_admin');
   assert.equal(admRow.welcome_coins_claimed, 0);
   reinitDb.close();
+
+  // v12.0.0 Masti Parity: Animated Gifts/Stickers, Winged Frames, Pegasus Ride, PK Arena, Top-3 Podium, DM Stickers & Family Check-In
+  const mastiFanRes = await api(srv.baseUrl, '/api/auth/register', {
+    method: 'POST',
+    body: { name: 'Masti Challenger', email: 'masti.challenger@example.com', phone: '+919855551234', password: 'password123', gender: 'male', age: 25 },
+  });
+  assert.equal(mastiFanRes.status, 201);
+  const mastiFanToken = mastiFanRes.data.token;
+  const mastiFanId = mastiFanRes.data.user.id;
+
+  const v12Gifts = await api(srv.baseUrl, '/api/gifts', { token: mastiFanToken });
+  assert.equal(v12Gifts.status, 200);
+  for (const gid of ['gift_pk_gloves', 'gift_treasure_chest', 'gift_pegasus_wings', 'gift_golden_dragon']) {
+    const found = v12Gifts.data.gifts.find((g) => g.id === gid);
+    assert.ok(found, `Missing Masti gift ${gid}`);
+    assert.equal(found.animatedUrl, `/assets/gifts_anim/${gid}.webp`);
+  }
+  assert.equal(v12Gifts.data.stickers.length, 18);
+
+  const v12Store = await api(srv.baseUrl, '/api/store', { token: mastiFanToken });
+  for (const sid of ['frame_masti_angel_wings', 'frame_masti_flame_crown', 'frame_masti_sapphire_wings', 'enter_pegasus_chariot']) {
+    assert.ok(v12Store.data.catalog.some((c) => c.id === sid), `Missing Masti store item ${sid}`);
+  }
+
+  const v12Events = await api(srv.baseUrl, '/api/events', { token: mastiFanToken });
+  for (const eid of ['evt_masti_pk', 'evt_masti_pegasus']) {
+    assert.ok(v12Events.data.events.some((e) => e.templateId === eid), `Missing Masti event ${eid}`);
+  }
+
+  // PK Arena Live Battle (Start -> Gift Auto-Score -> Top-3 Podium -> Stop)
+  const pkRoomId = adminRoomNew.data.room.id;
+  const adminRow = srv.db.prepare('SELECT id FROM users WHERE role = ?').get('super_admin');
+  srv.db.prepare('UPDATE users SET coin_balance = 50000000 WHERE id = ?').run(mastiFanId);
+
+  const pkHostWs = new WebSocket(`${srv.baseUrl.replace('http://', 'ws://')}/ws?token=${encodeURIComponent(superAdminToken)}`);
+  const pkFanWs = new WebSocket(`${srv.baseUrl.replace('http://', 'ws://')}/ws?token=${encodeURIComponent(mastiFanToken)}`);
+  t.after(() => {
+    try { pkHostWs.terminate(); } catch {}
+    try { pkFanWs.terminate(); } catch {}
+  });
+  await Promise.all([
+    new Promise((res, rej) => { pkHostWs.once('open', res); pkHostWs.once('error', rej); }),
+    new Promise((res, rej) => { pkFanWs.once('open', res); pkFanWs.once('error', rej); }),
+  ]);
+  pkHostWs.send(JSON.stringify({ type: 'join_room', roomId: pkRoomId }));
+  pkFanWs.send(JSON.stringify({ type: 'join_room', roomId: pkRoomId }));
+  await new Promise((r) => setTimeout(r, 80));
+
+  const pkStarted = new Promise((resolve, reject) => {
+    const tm = setTimeout(() => reject(new Error('Timeout waiting for team_pk_start')), 2000);
+    pkFanWs.on('message', (raw) => {
+      const ev = JSON.parse(String(raw));
+      if (ev.type === 'game_state' && ev.games?.party?.teamPk?.active) {
+        clearTimeout(tm);
+        resolve(ev.games.party.teamPk);
+      }
+    });
+  });
+  pkHostWs.send(JSON.stringify({ type: 'team_pk_start', durationMins: 5, title: 'Masti Red vs Blue PK' }));
+  const startedPkState = await pkStarted;
+  assert.equal(startedPkState.active, true);
+
+  const listWhilePk = await api(srv.baseUrl, '/api/rooms?tab=popular', { token: mastiFanToken });
+  assert.equal(listWhilePk.data.rooms.find((r) => r.id === pkRoomId)?.isPkLive, true);
+
+  // Send PK Gloves (1M Coins) -> auto-adds to Red Team & populates Top-3 Supporter Podium
+  const pkGiftRes = await api(srv.baseUrl, '/api/gifts/send', {
+    method: 'POST',
+    token: mastiFanToken,
+    body: { roomId: pkRoomId, recipientId: adminRow.id, giftId: 'gift_pk_gloves', quantity: 1 },
+  });
+  assert.equal(pkGiftRes.status, 201);
+  assert.equal(pkGiftRes.data.topGifters[0].userId, mastiFanId);
+  assert.ok(pkGiftRes.data.topGifters[0].totalCoins >= 1000000);
+
+  const pkRoomSnapshot = await api(srv.baseUrl, `/api/rooms/${pkRoomId}`, { token: mastiFanToken });
+  assert.equal(pkRoomSnapshot.status, 200);
+  assert.equal(pkRoomSnapshot.data.roomPk.active, true);
+  assert.ok(pkRoomSnapshot.data.roomPk.redScore >= 1000000);
+  assert.equal(pkRoomSnapshot.data.topGifters[0].userId, mastiFanId);
+
+  // Animated Sticker Reaction -> broadcasts reaction + persists chat message with stickerId
+  const stkChatP = new Promise((resolve, reject) => {
+    const tm = setTimeout(() => reject(new Error('Timeout waiting for animated sticker chat message')), 2000);
+    pkHostWs.on('message', (raw) => {
+      const ev = JSON.parse(String(raw));
+      if (ev.type === 'chat_message' && ev.message?.meta_json?.includes('stk_kiss')) {
+        clearTimeout(tm);
+        resolve(ev.message);
+      }
+    });
+  });
+  pkFanWs.send(JSON.stringify({ type: 'reaction', stickerId: 'stk_kiss', postChat: true }));
+  const stkChatMsg = await stkChatP;
+  assert.equal(JSON.parse(stkChatMsg.meta_json).stickerId, 'stk_kiss');
+
+  pkHostWs.send(JSON.stringify({ type: 'team_pk_stop' }));
+  await new Promise((r) => setTimeout(r, 80));
+
+  // Animated Sticker in DM
+  const dmStkRes = await api(srv.baseUrl, '/api/messages/dm', {
+    method: 'POST',
+    token: mastiFanToken,
+    body: { receiverId: adminRow.id, content: '', stickerUrl: '/assets/stickers_anim/stk_kiss.webp' },
+  });
+  assert.equal(dmStkRes.status, 201);
+  assert.equal(dmStkRes.data.message.image_url, '/assets/stickers_anim/stk_kiss.webp');
+
+  // Family Daily Check-In (+5,000 Battle XP once per day)
+  await api(srv.baseUrl, '/api/families/create', {
+    method: 'POST',
+    token: mastiFanToken,
+    body: { name: 'Masti Warriors', bio: 'PK & Checkin' },
+  });
+  const famCheckinRes = await api(srv.baseUrl, '/api/families/checkin', {
+    method: 'POST',
+    token: mastiFanToken,
+  });
+  assert.equal(famCheckinRes.status, 201);
+  assert.equal(famCheckinRes.data.addedXp, 5000);
+  assert.equal(famCheckinRes.data.family.checkedInToday, true);
+
+  const dupFamCheckin = await api(srv.baseUrl, '/api/families/checkin', {
+    method: 'POST',
+    token: mastiFanToken,
+  });
+  assert.equal(dupFamCheckin.status, 400);
+
+  pkHostWs.terminate();
+  pkFanWs.terminate();
+  await new Promise((r) => setTimeout(r, 60));
 });

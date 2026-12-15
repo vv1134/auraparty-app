@@ -44,12 +44,21 @@ export function createAppServer(configOverrides = {}) {
 
   const app = express();
   const server = http.createServer(app);
-  const { broadcastToRoom, notifyUser, broadcastGlobal, wss, attachUpgradeServer, setAiCastEngine } =
-    attachWebSocketServer({
-      server,
-      db,
-      jwtSecret: config.jwtSecret,
-    });
+  const {
+    broadcastToRoom,
+    notifyUser,
+    broadcastGlobal,
+    wss,
+    attachUpgradeServer,
+    setAiCastEngine,
+    recordPkGiftScore,
+    isRoomPkActive,
+    getRoomPkSnapshot,
+  } = attachWebSocketServer({
+    server,
+    db,
+    jwtSecret: config.jwtSecret,
+  });
   const aiCast = createAiCastEngine({ db, broadcastToRoom });
   setAiCastEngine(aiCast);
   if (configOverrides.enableAiCast) {
@@ -160,9 +169,9 @@ export function createAppServer(configOverrides = {}) {
 
   app.use('/api/auth', createAuthRouter({ db, config, requireAuth, uploadsDir, verifyGoogleToken: configOverrides.verifyGoogleToken }));
   app.use('/api/admin', createAdminRouter({ db, config, requireAuth, requireAdmin, requireSuperAdmin, aiCast }));
-  app.use('/api/rooms', createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser, uploadsDir }));
+  app.use('/api/rooms', createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser, uploadsDir, isRoomPkActive, getRoomPkSnapshot }));
   app.use('/api/wallet', createWalletRouter({ db, config, requireAuth }));
-  app.use('/api/gifts', createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser, broadcastGlobal }));
+  app.use('/api/gifts', createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser, broadcastGlobal, recordPkGiftScore }));
   app.use('/api/discover', createDiscoverRouter({ db, requireAuth, uploadsDir }));
   app.use('/api/messages', createMessagesRouter({ db, requireAuth, notifyUser, uploadsDir }));
   app.use('/api/rewards', createRewardsRouter({ db, requireAuth }));

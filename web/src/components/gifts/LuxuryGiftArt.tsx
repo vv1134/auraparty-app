@@ -8,13 +8,17 @@ interface LuxuryGiftArtProps {
 }
 
 /**
- * Renders the dedicated Gemini-generated studio 3D transparent artwork for all 58 gifts,
- * with golden/neon rim drop-shadow and automatic SVG icon fallback if asset fails to load.
+ * Renders the looping Gemini-animated 3D WebP sprite for all 66 gifts (with automatic
+ * transparent PNG and studio SVG fallbacks if an asset isn't cached yet).
  */
 export function LuxuryGiftArt({ giftId, category, size = 56 }: LuxuryGiftArtProps) {
-  const [imgErr, setImgErr] = useState(false);
+  const [stage, setStage] = useState<{ id: string; step: 'anim' | 'png' | 'svg' }>({
+    id: giftId,
+    step: 'anim',
+  });
+  const effectiveStep = stage.id === giftId ? stage.step : 'anim';
 
-  if (imgErr || !giftId) {
+  if (effectiveStep === 'svg' || !giftId) {
     return (
       <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
         <AuraIcon name={mapGiftToIconName(giftId, category)} size={size} />
@@ -22,7 +26,11 @@ export function LuxuryGiftArt({ giftId, category, size = 56 }: LuxuryGiftArtProp
     );
   }
 
-  const isWide = giftId === 'gift_sportscar';
+  const isWide = giftId === 'gift_sportscar' || giftId === 'enter_pegasus_chariot';
+  const imgSrc =
+    effectiveStep === 'anim'
+      ? `/assets/gifts_anim/${giftId}.webp`
+      : `/assets/gifts/${giftId}.png`;
 
   return (
     <span
@@ -37,9 +45,14 @@ export function LuxuryGiftArt({ giftId, category, size = 56 }: LuxuryGiftArtProp
       }}
     >
       <img
-        src={`/assets/gifts/${giftId}.png`}
+        src={imgSrc}
         alt=""
-        onError={() => setImgErr(true)}
+        onError={() =>
+          setStage({
+            id: giftId,
+            step: effectiveStep === 'anim' ? 'png' : 'svg',
+          })
+        }
         style={{
           width: isWide ? Math.round(size * 1.18) : size,
           height: isWide ? 'auto' : size,

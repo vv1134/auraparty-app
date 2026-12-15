@@ -13,6 +13,7 @@ import { BadgeChip } from '../components/badges/BadgeChip';
 import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
 import { KickHistoryItem, ModListUser, RoomSettingsModal } from '../components/RoomSettingsModal';
 import { resizeImageToDataUrl } from '../utils/imageResize';
+import { ANIMATED_STICKERS, resolveStickerSpec } from '../utils/animatedStickers';
 import { AppThemeId, getAppTheme } from '../utils/appTheme';
 import { computeRoomLevel, ROOM_LEVEL_SPECS } from '../utils/vipTiers';
 import { getRoomThroneTier } from '../utils/profileTier';
@@ -53,9 +54,11 @@ import {
   LuckyBag,
   RoomGamesState,
   RoomMessage,
+  RoomPkState,
   RoomRocket,
   RoomTheme,
   SeatMember,
+  TopGifter,
   UserProfile,
 } from '../types';
 import {
@@ -165,20 +168,31 @@ interface SeatReactionItem {
   ts: number;
 }
 
-const SEAT_REACTIONS = [
-  { id: 'clap', label: 'Clap', emoji: '👏', image: '/assets/gifts/gift_clap.png', ring: '#fde047' },
-  { id: 'laugh', label: 'Haha!', emoji: '😂', image: '/assets/gifts/gift_disco.png', ring: '#38bdf8' },
-  { id: 'love', label: 'Love', emoji: '❤️', image: '/assets/gifts/gift_heart.png', ring: '#f472b6' },
-  { id: 'fire', label: 'Lit', emoji: '🔥', image: '/assets/gifts/gift_fireworks.png', ring: '#fb923c' },
-  { id: 'kiss', label: 'Kiss', emoji: '😘', image: '/assets/gifts/gift_kiss.png', ring: '#e879f9' },
-  { id: 'party', label: 'Party', emoji: '🎉', image: '/assets/gifts/gift_confetti.png', ring: '#34d399' },
-] as const;
+const SEAT_REACTIONS = ANIMATED_STICKERS.map((s) => ({
+  id: s.id,
+  label: s.label,
+  emoji: s.emoji,
+  image: s.url,
+  ring: s.ring,
+  category: s.category,
+}));
 
 type SeatReactionSpec = (typeof SEAT_REACTIONS)[number];
 
+function formatCompactCoins(n: number): string {
+  const num = Number(n || 0);
+  if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (num >= 1_000) return `${(num / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
+  return String(num);
+}
+
 function SeatReactionOverlay({ reaction }: { reaction?: SeatReactionItem }) {
   if (!reaction) return null;
-  const spec = SEAT_REACTIONS.find((r) => r.id === reaction.reactionId || r.emoji === reaction.emoji) || SEAT_REACTIONS[0];
+  const resolved = resolveStickerSpec(reaction.reactionId);
+  const spec =
+    (resolved && SEAT_REACTIONS.find((r) => r.id === resolved.id)) ||
+    SEAT_REACTIONS.find((r) => r.id === reaction.reactionId || r.emoji === reaction.emoji) ||
+    SEAT_REACTIONS[0];
   return (
     <div
       key={reaction.ts}
@@ -207,8 +221,8 @@ function SeatReactionOverlay({ reaction }: { reaction?: SeatReactionItem }) {
         src={spec.image}
         alt={spec.label}
         style={{
-          width: 44,
-          height: 44,
+          width: 48,
+          height: 48,
           objectFit: 'contain',
           filter: `drop-shadow(0 0 10px ${spec.ring})`,
         }}
@@ -227,7 +241,7 @@ function SeatReactionOverlay({ reaction }: { reaction?: SeatReactionItem }) {
           boxShadow: '0 2px 8px rgba(0,0,0,0.55)',
         }}
       >
-        {spec.id === 'laugh' ? '😂 HAHA!' : `${spec.emoji} ${spec.label}`}
+        {spec.label}
       </span>
     </div>
   );
@@ -245,7 +259,7 @@ function SeatReactionGrid({
       <div style={{ fontSize: 11, fontWeight: 800, color: '#fde047', marginBottom: 6 }}>
         ✨ {title}
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, maxHeight: 170, overflowY: 'auto' }}>
         {SEAT_REACTIONS.map((sr) => (
           <button
             key={sr.id}
@@ -256,18 +270,18 @@ function SeatReactionGrid({
               alignItems: 'center',
               justifyContent: 'center',
               gap: 4,
-              padding: '6px 4px',
+              padding: '5px 4px',
               borderRadius: 12,
               border: `1px solid ${sr.ring}`,
               background: 'rgba(255,255,255,0.08)',
               color: '#fff',
-              fontSize: 11,
+              fontSize: 10,
               fontWeight: 800,
               cursor: 'pointer',
             }}
           >
-            <img src={sr.image} alt={sr.label} style={{ width: 20, height: 20, objectFit: 'contain' }} />
-            <span>{sr.label}</span>
+            <img src={sr.image} alt={sr.label} style={{ width: 24, height: 24, objectFit: 'contain' }} />
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sr.label}</span>
           </button>
         ))}
       </div>
@@ -340,6 +354,14 @@ export function RoomView({
   const [floatingReaction, setFloatingReaction] = useState('');
   const [seatReactions, setSeatReactions] = useState<Record<string, SeatReactionItem>>({});
   const [gamesState, setGamesState] = useState<RoomGamesState | null>(null);
+  const [topGifters, setTopGifters] = useState<TopGifter[]>([]);
+  const [roomPk, setRoomPk] = useState<RoomPkState>({ active: false, redScore: 0, blueScore: 0 });
+  const [pkClockMs, setPkClockMs] = useState(() => Date.now());
+  useEffect(() => {
+    if (!roomPk.active) return;
+    const t = window.setInterval(() => setPkClockMs(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [roomPk.active]);
   const [roomToolsOpen, setRoomToolsOpen] = useState(false);
   const [promoVisible, setPromoVisible] = useState(true);
   const [promoGameIdx, setPromoGameIdx] = useState(0);
@@ -914,6 +936,8 @@ export function RoomView({
           rocket?: RoomRocket;
           rocketLevels?: any[];
           activeLuckyBag?: LuckyBag | null;
+          topGifters?: TopGifter[];
+          roomPk?: RoomPkState;
         }>(`/api/rooms/${roomId}${qs}`),
         apiRequest<{ gifts: GiftItem[] }>('/api/gifts'),
       ]);
@@ -929,6 +953,8 @@ export function RoomView({
       if (roomRes.isChatBanned !== undefined) setIsChatBanned(Boolean(roomRes.isChatBanned));
       if (roomRes.rocket) setRocket(roomRes.rocket);
       if (roomRes.rocketLevels) setRocketLevels(roomRes.rocketLevels);
+      if (Array.isArray(roomRes.topGifters)) setTopGifters(roomRes.topGifters);
+      if (roomRes.roomPk) setRoomPk(roomRes.roomPk);
       if (roomRes.activeLuckyBag && !roomRes.activeLuckyBag.claimed_by_me) {
         callbacksRef.current.onLuckyBagEvent(roomRes.activeLuckyBag);
       }
@@ -1006,9 +1032,12 @@ export function RoomView({
           return;
         } else if (data.type === 'room_announcement' && data.announcement) {
           setRoom((prev) => (prev ? { ...prev, announcement: data.announcement } : prev));
-        } else if (data.type === 'reaction' && (data.emoji || data.reactionId)) {
+        } else if (data.type === 'reaction' && (data.emoji || data.reactionId || data.stickerId)) {
+          const stkSpec = resolveStickerSpec(String(data.stickerId || data.reactionId || ''));
           setFloatingReaction(
-            data.emoji === '✨'
+            stkSpec
+              ? `${stkSpec.emoji} ${data.userName}: ${stkSpec.label}`
+              : data.emoji === '✨'
               ? `✨ ${data.userName} ignited Living Aura! ✨`
               : `${data.userName}: ${data.emoji || '👏'}`
           );
@@ -1017,8 +1046,8 @@ export function RoomView({
           const rKeyUser = data.targetUserId ? `user:${data.targetUserId}` : (!rKeySeat && data.userId ? `user:${data.userId}` : '');
           const ts = Date.now();
           const item: SeatReactionItem = {
-            reactionId: String(data.reactionId || ''),
-            emoji: String(data.emoji || '✨'),
+            reactionId: String(data.stickerId || data.reactionId || ''),
+            emoji: String(data.emoji || stkSpec?.emoji || '✨'),
             senderName: String(data.userName || 'Guest'),
             ts,
           };
@@ -1050,6 +1079,7 @@ export function RoomView({
         } else if (data.type === 'gift_sent') {
           if (data.message) setMessages((prev) => [...prev.slice(-79), data.message]);
           if (data.seats) setSeats(data.seats);
+          if (Array.isArray(data.topGifters)) setTopGifters(data.topGifters);
           if (data.rocket) setRocket(data.rocket);
           if (data.roomLevel || data.roomHeatScore !== undefined) {
             setRoom((prev) =>
@@ -1190,6 +1220,9 @@ export function RoomView({
           setGamesState(data.games);
           if (Array.isArray(data.games?.party?.micRequests)) {
             setMicRequests(data.games.party.micRequests);
+          }
+          if (data.games?.party?.teamPk) {
+            setRoomPk(data.games.party.teamPk);
           }
         } else if (data.type === 'room_video_state' && data.video) {
           if (!data.video.active) {
@@ -2347,6 +2380,172 @@ export function RoomView({
         </div>
       ) : null}
 
+      {/* Masti Top 1/2/3 Supporter Podium + Treasure Shortcut + Live PK Arena HUD */}
+      <div style={{ padding: '0 10px 4px', display: 'flex', flexDirection: 'column', gap: 4, flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5, overflowX: 'auto', scrollbarWidth: 'none' }}>
+          <span
+            style={{
+              ...chipStyle,
+              background: 'linear-gradient(135deg, rgba(245,158,11,0.34), rgba(168,85,247,0.28))',
+              borderColor: 'rgba(253,224,71,0.65)',
+              color: '#fef08a',
+              fontWeight: 900,
+              fontSize: 9.5,
+              flexShrink: 0,
+            }}
+          >
+            👑 Top Supporters
+          </span>
+          {topGifters.length === 0 ? (
+            <span style={{ fontSize: 10, color: 'rgba(226,232,240,0.7)', whiteSpace: 'nowrap' }}>
+              Send a gift to claim Top #1 Throne!
+            </span>
+          ) : (
+            topGifters.slice(0, 3).map((tg, idx) => {
+              const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : '🥉';
+              const borderCol = idx === 0 ? '#fde047' : idx === 1 ? '#e2e8f0' : '#fb923c';
+              return (
+                <button
+                  key={tg.userId}
+                  type="button"
+                  onClick={() => onOpenProfile?.(tg.userId)}
+                  style={{
+                    ...chipStyle,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    padding: '2px 7px',
+                    borderColor: borderCol,
+                    background: idx === 0 ? 'rgba(250,204,21,0.18)' : 'rgba(0,0,0,0.36)',
+                    cursor: 'pointer',
+                    flexShrink: 0,
+                  }}
+                >
+                  <span style={{ fontSize: 10 }}>{medal}</span>
+                  <AvatarDisplay avatarUrl={tg.avatarUrl} size={18} userLevel={tg.userLevel} />
+                  <span style={{ maxWidth: 54, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 800, color: '#fff', fontSize: 10 }}>
+                    {tg.name}
+                  </span>
+                  <span style={{ fontSize: 9.5, fontWeight: 900, color: borderCol }}>
+                    {formatCompactCoins(tg.totalCoins)}
+                  </span>
+                </button>
+              );
+            })
+          )}
+          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+            {isHostOrAdmin ? (
+              <button
+                type="button"
+                onClick={() => {
+                  if (roomPk.active) {
+                    sendWs({ type: 'team_pk_stop' });
+                  } else {
+                    sendWs({ type: 'team_pk_start', durationMins: 5, title: 'Masti Red vs Blue PK' });
+                  }
+                }}
+                style={{
+                  ...chipStyle,
+                  padding: '2px 8px',
+                  fontSize: 9.5,
+                  fontWeight: 900,
+                  cursor: 'pointer',
+                  background: roomPk.active
+                    ? 'linear-gradient(90deg, #ef4444, #b91c1c)'
+                    : 'linear-gradient(90deg, #dc2626, #2563eb)',
+                  borderColor: '#fde047',
+                  color: '#fff',
+                }}
+              >
+                {roomPk.active ? '🛑 End PK' : '🥊 Start PK'}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => {
+                setGiftTargetUser(null);
+                setGiftModalVisible(true);
+              }}
+              style={{
+                ...chipStyle,
+                padding: '2px 7px',
+                fontSize: 9.5,
+                fontWeight: 900,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 3,
+                background: 'linear-gradient(135deg, rgba(250,204,21,0.28), rgba(16,185,129,0.28))',
+                borderColor: '#fde047',
+                color: '#fef08a',
+              }}
+            >
+              <img src="/assets/gifts_anim/gift_treasure_chest.webp" alt="" style={{ width: 14, height: 14, objectFit: 'contain' }} />
+              <span>Treasure</span>
+            </button>
+          </div>
+        </div>
+
+        {roomPk.active ? (() => {
+          const red = Number(roomPk.redScore || 0);
+          const blue = Number(roomPk.blueScore || 0);
+          const total = Math.max(1, red + blue);
+          const redPct = red + blue === 0 ? 50 : Math.max(12, Math.min(88, Math.round((red / total) * 100)));
+          const remSec = roomPk.endsAt ? Math.max(0, Math.floor((roomPk.endsAt - pkClockMs) / 1000)) : 0;
+          const mm = String(Math.floor(remSec / 60)).padStart(2, '0');
+          const ss = String(remSec % 60).padStart(2, '0');
+          return (
+            <div
+              style={{
+                background: 'linear-gradient(90deg, rgba(127,29,29,0.9), rgba(15,23,42,0.92), rgba(30,58,138,0.9))',
+                border: '1.5px solid #fde047',
+                borderRadius: 12,
+                padding: '5px 8px',
+                boxShadow: '0 4px 16px rgba(0,0,0,0.45)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 10, fontWeight: 900, marginBottom: 3 }}>
+                <span style={{ color: '#fca5a5' }}>🔴 RED {red.toLocaleString()}</span>
+                <span style={{ color: '#fde047', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <img src="/assets/gifts_anim/gift_pk_gloves.webp" alt="" style={{ width: 16, height: 16, objectFit: 'contain' }} />
+                  <span>VS • {mm}:{ss}</span>
+                </span>
+                <span style={{ color: '#93c5fd' }}>{blue.toLocaleString()} BLUE 🔵</span>
+              </div>
+              <div style={{ height: 8, borderRadius: 999, background: '#2563eb', overflow: 'hidden', display: 'flex', border: '1px solid rgba(255,255,255,0.28)' }}>
+                <div
+                  style={{
+                    width: `${redPct}%`,
+                    height: '100%',
+                    background: 'linear-gradient(90deg, #ef4444, #f97316)',
+                    transition: 'width 0.35s ease',
+                  }}
+                />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4, gap: 6 }}>
+                <button
+                  type="button"
+                  onClick={() => sendWs({ type: 'team_pk_cheer', side: 'red', points: 25 })}
+                  style={{ background: 'rgba(239,68,68,0.32)', border: '1px solid #f87171', borderRadius: 8, color: '#fee2e2', fontSize: 9.5, fontWeight: 800, padding: '1px 7px', cursor: 'pointer' }}
+                >
+                  +25 Cheer Red
+                </button>
+                <span style={{ fontSize: 9.5, color: '#e2e8f0', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {roomPk.mvpName ? `MVP: ${roomPk.mvpName}` : 'Seats 1–4 vs 5+'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => sendWs({ type: 'team_pk_cheer', side: 'blue', points: 25 })}
+                  style={{ background: 'rgba(59,130,246,0.32)', border: '1px solid #60a5fa', borderRadius: 8, color: '#dbeafe', fontSize: 9.5, fontWeight: 800, padding: '1px 7px', cursor: 'pointer' }}
+                >
+                  +25 Cheer Blue
+                </button>
+              </div>
+            </div>
+          );
+        })() : null}
+      </div>
+
       {/* Dedicated Private 2-Seat 1v1 Audio Duo Stage OR Evolving Royal Throne + Guest Seats */}
       {(() => {
         if (Number(room?.mic_mode || 8) === 2) {
@@ -3063,6 +3262,28 @@ export function RoomView({
             >
               {roomLevel < 3 ? '🔒 Celeb #8 (Lv.3)' : room?.celebrity_seat_enabled ? '⭐ Celeb #8 ON' : '⭐ Celeb #8 OFF'}
             </button>
+            <button
+              onClick={() => {
+                if (roomPk.active) sendWs({ type: 'team_pk_stop' });
+                else sendWs({ type: 'team_pk_start', durationMins: 5, title: 'Masti Red vs Blue PK' });
+                setRoomToolsOpen(false);
+              }}
+              className="room-damask-pill"
+              style={{
+                background: roomPk.active ? 'rgba(239,68,68,0.35)' : 'linear-gradient(135deg, #dc2626, #2563eb)',
+                border: '1px solid #fde047',
+                borderRadius: 12,
+                padding: '4px 8px',
+                color: '#fff',
+                fontSize: 10,
+                fontWeight: 800,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+              }}
+            >
+              {roomPk.active ? '🛑 End PK Battle' : '🥊 Start PK (5m)'}
+            </button>
           </div>
         ) : null}
 
@@ -3220,7 +3441,22 @@ export function RoomView({
                     {m.sender_badge ? <BadgeChip badgeId={m.sender_badge} compact /> : null}
                     <span><VipName name={m.sender_name} vipLevel={m.sender_vip} role={m.sender_role} />:</span>
                   </button>
-                  {m.content}
+                  {(() => {
+                    const chatStk = meta.stickerId ? resolveStickerSpec(String(meta.stickerId)) : undefined;
+                    if (chatStk) {
+                      return (
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                          <img
+                            src={chatStk.url}
+                            alt={chatStk.label}
+                            style={{ width: 58, height: 58, objectFit: 'contain', display: 'block' }}
+                          />
+                          <span style={{ fontSize: 11, color: '#fef08a', fontWeight: 700 }}>{chatStk.label}</span>
+                        </div>
+                      );
+                    }
+                    return m.content;
+                  })()}
                   {meta.tableId ? (
                     <button
                       type="button"
@@ -3424,39 +3660,45 @@ export function RoomView({
             flexDirection: 'column',
             gap: 6,
             padding: '7px 10px',
-            maxHeight: 132,
+            maxHeight: 204,
             overflowY: 'auto',
             flexShrink: 0,
             background: isDamaskMode ? 'rgba(56,6,17,0.97)' : 'rgba(11,15,28,0.97)',
             borderTop: '1px solid rgba(223,176,76,0.45)',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
-            <span style={{ fontSize: 9.5, fontWeight: 900, color: '#fde047', flexShrink: 0 }}>SEAT FX (FREE):</span>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 5 }}>
             {SEAT_REACTIONS.map((sr) => (
               <button
                 key={sr.id}
                 type="button"
                 onClick={() => {
-                  sendWs({ type: 'reaction', reactionId: sr.id, emoji: sr.emoji });
+                  sendWs({
+                    type: 'reaction',
+                    stickerId: sr.id,
+                    reactionId: sr.id,
+                    emoji: sr.emoji,
+                    postChat: true,
+                  });
+                  setEmojiPickerOpen(false);
                 }}
                 style={{
-                  flexShrink: 0,
-                  display: 'inline-flex',
+                  display: 'flex',
+                  flexDirection: 'column',
                   alignItems: 'center',
-                  gap: 4,
-                  background: 'rgba(255,255,255,0.1)',
-                  border: `1px solid ${sr.ring}`,
-                  borderRadius: 999,
-                  padding: '3px 9px',
+                  gap: 2,
+                  background: 'rgba(255,255,255,0.08)',
+                  border: `1px solid ${sr.ring}88`,
+                  borderRadius: 10,
+                  padding: '4px 3px',
                   color: '#fff',
-                  fontSize: 11,
+                  fontSize: 9,
                   fontWeight: 800,
                   cursor: 'pointer',
                 }}
               >
-                <img src={sr.image} alt={sr.label} style={{ width: 18, height: 18, objectFit: 'contain' }} />
-                <span>{sr.label}</span>
+                <img src={sr.image} alt={sr.label} style={{ width: 32, height: 32, objectFit: 'contain' }} />
+                <span style={{ maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sr.label}</span>
               </button>
             ))}
           </div>

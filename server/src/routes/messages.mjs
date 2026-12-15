@@ -3,10 +3,13 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { saveMediaDataUrl } from '../mediaStore.mjs';
 
+const VALID_STICKER_RE = /^\/assets\/stickers_anim\/stk_[a-z0-9_]+\.webp$/;
+
 const dmSchema = z.object({
   receiverId: z.string().min(1),
   content: z.string().trim().max(500).optional().default(''),
   imageDataUrl: z.string().max(3_500_000).optional().default(''),
+  stickerUrl: z.string().trim().max(160).optional().default(''),
 });
 
 /**
@@ -109,15 +112,18 @@ export function createMessagesRouter({ db, requireAuth, notifyUser, uploadsDir }
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0].message });
     }
-    const { receiverId, content, imageDataUrl } = parsed.data;
-    if (!content && !imageDataUrl) {
-      return res.status(400).json({ error: 'Please write a message or select a photo.' });
+    const { receiverId, content, imageDataUrl, stickerUrl } = parsed.data;
+    const validSticker = stickerUrl && VALID_STICKER_RE.test(stickerUrl) ? stickerUrl : '';
+    if (!content && !imageDataUrl && !validSticker) {
+      return res.status(400).json({ error: 'Please write a message, pick a sticker, or select a photo.' });
     }
     const peer = db.prepare('SELECT id FROM users WHERE id = ?').get(receiverId);
     if (!peer) return res.status(404).json({ error: 'Recipient not found' });
 
     let imageUrl = '';
-    if (imageDataUrl) {
+    if (validSticker) {
+      imageUrl = validSticker;
+    } else if (imageDataUrl) {
       try {
         imageUrl = saveMediaDataUrl({
           db,
@@ -134,7 +140,7 @@ export function createMessagesRouter({ db, requireAuth, notifyUser, uploadsDir }
 
     const id = `dm_${crypto.randomUUID()}`;
     const now = new Date().toISOString();
-    const previewText = content || '📷 Sent a photo';
+    const previewText = content || (validSticker ? '✨ Sent an animated sticker' : '📷 Sent a photo');
     db.prepare(
       `INSERT INTO direct_messages (id, sender_id, receiver_id, content, image_url, is_read, created_at)
        VALUES (?, ?, ?, ?, ?, 0, ?)`

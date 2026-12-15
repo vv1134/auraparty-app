@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ImagePlus, Send, X } from 'lucide-react';
+import { ImagePlus, Send, Smile, X } from 'lucide-react';
 import { apiRequest, resolveMediaUrl } from '../api';
+import { ANIMATED_STICKERS } from '../utils/animatedStickers';
 import { resizeImageToDataUrl } from '../utils/imageResize';
 import { AvatarDisplay } from './AvatarDisplay';
 import { VipName } from './VipName';
@@ -39,6 +40,7 @@ export function DirectChatModal({ peer, currentUserId, onClose, onOpenProfile, o
   const [text, setText] = useState('');
   const [pendingPhoto, setPendingPhoto] = useState('');
   const [zoomPhoto, setZoomPhoto] = useState('');
+  const [showStickers, setShowStickers] = useState(false);
   const [sending, setSending] = useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
 
@@ -85,6 +87,23 @@ export function DirectChatModal({ peer, currentUserId, onClose, onOpenProfile, o
       setPendingPhoto('');
     } catch (err: any) {
       onToast?.(err.message || 'Could not send message');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleSendSticker = async (stickerUrl: string) => {
+    if (sending) return;
+    setSending(true);
+    setShowStickers(false);
+    try {
+      const res = await apiRequest<{ message: DmRow }>('/api/messages/dm', {
+        method: 'POST',
+        body: { receiverId: peer.id, content: '', stickerUrl },
+      });
+      setMessages((prev) => [...prev, res.message]);
+    } catch (err: any) {
+      onToast?.(err.message || 'Could not send sticker');
     } finally {
       setSending(false);
     }
@@ -183,43 +202,58 @@ export function DirectChatModal({ peer, currentUserId, onClose, onOpenProfile, o
           ) : (
             messages.map((m) => {
               const mine = m.sender_id === currentUserId;
+              const isSticker = String(m.image_url || '').startsWith('/assets/stickers_anim/');
               return (
                 <div
                   key={m.id}
                   style={{
                     alignSelf: mine ? 'flex-end' : 'flex-start',
                     maxWidth: '78%',
-                    background: mine
+                    background: isSticker
+                      ? 'rgba(15, 23, 42, 0.55)'
+                      : mine
                       ? 'linear-gradient(135deg, #27b85c, #0f766e)'
                       : 'rgba(255,255,255,0.1)',
-                    border: mine ? '1px solid #6ee7b7' : '1px solid rgba(255,255,255,0.14)',
+                    border: isSticker
+                      ? '1px solid rgba(250, 204, 21, 0.35)'
+                      : mine
+                      ? '1px solid #6ee7b7'
+                      : '1px solid rgba(255,255,255,0.14)',
                     borderRadius: 14,
-                    padding: '8px 12px',
+                    padding: isSticker ? '6px 10px' : '8px 12px',
                     fontSize: 13,
                     color: '#fff',
                   }}
                 >
                   {m.image_url ? (
-                    <button
-                      type="button"
-                      onClick={() => setZoomPhoto(resolveMediaUrl(m.image_url))}
-                      style={{
-                        display: 'block',
-                        padding: 0,
-                        border: 'none',
-                        background: 'none',
-                        cursor: 'pointer',
-                        marginBottom: m.content ? 6 : 0,
-                        borderRadius: 10,
-                        overflow: 'hidden',
-                      }}
-                    >
+                    isSticker ? (
                       <img
                         src={resolveMediaUrl(m.image_url)}
-                        alt="Chat attachment"
-                        style={{ maxWidth: 210, maxHeight: 220, borderRadius: 10, display: 'block', objectFit: 'cover' }}
+                        alt="Animated Sticker"
+                        style={{ width: 82, height: 82, objectFit: 'contain', display: 'block', margin: '0 auto' }}
                       />
-                    </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setZoomPhoto(resolveMediaUrl(m.image_url))}
+                        style={{
+                          display: 'block',
+                          padding: 0,
+                          border: 'none',
+                          background: 'none',
+                          cursor: 'pointer',
+                          marginBottom: m.content ? 6 : 0,
+                          borderRadius: 10,
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <img
+                          src={resolveMediaUrl(m.image_url)}
+                          alt="Chat attachment"
+                          style={{ maxWidth: 210, maxHeight: 220, borderRadius: 10, display: 'block', objectFit: 'cover' }}
+                        />
+                      </button>
+                    )
                   ) : null}
                   {m.content ? <div>{m.content}</div> : null}
                   <div style={{ fontSize: 9, opacity: 0.7, marginTop: 3, textAlign: mine ? 'right' : 'left' }}>
@@ -265,7 +299,68 @@ export function DirectChatModal({ peer, currentUserId, onClose, onOpenProfile, o
           </div>
         ) : null}
 
+        {showStickers ? (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(6, 1fr)',
+              gap: 6,
+              padding: '8px 6px',
+              marginTop: 6,
+              borderRadius: 12,
+              background: 'rgba(15, 23, 42, 0.92)',
+              border: '1px solid rgba(250, 204, 21, 0.35)',
+              maxHeight: 170,
+              overflowY: 'auto',
+            }}
+          >
+            {ANIMATED_STICKERS.map((st) => (
+              <button
+                key={st.id}
+                type="button"
+                onClick={() => handleSendSticker(st.url)}
+                style={{
+                  background: 'rgba(255,255,255,0.06)',
+                  border: `1px solid ${st.ring}55`,
+                  borderRadius: 10,
+                  padding: 4,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 2,
+                }}
+              >
+                <img src={st.url} alt={st.label} style={{ width: 38, height: 38, objectFit: 'contain' }} />
+                <span style={{ fontSize: 8.5, color: '#cbd5e1', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
+                  {st.label}
+                </span>
+              </button>
+            ))}
+          </div>
+        ) : null}
+
         <form onSubmit={handleSend} style={{ display: 'flex', alignItems: 'center', gap: 6, paddingTop: 8 }}>
+          <button
+            type="button"
+            onClick={() => setShowStickers((v) => !v)}
+            title="Animated Stickers"
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 12,
+              background: showStickers ? 'rgba(250,204,21,0.22)' : 'rgba(255,255,255,0.12)',
+              border: '1px solid rgba(250,204,21,0.45)',
+              color: '#fde047',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          >
+            <Smile size={18} />
+          </button>
           <label
             title="Send Photo"
             style={{

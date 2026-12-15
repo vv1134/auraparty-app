@@ -123,6 +123,23 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
     }
   };
 
+  const handleCheckin = async () => {
+    setBusy(true);
+    try {
+      const res = await apiRequest<any>('/api/families/checkin', { method: 'POST' });
+      await loadFamilies();
+      if (res?.prog?.leveledUp) {
+        onToast(`🎉 Family Check-In +5,000 XP! Leveled Up to Lv.${res.prog.level}!`);
+      } else {
+        onToast('✅ Daily Family Check-In claimed: +5,000 Battle XP!');
+      }
+    } catch (err: any) {
+      onToast(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const myFamily = data?.myFamily;
   const families = (data?.families || []) as any[];
   const levelTiers = (data?.levelTiers || DEFAULT_LEVEL_TIERS) as typeof DEFAULT_LEVEL_TIERS;
@@ -293,8 +310,27 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
                 </div>
               </div>
 
-              {/* Boost Family Level Card */}
+              {/* Daily Family Battle Check-In + Boost Family Level Card */}
               <div className="card-white" style={{ marginBottom: 14, borderColor: 'rgba(250,204,21,0.45)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                  <div>
+                    <strong style={{ fontSize: 13, color: '#fde047', display: 'block' }}>Daily Family Battle Check-In</strong>
+                    <div style={{ fontSize: 10.5, color: '#a7f3d0' }}>Free +5,000 XP once every day for your Clan</div>
+                  </div>
+                  <button
+                    disabled={busy || Boolean(myFamily.checkedInToday)}
+                    onClick={handleCheckin}
+                    className="gold-btn"
+                    style={{
+                      padding: '7px 12px',
+                      fontSize: 11,
+                      opacity: myFamily.checkedInToday ? 0.55 : 1,
+                      flexShrink: 0,
+                    }}
+                  >
+                    {myFamily.checkedInToday ? 'Checked In ✓' : 'Claim +5K XP'}
+                  </button>
+                </div>
                 <strong style={{ fontSize: 13, color: '#fde047' }}>Level Up Family & Expand Member Slots</strong>
                 <div style={{ fontSize: 11, color: '#cbd5e1', margin: '4px 0 8px' }}>
                   Every room gift automatically grants Family XP (1 Coin = 1 XP), or contribute Real Coins below to level up faster:

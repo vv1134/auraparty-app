@@ -103,6 +103,29 @@ export interface RoomRow {
   mic_mode?: number;
   has_passcode?: number | boolean;
   is_featured: number;
+  isPkLive?: boolean;
+}
+
+export interface TopGifter {
+  userId: string;
+  uid?: string;
+  name: string;
+  avatarUrl?: string;
+  vipLevel?: number;
+  userLevel?: number;
+  equippedFrame?: string;
+  totalCoins: number;
+}
+
+export interface RoomPkState {
+  active: boolean;
+  title?: string;
+  startsAt?: number;
+  endsAt?: number;
+  redScore: number;
+  blueScore: number;
+  mvpName?: string;
+  lastResult?: string;
 }
 
 export interface SeatMember {

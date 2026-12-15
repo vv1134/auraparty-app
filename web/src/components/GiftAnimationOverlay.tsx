@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { EntranceEvent, GiftAnimEvent } from '../types';
 import { AvatarDisplay } from './AvatarDisplay';
 import { formatUserLevelBadge, VipName } from './VipName';
@@ -340,6 +340,14 @@ const ENTER_META: Record<string, EnterVisualMeta> = {
     gradient: 'linear-gradient(135deg, #0369a1 0%, #38bdf8 60%, #e0f2fe 100%)',
     aura: '#38bdf8',
   },
+  enter_pegasus_chariot: {
+    label: 'White Pegasus Sky Chariot Descends!',
+    svgIcon: 'crown',
+    png: '/assets/store/enter_pegasus_chariot.png',
+    animName: 'chariotGallopIn',
+    gradient: 'linear-gradient(135deg, #be185d 0%, #f472b6 45%, #fde047 100%)',
+    aura: '#f472b6',
+  },
 };
 
 const TIER_VISUAL: Record<string, { label: string; animName: string; duration: string; accent: string }> = {
@@ -418,6 +426,30 @@ function resolveGiftChoreography(
       particleMode: 'speed_blaze',
     };
   }
+  if (giftId === 'gift_pk_gloves') {
+    return {
+      anim: 'prankImpact',
+      duration: '3.4s',
+      motifLabel: 'KNOCKOUT PK STRIKE!',
+      particleMode: 'speed_blaze',
+    };
+  }
+  if (giftId === 'gift_pegasus_wings') {
+    return {
+      anim: 'flowerBloom',
+      duration: '4.1s',
+      motifLabel: 'Celestial Pegasus Ascension!',
+      particleMode: 'rose_petal_bloom',
+    };
+  }
+  if (giftId === 'gift_golden_dragon' || giftId === 'gift_treasure_chest') {
+    return {
+      anim: 'royalCrownDescend',
+      duration: giftId === 'gift_golden_dragon' ? '4.8s' : '4.2s',
+      motifLabel: giftId === 'gift_golden_dragon' ? 'GOLDEN DRAGON THUNDER!' : 'ROYAL TREASURE JACKPOT!',
+      particleMode: 'royal_shower',
+    };
+  }
   if (['gift_crown', 'gift_palace', 'gift_castle', 'gift_villa', 'gift_gem', 'gift_ring', 'gift_necklace', 'gift_lion', 'gift_tiger', 'gift_peacock', 'gift_trophy', 'gift_medal', 'gift_diya', 'gift_lantern', 'gift_crescent'].includes(giftId)) {
     return {
       anim: 'royalCrownDescend',
@@ -434,9 +466,199 @@ function resolveGiftChoreography(
   };
 }
 
+interface VideoStageFxProps {
+  activeKey: string;
+  targetX: number;
+  targetY: number;
+  palette: string[];
+  lightning?: boolean;
+  intense?: boolean;
+}
+
+/**
+ * 60fps HTML5 Canvas video-stage VFX engine adding firework bursts, rotating aurora rays,
+ * rising gold coins/petals, and lightning bolts whenever a gift or VIP ride enters the stage.
+ */
+function VideoStageCanvas({ activeKey, targetX, targetY, palette, lightning, intense }: VideoStageFxProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const paletteKey = palette.join(',');
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const parent = canvas.parentElement;
+    const w = parent?.clientWidth || 390;
+    const h = parent?.clientHeight || 760;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    type Spark = {
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      size: number;
+      alpha: number;
+      decay: number;
+      color: string;
+      kind: 'spark' | 'ribbon' | 'coin';
+      rot: number;
+      vrot: number;
+    };
+
+    const sparks: Spark[] = [];
+    const spawnBurst = (cx: number, cy: number, count: number) => {
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
+        const speed = (intense ? 2.4 : 1.7) + Math.random() * (intense ? 5.2 : 3.5);
+        const kind = i % 5 === 0 ? 'coin' : i % 3 === 0 ? 'ribbon' : 'spark';
+        sparks.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(ang) * speed,
+          vy: Math.sin(ang) * speed - 0.8,
+          size: kind === 'coin' ? 4.5 + Math.random() * 2.5 : 2.4 + Math.random() * 3.6,
+          alpha: 0.95,
+          decay: 0.011 + Math.random() * 0.012,
+          color: palette[i % palette.length],
+          kind,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.18,
+        });
+      }
+    };
+
+    spawnBurst(targetX, targetY, intense ? 56 : 34);
+    let burstTick = 0;
+    let frame = 0;
+    let rafId = 0;
+
+    const render = () => {
+      frame += 1;
+      burstTick += 1;
+      ctx.clearRect(0, 0, w, h);
+
+      // Rotating celebration spotlight rays around target/stage center
+      ctx.save();
+      ctx.translate(targetX, targetY);
+      ctx.rotate(frame * 0.012);
+      const rayCount = intense ? 12 : 8;
+      for (let r = 0; r < rayCount; r++) {
+        ctx.rotate((Math.PI * 2) / rayCount);
+        const grad = ctx.createLinearGradient(0, 0, 0, -Math.max(w, h) * 0.65);
+        grad.addColorStop(0, `${palette[r % palette.length]}38`);
+        grad.addColorStop(1, 'transparent');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(-6, 0);
+        ctx.lineTo(6, 0);
+        ctx.lineTo(28, -Math.max(w, h) * 0.6);
+        ctx.lineTo(-28, -Math.max(w, h) * 0.6);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Secondary colorful firework pops across the stage
+      if (burstTick === 24 || (intense && burstTick % 42 === 0 && frame < 200)) {
+        spawnBurst(w * (0.2 + Math.random() * 0.6), h * (0.18 + Math.random() * 0.32), intense ? 36 : 24);
+      }
+
+      // Electric golden/cyan lightning arcs for Masti Dragon & PK Gloves
+      if (lightning && frame % 16 < 5) {
+        ctx.save();
+        ctx.strokeStyle = frame % 2 === 0 ? '#fde047' : '#38bdf8';
+        ctx.lineWidth = 2.4;
+        ctx.shadowColor = '#fde047';
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        let lx = w * (0.2 + Math.random() * 0.6);
+        let ly = 24;
+        ctx.moveTo(lx, ly);
+        while (ly < targetY + 40) {
+          lx += (Math.random() - 0.5) * 44;
+          ly += 24 + Math.random() * 28;
+          ctx.lineTo(lx, ly);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Particle integration & draw
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const p = sparks[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += p.kind === 'coin' ? 0.08 : 0.05;
+        p.vx *= 0.988;
+        p.rot += p.vrot;
+        p.alpha -= p.decay;
+        if (p.alpha <= 0.02 || p.y > h + 20) {
+          sparks.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 8;
+        if (p.kind === 'coin') {
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.size, p.size * 0.72, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.kind === 'ribbon') {
+          ctx.fillRect(-p.size * 1.4, -p.size * 0.45, p.size * 2.8, p.size * 0.9);
+        } else {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size * 0.85, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      if (frame < 260) {
+        rafId = window.requestAnimationFrame(render);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(render);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [activeKey, targetX, targetY, intense, lightning, paletteKey]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      style={{
+        position: 'absolute',
+        inset: 0,
+        width: '100%',
+        height: '100%',
+        pointerEvents: 'none',
+        zIndex: 0,
+      }}
+    />
+  );
+}
+
 export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimationOverlayProps) {
   const [failedEnterId, setFailedEnterId] = useState('');
   const enterErr = Boolean(entranceEvent && failedEnterId === entranceEvent.id);
+
+  const stageKey = giftEvent?.id || entranceEvent?.id || '';
+  const stagePalette = giftEvent
+    ? ['gift_pegasus_wings', 'gift_rose', 'gift_kiss'].includes(giftEvent.giftId)
+      ? ['#f472b6', '#fde047', '#ffffff', '#c084fc']
+      : ['gift_golden_dragon', 'gift_treasure_chest', 'gift_pk_gloves'].includes(giftEvent.giftId)
+      ? ['#fde047', '#f97316', '#38bdf8', '#10b981']
+      : ['#facc15', '#34d399', '#f472b6', '#38bdf8']
+    : ['#fde047', '#34d399', '#60a5fa', '#f472b6'];
 
   return (
     <div
@@ -448,6 +670,22 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
         overflow: 'hidden',
       }}
     >
+      {stageKey ? (
+        <VideoStageCanvas
+          activeKey={stageKey}
+          targetX={giftEvent?.targetPoint?.x ?? 195}
+          targetY={giftEvent?.targetPoint?.y ?? 260}
+          palette={stagePalette}
+          lightning={
+            Boolean(giftEvent && ['gift_golden_dragon', 'gift_pk_gloves', 'gift_treasure_chest'].includes(giftEvent.giftId)) ||
+            giftEvent?.tier === 'SS'
+          }
+          intense={Boolean(
+            (giftEvent && (giftEvent.tier === 'S' || giftEvent.tier === 'SS' || giftEvent.giftId.startsWith('gift_masti') || ['gift_golden_dragon', 'gift_pegasus_wings', 'gift_treasure_chest', 'gift_pk_gloves'].includes(giftEvent.giftId))) ||
+              entranceEvent
+          )}
+        />
+      ) : null}
       {/* Premium Welcome Carpet & VIP Admission Mount Animations */}
       {entranceEvent ? (
         (() => {

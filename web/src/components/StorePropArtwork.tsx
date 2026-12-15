@@ -22,6 +22,9 @@ const STORE_PNG_ITEMS = new Set([
   'vip_frame_9',
   'vip_frame_10',
   'vip_frame_super_admin',
+  'frame_masti_angel_wings',
+  'frame_masti_flame_crown',
+  'frame_masti_sapphire_wings',
   'vip_enter_1',
   'vip_enter_2',
   'vip_enter_3',
@@ -36,6 +39,7 @@ const STORE_PNG_ITEMS = new Set([
   'enter_golden_knight',
   'enter_neon_phoenix',
   'enter_royal_chariot',
+  'enter_pegasus_chariot',
   'enter_butterfly',
   'enter_love_car',
   'enter_hypercar',
@@ -122,7 +126,7 @@ export function StorePropArtwork({ item, user, large = false }: StorePropArtwork
     const enterAnim =
       item.id === 'enter_butterfly'
         ? 'butterflyFlutterIn 3.4s ease-in-out infinite'
-        : item.id === 'enter_royal_chariot' || item.id === 'enter_golden_knight'
+        : item.id === 'enter_royal_chariot' || item.id === 'enter_golden_knight' || item.id === 'enter_pegasus_chariot'
           ? 'chariotGallopIn 3.4s ease-in-out infinite'
           : item.id === 'enter_neon_phoenix' || item.id === 'enter_ice_wolf'
             ? 'phoenixSoarIn 3.4s ease-in-out infinite'
@@ -134,7 +138,7 @@ export function StorePropArtwork({ item, user, large = false }: StorePropArtwork
           alt={item.name}
           onError={() => setImgErr(true)}
           style={{
-            width: isBubble || isCard ? (large ? 228 : '92%') : (item.id.startsWith('vip_enter_') || ['enter_hypercar', 'enter_love_car', 'enter_royal_chariot'].includes(item.id)) ? (large ? 236 : 148) : large ? 138 : 82,
+            width: isBubble || isCard ? (large ? 228 : '92%') : (item.id.startsWith('vip_enter_') || ['enter_hypercar', 'enter_love_car', 'enter_royal_chariot', 'enter_pegasus_chariot'].includes(item.id)) ? (large ? 236 : 148) : large ? 138 : 82,
             height: isBubble || isCard ? 'auto' : large ? 116 : 74,
             maxHeight: large ? 122 : 80,
             objectFit: 'contain',

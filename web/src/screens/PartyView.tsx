@@ -75,7 +75,7 @@ export function PartyView({
   onToast,
 }: PartyViewProps) {
   const [headerTab, setHeaderTab] = useState<'mine' | 'party' | 'events'>('party');
-  const [filterPill, setFilterPill] = useState<'popular' | 'new'>('popular');
+  const [filterPill, setFilterPill] = useState<'popular' | 'new' | 'pk'>('popular');
   const [rooms, setRooms] = useState<RoomRow[]>([]);
   const [createVisible, setCreateVisible] = useState(false);
   const [newTitle, setNewTitle] = useState('');
@@ -126,7 +126,7 @@ export function PartyView({
   };
 
   const loadRooms = useCallback(async () => {
-    const queryTab = headerTab === 'party' ? filterPill : headerTab === 'events' ? 'popular' : headerTab;
+    const queryTab = headerTab === 'party' ? (filterPill === 'pk' ? 'popular' : filterPill) : headerTab === 'events' ? 'popular' : headerTab;
     const [roomsRes, rewardRes] = await Promise.all([
       apiRequest<{ rooms: RoomRow[] }>(`/api/rooms?tab=${queryTab}`),
       apiRequest<{ checkedInToday: boolean }>('/api/rewards/summary'),
@@ -175,7 +175,11 @@ export function PartyView({
     }
   };
 
-  const sortedRooms = [...rooms].sort((a, b) => (b.is_featured || 0) - (a.is_featured || 0));
+  const visibleRooms =
+    headerTab === 'party' && filterPill === 'pk'
+      ? rooms.filter((r) => Boolean(r.isPkLive))
+      : rooms;
+  const sortedRooms = [...visibleRooms].sort((a, b) => (Number(Boolean(b.isPkLive)) - Number(Boolean(a.isPkLive))) || ((b.is_featured || 0) - (a.is_featured || 0)));
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', position: 'relative', background: 'var(--bg-light)' }}>
@@ -452,6 +456,7 @@ export function PartyView({
         >
           {[
             { key: 'popular', label: 'Popular', icon: 'trophy' as AuraIconName, active: filterPill === 'popular' && headerTab === 'party', onClick: () => { setHeaderTab('party'); setFilterPill('popular'); } },
+            { key: 'pk', label: 'PK Live', icon: 'vip' as AuraIconName, active: filterPill === 'pk' && headerTab === 'party', onClick: () => { setHeaderTab('party'); setFilterPill('pk'); } },
             { key: 'new', label: 'New', icon: 'sparkles' as AuraIconName, active: filterPill === 'new' && headerTab === 'party', onClick: () => { setHeaderTab('party'); setFilterPill('new'); } },
             { key: 'events_hub', label: '24h Events', icon: 'crown' as AuraIconName, active: headerTab === 'events', onClick: () => setHeaderTab('events') },
             { key: 'games', label: '9 Games', icon: 'gamepad' as AuraIconName, active: false, onClick: () => onOpenGames?.() },
@@ -593,23 +598,40 @@ export function PartyView({
                       zIndex: 2,
                     }}
                   >
-                    <span
-                      style={{
-                        background:
-                          room.is_featured === 1
-                            ? 'linear-gradient(90deg, #e11d74, #9333ea)'
-                            : 'rgba(10, 4, 24, 0.68)',
-                        backdropFilter: 'blur(6px)',
-                        border: '1px solid rgba(255,255,255,0.18)',
-                        color: '#fff',
-                        fontSize: 9.5,
-                        fontWeight: 600,
-                        padding: '2px 7px',
-                        borderRadius: 6,
-                      }}
-                    >
-                      {room.is_featured === 1 ? 'Hot' : `VIP ${room.host_vip || 1}`}
-                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                      <span
+                        style={{
+                          background:
+                            room.is_featured === 1
+                              ? 'linear-gradient(90deg, #e11d74, #9333ea)'
+                              : 'rgba(10, 4, 24, 0.68)',
+                          backdropFilter: 'blur(6px)',
+                          border: '1px solid rgba(255,255,255,0.18)',
+                          color: '#fff',
+                          fontSize: 9.5,
+                          fontWeight: 600,
+                          padding: '2px 7px',
+                          borderRadius: 6,
+                        }}
+                      >
+                        {room.is_featured === 1 ? 'Hot' : `VIP ${room.host_vip || 1}`}
+                      </span>
+                      {room.isPkLive ? (
+                        <span
+                          style={{
+                            background: 'linear-gradient(90deg, #ef4444, #f97316)',
+                            border: '1px solid rgba(254,240,138,0.55)',
+                            color: '#fff',
+                            fontSize: 9,
+                            fontWeight: 800,
+                            padding: '2px 6px',
+                            borderRadius: 6,
+                          }}
+                        >
+                          PK
+                        </span>
+                      ) : null}
+                    </div>
 
                     <span
                       style={{

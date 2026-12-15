@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import { verifyToken } from './auth.mjs';
-import { QUIZ_BANK, WORD_PUZZLES } from './config.mjs';
+import { ANIMATED_STICKERS, QUIZ_BANK, WORD_PUZZLES } from './config.mjs';
 import { recomputeRoomLevel } from './db.mjs';
 import { recordEventProgress } from './eventsEngine.mjs';
 
@@ -286,20 +286,26 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
           pendingExitTimers.set(timerKey, cleanupTimer);
         }
       }
-      const nextMembers = Math.max(1, remVisitors.length);
-      db.prepare('UPDATE rooms SET member_count = ? WHERE id = ?').run(nextMembers, prevRoomId);
-      const statsRow = db.prepare('SELECT heat_score, member_count, peak_visitors FROM rooms WHERE id = ?').get(prevRoomId);
-      broadcastToRoom(prevRoomId, {
-        type: 'room_visitors',
-        roomId: prevRoomId,
-        visitors: remVisitors,
-      });
-      if (statsRow) {
-        broadcastToRoom(prevRoomId, {
-          type: 'room_stats_updated',
-          roomId: prevRoomId,
-          ...statsRow,
-        });
+      if (db.isOpen !== false) {
+        try {
+          const nextMembers = Math.max(1, remVisitors.length);
+          db.prepare('UPDATE rooms SET member_count = ? WHERE id = ?').run(nextMembers, prevRoomId);
+          const statsRow = db.prepare('SELECT heat_score, member_count, peak_visitors FROM rooms WHERE id = ?').get(prevRoomId);
+          broadcastToRoom(prevRoomId, {
+            type: 'room_visitors',
+            roomId: prevRoomId,
+            visitors: remVisitors,
+          });
+          if (statsRow) {
+            broadcastToRoom(prevRoomId, {
+              type: 'room_stats_updated',
+              roomId: prevRoomId,
+              ...statsRow,
+            });
+          }
+        } catch {
+          // Ignore DB closed during server teardown
+        }
       }
     }
     ws.hasMic = false;
@@ -734,16 +740,77 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
         return;
       }
 
-      // Room Party Feature: Team PK / Mic PK
+      // Room Party Feature: Masti Red vs Blue Live PK Battle
       if (msg.type === 'team_pk_start') {
-        const mode = msg.mode === 'mic_pk' ? 'Mic PK Battle' : 'Team PK (Seats 1-4 vs 5-8)';
+        const roomRow = db.prepare('SELECT id, host_id FROM rooms WHERE id = ?').get(roomId);
+        if (!isRoomControllerWs(roomRow, user)) {
+          sendJson(ws, { type: 'error_notice', error: 'Only Room Host or Admin can start PK Battle' });
+          return;
+        }
+        const durationMins = [3, 5, 10].includes(Number(msg.durationMins)) ? Number(msg.durationMins) : 5;
+        const mode = String(msg.title || (msg.mode === 'mic_pk' ? 'Masti Mic PK Battle' : 'Masti Red vs Blue PK')).slice(0, 48);
         games.party.teamPk = {
           active: true,
           title: mode,
-          endsAt: Date.now() + 180000,
+          startsAt: Date.now(),
+          endsAt: Date.now() + durationMins * 60000,
           redScore: 0,
           blueScore: 0,
+          mvpName: '',
         };
+        broadcastToRoom(roomId, {
+          type: 'chat_message',
+          roomId,
+          message: {
+            id: `sys_pk_${crypto.randomUUID()}`,
+            room_id: roomId,
+            user_id: user.id,
+            sender_name: '🥊 PK Arena',
+            type: 'game',
+            content: `🥊 ${mode} STARTED (${durationMins}m)! Send gifts to Red Team (Seats 1–4) or Blue Team (Seats 5+)!`,
+            created_at: new Date().toISOString(),
+          },
+        });
+        broadcastToRoom(roomId, { type: 'game_state', roomId, games: sanitizeGameState(games) });
+        return;
+      }
+
+      if (msg.type === 'team_pk_stop') {
+        const roomRow = db.prepare('SELECT id, host_id FROM rooms WHERE id = ?').get(roomId);
+        if (!isRoomControllerWs(roomRow, user)) {
+          sendJson(ws, { type: 'error_notice', error: 'Only Room Host or Admin can end PK Battle' });
+          return;
+        }
+        const curPk = games.party.teamPk;
+        const red = Number(curPk?.redScore || 0);
+        const blue = Number(curPk?.blueScore || 0);
+        const winText =
+          red === blue
+            ? `🤝 PK Battle Ended in a DRAW (${red.toLocaleString()} vs ${blue.toLocaleString()})!`
+            : red > blue
+            ? `🏆 RED TEAM WINS PK Battle (${red.toLocaleString()} vs ${blue.toLocaleString()})!`
+            : `🏆 BLUE TEAM WINS PK Battle (${blue.toLocaleString()} vs ${red.toLocaleString()})!`;
+        games.party.teamPk = {
+          active: false,
+          title: curPk?.title || 'Masti PK Battle',
+          endsAt: 0,
+          redScore: red,
+          blueScore: blue,
+          lastResult: winText,
+        };
+        broadcastToRoom(roomId, {
+          type: 'chat_message',
+          roomId,
+          message: {
+            id: `sys_pkend_${crypto.randomUUID()}`,
+            room_id: roomId,
+            user_id: user.id,
+            sender_name: '🏆 PK Result',
+            type: 'game',
+            content: winText,
+            created_at: new Date().toISOString(),
+          },
+        });
         broadcastToRoom(roomId, { type: 'game_state', roomId, games: sanitizeGameState(games) });
         return;
       }
@@ -832,17 +899,21 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
         return;
       }
 
-      // Live Reaction & Free On-Seat Animation pulse
-      if (msg.type === 'reaction' && (msg.emoji || msg.reactionId)) {
-        const allowedEmojis = ['👏', '❤️', '🔥', '😂', '👑', '🎉', '😘', '😭', '🥳', '✨'];
-        const allowedIds = ['clap', 'laugh', 'love', 'fire', 'kiss', 'party'];
-        const emojiMap = { clap: '👏', laugh: '😂', love: '❤️', fire: '🔥', kiss: '😘', party: '🎉' };
-        const idByEmoji = { '👏': 'clap', '😂': 'laugh', '❤️': 'love', '🔥': 'fire', '😘': 'kiss', '🎉': 'party' };
-        const reactionId = allowedIds.includes(String(msg.reactionId || '')) ? String(msg.reactionId) : '';
-        const emoji = allowedEmojis.includes(String(msg.emoji || ''))
+      // Live Reaction, Animated Masti GIF/WebP Stickers & On-Seat Pulse
+      if (msg.type === 'reaction' && (msg.emoji || msg.reactionId || msg.stickerId)) {
+        const allowedEmojis = ['👏', '❤️', '🔥', '😂', '👑', '🎉', '😘', '😭', '🥳', '✨', '😍', '🤑', '🥊', '😇', '🥁', '☕', '🙏', '🎤', '🍀', '🚀', '🌹', '🌙'];
+        const legacyMap = { clap: 'stk_clap', laugh: 'stk_laugh', love: 'stk_love', fire: 'stk_fire', kiss: 'stk_kiss', party: 'stk_crown' };
+        const rawId = String(msg.stickerId || msg.reactionId || '');
+        const mappedId = legacyMap[rawId] || rawId;
+        const matchedSticker = ANIMATED_STICKERS.find((s) => s.id === mappedId) || null;
+        const emojiByLegacy = { clap: '👏', laugh: '😂', love: '❤️', fire: '🔥', kiss: '😘', party: '🎉' };
+        const emoji = matchedSticker
+          ? matchedSticker.emoji
+          : allowedEmojis.includes(String(msg.emoji || ''))
           ? String(msg.emoji)
-          : emojiMap[reactionId] || '';
-        if (emoji || reactionId) {
+          : emojiByLegacy[rawId] || '';
+        const finalReactionId = matchedSticker ? matchedSticker.id : (rawId || '');
+        if (emoji || finalReactionId) {
           let targetSeat = Number(msg.seatNumber || 0) || null;
           let targetUserId = msg.targetUserId ? String(msg.targetUserId) : '';
           if (!targetSeat && !targetUserId) {
@@ -871,9 +942,54 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
             userName: user.name,
             targetUserId: targetUserId || undefined,
             seatNumber: targetSeat || undefined,
-            reactionId: reactionId || idByEmoji[emoji] || '',
+            reactionId: rawId || finalReactionId,
+            stickerId: matchedSticker ? matchedSticker.id : '',
             emoji: emoji || '✨',
           });
+
+          // If an Animated Masti Sticker was tapped in the Room Drawer, also post it cleanly in Room Chat!
+          const isExplicitSticker = Boolean(msg.stickerId || rawId.startsWith('stk_') || msg.postChat === true);
+          if (matchedSticker && isExplicitSticker && msg.postChat !== false) {
+            const freshPerms = db
+              .prepare('SELECT is_banned, can_chat, vip_level, user_level, equipped_chat_bubble, equipped_frame, equipped_badge FROM users WHERE id = ?')
+              .get(user.id);
+            const roomRow = db.prepare('SELECT id, host_id, public_chat_enabled FROM rooms WHERE id = ?').get(roomId);
+            const controller = isRoomControllerWs(roomRow, user);
+            const isChatBanned = !controller && Boolean(db.prepare('SELECT 1 FROM room_chat_bans WHERE room_id = ? AND user_id = ?').get(roomId, user.id));
+            if (freshPerms && !freshPerms.is_banned && freshPerms.can_chat && (roomRow?.public_chat_enabled || controller) && !isChatBanned) {
+              const stkMsgId = `msg_${crypto.randomUUID()}`;
+              const nowIso = new Date().toISOString();
+              const meta = JSON.stringify({
+                stickerId: matchedSticker.id,
+                stickerLabel: matchedSticker.label,
+                chatBubble: freshPerms.equipped_chat_bubble || '',
+                userLevel: freshPerms.user_level || 1,
+              });
+              db.prepare(
+                `INSERT INTO room_messages (id, room_id, user_id, type, content, meta_json, created_at)
+                 VALUES (?, ?, ?, 'chat', ?, ?, ?)`
+              ).run(stkMsgId, roomId, user.id, `${matchedSticker.emoji} ${matchedSticker.label}`, meta, nowIso);
+              broadcastToRoom(roomId, {
+                type: 'chat_message',
+                roomId,
+                message: {
+                  id: stkMsgId,
+                  room_id: roomId,
+                  user_id: user.id,
+                  sender_name: ws.user.name,
+                  sender_avatar: ws.user.avatar_url,
+                  sender_vip: freshPerms.vip_level,
+                  sender_role: ws.user.role || 'user',
+                  sender_level: freshPerms.user_level || 1,
+                  sender_badge: freshPerms.equipped_badge || '',
+                  meta_json: meta,
+                  type: 'chat',
+                  content: `${matchedSticker.emoji} ${matchedSticker.label}`,
+                  created_at: nowIso,
+                },
+              });
+            }
+          }
         }
         return;
       }
@@ -1048,7 +1164,47 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
     pendingExitTimers.clear();
   });
 
-  return { wss, broadcastToRoom, notifyUser, broadcastGlobal, attachUpgradeServer, setAiCastEngine };
+  function recordPkGiftScore(roomId, recipientId, totalCoins, senderName = '') {
+    const games = roomGames.get(roomId);
+    if (!games?.party?.teamPk?.active) return null;
+    if (games.party.teamPk.endsAt && Date.now() > games.party.teamPk.endsAt) {
+      games.party.teamPk.active = false;
+      return null;
+    }
+    const seatRow = db
+      .prepare('SELECT seat_number FROM room_seats WHERE room_id = ? AND user_id = ? LIMIT 1')
+      .get(roomId, recipientId);
+    const seatNum = Number(seatRow?.seat_number || 1);
+    const side = seatNum >= 5 ? 'blueScore' : 'redScore';
+    games.party.teamPk[side] += Math.max(0, Number(totalCoins || 0));
+    if (senderName) games.party.teamPk.mvpName = senderName;
+    broadcastToRoom(roomId, { type: 'game_state', roomId, games: sanitizeGameState(games) });
+    return games.party.teamPk;
+  }
+
+  function isRoomPkActive(roomId) {
+    const pk = roomGames.get(roomId)?.party?.teamPk;
+    return Boolean(pk?.active && (!pk.endsAt || Date.now() <= pk.endsAt));
+  }
+
+  function getRoomPkSnapshot(roomId) {
+    const pk = roomGames.get(roomId)?.party?.teamPk;
+    if (!pk) return { active: false, title: 'Masti PK Battle', endsAt: 0, redScore: 0, blueScore: 0 };
+    if (pk.active && pk.endsAt && Date.now() > pk.endsAt) pk.active = false;
+    return pk;
+  }
+
+  return {
+    wss,
+    broadcastToRoom,
+    notifyUser,
+    broadcastGlobal,
+    attachUpgradeServer,
+    setAiCastEngine,
+    recordPkGiftScore,
+    isRoomPkActive,
+    getRoomPkSnapshot,
+  };
 }
 
 function sanitizeGameState(games) {

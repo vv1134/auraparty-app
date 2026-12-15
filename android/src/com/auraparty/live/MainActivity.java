@@ -230,7 +230,7 @@ public class MainActivity extends Activity {
         footer.addView(track, trackParams);
 
         TextView ver = new TextView(this);
-        ver.setText("VIP EDITION • v11.7.0");
+        ver.setText("VIP EDITION • v12.0.0");
         ver.setTextColor(Color.parseColor("#70fef0b8"));
         ver.setTextSize(9.5f);
         ver.setTypeface(Typeface.DEFAULT_BOLD);
@@ -701,6 +701,8 @@ public class MainActivity extends Activity {
             if (p.endsWith(".json")) return "application/json";
             if (p.endsWith(".jpg") || p.endsWith(".jpeg")) return "image/jpeg";
             if (p.endsWith(".png")) return "image/png";
+            if (p.endsWith(".webp")) return "image/webp";
+            if (p.endsWith(".gif")) return "image/gif";
             if (p.endsWith(".svg")) return "image/svg+xml";
             if (p.endsWith(".wav")) return "audio/wav";
             if (p.endsWith(".wasm")) return "application/wasm";

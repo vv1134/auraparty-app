@@ -334,6 +334,7 @@ const ENTRANCE_SFX_MAP: Record<string, string> = {
   enter_fire_bike: '/assets/audio/sfx_car_roar.wav',
   enter_golden_knight: '/assets/audio/sfx_lion_roar.wav',
   enter_royal_chariot: '/assets/audio/sfx_royal_imperial.wav',
+  enter_pegasus_chariot: '/assets/audio/sfx_royal_imperial.wav',
   enter_neon_phoenix: '/assets/audio/sfx_royal_imperial.wav',
   enter_butterfly: '/assets/audio/sfx_flower_bloom.wav',
   enter_ice_wolf: '/assets/audio/sfx_wolf_howl.wav',
@@ -410,6 +411,11 @@ const GIFT_SFX_MAP: Record<string, string> = {
   gift_watch: '/assets/audio/sfx_royal_imperial.wav',
   gift_bag: '/assets/audio/sfx_royal_imperial.wav',
   gift_perfume: '/assets/audio/sfx_royal_imperial.wav',
+  // Masti Signature PK & Mythic Gifts
+  gift_pk_gloves: '/assets/audio/sfx_dholak_party.wav',
+  gift_treasure_chest: '/assets/audio/sfx_jackpot.wav',
+  gift_pegasus_wings: '/assets/audio/sfx_flower_bloom.wav',
+  gift_golden_dragon: '/assets/audio/sfx_lion_roar.wav',
 };
 
 /**

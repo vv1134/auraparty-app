@@ -5,7 +5,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { saveMediaDataUrl } from '../mediaStore.mjs';
 import { ROCKET_LEVEL_THRESHOLDS, ROOM_LEVEL_THRESHOLDS, ROOM_LOGOS, ROOM_THEMES } from '../config.mjs';
-import { adjustBalance, recomputeRoomLevel, runInTransaction } from '../db.mjs';
+import { adjustBalance, queryRoomTopGifters, recomputeRoomLevel, runInTransaction } from '../db.mjs';
 
 const createRoomSchema = z.object({
   title: z.string().trim().min(3).max(50),
@@ -145,7 +145,7 @@ function getRoomModerationLists(db, roomId) {
 /**
  * Creates room discovery, live mic seats, room theme, moderation, and ranking endpoints.
  */
-export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser, uploadsDir }) {
+export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser, uploadsDir, isRoomPkActive, getRoomPkSnapshot }) {
   const router = Router();
 
   router.get('/', requireAuth, (req, res) => {
@@ -177,7 +177,11 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
       LIMIT 40
     `;
     const rows = tab === 'mine' ? db.prepare(query).all(req.user.id) : db.prepare(query).all();
-    res.json({ rooms: rows, themes: ROOM_THEMES, roomLogos: ROOM_LOGOS });
+    res.json({
+      rooms: rows.map((r) => ({ ...r, isPkLive: Boolean(isRoomPkActive?.(r.id)) })),
+      themes: ROOM_THEMES,
+      roomLogos: ROOM_LOGOS,
+    });
   });
 
   router.get('/rankings', requireAuth, (_req, res) => {
@@ -474,6 +478,8 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
       rocket,
       rocketLevels: ROCKET_LEVEL_THRESHOLDS,
       activeLuckyBag: activeLuckyBag || null,
+      topGifters: queryRoomTopGifters(db, roomId, 3),
+      roomPk: getRoomPkSnapshot?.(roomId) || { active: false, title: 'Masti PK Battle', endsAt: 0, redScore: 0, blueScore: 0 },
     });
   });
 
