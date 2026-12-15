@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Hand, Lock, Mic, MicOff, Minimize2, Music, Pause, Play, Power, RefreshCw, Rocket, Send, Settings, Shield, Smile, Trash2, Tv, Unlock, Upload, Users, Volume2 } from 'lucide-react';
 import { apiRequest, getServerBaseUrl, getWsUrl, isNativeAndroidApk, nativeVibrate, resolveMediaUrl } from '../api';
 import { AvatarDisplay } from '../components/AvatarDisplay';
-import { VipName } from '../components/VipName';
+import { formatUserLevelBadge, formatUserVipBadge, VipName } from '../components/VipName';
 import { GiftModal } from '../components/GiftModal';
 import { MiniGamesDrawer } from '../components/MiniGamesDrawer';
 import { DailyCheckinModal } from '../components/DailyCheckinModal';
@@ -73,6 +73,7 @@ interface RoomDetail {
   host_id: string;
   host_name: string;
   host_avatar: string;
+  host_role?: string;
   theme_id: string;
   logo_url?: string;
   rules?: string;
@@ -1691,7 +1692,8 @@ export function RoomView({
 
   const peakVisitorCount = Math.max(visitors.length, Number(room?.peak_visitors || 1));
   const roomScore = Math.max(0, Number(room?.heat_score || 0)) + Math.max(0, peakVisitorCount - 1) * 50;
-  const roomLevel = computeRoomLevel(room?.heat_score, peakVisitorCount, room?.room_level);
+  const isInfinityRoom = user.role === 'super_admin' || room?.host_role === 'super_admin';
+  const roomLevel = isInfinityRoom ? 5 : computeRoomLevel(room?.heat_score, peakVisitorCount, room?.room_level);
 
   return (
     <div
@@ -1956,7 +1958,7 @@ export function RoomView({
               }}
             >
               <AuraIcon name="palace" size={12} />
-              <span>Room Lv.{roomLevel}</span>
+              <span>{isInfinityRoom ? 'Room AURA ∞' : `Room Lv.${roomLevel}`}</span>
               <span style={{ color: '#fde047' }}>• {(room?.heat_score || 0).toLocaleString()}</span>
             </button>
             <button
@@ -3214,7 +3216,7 @@ export function RoomView({
                         style={{ width: 17, height: 17, objectFit: 'contain', flexShrink: 0 }}
                       />
                     ) : null}
-                    {meta.userLevel ? `[Lv.${meta.userLevel}]` : ''}
+                    {meta.userLevel || m.sender_role === 'super_admin' ? `[${formatUserLevelBadge(Number(meta.userLevel || 1), m.sender_role)}]` : ''}
                     {m.sender_badge ? <BadgeChip badgeId={m.sender_badge} compact /> : null}
                     <span><VipName name={m.sender_name} vipLevel={m.sender_vip} role={m.sender_role} />:</span>
                   </button>
@@ -3845,7 +3847,7 @@ export function RoomView({
                   {selectedSpeakerSeat.name}
                 </h3>
                 <div style={{ fontSize: 11, color: '#94a3b8' }}>
-                  {selectedSpeakerSeat.seat_number === 1 ? 'Owner Throne' : `Mic Seat #${selectedSpeakerSeat.seat_number}`} • Lv.{selectedSpeakerSeat.user_level || 1}
+                  {selectedSpeakerSeat.seat_number === 1 ? 'Owner Throne' : `Mic Seat #${selectedSpeakerSeat.seat_number}`} • {formatUserLevelBadge(selectedSpeakerSeat.user_level || 1, selectedSpeakerSeat.role, selectedSpeakerSeat.uid)}
                 </div>
               </div>
             </div>
@@ -4575,7 +4577,9 @@ export function RoomView({
                       <span>{v.name}</span>
                       {v.equippedBadge ? <BadgeChip badgeId={v.equippedBadge} compact /> : null}
                     </div>
-                    <div style={{ fontSize: 11, color: '#94a3b8' }}>Lv.{v.userLevel || 1} • VIP {v.vipLevel || 0}</div>
+                    <div style={{ fontSize: 11, color: '#94a3b8' }}>
+                      {formatUserLevelBadge(v.userLevel || 1)} • {formatUserVipBadge(v.vipLevel || 0)}
+                    </div>
                   </div>
                   <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--gold-light)' }}>Profile ›</span>
                 </button>

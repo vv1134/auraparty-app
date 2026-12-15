@@ -233,9 +233,10 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     const now = new Date().toISOString();
 
     const room = runInTransaction(db, () => {
+      const initialRoomLevel = req.user.role === 'super_admin' ? 5 : 1;
       db.prepare(
         `INSERT INTO rooms (id, room_code, title, host_id, theme_id, logo_url, rules, category, announcement, passcode, mic_mode, member_count, heat_score, room_level, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 1, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?)`
       ).run(
         roomId,
         roomCode,
@@ -248,6 +249,7 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
         announcement,
         cleanPasscode,
         initialMicMode,
+        initialRoomLevel,
         now
       );
 
@@ -389,7 +391,7 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     const { roomId } = req.params;
     const room = db
       .prepare(
-        `SELECT r.*, u.name AS host_name, u.avatar_url AS host_avatar, u.vip_level AS host_vip
+        `SELECT r.*, u.name AS host_name, u.avatar_url AS host_avatar, u.vip_level AS host_vip, u.role AS host_role
          FROM rooms r JOIN users u ON u.id = r.host_id WHERE r.id = ?`
       )
       .get(roomId);
@@ -597,7 +599,7 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     if (!isRoomController(db, room, req.user)) {
       return res.status(403).json({ error: 'Only host or room admin can change room theme' });
     }
-    const roomLevel = recomputeRoomLevel(db, roomId);
+    const roomLevel = req.user.role === 'super_admin' ? 5 : recomputeRoomLevel(db, roomId);
     if (roomLevel < 2 && parsed.data.themeId !== 'emerald_palace') {
       return res.status(403).json({
         error: `Custom Room Themes unlock at Room Level 2 (500+ Room Heat). Current: Lv.${roomLevel}`,
@@ -644,7 +646,7 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
         : (room.super_mic_enabled ?? 0);
     const nextMicAccess = parsed.data.micAccess ?? (room.mic_access || 'anyone');
 
-    const roomLevel = recomputeRoomLevel(db, roomId);
+    const roomLevel = req.user.role === 'super_admin' ? 5 : recomputeRoomLevel(db, roomId);
     if (parsed.data.themeId && parsed.data.themeId !== room.theme_id && roomLevel < 2) {
       return res.status(403).json({ error: 'Custom Room Themes unlock at Room Level 2 (500+ Room Heat)' });
     }
@@ -742,9 +744,9 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
       return res.status(403).json({ error: 'Cannot remove the Room Owner' });
     }
     if (prevSeat?.user_id && req.user.role !== 'super_admin') {
-      const targetUser = db.prepare('SELECT vip_level FROM users WHERE id = ?').get(prevSeat.user_id);
-      if (Number(targetUser?.vip_level || 0) >= 10) {
-        return res.status(403).json({ error: 'VIP 10 Supreme Emperor has Anti-Kick immunity!' });
+      const targetUser = db.prepare('SELECT vip_level, role FROM users WHERE id = ?').get(prevSeat.user_id);
+      if (targetUser?.role === 'super_admin' || Number(targetUser?.vip_level || 0) >= 10) {
+        return res.status(403).json({ error: 'Aura Super Admin / VIP 10 has Anti-Kick immunity!' });
       }
     }
     db.prepare('UPDATE room_seats SET user_id = NULL, is_muted = 0 WHERE room_id = ? AND seat_number = ?').run(
@@ -784,7 +786,7 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     }
 
     if (action === 'toggle_celebrity') {
-      const roomLevel = recomputeRoomLevel(db, roomId);
+      const roomLevel = req.user.role === 'super_admin' ? 5 : recomputeRoomLevel(db, roomId);
       if (roomLevel < 3) {
         return res.status(403).json({ error: 'Celebrity Seat (#8) unlocks at Room Level 3 (2,500+ Room Heat)!' });
       }
@@ -921,8 +923,8 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     }
 
     if (['kick_room', 'ban_room', 'ban_chat'].includes(action) && req.user.role !== 'super_admin') {
-      if (Number(targetRow.vip_level || 0) >= 10) {
-        return res.status(403).json({ error: 'VIP 10 Supreme Emperor members have Anti-Kick protection!' });
+      if (targetRow.role === 'super_admin' || Number(targetRow.vip_level || 0) >= 10) {
+        return res.status(403).json({ error: 'Aura Super Admin / VIP 10 members have Anti-Kick protection!' });
       }
     }
 
@@ -988,7 +990,7 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
 
     const room = db.prepare('SELECT id, title FROM rooms WHERE id = ?').get(roomId);
     if (!room) return res.status(404).json({ error: 'Room not found' });
-    const roomLevel = recomputeRoomLevel(db, roomId);
+    const roomLevel = req.user.role === 'super_admin' ? 5 : recomputeRoomLevel(db, roomId);
     if (roomLevel < 3) {
       return res.status(403).json({
         error: `Lucky Bags unlock at Room Level 3 (2,500+ Room Heat)! Current Room Level: Lv.${roomLevel}`,

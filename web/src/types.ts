@@ -25,6 +25,7 @@ export interface UserProfile {
   id: string;
   uid: string;
   role: 'user' | 'admin' | 'super_admin';
+  isInfinityLevel?: boolean;
   isBot?: boolean;
   permissions?: {
     canChat: boolean;
@@ -42,6 +43,7 @@ export interface UserProfile {
   age: number;
   bio: string;
   coinBalance: number;
+  welcomeCoinsClaimed?: boolean;
   funCoins?: number;
   funCoinsClaimed?: boolean;
   activeMinutes?: number;

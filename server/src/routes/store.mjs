@@ -39,13 +39,23 @@ export function createStoreRouter({ db, requireAuth, notifyUser }) {
 
   router.get('/', requireAuth, (req, res) => {
     const now = new Date().toISOString();
-    const inventory = db
-      .prepare(
-        `SELECT * FROM user_inventory
-         WHERE user_id = ? AND expires_at > ?
-         ORDER BY created_at DESC`
-      )
-      .all(req.user.id, now);
+    const inventory =
+      req.user.role === 'super_admin'
+        ? STORE_CATALOG.map((item) => ({
+            id: `inv_aura_${item.id}`,
+            user_id: req.user.id,
+            item_id: item.id,
+            category: item.category,
+            expires_at: '2099-12-31T23:59:59.000Z',
+            created_at: now,
+          }))
+        : db
+            .prepare(
+              `SELECT * FROM user_inventory
+               WHERE user_id = ? AND expires_at > ?
+               ORDER BY created_at DESC`
+            )
+            .all(req.user.id, now);
 
     const friends = db
       .prepare('SELECT id, uid, name, avatar_url FROM users WHERE id != ? ORDER BY charm_score DESC LIMIT 20')
@@ -178,7 +188,7 @@ export function createStoreRouter({ db, requireAuth, notifyUser }) {
     const eqCol = CATEGORY_COLUMN_MAP[item.category];
     if (!eqCol) return res.status(400).json({ error: 'Item category cannot be equipped' });
 
-    if (!unequip) {
+    if (!unequip && req.user.role !== 'super_admin') {
       const owned = db
         .prepare('SELECT 1 FROM user_inventory WHERE user_id = ? AND item_id = ? AND expires_at > ?')
         .get(req.user.id, item.id, new Date().toISOString());
@@ -203,17 +213,20 @@ export function createStoreRouter({ db, requireAuth, notifyUser }) {
       .get(customUid, customUid, req.user.id);
     if (dup) return res.status(409).json({ error: 'That Custom ID is already claimed' });
 
-    const cost = renew ? 2000 : 3500;
+    const cost = req.user.role === 'super_admin' ? 0 : renew ? 2000 : 3500;
     try {
       const coinBalance = runInTransaction(db, () => {
-        const bal = adjustBalance(db, {
-          userId: req.user.id,
-          currency: 'COIN',
-          delta: -cost,
-          txType: 'CUSTOM_ID',
-          referenceId: `cid_${Date.now()}`,
-          note: `${renew ? 'Renewed' : 'Claimed'} Custom VIP ID ${customUid}`,
-        });
+        const bal =
+          cost > 0
+            ? adjustBalance(db, {
+                userId: req.user.id,
+                currency: 'COIN',
+                delta: -cost,
+                txType: 'CUSTOM_ID',
+                referenceId: `cid_${Date.now()}`,
+                note: `${renew ? 'Renewed' : 'Claimed'} Custom VIP ID ${customUid}`,
+              })
+            : req.user.coin_balance;
         db.prepare('UPDATE users SET custom_uid = ? WHERE id = ?').run(customUid, req.user.id);
         return bal;
       });

@@ -132,10 +132,11 @@ export function StoreView({
     }
   };
 
+  const isInfinityOwner = user.role === 'super_admin' || String(user.uid) === '100';
   const ownedSet = new Set(inventory.map((i) => i.item_id));
   const filteredCatalog = catalog.filter((item) => {
     if (storeTab === 'backpack') {
-      return ownedSet.has(item.id) && (category === 'all' || item.category === category);
+      return (isInfinityOwner || ownedSet.has(item.id)) && (category === 'all' || item.category === category);
     }
     const matchesStore = storeTab === 'love' ? item.storeType === 'love' || category === 'custom_id' : true;
     return matchesStore && item.category === category;
@@ -282,7 +283,7 @@ export function StoreView({
                 }}
               >
                 <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-                  Change (<AuraIcon name="coin" size={13} />3,500)
+                  {isInfinityOwner ? 'Change ID (Free ∞)' : <>Change (<AuraIcon name="coin" size={13} />3,500)</>}
                 </span>
               </button>
               <button
@@ -291,7 +292,7 @@ export function StoreView({
                 className="emerald-btn"
               >
                 <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-                  Renew (<AuraIcon name="coin" size={13} />2,000)
+                  {isInfinityOwner ? 'Renew (Free ∞)' : <>Renew (<AuraIcon name="coin" size={13} />2,000)</>}
                 </span>
               </button>
             </div>
@@ -305,7 +306,7 @@ export function StoreView({
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             {filteredCatalog.map((item) => {
-              const isOwned = ownedSet.has(item.id);
+              const isOwned = isInfinityOwner || ownedSet.has(item.id);
               const isEquipped = equipped[item.category] === item.id;
               return (
                 <div

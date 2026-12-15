@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { EntranceEvent, GiftAnimEvent } from '../types';
 import { AvatarDisplay } from './AvatarDisplay';
-import { VipName } from './VipName';
+import { formatUserLevelBadge, VipName } from './VipName';
 import { AuraIcon, AuraIconName } from './icons/AuraSvgIcons';
 import { LuxuryGiftArt } from './gifts/LuxuryGiftArt';
 
@@ -484,7 +484,7 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
                   <AvatarDisplay avatarUrl={entranceEvent.userAvatar} size={30} />
                   <div style={{ color: '#fff', minWidth: 0 }}>
                     <div style={{ fontSize: 11.5, fontWeight: 900, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      Welcome, {entranceEvent.userName}! • Lv.{entranceEvent.userLevel}
+                      Welcome, {entranceEvent.userName}! • {formatUserLevelBadge(entranceEvent.userLevel, entranceEvent.role)}
                     </div>
                     <div style={{ fontSize: 9.5, fontWeight: 700, color: '#fef08a' }}>
                       ✨ Stepped onto the Aura Stage
@@ -532,7 +532,7 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
                 <div style={{ color: '#fff' }}>
                   <div style={{ fontSize: 12, fontWeight: 900, textShadow: '0 1px 2px rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', gap: 5 }}>
                     <VipName name={entranceEvent.userName} vipLevel={entranceEvent.vipLevel} role={entranceEvent.role} showBadge />
-                    <span>• Lv.{entranceEvent.userLevel}</span>
+                    <span>• {formatUserLevelBadge(entranceEvent.userLevel, entranceEvent.role)}</span>
                     {entranceEvent.vipLevel > 0 ? <span>• VIP{entranceEvent.vipLevel}</span> : null}
                   </div>
                   <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.95 }}>{meta.label}</div>

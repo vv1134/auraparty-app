@@ -137,6 +137,7 @@ export function sanitizeUser(user, includePrivate = false, badges = []) {
     id: user.id,
     uid: user.uid,
     role: user.role || 'user',
+    isInfinityLevel: user.role === 'super_admin',
     isBot: Boolean(user.is_bot),
     isBanned: Boolean(user.is_banned),
     permissions: {
@@ -189,6 +190,7 @@ export function sanitizeUser(user, includePrivate = false, badges = []) {
     email: user.email,
     phone: user.phone,
     coinBalance: user.coin_balance,
+    welcomeCoinsClaimed: Boolean(user.welcome_coins_claimed),
     funCoins: user.fun_coins || 0,
     funCoinsClaimed: Boolean(user.fun_coins_claimed),
     activeMinutes: user.active_minutes || 0,

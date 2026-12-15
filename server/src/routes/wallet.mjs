@@ -120,6 +120,7 @@ export function createWalletRouter({ db, config, requireAuth }) {
 
     res.json({
       coinBalance: req.user.coin_balance,
+      welcomeCoinsClaimed: Boolean(req.user.welcome_coins_claimed),
       funCoins: req.user.fun_coins || 0,
       funCoinsClaimed: Boolean(req.user.fun_coins_claimed),
       diamondBalance: req.user.diamond_balance,
@@ -409,6 +410,53 @@ export function createWalletRouter({ db, config, requireAuth }) {
     }
   });
 
+  // One-time Free 1,000,000 Real Welcome Coins claim for existing/migrated accounts
+  router.post('/claim-welcome-coins', requireAuth, (req, res) => {
+    const grantCoins = ECONOMY.WELCOME_FREE_COINS || 1000000;
+    const now = new Date().toISOString();
+
+    try {
+      const coinBalance = runInTransaction(db, () => {
+        const fresh = db
+          .prepare('SELECT welcome_coins_claimed FROM users WHERE id = ?')
+          .get(req.user.id);
+        if (fresh?.welcome_coins_claimed) {
+          const err = new Error(`Free ${grantCoins.toLocaleString()} Welcome Coins bonus has already been claimed on this account`);
+          err.statusCode = 409;
+          throw err;
+        }
+
+        db.prepare('UPDATE users SET welcome_coins_claimed = 1 WHERE id = ?').run(req.user.id);
+        const bal = adjustBalance(db, {
+          userId: req.user.id,
+          currency: 'COIN',
+          delta: grantCoins,
+          txType: 'WELCOME_CLAIM_1M',
+          referenceId: `welcome1m_${req.user.id}`,
+          note: `One-time Welcome Gift (+${grantCoins.toLocaleString()} Free Real Coins)`,
+        });
+        db.prepare(
+          `INSERT INTO notices (id, user_id, title, body, category, action_route, meta_json, is_read, created_at)
+           VALUES (?, ?, ?, ?, 'reward', 'wallet', '{}', 0, ?)`
+        ).run(
+          `ntc_${crypto.randomUUID()}`,
+          req.user.id,
+          `🪙 +${grantCoins.toLocaleString()} Free Coins Claimed!`,
+          `Your 1-time +${grantCoins.toLocaleString()} Free Real Coins have been added to your Wallet!`,
+          now
+        );
+        return bal;
+      });
+      res.status(201).json({
+        granted: grantCoins,
+        coinBalance,
+        welcomeCoinsClaimed: true,
+      });
+    } catch (err) {
+      res.status(err.statusCode || 400).json({ error: err.message });
+    }
+  });
+
   // One-time Free Fun Coins into dedicated FUN wallet (strictly separated from Real Coins & Diamonds)
   router.post('/claim-fun-coins', requireAuth, (req, res) => {
     const grantCoins = ECONOMY.FUN_BONUS_COINS || 100000;
@@ -419,10 +467,7 @@ export function createWalletRouter({ db, config, requireAuth }) {
         const fresh = db
           .prepare('SELECT fun_coins_claimed FROM users WHERE id = ?')
           .get(req.user.id);
-        const alreadyInLedger = db
-          .prepare("SELECT 1 FROM ledger_entries WHERE user_id = ? AND tx_type = 'FREE_FUN_BONUS'")
-          .get(req.user.id);
-        if (fresh?.fun_coins_claimed || alreadyInLedger) {
+        if (fresh?.fun_coins_claimed) {
           const err = new Error(`Free ${grantCoins.toLocaleString()} Fun Coins bonus has already been claimed on this account`);
           err.statusCode = 409;
           throw err;
@@ -434,7 +479,7 @@ export function createWalletRouter({ db, config, requireAuth }) {
           currency: 'FUN',
           delta: grantCoins,
           txType: 'FREE_FUN_BONUS',
-          referenceId: `fun_once_${req.user.id}`,
+          referenceId: `fun_v116_${req.user.id}`,
           note: `One-time Welcome Fun Play Bonus (+${grantCoins.toLocaleString()} Fun Coins — practice games only)`,
         });
         db.prepare(
@@ -444,7 +489,7 @@ export function createWalletRouter({ db, config, requireAuth }) {
           `ntc_${crypto.randomUUID()}`,
           req.user.id,
           `🪙 +${grantCoins.toLocaleString()} Fun Coins Added!`,
-          `Your 1-time ${grantCoins.toLocaleString()} Fun Coins bonus is ready in your Fun Play Wallet. For Real Coins & Withdrawals, recharge via Official Merchants!`,
+          `Your 1-time ${grantCoins.toLocaleString()} Fun Coins bonus is ready in your Fun Play Wallet for practice play!`,
           now
         );
         return bal;

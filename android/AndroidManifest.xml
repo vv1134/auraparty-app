@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.auraparty.live"
-    android:versionCode="39"
-    android:versionName="11.5.1">
+    android:versionCode="40"
+    android:versionName="11.6.0">
 
     <uses-sdk
         android:minSdkVersion="24"

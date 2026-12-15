@@ -950,7 +950,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
           });
           return;
         }
-        const effectiveRoomLevel = recomputeRoomLevel(db, roomId);
+        const effectiveRoomLevel = user.role === 'super_admin' ? 5 : recomputeRoomLevel(db, roomId);
         if (effectiveRoomLevel < 5) {
           sendJson(ws, {
             type: 'error_notice',

@@ -10,7 +10,7 @@ import {
 } from '../api';
 import { OrnateHeader } from '../components/OrnateHeader';
 import { AVATAR_PRESETS, AvatarDisplay } from '../components/AvatarDisplay';
-import { VipName } from '../components/VipName';
+import { formatUserLevelBadge, formatUserVipBadge, isAuraInfinity, VipName } from '../components/VipName';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
 import { PullToRefresh } from '../components/PullToRefresh';
 import { BadgeChip } from '../components/badges/BadgeChip';
@@ -482,14 +482,31 @@ export function ProfileView({
               </button>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', marginTop: 7 }}>
-                <span style={{ background: 'rgba(139,92,246,0.32)', border: '1px solid rgba(167,139,250,0.45)', color: '#ede9fe', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                  <AuraIcon name="level" size={11} /> LV.{user.userLevel}
+                <span
+                  style={{
+                    background: isAuraInfinity(user.role, user.uid)
+                      ? 'linear-gradient(135deg, rgba(16,185,129,0.35), rgba(245,194,66,0.35))'
+                      : 'rgba(139,92,246,0.32)',
+                    border: isAuraInfinity(user.role, user.uid)
+                      ? '1px solid #fde047'
+                      : '1px solid rgba(167,139,250,0.45)',
+                    color: isAuraInfinity(user.role, user.uid) ? '#fef08a' : '#ede9fe',
+                    borderRadius: 999,
+                    padding: '2px 8px',
+                    fontSize: 10,
+                    fontWeight: isAuraInfinity(user.role, user.uid) ? 800 : 600,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 3,
+                  }}
+                >
+                  <AuraIcon name="level" size={11} /> {formatUserLevelBadge(user.userLevel, user.role, user.uid)}
                 </span>
                 <span style={{ background: 'rgba(234,88,12,0.28)', border: '1px solid rgba(251,146,60,0.45)', color: '#fed7aa', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                  <AuraIcon name="heart" size={11} /> VIP.{user.vipLevel}
+                  <AuraIcon name="heart" size={11} /> {formatUserVipBadge(user.vipLevel, user.role, user.uid)}
                 </span>
                 <span style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.16)', color: '#fde047', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 500 }}>
-                  {user.xp.toLocaleString()} XP
+                  {isAuraInfinity(user.role, user.uid) ? '∞ Authority' : `${user.xp.toLocaleString()} XP`}
                 </span>
               </div>
             </div>
@@ -918,7 +935,10 @@ export function ProfileView({
                   <span>User Level & Gamer Evolution</span>
                 </h3>
                 <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '0 0 10px' }}>
-                  Current: <strong>Lv.{user.userLevel} ({auraTier.tierName})</strong> • XP: <strong>{user.xp.toLocaleString()}</strong> / {auraTier.nextLevelXp.toLocaleString()} • Wagered: <strong>{(user.totalWagered || 0).toLocaleString()} Coins</strong>
+                  Current: <strong>{formatUserLevelBadge(user.userLevel, user.role, user.uid)} ({isAuraInfinity(user.role, user.uid) ? 'Aura Super Admin Infinity' : auraTier.tierName})</strong>
+                  {!isAuraInfinity(user.role, user.uid) ? (
+                    <> • XP: <strong>{user.xp.toLocaleString()}</strong> / {auraTier.nextLevelXp.toLocaleString()} • Wagered: <strong>{(user.totalWagered || 0).toLocaleString()} Coins</strong></>
+                  ) : ' • All Features, Rooms & Privileges Permanently Unlocked'}
                 </p>
                 <div style={{ fontSize: 12, lineHeight: 1.65 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><AuraIcon name="level" size={14} /> <span><strong>Lv.1–4 (Rising Star):</strong> Sapphire Glow + 30m/3h Milestones</span></div>
@@ -932,8 +952,8 @@ export function ProfileView({
               (() => {
                 const cur = VIP_TIERS.find((t) => t.level === previewSvipTier) || VIP_TIERS[0];
                 const curPoints = user.vipPoints || 0;
-                const unlocked = (user.vipLevel || 0) >= cur.level;
-                const progressPct = Math.min(100, Math.round((curPoints / cur.coinThreshold) * 100));
+                const unlocked = isAuraInfinity(user.role, user.uid) || (user.vipLevel || 0) >= cur.level;
+                const progressPct = isAuraInfinity(user.role, user.uid) ? 100 : Math.min(100, Math.round((curPoints / cur.coinThreshold) * 100));
                 return (
                   <div style={{ textAlign: 'center', maxHeight: '72vh', overflowY: 'auto' }}>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 5, marginBottom: 10 }}>
@@ -979,7 +999,10 @@ export function ProfileView({
                       </div>
                       <div style={{ fontSize: 15, fontWeight: 900, color: cur.color }}>{cur.name}</div>
                       <div style={{ fontSize: 11, color: '#cbd5e1', marginTop: 2 }}>
-                        Your Tier: <strong>VIP {user.vipLevel}</strong> • Recharged: <strong>{curPoints.toLocaleString()}</strong> / {cur.coinThreshold.toLocaleString()} 🪙 ({cur.shortLabel})
+                        Your Tier: <strong>{formatUserVipBadge(user.vipLevel, user.role, user.uid)}</strong>
+                        {!isAuraInfinity(user.role, user.uid) ? (
+                          <> • Recharged: <strong>{curPoints.toLocaleString()}</strong> / {cur.coinThreshold.toLocaleString()} 🪙 ({cur.shortLabel})</>
+                        ) : ' • Unlimited Infinity VIP Access'}
                       </div>
                       <div style={{ marginTop: 8, padding: '6px 8px', borderRadius: 12, background: 'rgba(0,0,0,0.42)', border: `1px solid ${cur.color}55` }}>
                         <div style={{ fontSize: 9.5, fontWeight: 900, color: '#fde047', marginBottom: 4 }}>

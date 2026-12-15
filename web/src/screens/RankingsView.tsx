@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { apiRequest } from '../api';
 import { OrnateHeader } from '../components/OrnateHeader';
 import { AvatarDisplay } from '../components/AvatarDisplay';
-import { VipName } from '../components/VipName';
+import { formatUserLevelBadge, VipName } from '../components/VipName';
 import { PullToRefresh } from '../components/PullToRefresh';
 import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
 
@@ -118,7 +118,7 @@ export function RankingsView({ initialTab, onBack, onOpenProfile, onOpenRoom }: 
               <div style={{ fontSize: 11, color: idx === 0 ? '#5c3c09' : '#cbd5e1', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {tab === 'family'
                   ? `Host: ${item.host_name}`
-                  : `UID: ${item.uid} • Lv.${item.user_level}`}
+                  : `UID: ${item.uid} • ${formatUserLevelBadge(item.user_level, item.role, item.uid)}`}
               </div>
             </div>
             <span style={{ fontSize: 12, fontWeight: 800, flexShrink: 0, color: idx === 0 ? '#064e3b' : '#34d399' }}>

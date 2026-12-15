@@ -9,6 +9,20 @@ export interface VipNameVisual {
   pillBg?: string;
 }
 
+export function isAuraInfinity(role?: string, uid?: string): boolean {
+  return role === 'super_admin' || String(uid || '') === '100';
+}
+
+export function formatUserLevelBadge(level = 1, role = 'user', uid = ''): string {
+  if (isAuraInfinity(role, uid)) return 'AURA ∞';
+  return `Lv.${level || 1}`;
+}
+
+export function formatUserVipBadge(vipLevel = 0, role = 'user', uid = ''): string {
+  if (isAuraInfinity(role, uid)) return 'VIP ∞';
+  return `VIP ${vipLevel || 0}`;
+}
+
 export function getVipNameVisual(vipLevel = 0, role = 'user', uid = ''): VipNameVisual {
   const isSuper = role === 'super_admin' || String(uid) === '100';
   if (isSuper) {

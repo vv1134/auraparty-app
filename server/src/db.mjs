@@ -11,6 +11,7 @@ import {
   computeVipLevelFromPoints,
   currentCycleMonth,
   ECONOMY,
+  STORE_CATALOG,
   VIP_TIERS,
 } from './config.mjs';
 
@@ -637,6 +638,7 @@ function ensureRoleColumnAndAdmin(db, config) {
     ["preferred_language", "TEXT NOT NULL DEFAULT 'en'"],
     ["cover_url", "TEXT DEFAULT ''"],
     ["family_id", "TEXT DEFAULT ''"],
+    ["welcome_coins_claimed", "INTEGER NOT NULL DEFAULT 0"],
   ];
   for (const [colName, colDef] of cosmeticCols) {
     if (!cols.some((c) => c.name === colName)) {
@@ -795,18 +797,25 @@ function ensureRoleColumnAndAdmin(db, config) {
       db.prepare("INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('admin_reset_v107_done', ?)").run(now);
     }
 
-    const adminFarExpiry = new Date(Date.now() + 3650 * 86400000).toISOString();
+    const farExpiry = '2099-12-31T23:59:59.000Z';
     const ensureAdminInv = (itemId, cat) => {
       const ex = db.prepare('SELECT id FROM user_inventory WHERE user_id = ? AND item_id = ?').get(adminId, itemId);
       if (!ex) {
         db.prepare(
           `INSERT INTO user_inventory (id, user_id, item_id, category, expires_at, created_at)
            VALUES (?, ?, ?, ?, ?, ?)`
-        ).run(`inv_adm_${crypto.randomUUID().slice(0, 8)}`, adminId, itemId, cat, adminFarExpiry, now);
+        ).run(`inv_adm_${crypto.randomUUID().slice(0, 8)}`, adminId, itemId, cat, farExpiry, now);
       }
     };
     ensureAdminInv('vip_frame_super_admin', 'frames');
     ensureAdminInv('vip_enter_super_admin', 'enter_effect');
+    for (const item of STORE_CATALOG) {
+      ensureAdminInv(item.id, item.category);
+    }
+    for (const tier of VIP_TIERS) {
+      ensureAdminInv(tier.frameId, 'frames');
+      ensureAdminInv(tier.enterEffectId, 'enter_effect');
+    }
     db.prepare(
       `UPDATE users
        SET cover_url = CASE WHEN cover_url IS NULL OR cover_url = '' THEN '/assets/art/cover_super_admin_sovereign.jpg' ELSE cover_url END,
@@ -816,11 +825,44 @@ function ensureRoleColumnAndAdmin(db, config) {
        WHERE id = ?`
     ).run(adminId);
 
-    for (const badgeId of ['super_admin', 'official_admin', 'official']) {
+    for (const b of BADGE_CATALOG) {
+      if (b.id !== 'merchant' && b.id !== 'super_merchant') {
+        db.prepare(
+          `INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, granted_by, note, created_at)
+           VALUES (?, ?, ?, 'system', 'Aura Super Admin Infinity Unlock', ?)`
+        ).run(`ub_${crypto.randomUUID().slice(0, 8)}`, adminId, b.id, now);
+      }
+    }
+    db.prepare("UPDATE rooms SET room_level = 5 WHERE host_id = ? AND room_level < 5").run(adminId);
+
+    // One-time v11.6.0 rebalance:
+    // - Reset all non-MD users (including Test User & Aura Admin) to coin_balance=0, user_level=1, xp=0, vip_level=0
+    // - Preserve MD completely (no balance/level deduction) and unlock 1M Claim Offer for everyone
+    const v116Done = db.prepare("SELECT value FROM schema_meta WHERE key = 'v116_reset_and_offer_v1'").get();
+    if (!v116Done) {
+      const isMdSql = "(LOWER(TRIM(name)) = 'md' OR LOWER(TRIM(name)) LIKE 'md %' OR LOWER(TRIM(email)) LIKE 'md@%')";
       db.prepare(
-        `INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, granted_by, note, created_at)
-         VALUES (?, ?, ?, 'system', 'Official Platform Authority', ?)`
-      ).run(`ub_${crypto.randomUUID().slice(0, 8)}`, adminId, badgeId, now);
+        `UPDATE users
+         SET coin_balance = 0,
+             fun_coins = 0,
+             diamond_balance = 0,
+             xp = 0,
+             user_level = 1,
+             vip_level = 0,
+             vip_points = 0,
+             total_wagered = 0,
+             welcome_coins_claimed = 0,
+             fun_coins_claimed = 0
+         WHERE NOT ${isMdSql}`
+      ).run();
+      db.prepare(
+        `UPDATE users
+         SET welcome_coins_claimed = 0,
+             fun_coins_claimed = 0
+         WHERE ${isMdSql}`
+      ).run();
+      db.prepare("UPDATE rooms SET room_level = 5 WHERE host_id IN (SELECT id FROM users WHERE role = 'super_admin')").run();
+      db.prepare("INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('v116_reset_and_offer_v1', ?)").run(now);
     }
     const agencyExists = db.prepare('SELECT COUNT(*) AS cnt FROM agencies').get().cnt;
     if (agencyExists === 0) {
@@ -911,8 +953,19 @@ export function syncUserVipAndFrames(db, userId, addedVipPoints = 0, minTargetLe
 }
 
 export function recomputeRoomLevel(db, roomId) {
-  const r = db.prepare('SELECT heat_score, peak_visitors, room_level FROM rooms WHERE id = ?').get(roomId);
+  const r = db
+    .prepare(
+      `SELECT r.heat_score, r.peak_visitors, r.room_level, u.role AS host_role
+       FROM rooms r LEFT JOIN users u ON u.id = r.host_id WHERE r.id = ?`
+    )
+    .get(roomId);
   if (!r) return 1;
+  if (r.host_role === 'super_admin') {
+    if (Number(r.room_level || 1) < 5) {
+      db.prepare('UPDATE rooms SET room_level = 5 WHERE id = ?').run(roomId);
+    }
+    return 5;
+  }
   const computed = computeRoomLevelFromStats(r.heat_score, r.peak_visitors);
   const nextLevel = Math.max(Number(r.room_level || 1), computed);
   if (nextLevel !== Number(r.room_level || 1)) {

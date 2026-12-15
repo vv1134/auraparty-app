@@ -36,6 +36,7 @@ function buildRecoveryBlob(db, user, jwtSecret) {
       age: user.age,
       bio: user.bio,
       coinBalance: user.coin_balance,
+      welcomeCoinsClaimed: Boolean(user.welcome_coins_claimed),
       funCoins: user.fun_coins || 0,
       funCoinsClaimed: Boolean(user.fun_coins_claimed),
       activeMinutes: user.active_minutes || 0,
@@ -150,13 +151,13 @@ function restoreUserFromSnap(db, snap) {
     db.prepare(
       `INSERT INTO users (
         id, uid, role, name, email, phone, password_hash, avatar_url, cover_url, country_code,
-        gender, age, bio, coin_balance, fun_coins, fun_coins_claimed, active_minutes,
+        gender, age, bio, coin_balance, welcome_coins_claimed, fun_coins, fun_coins_claimed, active_minutes,
         diamond_balance, gem_balance, charm_score, vip_level, vip_points, vip_hide_profile, vip_stealth_mode, preferred_language, user_level, xp,
         kyc_status, kyc_upi_id, invite_code, last_checkin_date, checkin_streak,
         custom_uid, equipped_frame, equipped_enter_effect, equipped_chat_bubble,
         equipped_mic_wave, equipped_chat_card, equipped_theme, equipped_badge,
         agency_id, host_points, noble_tier, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       snap.id,
       uidCandidate,
@@ -172,6 +173,7 @@ function restoreUserFromSnap(db, snap) {
       Number(snap.age || 22),
       snap.bio || '',
       Number(snap.coinBalance || 0),
+      snap.welcomeCoinsClaimed ? 1 : 0,
       Number(snap.funCoins || 0),
       snap.funCoinsClaimed ? 1 : 0,
       Number(snap.activeMinutes || 0),
@@ -277,9 +279,9 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir, verifyGo
       db.prepare(
         `INSERT INTO users (
           id, uid, name, email, phone, password_hash, avatar_url, country_code,
-          gender, age, bio, coin_balance, diamond_balance, gem_balance,
+          gender, age, bio, coin_balance, welcome_coins_claimed, diamond_balance, gem_balance,
           charm_score, vip_level, user_level, xp, kyc_status, invite_code, invited_by, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'IN', ?, ?, ?, ?, 0, 50, 0, 0, 1, 0, 'unverified', ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'IN', ?, ?, ?, ?, 1, 0, 50, 0, 0, 1, 0, 'unverified', ?, ?, ?)`
       ).run(
         userId,
         uid,
@@ -422,9 +424,9 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir, verifyGo
         db.prepare(
           `INSERT INTO users (
             id, uid, name, email, phone, password_hash, avatar_url, country_code,
-            gender, age, bio, coin_balance, diamond_balance, gem_balance,
+            gender, age, bio, coin_balance, welcome_coins_claimed, diamond_balance, gem_balance,
             charm_score, vip_level, user_level, xp, kyc_status, invite_code, invited_by, google_sub, created_at
-          ) VALUES (?, ?, ?, ?, '+910000000000', ?, ?, 'IN', 'other', 22, 'Joined via Google • Ready for AuraParty!', ?, 0, 50, 0, 0, 1, 0, 'unverified', ?, '', ?, ?)`
+          ) VALUES (?, ?, ?, ?, '+910000000000', ?, ?, 'IN', 'other', 22, 'Joined via Google • Ready for AuraParty!', ?, 1, 0, 50, 0, 0, 1, 0, 'unverified', ?, '', ?, ?)`
         ).run(
           userId,
           uid,

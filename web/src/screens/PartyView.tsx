@@ -4,7 +4,7 @@ import { apiRequest, resolveMediaUrl } from '../api';
 import { OrnateHeader } from '../components/OrnateHeader';
 import { DailyCheckinModal } from '../components/DailyCheckinModal';
 import { AvatarDisplay } from '../components/AvatarDisplay';
-import { VipName } from '../components/VipName';
+import { formatUserLevelBadge, VipName } from '../components/VipName';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
 import { PullToRefresh } from '../components/PullToRefresh';
 import { AuraIdentityModal } from '../components/AuraIdentityModal';
@@ -339,7 +339,7 @@ export function PartyView({
                       <div style={{ fontSize: 13, fontWeight: 600 }}>
                         <VipName name={su.name} vipLevel={su.vip_level} uid={su.uid} />
                       </div>
-                      <div style={{ fontSize: 10, color: '#d8b4fe' }}>UID: {su.custom_uid || su.uid} • Lv.{su.user_level}</div>
+                      <div style={{ fontSize: 10, color: '#d8b4fe' }}>UID: {su.custom_uid || su.uid} • {formatUserLevelBadge(su.user_level, (su as any).role, su.uid)}</div>
                     </div>
                     <span style={{ fontSize: 11, fontWeight: 600, color: '#f472b6' }}>Profile ›</span>
                   </button>
@@ -412,10 +412,14 @@ export function PartyView({
           />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: '-0.02em', color: '#fff' }}>
-              {user.funCoinsClaimed ? 'Welcome To AuraParty' : 'Claim +10,000,000 Fun Coins!'}
+              {!user.welcomeCoinsClaimed
+                ? 'Claim +1,000,000 Free Coins!'
+                : !user.funCoinsClaimed
+                ? 'Claim +10,000,000 Fun Coins!'
+                : 'Welcome To AuraParty'}
             </div>
             <div style={{ fontSize: 11, color: '#f3e8ff', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              Coins: {user.coinBalance.toLocaleString()} • Fun: {(user.funCoins || 0).toLocaleString()} • {userAura.tierName}
+              Coins: {user.coinBalance.toLocaleString()} • Fun: {(user.funCoins || 0).toLocaleString()} • {formatUserLevelBadge(user.userLevel, user.role, user.uid)}
             </div>
           </div>
           <span
@@ -430,7 +434,7 @@ export function PartyView({
               flexShrink: 0,
             }}
           >
-            {user.funCoinsClaimed ? 'Wallet ›' : 'Claim 10M'}
+            {!user.welcomeCoinsClaimed ? 'Claim 1M' : !user.funCoinsClaimed ? 'Claim 10M' : 'Wallet ›'}
           </span>
         </button>
 

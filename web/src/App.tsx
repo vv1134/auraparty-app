@@ -302,7 +302,7 @@ export default function App() {
 
   useEffect(() => {
     if (!user?.id) return;
-    if (!user.funCoinsClaimed && !sessionStorage.getItem('auraparty_wallet_notice_seen')) {
+    if ((!user.welcomeCoinsClaimed || !user.funCoinsClaimed) && !sessionStorage.getItem('auraparty_wallet_notice_seen')) {
       sessionStorage.setItem('auraparty_wallet_notice_seen', '1');
       setWalletNoticeOpen(true);
     }
@@ -642,6 +642,7 @@ export default function App() {
             onRefreshUser={refreshUser}
             onToast={showToast}
             currentCoins={user.coinBalance}
+            welcomeCoinsClaimed={Boolean(user.welcomeCoinsClaimed)}
             funCoins={user.funCoins || 0}
             funCoinsClaimed={Boolean(user.funCoinsClaimed)}
           />

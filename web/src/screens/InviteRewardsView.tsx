@@ -5,6 +5,7 @@ import { DailyCheckinModal } from '../components/DailyCheckinModal';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { AuraIcon } from '../components/icons/AuraSvgIcons';
 import { UserProfile } from '../types';
+import { formatUserLevelBadge, formatUserVipBadge } from '../components/VipName';
 
 interface RewardsSummary {
   inviteCode: string;
@@ -167,7 +168,7 @@ export function InviteRewardsView({
             { val: String(summary?.invitedCount || 0), lbl: 'Invited' },
             { val: String(summary?.totalInviteGems || 0), lbl: 'Invite Gems' },
             { val: `${summary?.checkinStreak || 0}d`, lbl: 'Streak' },
-            { val: `Lv.${user.userLevel}`, lbl: 'Level' },
+            { val: formatUserLevelBadge(user.userLevel, user.role, user.uid), lbl: 'Level' },
           ].map((c) => (
             <div key={c.lbl} style={{ textAlign: 'center' }}>
               <div
@@ -267,7 +268,7 @@ export function InviteRewardsView({
                 borderRadius: 10,
               }}
             >
-              Lv.{user.userLevel}
+              {formatUserLevelBadge(user.userLevel, user.role, user.uid)}
             </span>
           </div>
           <div style={{ minWidth: 0 }}>
@@ -275,7 +276,7 @@ export function InviteRewardsView({
               <span>Each invited friend gets 1,000,000 Free Welcome Coins + you earn 500 Gems!</span>
             </div>
             <div style={{ fontSize: 22, fontWeight: 700, color: '#fde047', margin: '4px 0' }}>
-              VIP {user.vipLevel || 0} • {(summary?.gemBalance ?? user.gemBalance).toLocaleString()} Gems
+              {formatUserVipBadge(user.vipLevel, user.role, user.uid)} • {(summary?.gemBalance ?? user.gemBalance).toLocaleString()} Gems
             </div>
             <div style={{ fontSize: 12, fontWeight: 600, color: '#6ee7b7' }}>
               Your Invite Code: {summary?.inviteCode || user.inviteCode}

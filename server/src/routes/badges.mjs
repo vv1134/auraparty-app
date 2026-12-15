@@ -32,7 +32,21 @@ export function createBadgesRouter({ db, requireAuth, notifyUser }) {
   const router = Router();
 
   router.get('/', requireAuth, (req, res) => {
-    const owned = getUserBadges(db, req.user.id);
+    const dbOwned = getUserBadges(db, req.user.id);
+    const owned =
+      req.user.role === 'super_admin'
+        ? [
+            ...dbOwned,
+            ...BADGE_CATALOG.filter(
+              (b) => b.id !== 'merchant' && b.id !== 'super_merchant' && !dbOwned.some((o) => o.badge_id === b.id)
+            ).map((b) => ({
+              badge_id: b.id,
+              granted_by: 'system',
+              note: 'Aura Super Admin Infinity Unlock',
+              created_at: new Date().toISOString(),
+            })),
+          ]
+        : dbOwned;
     const applications = db
       .prepare('SELECT * FROM badge_applications WHERE user_id = ? ORDER BY created_at DESC LIMIT 20')
       .all(req.user.id);
@@ -194,7 +208,7 @@ export function createBadgesRouter({ db, requireAuth, notifyUser }) {
   // Equip or unequip an owned badge
   router.post('/equip', requireAuth, (req, res) => {
     const badgeId = String(req.body?.badgeId || '');
-    if (badgeId) {
+    if (badgeId && req.user.role !== 'super_admin') {
       const owned = db
         .prepare('SELECT 1 FROM user_badges WHERE user_id = ? AND badge_id = ?')
         .get(req.user.id, badgeId);

@@ -268,10 +268,12 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.equal(adminLogin.data.user.equippedFrame, 'vip_frame_super_admin');
   assert.equal(adminLogin.data.user.equippedEnterEffect, 'vip_enter_super_admin');
   assert.equal(adminLogin.data.user.coverUrl, '/assets/art/cover_super_admin_sovereign.jpg');
+  assert.equal(adminLogin.data.user.isInfinityLevel, true);
+  assert.equal(adminLogin.data.user.welcomeCoinsClaimed, false);
   const adminToken = adminLogin.data.token;
   const adminRooms = await api(srv.baseUrl, '/api/rooms?tab=mine', { token: adminToken });
   assert.equal(adminRooms.status, 200);
-  assert.ok(adminRooms.data.rooms.some((r) => r.room_code === '100' && r.room_level === 1));
+  assert.ok(adminRooms.data.rooms.some((r) => r.room_code === '100' && r.room_level === 5));
 
   const appApprove = await api(srv.baseUrl, `/api/admin/badges/applications/${badgeApply.data.application.id}`, {
     method: 'POST',
@@ -1482,4 +1484,81 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.equal(purgeAiRes.data.running, false);
   assert.equal(purgeAiRes.data.botCount, 0);
   assert.equal(purgeAiRes.data.roomCount, 0);
+
+  // v11.6.0: Super Admin Infinity Unlocks (Rooms Lv.5, Store Equip, Badges Equip) & 1M Real Coin Claim + MD Preservation
+  const adminRoomNew = await api(srv.baseUrl, '/api/rooms', {
+    method: 'POST',
+    token: superAdminToken,
+    body: { title: 'Infinity Unlock Lounge' },
+  });
+  assert.equal(adminRoomNew.status, 201);
+  assert.equal(adminRoomNew.data.room.room_level, 5);
+
+  const adminThemeChange = await api(srv.baseUrl, `/api/rooms/${adminRoomNew.data.room.id}/theme`, {
+    method: 'PATCH',
+    token: superAdminToken,
+    body: { themeId: 'royal_gold' },
+  });
+  assert.equal(adminThemeChange.status, 200);
+
+  const adminEquipVipFrame = await api(srv.baseUrl, '/api/store/equip', {
+    method: 'POST',
+    token: superAdminToken,
+    body: { itemId: 'vip_frame_10' },
+  });
+  assert.equal(adminEquipVipFrame.status, 200);
+  assert.equal(adminEquipVipFrame.data.user.equippedFrame, 'vip_frame_10');
+
+  const adminClaim1M = await api(srv.baseUrl, '/api/wallet/claim-welcome-coins', {
+    method: 'POST',
+    token: superAdminToken,
+  });
+  assert.equal(adminClaim1M.status, 201);
+  assert.equal(adminClaim1M.data.granted, 1000000);
+  assert.equal(adminClaim1M.data.coinBalance, 1000000);
+
+  const dupClaim1M = await api(srv.baseUrl, '/api/wallet/claim-welcome-coins', {
+    method: 'POST',
+    token: superAdminToken,
+  });
+  assert.equal(dupClaim1M.status, 409);
+
+  // MD preservation + 1M Claim Offer check via initDatabase re-run migration on MD + Test User
+  const mdReg = await api(srv.baseUrl, '/api/auth/register', {
+    method: 'POST',
+    body: { name: 'MD', email: 'md@example.com', phone: '+919700000001', password: 'password123' },
+  });
+  assert.equal(mdReg.status, 201);
+  srv.db.prepare('UPDATE users SET coin_balance = 5555555, user_level = 9, vip_level = 4 WHERE id = ?').run(mdReg.data.user.id);
+  srv.db.prepare('UPDATE users SET coin_balance = 999999, user_level = 7, vip_level = 2 WHERE id = ?').run(extraReg.data.user.id);
+  srv.db.prepare("DELETE FROM schema_meta WHERE key = 'v116_reset_and_offer_v1'").run();
+
+  const { initDatabase } = await import('../src/db.mjs');
+  const tmpMigPath = path.join(srv.uploadsDir, 'mig_check.sqlite');
+  fs.rmSync(tmpMigPath, { force: true });
+  // Trigger ensureRoleColumnAndAdmin in-place by backing up & opening existing test DB only if file-backed; for :memory: verify SQL logic directly via file DB
+  const fileDb = initDatabase(tmpMigPath, { admin: { email: 'admin@auraparty.app', password: 'Admin@Aura2026' } });
+  fileDb.prepare(
+    `INSERT INTO users (id, uid, role, name, email, phone, password_hash, avatar_url, coin_balance, user_level, vip_level, invite_code, welcome_coins_claimed, created_at)
+     VALUES ('u_md', '5550001', 'user', 'MD', 'md@test.in', '+911111111111', 'x', '👑', 7777777, 12, 5, 'MDINV1', 1, '2026-01-01T00:00:00Z'),
+            ('u_tst', '5550002', 'user', 'Test User', 'test@test.in', '+912222222222', 'x', '🎧', 888888, 6, 3, 'TSTINV2', 1, '2026-01-01T00:00:00Z')`
+  ).run();
+  fileDb.prepare("DELETE FROM schema_meta WHERE key = 'v116_reset_and_offer_v1'").run();
+  fileDb.close();
+  const reinitDb = initDatabase(tmpMigPath, { admin: { email: 'admin@auraparty.app', password: 'Admin@Aura2026' } });
+  const mdRow = reinitDb.prepare("SELECT coin_balance, user_level, vip_level, welcome_coins_claimed FROM users WHERE id = 'u_md'").get();
+  const tstRow = reinitDb.prepare("SELECT coin_balance, user_level, vip_level, welcome_coins_claimed FROM users WHERE id = 'u_tst'").get();
+  const admRow = reinitDb.prepare("SELECT coin_balance, user_level, vip_level, welcome_coins_claimed FROM users WHERE role = 'super_admin'").get();
+  assert.equal(mdRow.coin_balance, 7777777);
+  assert.equal(mdRow.user_level, 12);
+  assert.equal(mdRow.vip_level, 5);
+  assert.equal(mdRow.welcome_coins_claimed, 0);
+  assert.equal(tstRow.coin_balance, 0);
+  assert.equal(tstRow.user_level, 1);
+  assert.equal(tstRow.vip_level, 0);
+  assert.equal(tstRow.welcome_coins_claimed, 0);
+  assert.equal(admRow.coin_balance, 0);
+  assert.equal(admRow.user_level, 1);
+  assert.equal(admRow.welcome_coins_claimed, 0);
+  reinitDb.close();
 });

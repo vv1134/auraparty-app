@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { apiRequest, resolveMediaUrl } from '../api';
 import { AvatarDisplay } from './AvatarDisplay';
-import { VipName } from './VipName';
+import { formatUserLevelBadge, formatUserVipBadge, isAuraInfinity, VipName } from './VipName';
 import { BadgeChip } from './badges/BadgeChip';
 import { LuxuryGiftArt } from './gifts/LuxuryGiftArt';
 import { AuraIcon } from './icons/AuraSvgIcons';
@@ -306,11 +306,24 @@ export function UserProfileModal({
                   <span style={{ background: 'rgba(2,132,199,0.28)', border: '1px solid rgba(56,189,248,0.45)', color: '#bae6fd', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 600 }}>
                     {p.gender === 'female' ? 'F' : 'M'} {p.age}
                   </span>
-                  <span style={{ background: 'rgba(22,163,74,0.25)', border: '1px solid rgba(74,222,128,0.45)', color: '#bbf7d0', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                    <AuraIcon name="level" size={11} /> Lv.{p.userLevel}
+                  <span
+                    style={{
+                      background: isAuraInfinity(p.role, p.uid) ? 'rgba(245,194,66,0.22)' : 'rgba(22,163,74,0.25)',
+                      border: isAuraInfinity(p.role, p.uid) ? '1px solid #fde047' : '1px solid rgba(74,222,128,0.45)',
+                      color: isAuraInfinity(p.role, p.uid) ? '#fef08a' : '#bbf7d0',
+                      borderRadius: 999,
+                      padding: '2px 8px',
+                      fontSize: 10,
+                      fontWeight: 700,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 3,
+                    }}
+                  >
+                    <AuraIcon name="level" size={11} /> {formatUserLevelBadge(p.userLevel, p.role, p.uid)}
                   </span>
                   <span style={{ background: 'rgba(234,88,12,0.25)', border: '1px solid rgba(251,146,60,0.45)', color: '#fed7aa', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                    <AuraIcon name="heart" size={11} /> VIP {p.vipLevel}
+                    <AuraIcon name="heart" size={11} /> {formatUserVipBadge(p.vipLevel, p.role, p.uid)}
                   </span>
                   <span style={{ background: 'rgba(245,194,66,0.16)', border: '1px solid rgba(245,194,66,0.35)', color: '#fde047', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 600 }}>
                     {Number(p.charmScore || 0).toLocaleString()} Charm
@@ -828,7 +841,7 @@ export function UserProfileModal({
                         <div style={{ fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 5 }}>
                           <VipName name={u.name} vipLevel={u.vip_level} uid={u.uid} /> {u.equipped_badge ? <BadgeChip badgeId={u.equipped_badge} compact /> : null}
                         </div>
-                        <div style={{ fontSize: 10, color: '#94a3b8' }}>UID: {u.custom_uid || u.uid} • Lv.{u.user_level}</div>
+                        <div style={{ fontSize: 10, color: '#94a3b8' }}>UID: {u.custom_uid || u.uid} • {formatUserLevelBadge(u.user_level, u.role, u.uid)}</div>
                       </div>
                       <span style={{ fontSize: 11, color: '#fde047', fontWeight: 800 }}>View ›</span>
                     </button>
