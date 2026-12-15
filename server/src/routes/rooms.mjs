@@ -13,6 +13,9 @@ const createRoomSchema = z.object({
   rules: z.string().trim().max(400).optional().default('1. Respect all room guests. 2. No spam or abusive audio. 3. Have fun!'),
   logoUrl: z.string().max(3_500_000).optional().default('crown_emerald'),
   themeId: z.string().optional().default('emerald_palace'),
+  roomMode: z.enum(['party', 'duo_1v1']).optional().default('party'),
+  passcode: z.string().trim().max(16).optional().default(''),
+  inviteUid: z.string().trim().max(32).optional().default(''),
 });
 
 const roomSettingsSchema = z.object({
@@ -22,8 +25,8 @@ const roomSettingsSchema = z.object({
   themeId: z.string().min(1).optional(),
   logoUrl: z.string().max(3_500_000).optional(),
   publicChatEnabled: z.boolean().optional(),
-  passcode: z.string().trim().max(12).optional(),
-  micMode: z.number().int().refine((n) => [8, 9, 10, 12].includes(n)).optional(),
+  passcode: z.string().trim().max(16).optional(),
+  micMode: z.number().int().refine((n) => [2, 8, 9, 10, 12].includes(n)).optional(),
   superMicEnabled: z.boolean().optional(),
   micAccess: z.enum(['anyone', 'invite_only', 'admin_only']).optional(),
 });
@@ -77,8 +80,14 @@ function formatRoomForViewer(room, controller = false) {
   };
 }
 
+function resolveSeatCapacity(micMode = 8) {
+  const numeric = Number(micMode || 8);
+  if (numeric === 2) return 2;
+  return Math.max(8, Math.min(12, numeric));
+}
+
 function ensureAndFetchSeats(db, roomId, micMode = 8) {
-  const maxSeats = Math.max(8, Math.min(12, Number(micMode || 8)));
+  const maxSeats = resolveSeatCapacity(micMode);
   for (let s = 1; s <= maxSeats; s++) {
     db.prepare(
       'INSERT OR IGNORE INTO room_seats (room_id, seat_number, user_id, charm_in_room, is_muted, is_locked) VALUES (?, ?, NULL, 0, 0, 0)'
@@ -208,7 +217,10 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0].message });
     }
-    const { title, announcement, rules, logoUrl, themeId } = parsed.data;
+    const { title, announcement, rules, logoUrl, themeId, roomMode, passcode, inviteUid } = parsed.data;
+    const isDuo = roomMode === 'duo_1v1';
+    const initialMicMode = isDuo ? 2 : 8;
+    const cleanPasscode = String(passcode || '').trim();
     const validTheme = ROOM_THEMES.some((t) => t.id === themeId) ? themeId : 'emerald_palace';
     const roomId = `room_${crypto.randomUUID()}`;
     const roomCode = String(10000000 + crypto.randomInt(89999999));
@@ -222,15 +234,28 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
 
     const room = runInTransaction(db, () => {
       db.prepare(
-        `INSERT INTO rooms (id, room_code, title, host_id, theme_id, logo_url, rules, category, announcement, member_count, heat_score, room_level, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'new', ?, 1, 0, 1, ?)`
-      ).run(roomId, roomCode, title, req.user.id, validTheme, resolvedLogo, rules, announcement, now);
+        `INSERT INTO rooms (id, room_code, title, host_id, theme_id, logo_url, rules, category, announcement, passcode, mic_mode, member_count, heat_score, room_level, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 1, ?)`
+      ).run(
+        roomId,
+        roomCode,
+        title,
+        req.user.id,
+        validTheme,
+        resolvedLogo,
+        rules,
+        isDuo ? 'duo_1v1' : 'new',
+        announcement,
+        cleanPasscode,
+        initialMicMode,
+        now
+      );
 
       const insertSeat = db.prepare(
         `INSERT INTO room_seats (room_id, seat_number, user_id, charm_in_room, is_muted)
          VALUES (?, ?, ?, 0, 0)`
       );
-      for (let s = 1; s <= 8; s++) {
+      for (let s = 1; s <= initialMicMode; s++) {
         insertSeat.run(roomId, s, null);
       }
 
@@ -247,7 +272,117 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
         .get(roomId);
     });
 
-    res.status(201).json({ room });
+    let invitedUser = null;
+    const cleanInvite = String(inviteUid || '').trim();
+    if (cleanInvite) {
+      invitedUser = db
+        .prepare(
+          `SELECT id, uid, custom_uid, name FROM users
+           WHERE (uid = ? OR custom_uid = ? OR id = ?) AND id != ?`
+        )
+        .get(cleanInvite, cleanInvite, cleanInvite, req.user.id);
+      if (invitedUser) {
+        const bodyText = cleanPasscode
+          ? `${req.user.name} invited you to 1v1 Audio Room "${title}" (ID: ${roomCode} • Pass: ${cleanPasscode})`
+          : `${req.user.name} invited you to Private 1v1 Audio Room "${title}" (ID: ${roomCode})`;
+        db.prepare(
+          `INSERT INTO notices (id, user_id, title, body, category, action_route, meta_json, is_read, created_at)
+           VALUES (?, ?, ?, ?, 'duo_invite', ?, ?, 0, ?)`
+        ).run(
+          `ntc_${crypto.randomUUID()}`,
+          invitedUser.id,
+          `🎧 1v1 Audio Call Invite from ${req.user.name}`,
+          bodyText,
+          `room:${roomId}`,
+          JSON.stringify({ roomId, roomCode, passcode: cleanPasscode }),
+          now
+        );
+        db.prepare(
+          `INSERT INTO direct_messages (id, sender_id, receiver_id, content, is_read, created_at)
+           VALUES (?, ?, ?, ?, 0, ?)`
+        ).run(
+          `dm_${crypto.randomUUID()}`,
+          req.user.id,
+          invitedUser.id,
+          `🎧 Join my Private 1v1 Audio Room "${title}" (Room ID: ${roomCode}${cleanPasscode ? ` | Passcode: ${cleanPasscode}` : ''})`,
+          now
+        );
+        notifyUser?.(invitedUser.id, {
+          type: 'notification_push',
+          notification: {
+            title: `🎧 1v1 Invite from ${req.user.name}`,
+            body: bodyText,
+            category: 'duo_invite',
+            actionRoute: `room:${roomId}`,
+            roomId,
+            passcode: cleanPasscode,
+          },
+        });
+      }
+    }
+
+    res.status(201).json({
+      room: formatRoomForViewer(room, true),
+      invitedUser: invitedUser ? { id: invitedUser.id, name: invitedUser.name, uid: invitedUser.custom_uid || invitedUser.uid } : null,
+    });
+  });
+
+  // Invite a friend by UID into a Private 1v1 / party audio room
+  router.post('/:roomId/invite-duo', requireAuth, (req, res) => {
+    const { roomId } = req.params;
+    const inviteUid = String(req.body?.uid || req.body?.inviteUid || '').trim();
+    if (!inviteUid) {
+      return res.status(400).json({ error: 'Enter friend UID to send room invite' });
+    }
+    const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(roomId);
+    if (!room) return res.status(404).json({ error: 'Room not found' });
+    const target = db
+      .prepare('SELECT id, uid, custom_uid, name FROM users WHERE (uid = ? OR custom_uid = ? OR id = ?) AND id != ?')
+      .get(inviteUid, inviteUid, inviteUid, req.user.id);
+    if (!target) {
+      return res.status(404).json({ error: `User with UID "${inviteUid}" not found` });
+    }
+    const now = new Date().toISOString();
+    const passNote = room.passcode ? ` • Passcode: ${room.passcode}` : '';
+    const bodyText = `${req.user.name} invited you to join "${room.title}" (ID: ${room.room_code}${passNote})`;
+
+    db.prepare(
+      `INSERT INTO notices (id, user_id, title, body, category, action_route, meta_json, is_read, created_at)
+       VALUES (?, ?, ?, ?, 'duo_invite', ?, ?, 0, ?)`
+    ).run(
+      `ntc_${crypto.randomUUID()}`,
+      target.id,
+      `🎧 Audio Room Invite from ${req.user.name}`,
+      bodyText,
+      `room:${roomId}`,
+      JSON.stringify({ roomId, roomCode: room.room_code, passcode: room.passcode || '' }),
+      now
+    );
+    db.prepare(
+      `INSERT INTO direct_messages (id, sender_id, receiver_id, content, is_read, created_at)
+       VALUES (?, ?, ?, ?, 0, ?)`
+    ).run(
+      `dm_${crypto.randomUUID()}`,
+      req.user.id,
+      target.id,
+      `🎧 ${bodyText}`,
+      now
+    );
+    notifyUser?.(target.id, {
+      type: 'notification_push',
+      notification: {
+        title: `🎧 Invite from ${req.user.name}`,
+        body: bodyText,
+        category: 'duo_invite',
+        actionRoute: `room:${roomId}`,
+        roomId,
+        passcode: room.passcode || '',
+      },
+    });
+    res.json({
+      ok: true,
+      invitedUser: { id: target.id, name: target.name, uid: target.custom_uid || target.uid },
+    });
   });
 
   router.get('/:roomId', requireAuth, (req, res) => {
@@ -371,7 +506,7 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     const { seatNumber, action } = parsed.data;
     const room = db.prepare('SELECT * FROM rooms WHERE id = ?').get(roomId);
     if (!room) return res.status(404).json({ error: 'Room not found' });
-    const maxSeats = Math.max(8, Math.min(12, Number(room.mic_mode || 8)));
+    const maxSeats = resolveSeatCapacity(room.mic_mode || 8);
     if (seatNumber > maxSeats) {
       return res.status(400).json({ error: `Current room mic mode supports 1..${maxSeats}` });
     }
@@ -665,7 +800,7 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
       return res.json({ room: updatedRoom, celebritySeatEnabled: Boolean(nextVal) });
     }
 
-    const maxSeats = Math.max(8, Math.min(12, Number(room.mic_mode || 8)));
+    const maxSeats = resolveSeatCapacity(room.mic_mode || 8);
     if (action === 'lock' && seatNumber >= 2 && seatNumber <= maxSeats) {
       db.prepare('UPDATE room_seats SET is_locked = 1, user_id = NULL, is_muted = 0 WHERE room_id = ? AND seat_number = ?').run(roomId, seatNumber);
     } else if (action === 'unlock' && seatNumber >= 2 && seatNumber <= maxSeats) {
@@ -847,7 +982,7 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
   // Drop a Lucky Bag in Room (Unlocks at Room Level 3)
   router.post('/:roomId/lucky-bag', requireAuth, (req, res) => {
     const { roomId } = req.params;
-    const totalCoins = Math.max(100, Math.min(500000, Math.floor(Number(req.body?.totalCoins || 1000))));
+    const totalCoins = Math.max(50000, Math.min(50000000, Math.floor(Number(req.body?.totalCoins || 100000))));
     const totalSlots = Math.max(2, Math.min(20, Math.floor(Number(req.body?.totalSlots || 5))));
     const message = String(req.body?.message || 'sent you a lucky bag').trim().slice(0, 80);
 

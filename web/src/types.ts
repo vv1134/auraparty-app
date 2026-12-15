@@ -98,6 +98,8 @@ export interface RoomRow {
   heat_score: number;
   room_level?: number;
   celebrity_seat_enabled?: number;
+  mic_mode?: number;
+  has_passcode?: number | boolean;
   is_featured: number;
 }
 

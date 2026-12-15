@@ -14,11 +14,11 @@ interface FamilyViewProps {
 
 const DEFAULT_LEVEL_TIERS = [
   { level: 1, minXp: 0, maxMembers: 50, title: 'Lv.1 Starter Family' },
-  { level: 2, minXp: 25000, maxMembers: 75, title: 'Lv.2 Rising Clan' },
-  { level: 3, minXp: 100000, maxMembers: 100, title: 'Lv.3 Golden Dynasty' },
-  { level: 4, minXp: 300000, maxMembers: 150, title: 'Lv.4 Diamond Empire' },
-  { level: 5, minXp: 1000000, maxMembers: 200, title: 'Lv.5 Sovereign House' },
-  { level: 6, minXp: 3000000, maxMembers: 300, title: 'Lv.6 Imperial Legacy' },
+  { level: 2, minXp: 2500000, maxMembers: 75, title: 'Lv.2 Rising Clan' },
+  { level: 3, minXp: 10000000, maxMembers: 100, title: 'Lv.3 Golden Dynasty' },
+  { level: 4, minXp: 30000000, maxMembers: 150, title: 'Lv.4 Diamond Empire' },
+  { level: 5, minXp: 100000000, maxMembers: 200, title: 'Lv.5 Sovereign House' },
+  { level: 6, minXp: 300000000, maxMembers: 300, title: 'Lv.6 Imperial Legacy' },
 ];
 
 export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onToast }: FamilyViewProps) {
@@ -58,7 +58,7 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
       await loadFamilies();
       onRefreshUser?.();
       setTab('my');
-      onToast('Family created at Lv.1 (Max 50 members)! 5,000 Coins deducted.');
+      onToast('Family created at Lv.1 (Max 50 members)! 500,000 Coins deducted.');
     } catch (err: any) {
       onToast(err.message);
     } finally {

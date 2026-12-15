@@ -337,11 +337,11 @@ export function DiscoverView({
 
         {posts.map((post) => (
           <div key={post.id} className="card-white" style={{ marginBottom: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: post.author_frame ? 16 : 10, marginBottom: 8 }}>
               <button
                 type="button"
                 onClick={() => onOpenProfile?.(post.user_id)}
-                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', flexShrink: 0 }}
+                style={{ background: 'none', border: 'none', padding: post.author_frame ? '4px 6px 4px 6px' : 0, cursor: 'pointer', flexShrink: 0 }}
               >
                 <AvatarDisplay
                   avatarUrl={post.author_avatar}
@@ -349,6 +349,7 @@ export function DiscoverView({
                   fallback="🌟"
                   frameId={post.author_frame}
                   userLevel={post.author_level}
+                  reserveFrameSpace
                 />
               </button>
               <button

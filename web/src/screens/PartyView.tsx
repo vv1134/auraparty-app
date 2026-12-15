@@ -55,6 +55,7 @@ interface PartyViewProps {
   onOpenRankings: (tab: 'gift' | 'cp' | 'family') => void;
   onOpenGames?: (gameId?: string) => void;
   onOpenStore?: () => void;
+  onOpenFamilies?: () => void;
   onOpenAgency?: () => void;
   onOpenFreeCoins?: () => void;
   onOpenProfile?: (userIdOrUid: string) => void;
@@ -68,7 +69,7 @@ export function PartyView({
   onOpenRankings,
   onOpenGames,
   onOpenStore,
-  onOpenAgency,
+  onOpenFamilies,
   onOpenFreeCoins,
   onOpenProfile,
   onToast,
@@ -81,6 +82,9 @@ export function PartyView({
   const [newAnnouncement, setNewAnnouncement] = useState('');
   const [newRules, setNewRules] = useState('1. Respect all guests. 2. Clean audio & chat. 3. Have fun!');
   const [newLogoUrl, setNewLogoUrl] = useState('crown_emerald');
+  const [newRoomMode, setNewRoomMode] = useState<'party' | 'duo_1v1'>('party');
+  const [newPasscode, setNewPasscode] = useState('');
+  const [newInviteUid, setNewInviteUid] = useState('');
   const [checkinVisible, setCheckinVisible] = useState(false);
   const [checkedInToday, setCheckedInToday] = useState(false);
   const [auraModalVisible, setAuraModalVisible] = useState(false);
@@ -139,20 +143,31 @@ export function PartyView({
     e.preventDefault();
     if (!newTitle.trim()) return;
     try {
-      const res = await apiRequest<{ room: RoomRow }>('/api/rooms', {
+      const res = await apiRequest<{ room: RoomRow; invitedUser?: { name: string } | null }>('/api/rooms', {
         method: 'POST',
         body: {
           title: newTitle.trim(),
           announcement:
             newAnnouncement.trim() ||
-            'Welcome! Respect everyone, enjoy safe mini-games & creator gifting.',
+            (newRoomMode === 'duo_1v1'
+              ? 'Private 1v1 Audio Duo — enjoy safe voice call!'
+              : 'Welcome! Respect everyone, enjoy safe mini-games & creator gifting.'),
           rules: newRules.trim() || '1. Respect all guests. 2. Clean audio & chat. 3. Have fun!',
           logoUrl: newLogoUrl,
+          roomMode: newRoomMode,
+          passcode: newPasscode.trim(),
+          inviteUid: newInviteUid.trim(),
         },
       });
       setCreateVisible(false);
       setNewTitle('');
       setNewAnnouncement('');
+      setNewPasscode('');
+      setNewInviteUid('');
+      setNewRoomMode('party');
+      if (res.invitedUser?.name) {
+        onToast(`Sent 1v1 invite to ${res.invitedUser.name}!`);
+      }
       await loadRooms();
       onOpenRoom(res.room.id);
     } catch (err: any) {
@@ -397,7 +412,7 @@ export function PartyView({
           />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: '-0.02em', color: '#fff' }}>
-              {user.funCoinsClaimed ? 'Welcome To AuraParty' : 'Claim +100,000 Fun Coins!'}
+              {user.funCoinsClaimed ? 'Welcome To AuraParty' : 'Claim +10,000,000 Fun Coins!'}
             </div>
             <div style={{ fontSize: 11, color: '#f3e8ff', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               Coins: {user.coinBalance.toLocaleString()} • Fun: {(user.funCoins || 0).toLocaleString()} • {userAura.tierName}
@@ -415,7 +430,7 @@ export function PartyView({
               flexShrink: 0,
             }}
           >
-            {user.funCoinsClaimed ? 'Wallet ›' : 'Claim 100K'}
+            {user.funCoinsClaimed ? 'Wallet ›' : 'Claim 10M'}
           </span>
         </button>
 
@@ -439,7 +454,7 @@ export function PartyView({
             { key: 'store', label: 'Store', icon: 'store' as AuraIconName, active: false, onClick: () => onOpenStore?.() },
             { key: 'gift_top', label: 'Gift Top', icon: 'vip' as AuraIconName, active: false, onClick: () => onOpenRankings('gift') },
             { key: 'cp_top', label: 'CP Top', icon: 'relationship' as AuraIconName, active: false, onClick: () => onOpenRankings('cp') },
-            { key: 'pariwar', label: 'Pariwar 7150', icon: 'palace' as AuraIconName, active: false, onClick: () => onOpenAgency?.() },
+            { key: 'family', label: 'Family', icon: 'palace' as AuraIconName, active: false, onClick: () => onOpenFamilies?.() },
             { key: 'aura', label: 'My Aura', icon: 'badge_shield' as AuraIconName, active: false, onClick: () => setAuraModalVisible(true) },
           ].map((pill) => (
             <button
@@ -630,14 +645,17 @@ export function PartyView({
                         gap: 4,
                         padding: '3px 8px',
                         borderRadius: 8,
-                        background: 'linear-gradient(90deg, rgba(168, 85, 247, 0.9), rgba(124, 58, 237, 0.94))',
+                        background:
+                          room.mic_mode === 2
+                            ? 'linear-gradient(90deg, rgba(236, 72, 153, 0.92), rgba(168, 85, 247, 0.94))'
+                            : 'linear-gradient(90deg, rgba(168, 85, 247, 0.9), rgba(124, 58, 237, 0.94))',
                         color: '#fff',
                         fontSize: 10,
                         fontWeight: 600,
                         marginBottom: 4,
                       }}
                     >
-                      <BarChart2 size={11} /> Audio Room
+                      <BarChart2 size={11} /> {room.mic_mode === 2 ? '1v1 Duo' : 'Audio Room'}{room.has_passcode ? ' 🔒' : ''}
                     </span>
                     <div
                       style={{
@@ -678,6 +696,40 @@ export function PartyView({
               <AuraIcon name="mic" size={20} />
               <span>Create Live Chatroom</span>
             </h3>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
+              <button
+                type="button"
+                onClick={() => setNewRoomMode('party')}
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 12,
+                  border: newRoomMode === 'party' ? '1.5px solid #34d399' : '1px solid rgba(255,255,255,0.18)',
+                  background: newRoomMode === 'party' ? 'rgba(16,185,129,0.22)' : 'rgba(255,255,255,0.06)',
+                  color: '#fff',
+                  fontSize: 11.5,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                🎙️ Party Room (8 Mics)
+              </button>
+              <button
+                type="button"
+                onClick={() => setNewRoomMode('duo_1v1')}
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 12,
+                  border: newRoomMode === 'duo_1v1' ? '1.5px solid #f472b6' : '1px solid rgba(255,255,255,0.18)',
+                  background: newRoomMode === 'duo_1v1' ? 'rgba(236,72,153,0.25)' : 'rgba(255,255,255,0.06)',
+                  color: '#fff',
+                  fontSize: 11.5,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                🔒 Private 1v1 (2 Seats)
+              </button>
+            </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10 }}>
               <label
                 style={{
@@ -770,6 +822,24 @@ export function PartyView({
               placeholder="Room Announcement (optional)"
               style={{ marginBottom: 8 }}
             />
+            {newRoomMode === 'duo_1v1' ? (
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+                <input
+                  className="input-sand"
+                  value={newPasscode}
+                  onChange={(e) => setNewPasscode(e.target.value)}
+                  placeholder="Passcode (optional)"
+                  maxLength={16}
+                />
+                <input
+                  className="input-sand"
+                  value={newInviteUid}
+                  onChange={(e) => setNewInviteUid(e.target.value)}
+                  placeholder="Invite Friend UID (optional)"
+                  maxLength={24}
+                />
+              </div>
+            ) : null}
             <textarea
               className="input-sand"
               rows={2}

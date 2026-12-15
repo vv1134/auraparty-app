@@ -38,7 +38,7 @@ export function InviteRewardsView({
   onOpenWallet,
   onToast,
 }: InviteRewardsViewProps) {
-  const [segment, setSegment] = useState<'coins' | 'inr' | 'privileges'>('inr');
+  const [segment, setSegment] = useState<'coins' | 'privileges'>('coins');
   const [summary, setSummary] = useState<RewardsSummary | null>(null);
   const [checkinVisible, setCheckinVisible] = useState(false);
 
@@ -72,7 +72,7 @@ export function InviteRewardsView({
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <span style={{ width: 24 }} />
-        <strong style={{ fontSize: 18, fontWeight: 700 }}>Invite & Creator Hub</strong>
+        <strong style={{ fontSize: 18, fontWeight: 700 }}>Invite &amp; Rewards Hub</strong>
         <button
           onClick={() => {
             loadSummary();
@@ -84,7 +84,7 @@ export function InviteRewardsView({
         </button>
       </div>
 
-      {/* 3 Segment Pills */}
+      {/* 2 Segment Pills */}
       <div
         style={{
           display: 'flex',
@@ -96,9 +96,8 @@ export function InviteRewardsView({
         }}
       >
         {[
-          { key: 'coins', label: 'Coins' },
-          { key: 'inr', label: 'INR (Creator)' },
-          { key: 'privileges', label: 'Privileges' },
+          { key: 'coins', label: 'Real Coins' },
+          { key: 'privileges', label: 'VIP & Privileges' },
         ].map((item) => {
           const active = segment === item.key;
           return (
@@ -141,22 +140,18 @@ export function InviteRewardsView({
         </div>
         <div style={{ color: 'var(--gold-light)', fontSize: 12.5, fontWeight: 600 }}>
           {segment === 'coins'
-            ? 'Recharge Coins via Cashfree UPI/Cards'
-            : segment === 'privileges'
-            ? 'Level up VIP & Host Badges transparently'
-            : 'Earn 70% Creator Diamonds on room gifts'}
+            ? 'New accounts get 1,000,000 Free Welcome Coins • Top-up ₹100 = 4,000,000 Coins'
+            : 'Level up VIP & unlock Wings, Rides & Exclusive Privileges'}
         </div>
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 8 }}>
           <span style={{ color: '#e2e8f0', fontSize: 14, fontWeight: 600 }}>
-            {segment === 'coins' ? 'Your Coins:' : segment === 'privileges' ? 'Free Gems:' : 'Withdrawable:'}
+            {segment === 'coins' ? 'Your Coins:' : 'Free Gems:'}
           </span>
           <span style={{ color: 'var(--gold-primary)', fontSize: 26, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             {segment === 'coins' ? (
               <><AuraIcon name="coin" size={24} /> {(summary?.coinBalance ?? user.coinBalance).toLocaleString()}</>
-            ) : segment === 'privileges' ? (
-              <><AuraIcon name="diamond" size={24} /> {(summary?.gemBalance ?? user.gemBalance).toLocaleString()}</>
             ) : (
-              `₹${(summary?.withdrawableInr ?? 0).toFixed(2)}`
+              <><AuraIcon name="diamond" size={24} /> {(summary?.gemBalance ?? user.gemBalance).toLocaleString()}</>
             )}
           </span>
         </div>
@@ -165,13 +160,13 @@ export function InviteRewardsView({
       {/* 4 Circular Ledger Rings */}
       <div style={{ textAlign: 'center', marginBottom: 12 }}>
         <div style={{ color: 'var(--gold-light)', fontSize: 13, fontWeight: 600, marginBottom: 8 }}>
-          Verified Ledger Summary
+          Invite &amp; Check-In Summary
         </div>
         <div style={{ display: 'flex', justifyContent: 'center', gap: 10 }}>
           {[
             { val: String(summary?.invitedCount || 0), lbl: 'Invited' },
             { val: String(summary?.totalInviteGems || 0), lbl: 'Invite Gems' },
-            { val: String(summary?.totalCreatorDiamonds || 0), lbl: 'Diamonds' },
+            { val: `${summary?.checkinStreak || 0}d`, lbl: 'Streak' },
             { val: `Lv.${user.userLevel}`, lbl: 'Level' },
           ].map((c) => (
             <div key={c.lbl} style={{ textAlign: 'center' }}>
@@ -236,7 +231,7 @@ export function InviteRewardsView({
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <span style={{ fontSize: 12, fontWeight: 600, color: '#fde047' }}>Creator Rewards Card</span>
+          <span style={{ fontSize: 12, fontWeight: 600, color: '#fde047' }}>Friend Invite Rewards</span>
           <button
             onClick={() => setCheckinVisible(true)}
             style={{
@@ -277,12 +272,10 @@ export function InviteRewardsView({
           </div>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 12, color: '#cbd5e1', fontWeight: 500, display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
-              <span>Agency Target Rate (1,00,000</span>
-              <AuraIcon name="diamond" size={13} />
-              <span>= ₹800)</span>
+              <span>Each invited friend gets 1,000,000 Free Welcome Coins + you earn 500 Gems!</span>
             </div>
-            <div style={{ fontSize: 24, fontWeight: 700, color: '#fde047', margin: '2px 0' }}>
-              ₹{(summary?.withdrawableInr ?? 0).toFixed(2)}
+            <div style={{ fontSize: 22, fontWeight: 700, color: '#fde047', margin: '4px 0' }}>
+              VIP {user.vipLevel || 0} • {(summary?.gemBalance ?? user.gemBalance).toLocaleString()} Gems
             </div>
             <div style={{ fontSize: 12, fontWeight: 600, color: '#6ee7b7' }}>
               Your Invite Code: {summary?.inviteCode || user.inviteCode}
@@ -311,7 +304,7 @@ export function InviteRewardsView({
             cursor: 'pointer',
           }}
         >
-          Open Wallet & Cashfree Payouts →
+          Open Coin Wallet &amp; Recharges →
         </button>
       </div>
 

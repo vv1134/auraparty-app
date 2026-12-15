@@ -394,6 +394,9 @@ export function createGamesRouter({ db, requireAuth, broadcastGlobal }) {
       return res.status(400).json({ error: parsed.error.issues[0].message });
     }
     const { gameId, betAmount, currency, practice, choice } = parsed.data;
+    if (!practice && betAmount < 10000) {
+      return res.status(400).json({ error: 'Minimum game wager is 10,000 Coins' });
+    }
     const resolver = GAME_RESOLVERS[gameId];
     if (!resolver) return res.status(404).json({ error: 'Game not found' });
 
@@ -446,7 +449,7 @@ export function createGamesRouter({ db, requireAuth, broadcastGlobal }) {
         let gainedXp = 0;
         let progression = null;
         if (!isFunWallet) {
-          gainedXp = Math.max(5, Math.min(250, Math.floor(betAmount / 10)));
+          gainedXp = Math.max(10, Math.min(2000, Math.floor(betAmount / 500)));
           progression = applyUserProgression(db, req.user.id, {
             addedXp: gainedXp,
             wageredCoins: currency === 'COIN' ? betAmount : 0,
@@ -468,7 +471,7 @@ export function createGamesRouter({ db, requireAuth, broadcastGlobal }) {
             });
           }
 
-          if (payoutAmount >= 1000) {
+          if (payoutAmount >= 500000) {
             db.prepare(
               `INSERT INTO notices (id, user_id, title, body, category, action_route, meta_json, is_read, created_at)
                VALUES (?, ?, ?, ?, 'game_reward', 'games', ?, 0, ?)`

@@ -398,9 +398,9 @@ export function BadgesView({ user, onBack, onRefreshUser, onToast }: BadgesViewP
               </>
             ) : (
               <div className="card-white" style={{ fontSize: 12, color: '#cbd5e1', lineHeight: 1.5 }}>
-                <strong style={{ color: '#fde047' }}>How to get Real Coins & Withdrawals:</strong>
+                <strong style={{ color: '#fde047' }}>How to get Real Coins (₹100 = 4,000,000 Coins):</strong>
                 <br />
-                Share your UID (<strong style={{ color: '#fff' }}>{user.customUid || user.uid}</strong>) with any verified <strong>Official Merchant</strong> below. Merchants instantly transfer Real Coins to your wallet!
+                Share your UID (<strong style={{ color: '#fff' }}>{user.customUid || user.uid}</strong>) with any verified <strong>Official Merchant</strong> below or use Wallet Recharge Packs!
                 <br />
                 Want to become an Official Merchant Coin Seller? Apply under the <strong>Royal Badges</strong> tab!
               </div>

@@ -84,19 +84,20 @@ test('AuraParty full backend lifecycle: Auth, Cashfree Webhook, Atomic Gifting, 
   assert.equal(regSender.status, 201);
   const senderToken = regSender.data.token;
 
-  // Creator should have received referral Gems (50 welcome + 150 invite)
+  // Creator should have received referral Gems (50 welcome + 500 invite) & 1,000,000 Welcome Real Coins
   const creatorMe = await api(srv.baseUrl, '/api/auth/me', { token: creatorToken });
-  assert.equal(creatorMe.data.user.gemBalance, 200);
+  assert.equal(creatorMe.data.user.gemBalance, 550);
+  assert.equal(creatorMe.data.user.coinBalance, 1000000);
 
   // 2. Cashfree Order Creation + HMAC Webhook Verification (and Replay Protection)
   const orderRes = await api(srv.baseUrl, '/api/wallet/recharge', {
     method: 'POST',
     token: senderToken,
-    body: { packageId: 'pkg_550', paymentMethod: 'GPAY' },
+    body: { packageId: 'pkg_500', paymentMethod: 'GPAY' },
   });
   assert.equal(orderRes.status, 201);
   const orderId = orderRes.data.order.order_id;
-  assert.equal(orderRes.data.order.coins_total, 57200);
+  assert.equal(orderRes.data.order.coins_total, 22500000);
 
   const webhookPayload = JSON.stringify({
     data: {
@@ -118,7 +119,7 @@ test('AuraParty full backend lifecycle: Auth, Cashfree Webhook, Atomic Gifting, 
   });
   assert.equal(badWebhook.status, 401);
 
-  // Valid signature credits coins once
+  // Valid signature credits coins once (1,000,000 welcome + 22,500,000 pack = 23,500,000)
   const goodWebhook = await api(srv.baseUrl, '/api/wallet/webhook/cashfree', {
     method: 'POST',
     headers: { 'x-webhook-timestamp': ts, 'x-webhook-signature': validSig },
@@ -126,7 +127,7 @@ test('AuraParty full backend lifecycle: Auth, Cashfree Webhook, Atomic Gifting, 
   });
   assert.equal(goodWebhook.status, 200);
   assert.equal(goodWebhook.data.alreadyProcessed, false);
-  assert.equal(goodWebhook.data.coinBalance, 57200);
+  assert.equal(goodWebhook.data.coinBalance, 23500000);
 
   // Idempotent replay does NOT double-credit
   const replayWebhook = await api(srv.baseUrl, '/api/wallet/webhook/cashfree', {
@@ -136,7 +137,7 @@ test('AuraParty full backend lifecycle: Auth, Cashfree Webhook, Atomic Gifting, 
   });
   assert.equal(replayWebhook.status, 200);
   assert.equal(replayWebhook.data.alreadyProcessed, true);
-  assert.equal(replayWebhook.data.coinBalance, 57200);
+  assert.equal(replayWebhook.data.coinBalance, 23500000);
 
   // 3. Creator creates a Room & Sender joins seat 2 and sends a Gift (3000 Coins -> 2100 Diamonds)
   const roomRes = await api(srv.baseUrl, '/api/rooms', {
@@ -163,16 +164,16 @@ test('AuraParty full backend lifecycle: Auth, Cashfree Webhook, Atomic Gifting, 
   });
   assert.equal(selfGift.status, 400);
 
-  // Valid gift to creator (30,000 Coins = ₹300 -> 18,000 Creator Diamonds @ 60%, zero-arbitrage)
+  // Valid gift to creator (4,000,000 Coins -> 2,400,000 Creator Diamonds @ 60%, zero-arbitrage)
   const giftRes = await api(srv.baseUrl, '/api/gifts/send', {
     method: 'POST',
     token: senderToken,
     body: { roomId, recipientId: creatorUser.id, giftId: 'gift_palace', quantity: 1 },
   });
   assert.equal(giftRes.status, 201);
-  assert.equal(giftRes.data.senderCoinBalance, 27200);
-  assert.equal(giftRes.data.creatorDiamonds, 18000);
-  assert.equal(giftRes.data.recipientDiamondBalance, 18000);
+  assert.equal(giftRes.data.senderCoinBalance, 19500000);
+  assert.equal(giftRes.data.creatorDiamonds, 2400000);
+  assert.equal(giftRes.data.recipientDiamondBalance, 2400000);
 
   // 4. Cash Payout is restricted to Verified Agency Owners only (1,00,000 💎 = ₹800 -> 125 💎 = ₹1)
   const nonAgencyOwnerPayout = await api(srv.baseUrl, '/api/wallet/payout', {
@@ -182,8 +183,8 @@ test('AuraParty full backend lifecycle: Auth, Cashfree Webhook, Atomic Gifting, 
   });
   assert.equal(nonAgencyOwnerPayout.status, 403);
 
-  // Give creator 5,000 Coins to open their Agency, then verify KYC -> unverified vs verified payout
-  srv.db.prepare('UPDATE users SET coin_balance = coin_balance + 5000 WHERE id = ?').run(creatorUser.id);
+  // Creator uses welcome Coins (500,000 fee) to open their Agency, then verify KYC -> unverified vs verified payout
+  srv.db.prepare('UPDATE users SET coin_balance = coin_balance + 500000 WHERE id = ?').run(creatorUser.id);
   const createAgencyRes = await api(srv.baseUrl, '/api/agency/create', {
     method: 'POST',
     token: creatorToken,
@@ -206,9 +207,7 @@ test('AuraParty full backend lifecycle: Auth, Cashfree Webhook, Atomic Gifting, 
   assert.equal(kycRes.status, 200);
   assert.equal(kycRes.data.user.kycStatus, 'verified');
 
-  // Give creator enough diamonds (from e.g. large gifts) to meet 10,000 Diamond threshold
-  srv.db.prepare('UPDATE users SET diamond_balance = diamond_balance + 14000 WHERE id = ?').run(creatorUser.id);
-
+  // Withdraw 15,000 Diamonds -> ₹120 (remaining 2,385,000)
   const payoutRes = await api(srv.baseUrl, '/api/wallet/payout', {
     method: 'POST',
     token: creatorToken,
@@ -216,7 +215,7 @@ test('AuraParty full backend lifecycle: Auth, Cashfree Webhook, Atomic Gifting, 
   });
   assert.equal(payoutRes.status, 201);
   assert.equal(payoutRes.data.payout.amount_inr, 120);
-  assert.equal(payoutRes.data.diamondBalance, 17000);
+  assert.equal(payoutRes.data.diamondBalance, 2385000);
 
   // 5. Discover Posts, Daily Check-in, and Messages Records
   const postRes = await api(srv.baseUrl, '/api/discover/posts', {
@@ -237,7 +236,7 @@ test('AuraParty full backend lifecycle: Auth, Cashfree Webhook, Atomic Gifting, 
     token: senderToken,
   });
   assert.equal(checkinRes.status, 200);
-  assert.equal(checkinRes.data.rewardGems, 25);
+  assert.equal(checkinRes.data.rewardGems, 100);
 
   const msgSummary = await api(srv.baseUrl, '/api/messages/summary', { token: creatorToken });
   assert.equal(msgSummary.status, 200);
@@ -359,9 +358,9 @@ test('AuraParty full backend lifecycle: Auth, Cashfree Webhook, Atomic Gifting, 
 
   const overview = await api(srv.baseUrl, '/api/admin/overview', { token: adminToken });
   assert.equal(overview.status, 200);
-  assert.equal(overview.data.stats.paidInr, 550);
+  assert.equal(overview.data.stats.paidInr, 500);
 
-  // Admin rejects payout -> atomically refunds 15000 Diamonds back to creator (1100 + 15000 = 16100)
+  // Admin rejects payout -> atomically refunds 15000 Diamonds back to creator (2385000 + 15000 = 2400000)
   const payoutReject = await api(srv.baseUrl,
     `/api/admin/payouts/${payoutRes.data.payout.id}`, {
       method: 'POST',
@@ -373,7 +372,7 @@ test('AuraParty full backend lifecycle: Auth, Cashfree Webhook, Atomic Gifting, 
   assert.equal(payoutReject.data.payout.status, 'FAILED');
 
   const creatorAfterRefund = await api(srv.baseUrl, '/api/auth/me', { token: creatorToken });
-  assert.equal(creatorAfterRefund.data.user.diamondBalance, 32000);
+  assert.equal(creatorAfterRefund.data.user.diamondBalance, 2400000);
 
   const noticeRes = await api(srv.baseUrl, '/api/admin/notices', {
     method: 'POST',
@@ -393,7 +392,7 @@ test('AuraParty full backend lifecycle: Auth, Cashfree Webhook, Atomic Gifting, 
     body: { delta: 10000, note: 'Test support credit' },
   });
   assert.equal(grantRes.status, 200);
-  assert.equal(grantRes.data.coinBalance, 37200);
+  assert.equal(grantRes.data.coinBalance, 19510000);
 
   const banRes = await api(srv.baseUrl, `/api/admin/users/${regSender.data.user.id}/ban`, {
     method: 'POST',
@@ -422,7 +421,7 @@ test('AuraParty full backend lifecycle: Auth, Cashfree Webhook, Atomic Gifting, 
     body: { currency: 'COIN', delta: -5000, note: 'Test deduct' },
   });
   assert.equal(deductRes.status, 200);
-  assert.equal(deductRes.data.coinBalance, 32200);
+  assert.equal(deductRes.data.coinBalance, 19505000);
 
   // Restrict permissions -> enforce 403 -> restore
   const permRestrict = await api(
@@ -472,11 +471,11 @@ test('AuraParty full backend lifecycle: Auth, Cashfree Webhook, Atomic Gifting, 
   });
   assert.equal(annRes.status, 200);
 
-  // Platform 40% Commission (12,000 Coins = ₹120 @ 100 Coins/₹1) & Admin Withdrawal
+  // Platform 40% Commission (1,600,000 Coins = ₹40 @ 40,000 Coins/₹1) & Admin Withdrawal
   const revBefore = await api(srv.baseUrl, '/api/admin/revenue', { token: adminToken });
   assert.equal(revBefore.status, 200);
-  assert.equal(revBefore.data.summary.totalCommissionInr, 120);
-  assert.equal(revBefore.data.summary.availableInr, 120);
+  assert.equal(revBefore.data.summary.totalCommissionInr, 40);
+  assert.equal(revBefore.data.summary.availableInr, 40);
 
   const overWithdraw = await api(srv.baseUrl, '/api/admin/revenue/withdraw', {
     method: 'POST',
@@ -488,10 +487,10 @@ test('AuraParty full backend lifecycle: Auth, Cashfree Webhook, Atomic Gifting, 
   const adminWithdraw = await api(srv.baseUrl, '/api/admin/revenue/withdraw', {
     method: 'POST',
     token: adminToken,
-    body: { amountInr: 50, upiId: 'owner@okicici' },
+    body: { amountInr: 25, upiId: 'owner@okicici' },
   });
   assert.equal(adminWithdraw.status, 201);
-  assert.equal(adminWithdraw.data.summary.availableInr, 70);
+  assert.equal(adminWithdraw.data.summary.availableInr, 15);
 
   // Multi-Admin: Create Co-Admin, log in as Co-Admin, verify Co-Admin can moderate but cannot withdraw owner revenue
   const createCoAdmin = await api(srv.baseUrl, '/api/admin/admins', {

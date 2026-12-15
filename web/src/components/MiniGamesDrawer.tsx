@@ -50,7 +50,7 @@ export function MiniGamesDrawer({
     }
   }, [initialTab, visible]);
   const [luckyBagModal, setLuckyBagModal] = useState(false);
-  const [bagCoins, setBagCoins] = useState(100);
+  const [bagCoins, setBagCoins] = useState(100000);
   const [bagSlots, setBagSlots] = useState(5);
   const [voteQuestion, setVoteQuestion] = useState('Next room vibe?');
   const [voteModal, setVoteModal] = useState(false);
@@ -420,8 +420,9 @@ export function MiniGamesDrawer({
               className="input-sand"
               value={bagCoins}
               onChange={(e) => setBagCoins(Number(e.target.value))}
-              min={100}
-              max={500000}
+              min={50000}
+              max={50000000}
+              step={10000}
               style={{ margin: '4px 0 10px' }}
             />
             <label style={{ fontSize: 12, fontWeight: 700 }}>Number of Lucky Envelopes</label>
@@ -442,7 +443,7 @@ export function MiniGamesDrawer({
                 setLuckyBagModal(false);
               }}
             >
-              Send Lucky Bag ({bagCoins} 🪙)
+              Send Lucky Bag ({bagCoins.toLocaleString()} 🪙)
             </button>
           </div>
         </div>

@@ -100,7 +100,7 @@ export function GiftModal({
         </div>
 
         <p style={{ fontSize: 11, color: 'var(--text-emerald)', margin: '6px 0 10px' }}>
-          Creator Share: 60% becomes Diamonds (Agency Rate: ₹800 per 1,00,000 💎 • Agency Host Diamonds credit to Agency Owner).
+          Send animated 3D gifts to boost speaker charm, Room Heat &amp; your VIP progression!
         </p>
 
         <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Select Seated Speaker:</div>

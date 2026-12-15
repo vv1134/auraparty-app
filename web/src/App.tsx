@@ -498,7 +498,7 @@ export default function App() {
     if (actionRoute === 'games') setRoute({ name: 'games' });
     else if (actionRoute === 'wallet') setRoute({ name: 'wallet' });
     else if (actionRoute === 'backpack') setRoute({ name: 'store', initialBackpack: true });
-    else if (actionRoute === 'agency') setRoute({ name: 'host_center', sub: 'agency' });
+    else if (actionRoute === 'agency') setRoute({ name: 'wallet' });
     else if (actionRoute === 'families') setRoute({ name: 'families' });
     else if (actionRoute === 'message') setActiveTab('message');
     else if (actionRoute.startsWith('room:')) openLiveRoom(actionRoute.slice(5));
@@ -884,7 +884,7 @@ export default function App() {
                   onOpenRankings={(initialTab) => setRoute({ name: 'rankings', initialTab })}
                   onOpenGames={(gameId) => setRoute({ name: 'games', gameId })}
                   onOpenStore={() => setRoute({ name: 'store' })}
-                  onOpenAgency={() => setRoute({ name: 'host_center', sub: 'agency' })}
+                  onOpenFamilies={() => setRoute({ name: 'families' })}
                   onOpenFreeCoins={() => setWalletNoticeOpen(true)}
                   onOpenProfile={(id) => openProfile(id)}
                   onToast={showToast}

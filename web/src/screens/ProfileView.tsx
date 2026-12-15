@@ -228,7 +228,7 @@ export function ProfileView({
     onToast(`Copied ID: ${idVal}`);
   };
 
-  // Feature Hub App Icons (Screenshot 1 Open 4-Column Flagship Layout)
+  // Feature Hub App Icons (Hide Host Center / Agency behind the scenes)
   const featureHub: Array<{ icon: AuraIconName; label: string; onClick: () => void }> = [
     { icon: 'level', label: 'Level', onClick: () => setInfoModal('level') },
     { icon: 'store', label: 'Store', onClick: () => onOpenStore('store') },
@@ -237,20 +237,12 @@ export function ProfileView({
     { icon: 'vip', label: 'VIP', onClick: () => setInfoModal('vip') },
     { icon: 'relationship', label: 'CP', onClick: () => onOpenRankings('cp') },
     { icon: 'backpack', label: 'Backpack', onClick: () => onOpenStore('backpack') },
-    { icon: 'mic', label: 'Host Center', onClick: () => onOpenHostCenter('center') },
     { icon: 'gamepad', label: 'Games', onClick: () => onOpenGames() },
     { icon: 'ludo_dice', label: 'Ludo', onClick: () => onOpenGames('ludo') },
-    { icon: 'agency', label: 'Agency', onClick: () => onOpenHostCenter('agency') },
     { icon: 'badge_shield', label: 'Badges', onClick: onOpenBadges },
   ];
 
   const menuItems: Array<{ icon: AuraIconName; label: string; badge?: string; onPress: () => void }> = [
-    {
-      icon: 'badge_shield',
-      label: 'Creator KYC & Payouts',
-      badge: user.kycStatus === 'verified' ? 'Verified' : 'Action Needed',
-      onPress: () => setKycModalVisible(true),
-    },
     {
       icon: 'mic',
       label: 'Mera Kamra (My Rooms)',
@@ -582,7 +574,7 @@ export function ProfileView({
             </button>
           </div>
 
-          {/* Twin Vivid Diamond & Coin Currency Cards (Matches Reference Screenshot) */}
+          {/* Twin Real Coins & Fun Play Coin Cards */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 14 }}>
             <button
               type="button"
@@ -601,10 +593,10 @@ export function ProfileView({
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                <AuraIcon name="diamond" size={30} />
+                <AuraIcon name="coin" size={30} />
                 <div style={{ textAlign: 'left' }}>
-                  <div style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.1 }}>{user.diamondBalance.toLocaleString()}</div>
-                  <div style={{ fontSize: 10, color: '#a7f3d0', fontWeight: 500, marginTop: 2 }}>Diamonds</div>
+                  <div style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.1 }}>{user.coinBalance.toLocaleString()}</div>
+                  <div style={{ fontSize: 10, color: '#a7f3d0', fontWeight: 500, marginTop: 2 }}>Real Coins</div>
                 </div>
               </div>
               <span style={{ fontSize: 16, color: '#d1fae5' }}>›</span>
@@ -614,26 +606,26 @@ export function ProfileView({
               type="button"
               onClick={onOpenWallet}
               style={{
-                background: 'linear-gradient(135deg, #c2410c 0%, #7f1d1d 100%)',
+                background: 'linear-gradient(135deg, #0284c7 0%, #1e3a8a 100%)',
                 borderRadius: 16,
                 padding: '13px 14px',
-                border: '1px solid rgba(251, 146, 60, 0.35)',
+                border: '1px solid rgba(56, 189, 248, 0.4)',
                 color: '#fff',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 cursor: 'pointer',
-                boxShadow: '0 8px 20px rgba(127, 29, 29, 0.38)',
+                boxShadow: '0 8px 20px rgba(30, 58, 138, 0.38)',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                <AuraIcon name="coin" size={30} />
+                <AuraIcon name="fun_coin" size={30} />
                 <div style={{ textAlign: 'left' }}>
-                  <div style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.1 }}>{user.coinBalance.toLocaleString()}</div>
-                  <div style={{ fontSize: 10, color: '#fed7aa', fontWeight: 500, marginTop: 2 }}>Fun {(user.funCoins || 0).toLocaleString()}</div>
+                  <div style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.1 }}>{(user.funCoins || 0).toLocaleString()}</div>
+                  <div style={{ fontSize: 10, color: '#bae6fd', fontWeight: 500, marginTop: 2 }}>Fun Wallet</div>
                 </div>
               </div>
-              <span style={{ fontSize: 16, color: '#ffedd5' }}>›</span>
+              <span style={{ fontSize: 16, color: '#e0f2fe' }}>›</span>
             </button>
           </div>
 

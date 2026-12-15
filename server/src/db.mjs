@@ -598,6 +598,20 @@ function ensureRoleColumnAndAdmin(db, config) {
   if (!cols.some((c) => c.name === 'is_bot')) {
     db.exec('ALTER TABLE users ADD COLUMN is_bot INTEGER NOT NULL DEFAULT 0;');
   }
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS schema_meta (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+  `);
+  const purgedBots = db.prepare("SELECT value FROM schema_meta WHERE key = 'ai_cast_purged_v115'").get();
+  if (!purgedBots) {
+    db.prepare('DELETE FROM room_seats WHERE user_id IN (SELECT id FROM users WHERE COALESCE(is_bot, 0) = 1)').run();
+    db.prepare('DELETE FROM rooms WHERE host_id IN (SELECT id FROM users WHERE COALESCE(is_bot, 0) = 1)').run();
+    db.prepare('DELETE FROM users WHERE COALESCE(is_bot, 0) = 1').run();
+    db.prepare("INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('ai_cast_purged_v115', '1')").run();
+    db.prepare("INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('ai_cast_disabled', '1')").run();
+  }
   const cosmeticCols = [
     ["custom_uid", "TEXT DEFAULT ''"],
     ["equipped_frame", "TEXT DEFAULT ''"],
@@ -629,13 +643,6 @@ function ensureRoleColumnAndAdmin(db, config) {
       db.exec(`ALTER TABLE users ADD COLUMN ${colName} ${colDef};`);
     }
   }
-
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS schema_meta (
-      key TEXT PRIMARY KEY,
-      value TEXT NOT NULL
-    );
-  `);
 
   const roomCols = db.prepare('PRAGMA table_info(rooms)').all();
   if (!roomCols.some((c) => c.name === 'logo_url')) {
@@ -1068,8 +1075,8 @@ function seedInitialData(db) {
      VALUES (?, NULL, ?, ?, 'notice', 'wallet', '{}', 0, ?)`
   ).run(
     'ntc_safety_1',
-    'Official Merchant Coins & Agency Payouts',
-    `Buy Real Coins safely from Official Merchants or Super Merchants (₹100 = 10,000 Coins / 100 Coins per ₹1). Gifts credit ${Math.round((ECONOMY.CREATOR_SHARE_RATIO || 0.6) * 100)}% Creator Diamonds (₹800 per 1,00,000 Diamonds for Agency Owners; users can exchange Diamonds → Coins anytime)!`,
+    'Official Welcome Bonus & Coin Merchants',
+    `Every new member starts with ${(ECONOMY.WELCOME_FREE_COINS || 1000000).toLocaleString()} Free Real Coins! Recharge anytime from Official Merchants at ₹100 = 4,000,000 Real Coins to unlock Gifts, Games & VIP 1–10 tiers!`,
     now
   );
   db.prepare(
@@ -1078,7 +1085,7 @@ function seedInitialData(db) {
   ).run(
     'ntc_games_launch',
     '🎮 Game Center Open: 10+ Arcade & Social Games!',
-    `Claim your 1-time ${(ECONOMY.FUN_BONUS_COINS || 100000).toLocaleString()} Free Fun Coins for practice play or wager Real Coins across Greedy Cat (5x–45x), Ludo, Carrom, Crash & more!`,
+    `Play with your Free Welcome Coins or claim ${(ECONOMY.FUN_BONUS_COINS || 10000000).toLocaleString()} Fun Coins for practice rounds — stakes start from 10,000 Coins across Greedy Cat, Ludo, Carrom & more!`,
     now
   );
 }

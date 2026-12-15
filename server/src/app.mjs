@@ -291,7 +291,7 @@ export function createAppServer(configOverrides = {}) {
         },
       })
     );
-    app.get(/^(?!\/api\/|\/uploads\/|\/embed\/|\/download-media\/|\/ws$|\/health$|\/privacy$|\/terms$|\/delete-account$|\/download$|\/auraparty-app\.apk$).*/, (_req, res) => {
+    app.get(/^(?!\/api\/|\/uploads\/|\/embed\/|\/download-media\/|\/ws$|\/health$|\/privacy$|\/terms$|\/delete-account$|\/download\/?$|\/auraparty-app\.apk$).*/, (_req, res) => {
       res.setHeader('Cache-Control', 'no-store');
       res.sendFile(path.join(webDistPath, 'index.html'));
     });

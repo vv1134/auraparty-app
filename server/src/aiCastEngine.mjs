@@ -509,14 +509,17 @@ export function createAiCastEngine({ db, broadcastToRoom }) {
       .all(roomId);
     if (seatedBots.length < 2) return null;
 
-    const sender = seatedBots.find((b) => Number(b.coin_balance || 0) >= 1500) || seatedBots[0];
+    const sender = seatedBots.find((b) => Number(b.coin_balance || 0) >= 10000) || seatedBots[0];
     const recipient = seatedBots.find((b) => b.id !== sender.id);
-    if (!sender || !recipient || Number(sender.coin_balance || 0) < 100) return null;
+    if (!sender || !recipient || Number(sender.coin_balance || 0) < 10000) return null;
 
     const affordableGifts = AI_DEMO_GIFTS
       .map((id) => GIFT_CATALOG.find((g) => g.id === id))
       .filter((g) => g && sender.coin_balance >= g.coinCost);
-    const gift = affordableGifts[crypto.randomInt(0, affordableGifts.length)] || GIFT_CATALOG.find((g) => g.id === 'gift_rose');
+    const gift =
+      affordableGifts.length > 0
+        ? affordableGifts[crypto.randomInt(0, affordableGifts.length)]
+        : GIFT_CATALOG.find((g) => g.id === 'gift_rose');
     if (!gift || sender.coin_balance < gift.coinCost) return null;
 
     const totalCoins = gift.coinCost;

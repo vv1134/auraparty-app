@@ -8,7 +8,7 @@ import { sanitizeUser } from '../auth.mjs';
 const createTableSchema = z.object({
   gameType: z.enum(['ludo', 'ttt', 'carrom', 'cards']),
   mode: z.enum(['free', 'coins']).default('free'),
-  stakeCoins: z.number().int().min(0).max(5_000_000).default(0),
+  stakeCoins: z.number().int().min(0).max(50_000_000).default(0),
   maxPlayers: z.number().int().min(2).max(4).default(2),
   roomId: z.string().trim().max(80).optional().default(''),
   invitedUserId: z.string().trim().max(80).optional().default(''),
@@ -891,7 +891,7 @@ export function createMultiplayerRouter({ db, requireAuth, broadcastToRoom, noti
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
     const data = parsed.data;
     const maxPlayers = data.gameType === 'ttt' ? 2 : data.maxPlayers;
-    const stakeCoins = data.mode === 'coins' ? Math.max(100, data.stakeCoins) : 0;
+    const stakeCoins = data.mode === 'coins' ? Math.max(10000, data.stakeCoins) : 0;
     if (data.mode === 'coins' && data.withBot) {
       return res.status(400).json({ error: 'Practice bots are only available in Free Play mode' });
     }

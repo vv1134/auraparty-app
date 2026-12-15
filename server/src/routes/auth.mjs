@@ -279,7 +279,7 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir, verifyGo
           id, uid, name, email, phone, password_hash, avatar_url, country_code,
           gender, age, bio, coin_balance, diamond_balance, gem_balance,
           charm_score, vip_level, user_level, xp, kyc_status, invite_code, invited_by, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'IN', ?, ?, ?, 0, 0, 50, 0, 0, 1, 0, 'unverified', ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'IN', ?, ?, ?, ?, 0, 50, 0, 0, 1, 0, 'unverified', ?, ?, ?)`
       ).run(
         userId,
         uid,
@@ -290,13 +290,18 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir, verifyGo
         avatarValue,
         gender,
         age,
-        'New on AuraParty! Ready for chatrooms & trivia.',
+        'New on AuraParty! Ready for voice chat & games.',
+        ECONOMY.WELCOME_FREE_COINS,
         ownInviteCode,
         inviterId,
         now
       );
 
-      // Welcome entertainment Gems + optional inviter reward
+      // Welcome 1,000,000 Real Coins + entertainment Gems + optional inviter reward
+      db.prepare(
+        `INSERT INTO ledger_entries (id, user_id, currency, delta, balance_after, tx_type, reference_id, note, created_at)
+         VALUES (?, ?, 'COIN', ?, ?, 'WELCOME_FREE_COINS', ?, 'Welcome Free Real Coins Bonus', ?)`
+      ).run(`led_coin_${crypto.randomUUID()}`, userId, ECONOMY.WELCOME_FREE_COINS, ECONOMY.WELCOME_FREE_COINS, userId, now);
       db.prepare(
         `INSERT INTO ledger_entries (id, user_id, currency, delta, balance_after, tx_type, reference_id, note, created_at)
          VALUES (?, ?, 'GEM', 50, 50, 'WELCOME_BONUS', ?, 'Welcome free entertainment Gems', ?)`
@@ -419,7 +424,7 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir, verifyGo
             id, uid, name, email, phone, password_hash, avatar_url, country_code,
             gender, age, bio, coin_balance, diamond_balance, gem_balance,
             charm_score, vip_level, user_level, xp, kyc_status, invite_code, invited_by, google_sub, created_at
-          ) VALUES (?, ?, ?, ?, '+910000000000', ?, ?, 'IN', 'other', 22, 'Joined via Google • Ready for AuraParty!', 0, 0, 50, 0, 0, 1, 0, 'unverified', ?, '', ?, ?)`
+          ) VALUES (?, ?, ?, ?, '+910000000000', ?, ?, 'IN', 'other', 22, 'Joined via Google • Ready for AuraParty!', ?, 0, 50, 0, 0, 1, 0, 'unverified', ?, '', ?, ?)`
         ).run(
           userId,
           uid,
@@ -427,11 +432,16 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir, verifyGo
           email,
           hashPassword(crypto.randomBytes(24).toString('hex')),
           avatarVal,
+          ECONOMY.WELCOME_FREE_COINS,
           ownInviteCode,
           googleSub,
           now
         );
 
+        db.prepare(
+          `INSERT INTO ledger_entries (id, user_id, currency, delta, balance_after, tx_type, reference_id, note, created_at)
+           VALUES (?, ?, 'COIN', ?, ?, 'WELCOME_FREE_COINS', ?, 'Welcome Free Real Coins Bonus', ?)`
+        ).run(`led_coin_${crypto.randomUUID()}`, userId, ECONOMY.WELCOME_FREE_COINS, ECONOMY.WELCOME_FREE_COINS, userId, now);
         db.prepare(
           `INSERT INTO ledger_entries (id, user_id, currency, delta, balance_after, tx_type, reference_id, note, created_at)
            VALUES (?, ?, 'GEM', 50, 50, 'WELCOME_BONUS', ?, 'Welcome free entertainment Gems', ?)`

@@ -538,6 +538,7 @@ export function RoomSettingsModal({
           {subPage === 'mic_mode' ? (
             <div style={groupCard}>
               {[
+                { mode: 2, desc: 'Private 1v1 Audio Duo (2 Seats)' },
                 { mode: 8, desc: '1 Owner + 7 Guest Seats (Classic)' },
                 { mode: 9, desc: '1 Owner + 8 Guest Seats' },
                 { mode: 10, desc: '1 Owner + 9 Guest Seats' },

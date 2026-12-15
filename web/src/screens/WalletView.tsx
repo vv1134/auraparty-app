@@ -26,32 +26,23 @@ interface MerchantRow {
   seller_role?: string;
 }
 
+interface CoinPackageRow {
+  id: string;
+  amountInr: number;
+  coinsBase: number;
+  coinsBonus: number;
+  badge?: string;
+}
+
 interface WalletSummary {
   coinBalance: number;
   funCoins: number;
   funCoinsClaimed: boolean;
   diamondBalance: number;
   gemBalance: number;
-  kycStatus: string;
-  kycUpiId: string;
-  isAgencyOwner?: boolean;
-  canWithdrawCash?: boolean;
-  ownedAgency?: {
-    id: string;
-    agency_code: string;
-    name: string;
-    member_count: number;
-    max_members: number;
-    monthly_diamonds: number;
-  } | null;
-  economy?: {
-    DIAMONDS_PER_EXCHANGE_COIN?: number;
-    DIAMONDS_PER_INR?: number;
-    AGENCY_INR_PER_LAKH_DIAMONDS?: number;
-    MIN_PAYOUT_DIAMONDS?: number;
-  };
+  packages?: CoinPackageRow[];
+  cashfreeMode?: string;
   merchants: MerchantRow[];
-  payouts: PayoutRecord[];
 }
 
 interface WalletViewProps {
@@ -63,23 +54,18 @@ interface WalletViewProps {
   onToast: (msg: string) => void;
 }
 
-export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOpenBadges, onOpenAgency, onToast }: WalletViewProps) {
-  const [tab, setTab] = useState<'coin' | 'fun' | 'diamond'>('coin');
+export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOpenBadges, onToast }: WalletViewProps) {
+  const [tab, setTab] = useState<'coin' | 'fun'>('coin');
   const [wallet, setWallet] = useState<WalletSummary | null>(null);
   const [recordsVisible, setRecordsVisible] = useState(false);
   const [ledgerRecords, setLedgerRecords] = useState<any[]>([]);
-
-  const [payoutDiamonds, setPayoutDiamonds] = useState('10000');
-  const [payoutUpi, setPayoutUpi] = useState('');
-  const [payoutBusy, setPayoutBusy] = useState(false);
-  const [exchangeDiamonds, setExchangeDiamonds] = useState('200');
-  const [exchangeBusy, setExchangeBusy] = useState(false);
+  const [buyingPackId, setBuyingPackId] = useState('');
+  const [pendingSandboxOrder, setPendingSandboxOrder] = useState<{ orderId: string; amountInr: number; coinsTotal: number } | null>(null);
 
   const loadWallet = useCallback(async () => {
     const res = await apiRequest<WalletSummary>('/api/wallet');
     setWallet(res);
-    if (res.kycUpiId && !payoutUpi) setPayoutUpi(res.kycUpiId);
-  }, [payoutUpi]);
+  }, []);
 
   useEffect(() => {
     loadWallet().catch(() => {});
@@ -95,55 +81,49 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
     }
   };
 
-  const diamondsPerInr = wallet?.economy?.DIAMONDS_PER_INR || 125;
-  const minPayoutDiamonds = wallet?.economy?.MIN_PAYOUT_DIAMONDS || 10000;
-
-  const handlePayout = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const numDiamonds = parseInt(payoutDiamonds, 10);
-    if (!Number.isFinite(numDiamonds) || numDiamonds < minPayoutDiamonds) {
-      onToast(`Minimum withdrawal is ${minPayoutDiamonds.toLocaleString()} Diamonds (₹${(minPayoutDiamonds / diamondsPerInr).toFixed(0)}).`);
-      return;
-    }
-    setPayoutBusy(true);
+  const handleBuyPackage = async (pack: CoinPackageRow) => {
+    setBuyingPackId(pack.id);
     try {
-      const res = await apiRequest<{ payout: PayoutRecord; mode: string }>('/api/wallet/payout', {
+      const res = await apiRequest<{
+        order: { order_id: string; amount_inr: number; coins_total: number };
+        checkout: { checkoutUrl?: string; mode?: string };
+      }>('/api/wallet/recharge', {
         method: 'POST',
-        body: { diamonds: numDiamonds, upiId: payoutUpi.trim() || undefined },
+        body: { packageId: pack.id, paymentMethod: 'UPI' },
       });
-      await loadWallet();
-      onRefreshUser();
-      onToast(`Payout ${res.payout.transfer_id} (₹${res.payout.amount_inr}) ${res.payout.status}`);
+      if (res.checkout?.mode === 'sandbox_local' || wallet?.cashfreeMode === 'sandbox_local') {
+        setPendingSandboxOrder({
+          orderId: res.order.order_id,
+          amountInr: res.order.amount_inr,
+          coinsTotal: res.order.coins_total,
+        });
+        onToast(`Order ₹${res.order.amount_inr} created — tap Complete Sandbox Test below!`);
+      } else if (res.checkout?.checkoutUrl) {
+        window.open(res.checkout.checkoutUrl, '_blank', 'noopener,noreferrer');
+      }
     } catch (err: any) {
-      onToast(err.message);
+      onToast(err.message || 'Could not start recharge');
     } finally {
-      setPayoutBusy(false);
+      setBuyingPackId('');
     }
   };
 
-  const exchangeRate = wallet?.economy?.DIAMONDS_PER_EXCHANGE_COIN || 2;
-  const parsedExchangeDiamonds = parseInt(exchangeDiamonds, 10) || 0;
-  const convertedCoinsPreview = Math.floor(parsedExchangeDiamonds / exchangeRate);
-
-  const handleExchangeDiamonds = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (convertedCoinsPreview < 1) {
-      onToast(`Enter at least ${exchangeRate} Diamonds (${exchangeRate} 💎 = 1 Real Coin).`);
-      return;
-    }
-    setExchangeBusy(true);
+  const handleCompleteSandbox = async () => {
+    if (!pendingSandboxOrder) return;
+    setBuyingPackId(pendingSandboxOrder.orderId);
     try {
-      const res = await apiRequest<{ diamondsSpent: number; coinsAdded: number }>('/api/wallet/exchange-diamonds', {
+      await apiRequest('/api/wallet/sandbox-complete', {
         method: 'POST',
-        body: { diamonds: convertedCoinsPreview * exchangeRate },
+        body: { orderId: pendingSandboxOrder.orderId },
       });
+      onToast(`+${pendingSandboxOrder.coinsTotal.toLocaleString()} Real Coins credited!`);
+      setPendingSandboxOrder(null);
       await loadWallet();
       onRefreshUser();
-      onToast(`Converted ${res.diamondsSpent.toLocaleString()} 💎 into +${res.coinsAdded.toLocaleString()} Real Coins!`);
     } catch (err: any) {
-      onToast(err.message);
+      onToast(err.message || 'Could not complete sandbox order');
     } finally {
-      setExchangeBusy(false);
+      setBuyingPackId('');
     }
   };
 
@@ -164,7 +144,6 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
         {[
           { key: 'coin', label: 'Real Coins' },
           { key: 'fun', label: 'Fun Wallet' },
-          { key: 'diamond', label: 'Diamonds' },
         ].map((t) => {
           const active = tab === t.key;
           return (
@@ -206,7 +185,7 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
             >
               <div>
                 <div style={{ fontSize: 12, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 4 }}>
-                  <AuraIcon name="coin" size={16} /> Real Coins Balance (100 Coins = ₹1 • ₹100 = 10,000 Coins)
+                  <AuraIcon name="coin" size={16} /> Real Coins Balance (40,000 Coins = ₹1 • ₹100 = 4,000,000 Coins)
                 </div>
                 <div style={{ fontSize: 32, fontWeight: 900, color: '#fff', textShadow: '0 2px 6px rgba(0,0,0,0.4)' }}>
                   {(wallet?.coinBalance ?? 0).toLocaleString()}
@@ -229,6 +208,68 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
               </button>
             </div>
 
+            {(wallet?.packages || []).length > 0 ? (
+              <div className="card-white" style={{ marginBottom: 12, borderColor: 'rgba(250,204,21,0.4)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                  <strong style={{ fontSize: 14, color: 'var(--gold-light)' }}>Instant Coin Recharge Packs</strong>
+                  <span style={{ fontSize: 10, fontWeight: 800, color: '#6ee7b7' }}>₹100 = 4,000,000 Coins</span>
+                </div>
+                {pendingSandboxOrder ? (
+                  <div style={{ background: 'rgba(16,185,129,0.16)', border: '1px solid #34d399', borderRadius: 12, padding: 10, marginBottom: 10 }}>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: '#a7f3d0', marginBottom: 6 }}>
+                      Order ₹{pendingSandboxOrder.amountInr} → +{pendingSandboxOrder.coinsTotal.toLocaleString()} Coins
+                    </div>
+                    <button
+                      type="button"
+                      disabled={Boolean(buyingPackId)}
+                      onClick={handleCompleteSandbox}
+                      className="emerald-btn"
+                      style={{ width: '100%', padding: '8px 12px', fontSize: 12 }}
+                    >
+                      {buyingPackId ? 'Crediting...' : 'Complete Sandbox Top-Up ✓'}
+                    </button>
+                  </div>
+                ) : null}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  {(wallet?.packages || []).map((pack) => {
+                    const totalPack = pack.coinsBase + pack.coinsBonus;
+                    return (
+                      <button
+                        key={pack.id}
+                        type="button"
+                        disabled={Boolean(buyingPackId)}
+                        onClick={() => handleBuyPackage(pack)}
+                        style={{
+                          padding: '10px 8px',
+                          borderRadius: 12,
+                          border: '1px solid rgba(250,204,21,0.35)',
+                          background: 'rgba(255,255,255,0.05)',
+                          color: '#fff',
+                          textAlign: 'left',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                          <strong style={{ fontSize: 15, color: '#fde047' }}>₹{pack.amountInr}</strong>
+                          {pack.badge ? (
+                            <span style={{ fontSize: 9, fontWeight: 800, padding: '2px 6px', borderRadius: 999, background: 'rgba(236,72,153,0.3)', color: '#f9a8d4' }}>
+                              {pack.badge}
+                            </span>
+                          ) : null}
+                        </div>
+                        <div style={{ fontSize: 12, fontWeight: 800, color: '#e2e8f0' }}>
+                          {totalPack >= 1000000 ? `${(totalPack / 1000000).toFixed(totalPack % 1000000 === 0 ? 0 : 1)}M` : totalPack.toLocaleString()} Coins
+                        </div>
+                        <div style={{ fontSize: 10, color: '#94a3b8' }}>
+                          {pack.coinsBonus > 0 ? `Includes +${(pack.coinsBonus / 1000000).toFixed(1)}M bonus` : '40,000 Coins / ₹1'}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+
             <div className="card-white" style={{ marginBottom: 12, borderColor: '#f59e0b' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
                 <strong style={{ fontSize: 14, color: 'var(--gold-light)' }}>Official Coin Merchants</strong>
@@ -239,7 +280,7 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
                 ) : null}
               </div>
               <p style={{ margin: '0 0 10px', fontSize: 12, color: '#cbd5e1', lineHeight: 1.45 }}>
-                Official rate: <strong>₹100 = 10,000 Real Coins</strong> (100 Coins = ₹1 INR). Buy directly from verified <strong>Official Merchants</strong> — recharges automatically count toward your <strong>VIP 1–10</strong> progression!
+                Official rate: <strong>₹100 = 4,000,000 Real Coins</strong> (40,000 Coins = ₹1 INR). Buy directly from verified <strong>Official Merchants</strong> — recharges automatically count toward your <strong>VIP 1–10</strong> progression!
               </p>
 
               {(wallet?.merchants || []).length === 0 ? (
@@ -323,7 +364,7 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
                 {(wallet?.funCoins ?? 0).toLocaleString()}
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Separate entertainment balance — cannot generate Creator Diamonds or withdrawals.
+                Separate entertainment balance for practice play across all 10 AuraParty games.
               </div>
             </div>
 
@@ -333,199 +374,13 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
                 className="gold-btn"
                 style={{ width: '100%', padding: 12 }}
               >
-                Claim 1-Time +100,000 Fun Coins Bonus
+                Claim 1-Time +10,000,000 Fun Coins Bonus
               </button>
             ) : (
               <div className="card-white" style={{ textAlign: 'center', color: '#6ee7b7', fontWeight: 800, fontSize: 12 }}>
-                ✓ 1-Time +100,000 Fun Coins Welcome Bonus Claimed
+                ✓ 1-Time +10,000,000 Fun Coins Welcome Bonus Claimed
               </div>
             )}
-          </>
-        ) : null}
-
-        {tab === 'diamond' ? (
-          <>
-            <div
-              style={{
-                borderRadius: 16,
-                padding: 18,
-                background: 'linear-gradient(135deg, #275bb5, #4c8bf5)',
-                color: '#fff',
-                marginBottom: 14,
-              }}
-            >
-              <div style={{ fontSize: 13, fontWeight: 700, color: '#e3efff' }}>
-                {wallet?.canWithdrawCash
-                  ? 'Agency Owner Diamonds (Withdrawable & Exchangeable):'
-                  : 'Creator Diamonds (Exchange to Real Coins Only):'}
-              </div>
-              <div style={{ fontSize: 32, fontWeight: 900 }}>
-                {(wallet?.diamondBalance ?? 0).toLocaleString()}
-              </div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#e3efff' }}>
-                Agency Rate: 1,00,000 💎 = ₹800 INR (Est. ₹{((wallet?.diamondBalance ?? 0) / diamondsPerInr).toFixed(2)})
-              </div>
-            </div>
-
-            {/* Convert Diamonds -> Real Coins (High Exchange Rate) */}
-            <form
-              className="card-white"
-              onSubmit={handleExchangeDiamonds}
-              style={{
-                marginBottom: 14,
-                background: 'linear-gradient(145deg, rgba(16,24,48,0.96), rgba(30,27,75,0.92))',
-                border: '1.5px solid rgba(250,204,21,0.45)',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                <div style={{ fontSize: 15, fontWeight: 700, color: '#fde047', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  <AuraIcon name="diamond" size={18} />
-                  <span>Convert Diamonds → Real Coins</span>
-                </div>
-                <span
-                  style={{
-                    fontSize: 10,
-                    fontWeight: 700,
-                    padding: '2px 8px',
-                    borderRadius: 999,
-                    background: 'rgba(250,204,21,0.2)',
-                    color: '#fde047',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 4,
-                  }}
-                >
-                  {exchangeRate} <AuraIcon name="diamond" size={11} /> = 1 Coin
-                </span>
-              </div>
-              <div style={{ fontSize: 11, color: '#cbd5e1', marginBottom: 8 }}>
-                Swap your Creator Diamonds instantly for Real Game & Gift Coins at the official {exchangeRate}:1 exchange rate.
-              </div>
-              <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
-                {[100, 500, 2000, 10000].map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => setExchangeDiamonds(String(preset))}
-                    style={{
-                      flex: 1,
-                      padding: '5px 4px',
-                      borderRadius: 8,
-                      border: '1px solid rgba(250,204,21,0.4)',
-                      background: parsedExchangeDiamonds === preset ? 'var(--gold-primary)' : 'rgba(255,255,255,0.08)',
-                      color: parsedExchangeDiamonds === preset ? '#1c1204' : '#fde047',
-                      fontSize: 11,
-                      fontWeight: 800,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {preset} 💎
-                  </button>
-                ))}
-              </div>
-              <input
-                className="input-sand"
-                type="number"
-                min={exchangeRate}
-                step={exchangeRate}
-                value={exchangeDiamonds}
-                onChange={(e) => setExchangeDiamonds(e.target.value)}
-                style={{ marginBottom: 8 }}
-              />
-              <button
-                type="submit"
-                disabled={exchangeBusy || (wallet?.diamondBalance ?? 0) < exchangeRate || convertedCoinsPreview < 1}
-                className="gold-btn"
-                style={{ width: '100%' }}
-              >
-                {exchangeBusy
-                  ? 'Converting...'
-                  : `Convert ${(convertedCoinsPreview * exchangeRate).toLocaleString()} 💎 → +${convertedCoinsPreview.toLocaleString()} Real Coins`}
-              </button>
-            </form>
-
-            {wallet?.canWithdrawCash ? (
-              <form className="card-white" onSubmit={handlePayout} style={{ marginBottom: 16, border: '1.5px solid rgba(52,211,153,0.45)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                  <div style={{ fontSize: 16, fontWeight: 800 }}>Agency Owner Cash Withdrawal</div>
-                  <span style={{ fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: 'rgba(16,185,129,0.2)', color: '#6ee7b7' }}>
-                    {wallet.ownedAgency ? `Code ${wallet.ownedAgency.agency_code}` : 'ADMIN'}
-                  </span>
-                </div>
-                <div style={{ fontSize: 12, color: '#cbd5e1', margin: '4px 0 10px' }}>
-                  KYC Status:{' '}
-                  <strong style={{ color: '#34d399' }}>
-                    {wallet?.kycStatus?.toUpperCase()}
-                  </strong>
-                  {wallet?.kycStatus !== 'verified' ? ' — Verify KYC in My tab first.' : ''}
-                </div>
-                <label style={{ fontSize: 12, fontWeight: 700 }}>
-                  Diamonds (Min {minPayoutDiamonds.toLocaleString()} 💎 = ₹{(minPayoutDiamonds / diamondsPerInr).toFixed(0)} • 1L 💎 = ₹800)
-                </label>
-                <input
-                  className="input-sand"
-                  type="number"
-                  min={minPayoutDiamonds}
-                  value={payoutDiamonds}
-                  onChange={(e) => setPayoutDiamonds(e.target.value)}
-                  style={{ margin: '4px 0 10px' }}
-                />
-                <label style={{ fontSize: 12, fontWeight: 700 }}>UPI / Payout Account ID</label>
-                <input
-                  className="input-sand"
-                  value={payoutUpi}
-                  onChange={(e) => setPayoutUpi(e.target.value)}
-                  placeholder="agencyowner@okicici"
-                  style={{ margin: '4px 0 12px' }}
-                />
-                <button
-                  type="submit"
-                  disabled={payoutBusy || wallet?.kycStatus !== 'verified'}
-                  className="emerald-btn"
-                  style={{ width: '100%' }}
-                >
-                  {payoutBusy
-                    ? 'Submitting...'
-                    : `Withdraw Cash (₹${((parseInt(payoutDiamonds, 10) || 0) / diamondsPerInr).toFixed(2)})`}
-                </button>
-              </form>
-            ) : (
-              <div
-                className="card-white"
-                style={{
-                  marginBottom: 16,
-                  border: '1.5px solid rgba(251,191,36,0.45)',
-                  background: 'linear-gradient(145deg, rgba(30,18,56,0.92), rgba(15,10,28,0.96))',
-                }}
-              >
-                <div style={{ fontSize: 14, fontWeight: 900, color: '#fde047', marginBottom: 4 }}>
-                  🔒 Cash Withdrawal: Agency Owners Only
-                </div>
-                <p style={{ margin: '0 0 10px', fontSize: 12, color: '#cbd5e1', lineHeight: 1.45 }}>
-                  Regular users and Hosts can <strong>only exchange Diamonds → Real Coins</strong> above ({exchangeRate} 💎 = 1 Coin). Gift Diamonds earned by Agency Hosts credit directly to your <strong>Agency Owner</strong> for monthly <strong>₹800 / 1 Lakh 💎</strong> settlement, or create your own Agency for 5,000 Coins!
-                </p>
-                {onOpenAgency ? (
-                  <button type="button" onClick={onOpenAgency} className="gold-btn" style={{ width: '100%', padding: '9px 12px' }}>
-                    Open Agency & Salary Chart →
-                  </button>
-                ) : null}
-              </div>
-            )}
-
-            <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 8 }}>Withdrawal History</div>
-            {(wallet?.payouts || []).map((p) => (
-              <div
-                key={p.id}
-                className="card-white"
-                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}
-              >
-                <div>
-                  <div style={{ fontSize: 13, fontWeight: 700 }}>₹{p.amount_inr} → {p.upi_id}</div>
-                  <div style={{ fontSize: 11, color: '#94a3b8' }}>{p.transfer_id}</div>
-                </div>
-                <span style={{ fontSize: 12, fontWeight: 800, color: '#fde047' }}>{p.status}</span>
-              </div>
-            ))}
           </>
         ) : null}
       </div>

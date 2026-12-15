@@ -214,6 +214,8 @@ export function RoomView({
   const [isChatBanned, setIsChatBanned] = useState(false);
   const [passcodePromptVisible, setPasscodePromptVisible] = useState(false);
   const [passcodeInput, setPasscodeInput] = useState('');
+  const [duoInviteUid, setDuoInviteUid] = useState('');
+  const [duoInviteBusy, setDuoInviteBusy] = useState(false);
   const verifiedPasscodeRef = useRef('');
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
   const [giftTargetUser, setGiftTargetUser] = useState<{ id: string; name: string; avatar_url?: string; user_level?: number } | null>(null);
@@ -2200,8 +2202,152 @@ export function RoomView({
         </div>
       ) : null}
 
-      {/* Dedicated Evolving Royal Throne (Seat #1) + 7 Stage Seats (#2-#8) */}
+      {/* Dedicated Private 2-Seat 1v1 Audio Duo Stage OR Evolving Royal Throne + Guest Seats */}
       {(() => {
+        if (Number(room?.mic_mode || 8) === 2) {
+          const duoSeats = [seats.find((s) => s.seat_number === 1), seats.find((s) => s.seat_number === 2)].filter(
+            (s): s is SeatMember => Boolean(s)
+          );
+          const sendDuoInvite = async (ev: React.FormEvent) => {
+            ev.preventDefault();
+            if (!duoInviteUid.trim()) return;
+            setDuoInviteBusy(true);
+            try {
+              const res = await apiRequest<{ invitedUser?: { name: string } }>(`/api/rooms/${roomId}/invite-duo`, {
+                method: 'POST',
+                body: { uid: duoInviteUid.trim() },
+              });
+              onToast(`🎧 Invited ${res.invitedUser?.name || duoInviteUid.trim()} to this 1v1 Room!`);
+              setDuoInviteUid('');
+            } catch (err: any) {
+              onToast(err.message || 'Could not send 1v1 invite');
+            } finally {
+              setDuoInviteBusy(false);
+            }
+          };
+
+          return (
+            <div style={{ padding: '6px 12px 6px', flexShrink: 0 }}>
+              <div
+                style={{
+                  borderRadius: 22,
+                  padding: '14px 12px',
+                  background: 'linear-gradient(145deg, rgba(64,14,96,0.72), rgba(20,8,44,0.86))',
+                  border: '1.5px solid rgba(244,114,182,0.45)',
+                  boxShadow: '0 10px 26px rgba(0,0,0,0.4)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <span style={{ fontSize: 11, fontWeight: 800, color: '#f9a8d4', letterSpacing: 0.4 }}>
+                    🔒 PRIVATE 1v1 AUDIO DUO {room?.has_passcode ? '• PASSCODE LOCKED' : ''}
+                  </span>
+                  <span style={{ fontSize: 10.5, fontWeight: 700, color: '#a7f3d0' }}>
+                    {duoSeats.filter((s) => s.user_id).length}/2 Seated
+                  </span>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                  {duoSeats.map((seat) => {
+                    const occupied = Boolean(seat.user_id);
+                    const isSpeaking = Boolean(seat.user_id && speakingUsers[seat.user_id]);
+                    const isGiftTarget = Boolean(seat.user_id && giftAnim?.recipientId && seat.user_id === giftAnim.recipientId);
+                    const labelRole = seat.seat_number === 1 ? 'HOST DUO #1' : 'GUEST DUO #2';
+                    return (
+                      <button
+                        key={seat.seat_number}
+                        type="button"
+                        data-seat-user={occupied ? seat.user_id || '' : seat.seat_number === 1 ? room?.host_id || '' : ''}
+                        onClick={() => handleSeatTap(seat)}
+                        style={{
+                          background: occupied
+                            ? 'linear-gradient(160deg, rgba(16,185,129,0.22), rgba(15,23,42,0.72))'
+                            : 'rgba(0,0,0,0.3)',
+                          borderRadius: 18,
+                          padding: '14px 8px 10px',
+                          border: `2px solid ${
+                            isGiftTarget
+                              ? '#fde047'
+                              : isSpeaking
+                              ? '#4eff9f'
+                              : occupied
+                              ? '#34d399'
+                              : 'rgba(244,114,182,0.4)'
+                          }`,
+                          boxShadow: isSpeaking
+                            ? '0 0 22px rgba(78,255,159,0.55)'
+                            : 'none',
+                          color: '#fff',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          cursor: 'pointer',
+                          position: 'relative',
+                        }}
+                      >
+                        <span style={{ fontSize: 9, fontWeight: 800, color: '#fde047', marginBottom: 8 }}>{labelRole}</span>
+                        <div style={{ position: 'relative', marginBottom: 8 }}>
+                          {occupied ? (
+                            <AvatarDisplay
+                              avatarUrl={seat.avatar_url}
+                              size={58}
+                              frameId={seat.equipped_frame}
+                              micWaveId={seat.equipped_mic_wave}
+                              userLevel={seat.user_level}
+                              isSpeaking={isSpeaking}
+                              reserveFrameSpace
+                            />
+                          ) : seat.is_locked ? (
+                            <div style={{ width: 58, height: 58, borderRadius: '50%', background: 'rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                              <Lock size={22} color="#fbbf24" />
+                            </div>
+                          ) : (
+                            <div style={{ width: 58, height: 58, borderRadius: '50%', background: 'rgba(244,114,182,0.16)', border: '1.5px dashed rgba(244,114,182,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                              <Mic size={22} color="#f9a8d4" />
+                            </div>
+                          )}
+                          {seat.is_muted ? (
+                            <span style={{ position: 'absolute', bottom: 0, right: 0, background: '#111', borderRadius: 8, padding: 3, border: '1px solid #f87171' }}>
+                              <MicOff size={11} color="#f87171" />
+                            </span>
+                          ) : null}
+                        </div>
+                        <div style={{ fontSize: 12.5, fontWeight: 800, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {occupied ? (
+                            <VipName name={seat.name} vipLevel={seat.vip_level} role={seat.role} uid={seat.uid} />
+                          ) : (
+                            seat.seat_number === 1 ? 'Host Seat #1' : 'Tap to Join 1v1'
+                          )}
+                        </div>
+                        <div style={{ fontSize: 10.5, color: '#f9a8d4', marginTop: 2 }}>♡ {seat.charm_in_room}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {isHostOrAdmin ? (
+                  <form onSubmit={sendDuoInvite} style={{ display: 'flex', gap: 6, marginTop: 10 }}>
+                    <input
+                      className="input-sand"
+                      value={duoInviteUid}
+                      onChange={(e) => setDuoInviteUid(e.target.value)}
+                      placeholder="Invite Friend by UID (e.g. 100001)..."
+                      style={{ flex: 1, fontSize: 12, padding: '6px 10px' }}
+                    />
+                    <button
+                      type="submit"
+                      disabled={duoInviteBusy || !duoInviteUid.trim()}
+                      className="emerald-btn"
+                      style={{ padding: '6px 12px', fontSize: 11.5, flexShrink: 0 }}
+                    >
+                      {duoInviteBusy ? 'Sending...' : 'Invite 🎧'}
+                    </button>
+                  </form>
+                ) : null}
+              </div>
+            </div>
+          );
+        }
+
         const throneSeat = seats.find((s) => s.seat_number === 1);
         const guestSeats = seats.filter((s) => s.seat_number >= 2);
         const throneOccupied = Boolean(throneSeat?.user_id);
