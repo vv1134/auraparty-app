@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { apiRequest, resolveMediaUrl } from '../api';
-import { AvatarDisplay, getFrameClearance } from './AvatarDisplay';
+import { AvatarDisplay } from './AvatarDisplay';
 import { VipName } from './VipName';
 import { BadgeChip } from './badges/BadgeChip';
 import { LuxuryGiftArt } from './gifts/LuxuryGiftArt';
@@ -276,12 +276,11 @@ export function UserProfileModal({
             <>
               {(() => {
                 const modalFrameId = p.equippedFrame || (isSuperAdminTarget ? 'vip_frame_super_admin' : undefined);
-                const modalFc = getFrameClearance(modalFrameId, 80);
                 return (
-                  <div style={{ display: 'flex', justifyContent: 'center', marginTop: -42, marginBottom: Math.max(10, modalFc.bottom + 8) }}>
+                  <div style={{ display: 'flex', justifyContent: 'center', marginTop: -34, marginBottom: 10 }}>
                     <AvatarDisplay
                       avatarUrl={p.avatarUrl}
-                      size={80}
+                      size={74}
                       frameId={modalFrameId}
                       userLevel={p.userLevel}
                     />

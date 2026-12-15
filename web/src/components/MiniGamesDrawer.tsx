@@ -158,7 +158,7 @@ export function MiniGamesDrawer({
             {/* Props Store Row (Screenshot #5) */}
             <div>
               <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 8 }}>Props Store</div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
                 {([
                   { svg: 'store', label: 'Store', action: () => { onClose(); onOpenStore('store'); } },
                   { svg: 'love_store', label: 'Love Store', action: () => { onClose(); onOpenStore('love'); } },
@@ -175,7 +175,7 @@ export function MiniGamesDrawer({
             {/* Party Activities Grid (Screenshot #5) */}
             <div>
               <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 8 }}>Party</div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
                 {([
                   { svg: 'swords', label: 'Team PK', action: () => onSendWs({ type: 'team_pk_start', mode: 'team_pk' }) },
                   { svg: 'lucky_bag', label: 'Lucky bag', action: () => setLuckyBagModal(true) },
@@ -493,6 +493,7 @@ const tileBtn: React.CSSProperties = {
   border: '1px solid rgba(255,255,255,0.1)',
   borderRadius: 14,
   padding: '10px 4px',
+  minWidth: 0,
   color: '#fff',
   display: 'flex',
   flexDirection: 'column',

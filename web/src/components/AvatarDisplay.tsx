@@ -379,7 +379,7 @@ export function AvatarDisplay({
   isSpeaking = false,
   userLevel,
   shape = 'circle',
-  reserveFrameSpace = false,
+  reserveFrameSpace = true,
 }: AvatarDisplayProps) {
   const [imgError, setImgError] = useState(false);
   const [imgRetry, setImgRetry] = useState(0);

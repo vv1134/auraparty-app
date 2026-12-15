@@ -137,19 +137,31 @@ html, body, #root {
   box-shadow: 0 4px 14px rgba(225, 29, 116, 0.42);
 }
 
-.phone-shell:not([data-theme="damask"]):not([data-theme="emerald"]) .tab-underline {
-  display: none;
+.phone-shell[data-theme="emerald"] .header-tab-btn {
+  color: rgba(255, 248, 226, 0.65);
+}
+.phone-shell[data-theme="emerald"] .header-tab-btn.active {
+  color: var(--gold-light);
+  background: none;
+  padding: 2px 0;
+  border-radius: 0;
+  box-shadow: none;
+  font-size: 18px;
+  font-weight: 800;
 }
 
-.ornate-header.emerald .header-tab-btn { color: rgba(255, 248, 226, 0.65); }
-.ornate-header.emerald .header-tab-btn.active { color: #ffffff; }
-
 .tab-underline {
+  display: none;
   width: 22px;
   height: 3px;
   border-radius: 2px;
   background: linear-gradient(90deg, var(--gold-primary), #34d399);
   margin-top: 2px;
+}
+
+.phone-shell[data-theme="damask"] .tab-underline,
+.phone-shell[data-theme="emerald"] .tab-underline {
+  display: block;
 }
 
 .badge-dot {

@@ -79,8 +79,8 @@ export function TicTacToeMultiplayerGame({
           style={{
             position: 'relative',
             display: 'grid',
-            gridTemplateColumns: 'repeat(3, 86px)',
-            gap: 10,
+            gridTemplateColumns: 'repeat(3, minmax(0, 82px))',
+            gap: 8,
           }}
         >
           {(state.board || Array(9).fill(null)).map((cell, idx) => {
@@ -97,8 +97,8 @@ export function TicTacToeMultiplayerGame({
                 }}
                 className={cell ? 'card-flip-in' : ''}
                 style={{
-                  width: 86,
-                  height: 86,
+                  width: 'min(82px, 24vw)',
+                  height: 'min(82px, 24vw)',
                   borderRadius: 16,
                   border: isWinCell ? '2px solid #fde047' : '1.5px solid rgba(245,194,66,0.28)',
                   background: isWinCell

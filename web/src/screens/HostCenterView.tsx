@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '../api';
 import { AvatarDisplay } from '../components/AvatarDisplay';
+import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
 import { UserProfile } from '../types';
 
 interface HostCenterViewProps {
@@ -190,10 +191,10 @@ export function HostCenterView({
             <strong style={{ fontSize: 14 }}>Hosts ({agency?.hosts?.length || 0})</strong>
             <span style={{ fontSize: 11, color: '#94a3b8' }}>Verified Roster ›</span>
           </div>
-          <div style={{ display: 'flex', gap: 10, overflowX: 'auto', paddingBottom: 10, marginBottom: 14 }}>
+          <div style={{ display: 'flex', gap: 12, overflowX: 'auto', padding: '14px 10px 12px', marginBottom: 14 }}>
             {(agency?.hosts || []).map((h: any) => (
               <div key={h.id} style={{ textAlign: 'center', flexShrink: 0 }}>
-                <AvatarDisplay avatarUrl={h.avatar_url} size={46} frameId="frame_golden_laurel" />
+                <AvatarDisplay avatarUrl={h.avatar_url} size={40} frameId="frame_golden_laurel" />
                 <div style={{ fontSize: 10, marginTop: 4 }}>{h.name}</div>
               </div>
             ))}
@@ -415,38 +416,44 @@ export function HostCenterView({
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#e2e8f0', marginBottom: 10 }}>
             <span>{hc.progressCurrent.toLocaleString()}</span>
-            <span>🪙 {hc.progressCurrent.toLocaleString()} / {hc.progressTarget.toLocaleString()}</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <AuraIcon name="coin" size={13} /> {hc.progressCurrent.toLocaleString()} / {hc.progressTarget.toLocaleString()}
+            </span>
             <strong>Lv.{hc.hostLevel}</strong>
           </div>
-          <div style={{ fontSize: 11, color: '#d8b4fe' }}>
-            🪙 {hc.gap.toLocaleString()} gap, Income will reach ℗ {hc.projectedIncomeP.toLocaleString()}
+          <div style={{ fontSize: 11, color: '#d8b4fe', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            <AuraIcon name="coin" size={13} /> {hc.gap.toLocaleString()} gap, Income will reach ℗ {hc.projectedIncomeP.toLocaleString()}
           </div>
         </div>
 
-        {/* 4 Action Icons (Screenshot #11) */}
+        {/* 4 Action Icons (Gemini 3D Art) */}
         <div
           style={{
             background: 'rgba(255,255,255,0.06)',
             borderRadius: 16,
             padding: 14,
             display: 'grid',
-            gridTemplateColumns: 'repeat(4, 1fr)',
+            gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
             gap: 8,
             textAlign: 'center',
           }}
         >
-          {[
-            { icon: '🏠', label: 'agency', onClick: () => setView('agency') },
-            { icon: '📊', label: 'Host data', onClick: () => setView('data') },
-            { icon: '📣', label: 'Policy', onClick: () => setPolicyVisible(true) },
-            { icon: '📖', label: 'Host Academy', onClick: () => setAcademyVisible(true) },
-          ].map((item) => (
+          {(
+            [
+              { icon: 'agency', label: 'agency', onClick: () => setView('agency') },
+              { icon: 'trophy', label: 'Host data', onClick: () => setView('data') },
+              { icon: 'megaphone', label: 'Policy', onClick: () => setPolicyVisible(true) },
+              { icon: 'tasks', label: 'Host Academy', onClick: () => setAcademyVisible(true) },
+            ] as Array<{ icon: AuraIconName; label: string; onClick: () => void }>
+          ).map((item) => (
             <button
               key={item.label}
               onClick={item.onClick}
-              style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', padding: '6px 2px' }}
+              style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', padding: '6px 2px', display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 0 }}
             >
-              <div style={{ fontSize: 24, marginBottom: 4 }}>{item.icon}</div>
+              <div style={{ marginBottom: 4 }}>
+                <AuraIcon name={item.icon} size={28} />
+              </div>
               <div style={{ fontSize: 11, fontWeight: 700, color: '#cbd5e1' }}>{item.label}</div>
             </button>
           ))}

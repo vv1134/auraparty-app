@@ -84,7 +84,7 @@ export function StorePropArtwork({ item, user, large = false }: StorePropArtwork
   if (item.category === 'frames') {
     return (
       <div style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <AvatarDisplay avatarUrl={user.avatarUrl} size={large ? 92 : 52} frameId={item.id} />
+        <AvatarDisplay avatarUrl={user.avatarUrl} size={large ? 76 : 42} frameId={item.id} reserveFrameSpace={false} />
       </div>
     );
   }

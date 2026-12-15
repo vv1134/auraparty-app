@@ -2150,6 +2150,7 @@ export function RoomView({
                           micWaveId={seat.equipped_mic_wave}
                           userLevel={seat.user_level}
                           isSpeaking={isSpeaking}
+                          reserveFrameSpace={false}
                         />
                       ) : seat.is_locked ? (
                         <Lock size={18} color="#fbbf24" />

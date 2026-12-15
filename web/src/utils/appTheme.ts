@@ -1,6 +1,6 @@
 export type AppThemeId = 'cosmic' | 'emerald' | 'damask';
 
-const THEME_STORAGE_KEY = 'auraparty_app_theme';
+const THEME_STORAGE_KEY = 'auraparty_app_theme_v2';
 export const DEFAULT_APP_THEME: AppThemeId = 'cosmic';
 
 export function getAppTheme(): AppThemeId {

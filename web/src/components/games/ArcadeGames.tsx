@@ -165,6 +165,8 @@ export function ArcadeGameShell({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 6,
           padding: '6px 12px',
           background: 'rgba(0,0,0,0.42)',
           borderTop: '1px solid rgba(250,204,21,0.2)',
@@ -176,7 +178,7 @@ export function ArcadeGameShell({
           <AuraIcon name={practice ? 'fun_coin' : 'coin'} size={16} />
           {practice ? `Fun: ${availableBalance.toLocaleString()}` : `Real: ${availableBalance.toLocaleString()}`}
         </span>
-        <div style={{ display: 'flex', gap: 4 }}>
+        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
           {WAGER_OPTIONS.map((w) => (
             <button
               key={w}
@@ -318,7 +320,7 @@ function LuckyOlympusBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () 
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(5, 1fr)',
+          gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
           gap: 6,
           marginBottom: 12,
           padding: 8,
@@ -333,8 +335,9 @@ function LuckyOlympusBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () 
               src={OLYMPUS_SPRITES[sym] || OLYMPUS_SPRITES['⚡']}
               alt={sym}
               style={{
-                width: 40,
-                height: 40,
+                width: '100%',
+                maxWidth: 36,
+                height: 36,
                 objectFit: 'contain',
               }}
             />
@@ -560,14 +563,15 @@ function LionTigerBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (side:
         </div>
       ) : null}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginBottom: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, marginBottom: 12 }}>
         {(['lion', 'tie', 'tiger'] as const).map((opt) => (
           <button
             key={opt}
             onClick={() => setSide(opt)}
             style={{
-              padding: '8px 6px',
+              padding: '8px 4px',
               borderRadius: 12,
+              minWidth: 0,
               border: `2px solid ${side === opt ? '#fde047' : 'rgba(255,255,255,0.2)'}`,
               background: side === opt ? 'var(--gold-primary)' : 'rgba(255,255,255,0.08)',
               color: side === opt ? '#111' : '#fff',
@@ -965,7 +969,7 @@ function SlotFrenzyBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () =>
             pointerEvents: 'none',
           }}
         />
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, position: 'relative', zIndex: 2 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10, position: 'relative', zIndex: 2 }}>
           {reels.map((sym, i) => {
             const isRolling = spinningIdx >= 0 && spinningIdx <= i;
             return (
@@ -976,6 +980,7 @@ function SlotFrenzyBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () =>
                   border: '2.5px solid #fde047',
                   borderRadius: 14,
                   height: 94,
+                  minWidth: 0,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -987,7 +992,7 @@ function SlotFrenzyBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () =>
                   src={SLOT_SPRITES[sym] || SLOT_SPRITES['7️⃣']}
                   alt={sym}
                   className={isRolling ? 'reel-spinning' : undefined}
-                  style={{ width: 64, height: 64, objectFit: 'contain' }}
+                  style={{ width: '100%', maxWidth: 60, height: 60, objectFit: 'contain' }}
                 />
               </div>
             );
@@ -1053,13 +1058,14 @@ function ChickenCrossBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (s:
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(6, 1fr)',
+          gridTemplateColumns: 'repeat(6, minmax(0, 1fr))',
           gap: 5,
           marginBottom: 12,
-          padding: 8,
+          padding: 7,
           borderRadius: 14,
           background: 'linear-gradient(180deg, #1e293b 0%, #0f172a 100%)',
           border: '1.5px solid rgba(255,255,255,0.2)',
+          overflow: 'hidden',
         }}
       >
         {laneMults.map((m, idx) => {
@@ -1071,12 +1077,15 @@ function ChickenCrossBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (s:
               key={lane}
               onClick={() => !running && setSteps(lane)}
               style={{
-                padding: '10px 2px',
+                minWidth: 0,
+                width: '100%',
+                overflow: 'hidden',
+                padding: '8px 2px',
                 borderRadius: 10,
                 borderTop: `2px solid ${isHere ? '#34d399' : active ? '#fde047' : 'rgba(255,255,255,0.2)'}`,
                 borderBottom: `2px solid ${isHere ? '#34d399' : active ? '#fde047' : 'rgba(255,255,255,0.2)'}`,
-                borderLeft: '2px dashed rgba(255,255,255,0.25)',
-                borderRight: '2px dashed rgba(255,255,255,0.25)',
+                borderLeft: '1.5px dashed rgba(255,255,255,0.25)',
+                borderRight: '1.5px dashed rgba(255,255,255,0.25)',
                 background: isHere ? 'rgba(52,211,153,0.28)' : active ? 'rgba(250,204,21,0.16)' : '#1e293b',
                 color: '#fff',
                 cursor: 'pointer',
@@ -1084,14 +1093,14 @@ function ChickenCrossBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (s:
                 flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                height: 92,
+                height: 86,
               }}
             >
               <span style={{ fontSize: 9, fontWeight: 900, color: '#fde047' }}>{m}x</span>
               <img
                 src={isHere ? '/assets/games/sprites/chicken_hero.png' : '/assets/games/sprites/traffic_sportscar.png'}
                 alt={isHere ? 'Chicken Hero' : 'Traffic Car'}
-                style={{ width: 42, height: 42, objectFit: 'contain' }}
+                style={{ width: '100%', maxWidth: 32, height: 32, objectFit: 'contain' }}
               />
               <span style={{ fontSize: 8, color: '#94a3b8', fontWeight: 800 }}>L{lane}</span>
             </button>
@@ -1286,8 +1295,10 @@ function TeenPattiBoard({
                           key={idx}
                           className="card-flip-in"
                           style={{
-                            width: 26,
-                            height: 36,
+                            flex: '1 1 0',
+                            minWidth: 0,
+                            maxWidth: 26,
+                            height: 35,
                             borderRadius: 6,
                             background: '#fffdf7',
                             color: isRed ? '#b91c1c' : '#0f172a',
@@ -1314,8 +1325,10 @@ function TeenPattiBoard({
                         alt="Card Back"
                         className={dealing ? 'reel-spinning' : undefined}
                         style={{
-                          width: 26,
-                          height: 36,
+                          flex: '1 1 0',
+                          minWidth: 0,
+                          maxWidth: 26,
+                          height: 35,
                           borderRadius: 6,
                           border: isChosen ? '1.5px solid #fde047' : '1px solid rgba(253,224,71,0.55)',
                           objectFit: 'cover',
@@ -1535,7 +1548,7 @@ function LudoBoard({ busy, onReward }: { busy: boolean; onReward: (didWin: boole
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 5, marginBottom: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 5, marginBottom: 12 }}>
         {Array.from({ length: 24 }, (_, idx) => {
           const step = idx + 1;
           const isYou = youPos === step;
@@ -1546,6 +1559,7 @@ function LudoBoard({ busy, onReward }: { busy: boolean; onReward: (didWin: boole
               key={step}
               style={{
                 height: 40,
+                minWidth: 0,
                 borderRadius: 10,
                 background:
                   step === 24
@@ -1621,7 +1635,9 @@ const cellTile: React.CSSProperties = {
   background: 'rgba(255,255,255,0.08)',
   borderRadius: 10,
   border: '1px solid rgba(250,204,21,0.34)',
-  height: 50,
+  height: 48,
+  minWidth: 0,
+  overflow: 'hidden',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',

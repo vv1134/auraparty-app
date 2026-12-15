@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Bell, Plus, Search, Trash2, X } from 'lucide-react';
+import { Bell, CheckSquare, Plus, Search, Trash2, X } from 'lucide-react';
 import { apiRequest, resolveMediaUrl } from '../api';
 import { OrnateHeader } from '../components/OrnateHeader';
 import { DailyCheckinModal } from '../components/DailyCheckinModal';
@@ -173,9 +173,17 @@ export function DiscoverView({
         activeTab={tab}
         onTabChange={(k) => setTab(k as any)}
         rightElement={
-          <button className="icon-btn-circle" onClick={onOpenMessages}>
-            <Bell size={15} />
-          </button>
+          <>
+            <button className="icon-btn-circle" onClick={() => setCheckinVisible(true)} title="Daily Check-In">
+              <CheckSquare size={15} />
+            </button>
+            <button className="icon-btn-circle" onClick={() => setCreateVisible(true)} title="Share Moment">
+              <Plus size={16} />
+            </button>
+            <button className="icon-btn-circle" onClick={onOpenMessages} title="Notifications">
+              <Bell size={15} />
+            </button>
+          </>
         }
       />
 
@@ -184,18 +192,35 @@ export function DiscoverView({
           await loadFeed();
           onToast?.('Moments refreshed');
         }}
-        style={{ padding: '12px 12px 96px' }}
+        style={{ padding: '12px 12px 86px' }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <strong style={{ fontSize: 16 }}>Featured Topics</strong>
-          {selectedTopic ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            {selectedTopic ? (
+              <button
+                onClick={() => setSelectedTopic('')}
+                style={{ background: 'none', border: 'none', color: '#d8b4fe', fontWeight: 700, cursor: 'pointer', fontSize: 12 }}
+              >
+                Show all
+              </button>
+            ) : null}
             <button
-              onClick={() => setSelectedTopic('')}
-              style={{ background: 'none', border: 'none', color: 'var(--emerald-mid)', fontWeight: 700, cursor: 'pointer' }}
+              onClick={() => setCreateVisible(true)}
+              style={{
+                background: 'linear-gradient(90deg, #e11d74, #9333ea)',
+                border: 'none',
+                borderRadius: 999,
+                padding: '4px 10px',
+                color: '#fff',
+                fontSize: 11,
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
             >
-              Show all
+              + Post
             </button>
-          ) : null}
+          </div>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 14 }}>
@@ -280,7 +305,7 @@ export function DiscoverView({
         </div>
 
         {searchQuery.trim() && searchUsers.length > 0 ? (
-          <div style={{ display: 'flex', gap: 8, overflowX: 'auto', marginBottom: 12, paddingBottom: 4 }}>
+          <div style={{ display: 'flex', gap: 8, overflowX: 'auto', marginBottom: 12, padding: '8px 4px' }}>
             {searchUsers.map((su) => (
               <button
                 key={su.id}
@@ -316,11 +341,11 @@ export function DiscoverView({
               <button
                 type="button"
                 onClick={() => onOpenProfile?.(post.user_id)}
-                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', flexShrink: 0 }}
               >
                 <AvatarDisplay
                   avatarUrl={post.author_avatar}
-                  size={44}
+                  size={38}
                   fallback="🌟"
                   frameId={post.author_frame}
                   userLevel={post.author_level}
@@ -329,7 +354,7 @@ export function DiscoverView({
               <button
                 type="button"
                 onClick={() => onOpenProfile?.(post.user_id)}
-                style={{ flex: 1, background: 'none', border: 'none', textAlign: 'left', padding: 0, color: 'inherit', cursor: 'pointer' }}
+                style={{ flex: 1, minWidth: 0, background: 'none', border: 'none', textAlign: 'left', padding: 0, color: 'inherit', cursor: 'pointer' }}
               >
                 <div style={{ fontSize: 15, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
                   <VipName name={post.author_name} vipLevel={post.author_vip} uid={post.author_uid} />
@@ -488,48 +513,6 @@ export function DiscoverView({
           </div>
         ))}
       </PullToRefresh>
-
-      <button
-        onClick={() => setCheckinVisible(true)}
-        style={{
-          position: 'absolute',
-          right: 16,
-          bottom: 142,
-          width: 44,
-          height: 44,
-          borderRadius: '50%',
-          background: '#161b36',
-          border: '1.5px solid var(--gold-primary)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          cursor: 'pointer',
-        }}
-      >
-        <AuraIcon name="gift" size={24} />
-      </button>
-
-      <button
-        onClick={() => setCreateVisible(true)}
-        style={{
-          position: 'absolute',
-          right: 14,
-          bottom: 80,
-          width: 52,
-          height: 52,
-          borderRadius: '50%',
-          background: 'linear-gradient(135deg, #27b85c 0%, #12853e 100%)',
-          border: '2.5px solid var(--gold-primary)',
-          color: '#fff',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          cursor: 'pointer',
-          boxShadow: '0 6px 16px rgba(0,0,0,0.28)',
-        }}
-      >
-        <Plus size={26} />
-      </button>
 
       {createVisible ? (
         <div className="modal-backdrop" onClick={() => setCreateVisible(false)}>

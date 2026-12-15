@@ -9,7 +9,7 @@ import {
   setServerBaseUrl,
 } from '../api';
 import { OrnateHeader } from '../components/OrnateHeader';
-import { AVATAR_PRESETS, AvatarDisplay, getFrameClearance } from '../components/AvatarDisplay';
+import { AVATAR_PRESETS, AvatarDisplay } from '../components/AvatarDisplay';
 import { VipName } from '../components/VipName';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
 import { PullToRefresh } from '../components/PullToRefresh';
@@ -278,7 +278,6 @@ export function ProfileView({
   const auraTier = computeAuraProfile(user);
   const isSuperAdmin = user.role === 'super_admin' || String(user.uid) === '100';
   const activeFrameId = user.equippedFrame || (isSuperAdmin ? 'vip_frame_super_admin' : undefined);
-  const frameClearance = getFrameClearance(activeFrameId, 80);
   const activeCoverUrl = user.coverUrl
     ? resolveMediaUrl(user.coverUrl)
     : isSuperAdmin
@@ -508,7 +507,7 @@ export function ProfileView({
               position: 'relative',
               zIndex: 2,
               display: 'grid',
-              gridTemplateColumns: 'repeat(4, 1fr)',
+              gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
               marginTop: 12,
               padding: '4px 12px 2px',
               textAlign: 'center',
@@ -642,7 +641,7 @@ export function ProfileView({
               padding: '6px 4px 12px',
               marginBottom: 8,
               display: 'grid',
-              gridTemplateColumns: 'repeat(4, 1fr)',
+              gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
               rowGap: 16,
               columnGap: 6,
               textAlign: 'center',
@@ -943,7 +942,7 @@ export function ProfileView({
                 const progressPct = Math.min(100, Math.round((curPoints / cur.coinThreshold) * 100));
                 return (
                   <div style={{ textAlign: 'center', maxHeight: '72vh', overflowY: 'auto' }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 5, marginBottom: 10 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 5, marginBottom: 10 }}>
                       {VIP_TIERS.map((tier) => (
                         <button
                           key={tier.level}

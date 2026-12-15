@@ -395,7 +395,7 @@ export function GameCenterView({
               Open Lobby
             </button>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 7 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 7 }}>
             {[
               { id: 'ludo' as const, label: 'Ludo 4P' },
               { id: 'carrom' as const, label: 'Carrom' },
@@ -435,7 +435,7 @@ export function GameCenterView({
         </div>
 
         {/* 9 Illustrated Game Cover Cards Grid (Screenshot #16 + Ludo) */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 }}>
           {games.map((g) => {
             const imgSrc = GAME_ART_MAP[g.id];
             return (

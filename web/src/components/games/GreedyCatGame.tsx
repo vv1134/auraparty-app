@@ -45,9 +45,9 @@ interface GreedyCatGameProps {
 
 export function GreedyCatGame({
   user,
-  kings,
-  aajKiJeet,
-  records,
+  kings = [],
+  aajKiJeet = 0,
+  records = [],
   onRefreshUser,
   onRefreshSummary,
   onToast,
@@ -526,7 +526,7 @@ export function GreedyCatGame({
               Clear Bets
             </button>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6, marginBottom: 8 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 6, marginBottom: 8 }}>
             {WAGERS.map((amt) => {
               const active = chip === amt;
               return (
@@ -570,7 +570,7 @@ export function GreedyCatGame({
         </div>
 
         {/* Bottom 3 Stats */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, width: '100%' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6, width: '100%' }}>
           <div style={bottomStatStyle}>
             <div style={{ fontSize: 10, opacity: 0.85 }}>Aaj ki jeet</div>
             <div style={{ fontSize: 13, fontWeight: 900, color: '#fde047' }}>{aajKiJeet.toLocaleString()}</div>

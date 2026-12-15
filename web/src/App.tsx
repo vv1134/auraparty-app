@@ -714,12 +714,17 @@ export default function App() {
                 background:
                   appTheme === 'damask'
                     ? 'linear-gradient(150deg, #5e0c1f, #2b040c)'
-                    : 'rgba(11, 16, 30, 0.94)',
+                    : appTheme === 'emerald'
+                    ? 'rgba(11, 16, 30, 0.94)'
+                    : 'rgba(26, 9, 48, 0.92)',
                 backdropFilter: 'blur(16px)',
-                border: '1.5px solid #dfb04c',
+                border: appTheme === 'cosmic' ? '1.5px solid rgba(192, 132, 252, 0.52)' : '1.5px solid #dfb04c',
                 borderRadius: 999,
                 padding: '6px 10px 6px 6px',
-                boxShadow: 'inset 0 0 0 1px rgba(255,224,140,0.22), 0 8px 24px rgba(0,0,0,0.65)',
+                boxShadow:
+                  appTheme === 'cosmic'
+                    ? '0 8px 24px rgba(12, 4, 28, 0.72)'
+                    : 'inset 0 0 0 1px rgba(255,224,140,0.22), 0 8px 24px rgba(0,0,0,0.65)',
                 cursor: 'grab',
               }}
           >

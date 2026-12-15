@@ -26,12 +26,17 @@ export class ApiError extends Error {
 }
 
 function readPersistent(key: string): string {
-  const fromLocal = localStorage.getItem(key) || '';
+  let fromLocal = '';
+  try {
+    fromLocal = window.localStorage?.getItem?.(key) || '';
+  } catch {
+    fromLocal = '';
+  }
   if (fromLocal) return fromLocal;
   try {
     const fromVault = window.AuraNative?.loadVault?.(key) || '';
     if (fromVault) {
-      localStorage.setItem(key, fromVault);
+      try { window.localStorage?.setItem?.(key, fromVault); } catch {}
       return fromVault;
     }
   } catch {
@@ -42,14 +47,14 @@ function readPersistent(key: string): string {
 
 function writePersistent(key: string, value: string) {
   if (value) {
-    localStorage.setItem(key, value);
+    try { window.localStorage?.setItem?.(key, value); } catch {}
     try {
       window.AuraNative?.saveVault?.(key, value);
     } catch {
       // Ignore
     }
   } else {
-    localStorage.removeItem(key);
+    try { window.localStorage?.removeItem?.(key); } catch {}
     try {
       window.AuraNative?.removeVault?.(key);
     } catch {

@@ -87,40 +87,41 @@ export function RankingsView({ initialTab, onBack, onOpenProfile, onOpenRoom }: 
               display: 'flex',
               alignItems: 'center',
               gap: 10,
-              padding: 12,
+              padding: '10px 12px',
               borderRadius: 14,
               marginBottom: 8,
               border: '1px solid var(--gold-border)',
               background:
                 idx === 0
                   ? 'linear-gradient(135deg, #ffdf6d 0%, #f5b82e 100%)'
-                  : 'linear-gradient(135deg, rgba(24,30,62,0.92), rgba(13,17,36,0.95))',
+                  : 'linear-gradient(135deg, rgba(30, 14, 58, 0.9), rgba(14, 7, 30, 0.96))',
               color: idx === 0 ? '#2b1b06' : '#f8fafc',
               cursor: 'pointer',
+              overflow: 'hidden',
             }}
           >
-            <strong style={{ width: 32, fontSize: 16 }}>#{idx + 1}</strong>
+            <strong style={{ width: 28, fontSize: 15, flexShrink: 0 }}>#{idx + 1}</strong>
             <AvatarDisplay
               avatarUrl={tab === 'family' ? (item.logo_url || item.host_avatar) : item.avatar_url}
-              size={42}
+              size={36}
               shape={tab === 'family' ? 'square' : 'circle'}
               frameId={tab === 'family' ? undefined : item.equipped_frame}
             />
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 14.5, fontWeight: 700 }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {tab === 'family' ? (
                   item.title
                 ) : (
                   <VipName name={item.name} vipLevel={item.vip_level} role={item.role} uid={item.uid} />
                 )}
               </div>
-              <div style={{ fontSize: 11, color: idx === 0 ? '#5c3c09' : '#94a3b8' }}>
+              <div style={{ fontSize: 11, color: idx === 0 ? '#5c3c09' : '#cbd5e1', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {tab === 'family'
                   ? `Host: ${item.host_name}`
                   : `UID: ${item.uid} • Lv.${item.user_level}`}
               </div>
             </div>
-            <span style={{ fontSize: 12, fontWeight: 900, color: idx === 0 ? '#064e3b' : '#34d399' }}>
+            <span style={{ fontSize: 12, fontWeight: 800, flexShrink: 0, color: idx === 0 ? '#064e3b' : '#34d399' }}>
               {tab === 'gift'
                 ? `${Number(item.charm_score || 0).toLocaleString()} Charm`
                 : tab === 'cp'

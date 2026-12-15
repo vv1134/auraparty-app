@@ -654,6 +654,7 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimation
                             <AvatarDisplay
                               avatarUrl={entranceEvent.userAvatar}
                               size={36}
+                              reserveFrameSpace={false}
                               frameId={
                                 entranceEvent.equippedFrame ||
                                 (entranceEvent.role === 'super_admin'
