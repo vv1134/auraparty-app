@@ -172,6 +172,7 @@ export function sanitizeUser(user, includePrivate = false, badges = []) {
     whatsappNumber: user.whatsapp_number || '',
     merchantParentId: user.merchant_parent_id || '',
     agencyId: user.agency_id || '',
+    familyId: user.family_id || '',
     hostPoints: user.host_points || 0,
     nobleTier: user.noble_tier || 0,
   };

@@ -22,6 +22,7 @@ import { createStoreRouter } from './routes/store.mjs';
 import { createGamesRouter } from './routes/games.mjs';
 import { createMultiplayerRouter } from './routes/multiplayer.mjs';
 import { createAgencyRouter } from './routes/agency.mjs';
+import { createFamiliesRouter } from './routes/families.mjs';
 import { createBadgesRouter } from './routes/badges.mjs';
 import { createRelationshipsRouter } from './routes/relationships.mjs';
 import { createLegalRouter } from './routes/legal.mjs';
@@ -158,6 +159,7 @@ export function createAppServer(configOverrides = {}) {
   app.use('/api/games', createGamesRouter({ db, requireAuth, broadcastGlobal }));
   app.use('/api/multiplayer', createMultiplayerRouter({ db, requireAuth, broadcastToRoom, notifyUser }));
   app.use('/api/agency', createAgencyRouter({ db, requireAuth, notifyUser }));
+  app.use('/api/families', createFamiliesRouter({ db, requireAuth, notifyUser }));
   app.use('/api/badges', createBadgesRouter({ db, requireAuth, notifyUser }));
   app.use('/api/relationships', createRelationshipsRouter({ db, requireAuth, notifyUser }));
   app.use(createLegalRouter());

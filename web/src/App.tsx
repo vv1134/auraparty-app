@@ -27,6 +27,7 @@ import { RankingsView } from './screens/RankingsView';
 import { AdminView } from './screens/AdminView';
 import { StoreView } from './screens/StoreView';
 import { HostCenterView } from './screens/HostCenterView';
+import { FamilyView } from './screens/FamilyView';
 import { BadgesView } from './screens/BadgesView';
 import { GameCenterView } from './components/games/GameCenterView';
 import { NotificationOverlay } from './components/NotificationOverlay';
@@ -49,6 +50,7 @@ type Route =
   | { name: 'games'; gameId?: string }
   | { name: 'store'; initialStoreTab?: 'store' | 'love'; initialBackpack?: boolean }
   | { name: 'host_center'; sub?: 'center' | 'data' | 'agency' }
+  | { name: 'families' }
   | { name: 'badges' };
 
 export default function App() {
@@ -497,6 +499,7 @@ export default function App() {
     else if (actionRoute === 'wallet') setRoute({ name: 'wallet' });
     else if (actionRoute === 'backpack') setRoute({ name: 'store', initialBackpack: true });
     else if (actionRoute === 'agency') setRoute({ name: 'host_center', sub: 'agency' });
+    else if (actionRoute === 'families') setRoute({ name: 'families' });
     else if (actionRoute === 'message') setActiveTab('message');
     else if (actionRoute.startsWith('room:')) openLiveRoom(actionRoute.slice(5));
   };
@@ -811,6 +814,7 @@ export default function App() {
             onRefreshUser={refreshUser}
             onOpenIntegrationModal={() => setWalletNoticeOpen(true)}
             onOpenBadges={() => setRoute({ name: 'badges' })}
+            onOpenAgency={() => setRoute({ name: 'host_center', sub: 'agency' })}
             onToast={showToast}
           />
         ) : route.name === 'badges' ? (
@@ -844,6 +848,16 @@ export default function App() {
             initialSubView={route.sub || 'center'}
             onBack={() => setRoute({ name: 'tabs' })}
             onOpenRoom={(roomId) => openLiveRoom(roomId)}
+            onOpenWallet={() => setRoute({ name: 'wallet' })}
+            onRefreshUser={refreshUser}
+            onToast={showToast}
+          />
+        ) : route.name === 'families' ? (
+          <FamilyView
+            user={user}
+            onBack={() => setRoute({ name: 'tabs' })}
+            onOpenRoom={(roomId) => openLiveRoom(roomId)}
+            onRefreshUser={refreshUser}
             onToast={showToast}
           />
         ) : route.name === 'rankings' ? (
@@ -923,6 +937,7 @@ export default function App() {
                   }
                   onOpenGames={(gameId) => setRoute({ name: 'games', gameId })}
                   onOpenHostCenter={(sub) => setRoute({ name: 'host_center', sub: sub || 'center' })}
+                  onOpenFamilies={() => setRoute({ name: 'families' })}
                   onOpenBadges={() => setRoute({ name: 'badges' })}
                   onOpenPublicProfile={(id) => openProfile(id)}
                   onLogout={handleLogout}

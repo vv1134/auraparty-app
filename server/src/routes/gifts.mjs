@@ -1,8 +1,15 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
-import { ECONOMY, GIFT_CATALOG, getGiftAnimationTier, ROCKET_LEVEL_THRESHOLDS } from '../config.mjs';
-import { adjustBalance, applyUserProgression, recomputeRoomLevel, runInTransaction } from '../db.mjs';
+import {
+  currentCycleMonth,
+  diamondsToAgencyInr,
+  ECONOMY,
+  GIFT_CATALOG,
+  getGiftAnimationTier,
+  ROCKET_LEVEL_THRESHOLDS,
+} from '../config.mjs';
+import { adjustBalance, applyFamilyXp, applyUserProgression, recomputeRoomLevel, runInTransaction } from '../db.mjs';
 
 const sendGiftSchema = z.object({
   roomId: z.string().optional().default('direct'),
@@ -50,8 +57,17 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     const room = isRoomGift ? db.prepare('SELECT id, title FROM rooms WHERE id = ?').get(roomId) : null;
     if (isRoomGift && !room) return res.status(404).json({ error: 'Room not found' });
 
-    const recipient = db.prepare('SELECT id, name, avatar_url FROM users WHERE id = ?').get(recipientId);
+    const recipient = db
+      .prepare('SELECT id, name, avatar_url, agency_id, family_id FROM users WHERE id = ?')
+      .get(recipientId);
     if (!recipient) return res.status(404).json({ error: 'Recipient not found' });
+
+    const agencyRow = recipient.agency_id
+      ? db.prepare('SELECT id, name, owner_id, cycle_month, monthly_diamonds FROM agencies WHERE id = ?').get(recipient.agency_id)
+      : null;
+    const diamondRecipientId = agencyRow?.owner_id || recipient.id;
+    const routedToAgencyOwner = Boolean(agencyRow && agencyRow.owner_id && agencyRow.owner_id !== recipient.id);
+    const cycleMonth = currentCycleMonth();
 
     const totalCoins = gift.coinCost * quantity;
     const creatorDiamonds = Math.floor(totalCoins * ECONOMY.CREATOR_SHARE_RATIO);
@@ -75,13 +91,43 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
         });
 
         const recipientDiamondBalance = adjustBalance(db, {
-          userId: recipient.id,
+          userId: diamondRecipientId,
           currency: 'DIAMOND',
           delta: creatorDiamonds,
           txType: 'GIFT_RECEIVED',
           referenceId: refId,
-          note: `Received ${quantity}x ${gift.name} from ${req.user.name} (+${creatorDiamonds} Diamonds)`,
+          note: routedToAgencyOwner
+            ? `Agency Host ${recipient.name} gifted ${quantity}x ${gift.name} by ${req.user.name} (+${creatorDiamonds} 💎 -> Agency Owner)`
+            : `Received ${quantity}x ${gift.name} from ${req.user.name} (+${creatorDiamonds} Diamonds)`,
         });
+
+        if (agencyRow) {
+          if (agencyRow.cycle_month !== cycleMonth) {
+            db.prepare('UPDATE agencies SET monthly_diamonds = 0, cycle_month = ? WHERE id = ?').run(
+              cycleMonth,
+              agencyRow.id
+            );
+          }
+          db.prepare(
+            'UPDATE agencies SET total_points = total_points + ?, monthly_diamonds = monthly_diamonds + ?, cycle_month = ? WHERE id = ?'
+          ).run(creatorDiamonds, creatorDiamonds, cycleMonth, agencyRow.id);
+
+          db.prepare(
+            `INSERT INTO agency_member_earnings (agency_id, user_id, cycle_month, diamonds_earned, coins_gifted, gifts_count, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(agency_id, user_id, cycle_month) DO UPDATE SET
+               diamonds_earned = agency_member_earnings.diamonds_earned + excluded.diamonds_earned,
+               coins_gifted = agency_member_earnings.coins_gifted + excluded.coins_gifted,
+               gifts_count = agency_member_earnings.gifts_count + excluded.gifts_count,
+               updated_at = excluded.updated_at`
+          ).run(agencyRow.id, recipient.id, cycleMonth, creatorDiamonds, totalCoins, quantity, now);
+        }
+
+        const famId = recipient.family_id || req.user.family_id;
+        if (famId) {
+          const famContributor = famId === req.user.family_id ? req.user.id : recipient.id;
+          applyFamilyXp(db, famId, famContributor, totalCoins);
+        }
 
         // Record Platform Commission transparently in platform_ledger
         const platformPct = Math.round((1 - ECONOMY.CREATOR_SHARE_RATIO) * 100);
@@ -208,15 +254,33 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
           `ntc_${crypto.randomUUID()}`,
           recipient.id,
           '🎁 Creator Gift Received',
-          `${req.user.name} (Lv.${nextLevel}) sent ${quantity}x ${gift.name}. You earned ${creatorDiamonds} Diamonds.`,
+          routedToAgencyOwner
+            ? `${req.user.name} (Lv.${nextLevel}) sent ${quantity}x ${gift.name}. +${creatorDiamonds} 💎 credited to Agency "${agencyRow.name}" Target Tracker!`
+            : `${req.user.name} (Lv.${nextLevel}) sent ${quantity}x ${gift.name}. You earned ${creatorDiamonds} Diamonds.`,
           isRoomGift ? `room:${roomId}` : 'message',
           JSON.stringify({ giftId: gift.id, giftTier, roomId: isRoomGift ? roomId : '' }),
           now
         );
 
+        if (routedToAgencyOwner) {
+          db.prepare(
+            `INSERT INTO notices (id, user_id, title, body, category, action_route, meta_json, is_read, created_at)
+             VALUES (?, ?, ?, ?, 'agency', 'agency', ?, 0, ?)`
+          ).run(
+            `ntc_${crypto.randomUUID()}`,
+            agencyRow.owner_id,
+            `💎 Agency Host Gift: +${creatorDiamonds.toLocaleString()} 💎`,
+            `${recipient.name} earned ${creatorDiamonds.toLocaleString()} Diamonds (₹${diamondsToAgencyInr(creatorDiamonds)}) from ${req.user.name}. Added directly to your Agency Owner balance!`,
+            JSON.stringify({ agencyId: agencyRow.id, hostId: recipient.id, diamonds: creatorDiamonds }),
+            now
+          );
+        }
+
         return {
           senderCoinBalance,
           recipientDiamondBalance,
+          diamondRecipientId,
+          routedToAgencyOwner,
           totalCoins,
           creatorDiamonds,
           giftTier,
@@ -297,12 +361,26 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
       type: 'notification_push',
       notification: {
         title: `🎁 ${req.user.name} sent ${quantity}x ${gift.name}`,
-        body: `You received +${txResult.creatorDiamonds} Creator Diamonds!`,
+        body: routedToAgencyOwner
+          ? `+${txResult.creatorDiamonds} 💎 added to Agency Target!`
+          : `You received +${txResult.creatorDiamonds} Creator Diamonds!`,
         category: 'gift_received',
         actionRoute: `room:${roomId}`,
         createdAt: now,
       },
     });
+    if (routedToAgencyOwner) {
+      notifyUser?.(agencyRow.owner_id, {
+        type: 'notification_push',
+        notification: {
+          title: `💎 Agency +${txResult.creatorDiamonds.toLocaleString()} Diamonds`,
+          body: `${recipient.name} received ${quantity}x ${gift.name} (₹${diamondsToAgencyInr(txResult.creatorDiamonds)})`,
+          category: 'agency',
+          actionRoute: 'agency',
+          createdAt: now,
+        },
+      });
+    }
 
     if (txResult.giftTier === 'S' || txResult.giftTier === 'SS' || txResult.totalCoins >= 1000) {
       broadcastGlobal?.({

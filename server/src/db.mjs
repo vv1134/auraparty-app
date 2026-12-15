@@ -6,8 +6,10 @@ import { hashPassword } from './auth.mjs';
 import {
   BADGE_CATALOG,
   calculateLevelFromXp,
+  computeFamilyTier,
   computeRoomLevelFromStats,
   computeVipLevelFromPoints,
+  currentCycleMonth,
   ECONOMY,
   VIP_TIERS,
 } from './config.mjs';
@@ -229,7 +231,11 @@ export function initDatabase(dbPath, config = {}) {
       bio TEXT NOT NULL DEFAULT '',
       logo_icon TEXT NOT NULL DEFAULT '🦁',
       member_count INTEGER NOT NULL DEFAULT 1,
+      max_members INTEGER NOT NULL DEFAULT 100,
       total_points INTEGER NOT NULL DEFAULT 0,
+      monthly_diamonds INTEGER NOT NULL DEFAULT 0,
+      cycle_month TEXT NOT NULL DEFAULT '',
+      creation_fee_coins INTEGER NOT NULL DEFAULT 5000,
       created_at TEXT NOT NULL,
       FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
     );
@@ -241,6 +247,45 @@ export function initDatabase(dbPath, config = {}) {
       joined_at TEXT NOT NULL,
       PRIMARY KEY (agency_id, user_id),
       FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS agency_member_earnings (
+      agency_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      cycle_month TEXT NOT NULL,
+      diamonds_earned INTEGER NOT NULL DEFAULT 0,
+      coins_gifted INTEGER NOT NULL DEFAULT 0,
+      gifts_count INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (agency_id, user_id, cycle_month),
+      FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS families (
+      id TEXT PRIMARY KEY,
+      family_code TEXT UNIQUE NOT NULL,
+      name TEXT NOT NULL,
+      owner_id TEXT NOT NULL,
+      bio TEXT NOT NULL DEFAULT '',
+      crest_icon TEXT NOT NULL DEFAULT '🏰',
+      level INTEGER NOT NULL DEFAULT 1,
+      xp INTEGER NOT NULL DEFAULT 0,
+      max_members INTEGER NOT NULL DEFAULT 50,
+      member_count INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS family_members (
+      family_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'member',
+      xp_contributed INTEGER NOT NULL DEFAULT 0,
+      joined_at TEXT NOT NULL,
+      PRIMARY KEY (family_id, user_id),
+      FOREIGN KEY (family_id) REFERENCES families(id) ON DELETE CASCADE,
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
 
@@ -520,6 +565,7 @@ function ensureRoleColumnAndAdmin(db, config) {
     ["vip_stealth_mode", "INTEGER NOT NULL DEFAULT 0"],
     ["preferred_language", "TEXT NOT NULL DEFAULT 'en'"],
     ["cover_url", "TEXT DEFAULT ''"],
+    ["family_id", "TEXT DEFAULT ''"],
   ];
   for (const [colName, colDef] of cosmeticCols) {
     if (!cols.some((c) => c.name === colName)) {
@@ -715,12 +761,39 @@ function ensureRoleColumnAndAdmin(db, config) {
     const agencyExists = db.prepare('SELECT COUNT(*) AS cnt FROM agencies').get().cnt;
     if (agencyExists === 0) {
       db.prepare(
-        `INSERT INTO agencies (id, agency_code, name, owner_id, bio, logo_icon, member_count, total_points, created_at)
-         VALUES ('agency_7150', '7150', 'Aapka Apna Pariwar', ?, 'Official AuraParty Creator Pariwar — Agency Code: 7150', '🦁', 1, 0, ?)`
-      ).run(adminId, now);
+        `INSERT INTO agencies (id, agency_code, name, owner_id, bio, logo_icon, member_count, max_members, total_points, monthly_diamonds, cycle_month, creation_fee_coins, created_at)
+         VALUES ('agency_7150', '7150', 'Aapka Apna Pariwar', ?, 'Official AuraParty Creator Agency — Code: 7150 (₹800 per 1L Diamonds)', '🦁', 1, ?, 0, 0, ?, ?, ?)`
+      ).run(adminId, ECONOMY.AGENCY_MAX_MEMBERS || 100, currentCycleMonth(), ECONOMY.AGENCY_CREATION_FEE_COINS || 5000, now);
       db.prepare(
         `INSERT OR IGNORE INTO agency_members (agency_id, user_id, role, joined_at) VALUES ('agency_7150', ?, 'owner', ?)`
       ).run(adminId, now);
+      db.prepare("UPDATE users SET agency_id = 'agency_7150' WHERE id = ? AND (agency_id IS NULL OR agency_id = '')").run(adminId);
+    }
+
+    // Backfill newly added agencies columns cleanly on existing databases
+    const agCols = db.prepare('PRAGMA table_info(agencies)').all();
+    const agAdd = [
+      ['max_members', `INTEGER NOT NULL DEFAULT ${ECONOMY.AGENCY_MAX_MEMBERS || 100}`],
+      ['monthly_diamonds', 'INTEGER NOT NULL DEFAULT 0'],
+      ['cycle_month', "TEXT NOT NULL DEFAULT ''"],
+      ['creation_fee_coins', `INTEGER NOT NULL DEFAULT ${ECONOMY.AGENCY_CREATION_FEE_COINS || 5000}`],
+    ];
+    for (const [col, def] of agAdd) {
+      if (!agCols.some((c) => c.name === col)) {
+        db.exec(`ALTER TABLE agencies ADD COLUMN ${col} ${def};`);
+      }
+    }
+
+    const famExists = db.prepare('SELECT COUNT(*) AS cnt FROM families').get().cnt;
+    if (famExists === 0) {
+      db.prepare(
+        `INSERT INTO families (id, family_code, name, owner_id, bio, crest_icon, level, xp, max_members, member_count, created_at)
+         VALUES ('family_8888', '8888', 'Royal Aura Family', ?, 'Level up together to expand slots beyond 50 members!', '🏰', 1, 0, ?, 1, ?)`
+      ).run(adminId, ECONOMY.FAMILY_INITIAL_MAX_MEMBERS || 50, now);
+      db.prepare(
+        `INSERT OR IGNORE INTO family_members (family_id, user_id, role, xp_contributed, joined_at) VALUES ('family_8888', ?, 'leader', 0, ?)`
+      ).run(adminId, now);
+      db.prepare("UPDATE users SET family_id = 'family_8888' WHERE id = ? AND (family_id IS NULL OR family_id = '')").run(adminId);
     }
   }
 }
@@ -898,6 +971,35 @@ export function todayIsoDate() {
   return new Date().toISOString().slice(0, 10);
 }
 
+/**
+ * Credits XP to a Family and recomputes its level & member capacity cap (50 -> 75 -> 100 -> 150 -> 200 -> 300).
+ */
+export function applyFamilyXp(db, familyId, contributorUserId, addedXp = 0) {
+  if (!familyId || addedXp <= 0) return null;
+  const fam = db.prepare('SELECT id, xp, level, max_members FROM families WHERE id = ?').get(familyId);
+  if (!fam) return null;
+  const nextXp = Math.max(0, Number(fam.xp || 0) + Math.floor(addedXp));
+  const tier = computeFamilyTier(nextXp);
+  db.prepare('UPDATE families SET xp = ?, level = ?, max_members = ? WHERE id = ?').run(
+    nextXp,
+    tier.level,
+    tier.maxMembers,
+    familyId
+  );
+  if (contributorUserId) {
+    db.prepare(
+      'UPDATE family_members SET xp_contributed = xp_contributed + ? WHERE family_id = ? AND user_id = ?'
+    ).run(Math.floor(addedXp), familyId, contributorUserId);
+  }
+  return {
+    familyId,
+    xp: nextXp,
+    level: tier.level,
+    maxMembers: tier.maxMembers,
+    leveledUp: tier.level > Number(fam.level || 1),
+  };
+}
+
 function seedInitialData(db) {
   // Real-DB-only mode: zero dummy hosts, zero dummy rooms, zero fake posts.
   const noticeCount = db.prepare('SELECT COUNT(*) AS cnt FROM notices').get().cnt;
@@ -909,8 +1011,8 @@ function seedInitialData(db) {
      VALUES (?, NULL, ?, ?, 'notice', 'wallet', '{}', 0, ?)`
   ).run(
     'ntc_safety_1',
-    'Official Merchant Coins & Creator Withdrawals',
-    `Buy Real Coins safely from Official Merchants or Super Merchants (₹100 = 10,000 Coins / 100 Coins per ₹1). Gifts credit ${Math.round((ECONOMY.CREATOR_SHARE_RATIO || 0.6) * 100)}% Creator Diamonds (100 Diamonds = ₹1), withdrawable after KYC!`,
+    'Official Merchant Coins & Agency Payouts',
+    `Buy Real Coins safely from Official Merchants or Super Merchants (₹100 = 10,000 Coins / 100 Coins per ₹1). Gifts credit ${Math.round((ECONOMY.CREATOR_SHARE_RATIO || 0.6) * 100)}% Creator Diamonds (₹800 per 1,00,000 Diamonds for Agency Owners; users can exchange Diamonds → Coins anytime)!`,
     now
   );
   db.prepare(

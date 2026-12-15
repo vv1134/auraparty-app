@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
-import { COIN_PACKAGES, ECONOMY, VIP_TIERS } from '../config.mjs';
+import { AGENCY_SALARY_TIERS, COIN_PACKAGES, ECONOMY, VIP_TIERS } from '../config.mjs';
 import { adjustBalance, getUserBadges, runInTransaction, syncUserVipAndFrames } from '../db.mjs';
 import { sanitizeUser } from '../auth.mjs';
 import {
@@ -112,6 +112,12 @@ export function createWalletRouter({ db, config, requireAuth }) {
       )
       .all();
 
+    const ownedAgency = db
+      .prepare('SELECT id, agency_code, name, member_count, max_members, monthly_diamonds FROM agencies WHERE owner_id = ?')
+      .get(req.user.id);
+    const isAgencyOwner = Boolean(ownedAgency);
+    const canWithdrawCash = isAgencyOwner || req.user.role === 'super_admin' || req.user.role === 'admin';
+
     res.json({
       coinBalance: req.user.coin_balance,
       funCoins: req.user.fun_coins || 0,
@@ -120,6 +126,10 @@ export function createWalletRouter({ db, config, requireAuth }) {
       gemBalance: req.user.gem_balance,
       kycStatus: req.user.kyc_status,
       kycUpiId: req.user.kyc_upi_id,
+      isAgencyOwner,
+      canWithdrawCash,
+      ownedAgency: ownedAgency || null,
+      agencySalaryTiers: AGENCY_SALARY_TIERS,
       packages: COIN_PACKAGES,
       economy: ECONOMY,
       vipTiers: VIP_TIERS,
@@ -306,6 +316,15 @@ export function createWalletRouter({ db, config, requireAuth }) {
   });
 
   router.post('/payout', requireAuth, async (req, res) => {
+    const ownedAgency = db
+      .prepare('SELECT id, name, agency_code FROM agencies WHERE owner_id = ?')
+      .get(req.user.id);
+    if (!ownedAgency && req.user.role !== 'super_admin' && req.user.role !== 'admin') {
+      return res.status(403).json({
+        error: 'Cash withdrawals are exclusive to Agency Owners. Regular users can only exchange Diamonds for Real Coins in Wallet.',
+      });
+    }
+
     const parsed = payoutSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0].message });

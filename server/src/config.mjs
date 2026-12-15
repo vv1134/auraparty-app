@@ -73,13 +73,18 @@ export function getConfig(overrides = {}) {
  * Transparent exchange rates (₹1 INR = 100 Coins):
  * - Recharge / Merchant rate: 100 Coins = ₹1 INR (₹100 = 10,000 Coins)
  * - Creator gifting share: 60% of gift Coins become Creator Diamonds (zero-arbitrage)
- * - Payout rate: 100 Diamonds = ₹1 INR (₹0.01 per Diamond), min ₹100 (10,000 Diamonds)
- * - Diamond -> Coin exchange: 2 Diamonds = 1 Coin (₹0.02 -> ₹0.01 worth of Coins)
+ * - Agency Payout rate: 1,00,000 Diamonds = ₹800 INR (125 Diamonds = ₹1 INR), min ₹80 (10,000 Diamonds), Agency Owners only
+ * - Diamond -> Coin exchange: 2 Diamonds = 1 Coin (available to all users)
  */
 export const ECONOMY = {
   COINS_PER_INR: 100,
   CREATOR_SHARE_RATIO: 0.6,
-  DIAMONDS_PER_INR: 100,
+  DIAMONDS_PER_INR: 125,
+  AGENCY_INR_PER_LAKH_DIAMONDS: 800,
+  AGENCY_CREATION_FEE_COINS: 5000,
+  AGENCY_MAX_MEMBERS: 100,
+  FAMILY_CREATION_FEE_COINS: 5000,
+  FAMILY_INITIAL_MAX_MEMBERS: 50,
   DIAMONDS_PER_EXCHANGE_COIN: 2,
   MIN_PAYOUT_DIAMONDS: 10000,
   INVITE_REWARD_GEMS: 150,
@@ -642,3 +647,58 @@ export const ROCKET_LEVEL_THRESHOLDS = [
   { level: 4, targetCoins: 150000, rewardCoins: 30000, rewardXp: 3500, label: 'LV.4 Inferno Rocket' },
   { level: 5, targetCoins: 300000, rewardCoins: 80000, rewardXp: 10000, label: 'LV.5 Sovereign Gold Rocket' },
 ];
+
+/**
+ * Linear 1-Month Agency Salary Chart (₹800 per 1,00,000 Diamonds, no hourly session timer).
+ */
+export const AGENCY_SALARY_TIERS = [
+  { tier: 1, label: '1 Lakh', targetDiamonds: 100000, salaryInr: 800 },
+  { tier: 2, label: '2 Lakh', targetDiamonds: 200000, salaryInr: 1600 },
+  { tier: 3, label: '5 Lakh', targetDiamonds: 500000, salaryInr: 4000 },
+  { tier: 4, label: '1 Million (10L)', targetDiamonds: 1000000, salaryInr: 8000 },
+  { tier: 5, label: '2 Million (20L)', targetDiamonds: 2000000, salaryInr: 16000 },
+  { tier: 6, label: '3 Million (30L)', targetDiamonds: 3000000, salaryInr: 24000 },
+  { tier: 7, label: '5 Million (50L)', targetDiamonds: 5000000, salaryInr: 40000 },
+  { tier: 8, label: '7.5 Million (75L)', targetDiamonds: 7500000, salaryInr: 60000 },
+  { tier: 9, label: '10 Million (1 Cr)', targetDiamonds: 10000000, salaryInr: 80000 },
+];
+
+export function currentCycleMonth(date = new Date()) {
+  return date.toISOString().slice(0, 7);
+}
+
+export function diamondsToAgencyInr(diamonds = 0) {
+  return Number(((Math.max(0, Number(diamonds || 0)) / 100000) * ECONOMY.AGENCY_INR_PER_LAKH_DIAMONDS).toFixed(2));
+}
+
+/**
+ * Family (Clan) levels: starts at 50 max members (Lv.1) and expands capacity on level-up.
+ */
+export const FAMILY_LEVEL_TIERS = [
+  { level: 1, minXp: 0, maxMembers: 50, title: 'Lv.1 Starter Family' },
+  { level: 2, minXp: 25000, maxMembers: 75, title: 'Lv.2 Rising Clan' },
+  { level: 3, minXp: 100000, maxMembers: 100, title: 'Lv.3 Golden Dynasty' },
+  { level: 4, minXp: 300000, maxMembers: 150, title: 'Lv.4 Diamond Empire' },
+  { level: 5, minXp: 1000000, maxMembers: 200, title: 'Lv.5 Sovereign House' },
+  { level: 6, minXp: 3000000, maxMembers: 300, title: 'Lv.6 Imperial Legacy' },
+];
+
+export function computeFamilyTier(xp = 0) {
+  const safeXp = Math.max(0, Number(xp || 0));
+  let cur = FAMILY_LEVEL_TIERS[0];
+  let next = FAMILY_LEVEL_TIERS[1] || null;
+  for (let i = 0; i < FAMILY_LEVEL_TIERS.length; i += 1) {
+    if (safeXp >= FAMILY_LEVEL_TIERS[i].minXp) {
+      cur = FAMILY_LEVEL_TIERS[i];
+      next = FAMILY_LEVEL_TIERS[i + 1] || null;
+    }
+  }
+  return {
+    level: cur.level,
+    maxMembers: cur.maxMembers,
+    title: cur.title,
+    nextLevel: next?.level || null,
+    nextMinXp: next?.minXp || null,
+    nextMaxMembers: next?.maxMembers || null,
+  };
+}

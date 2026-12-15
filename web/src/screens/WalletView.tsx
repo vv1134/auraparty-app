@@ -34,7 +34,22 @@ interface WalletSummary {
   gemBalance: number;
   kycStatus: string;
   kycUpiId: string;
-  economy?: { DIAMONDS_PER_EXCHANGE_COIN?: number };
+  isAgencyOwner?: boolean;
+  canWithdrawCash?: boolean;
+  ownedAgency?: {
+    id: string;
+    agency_code: string;
+    name: string;
+    member_count: number;
+    max_members: number;
+    monthly_diamonds: number;
+  } | null;
+  economy?: {
+    DIAMONDS_PER_EXCHANGE_COIN?: number;
+    DIAMONDS_PER_INR?: number;
+    AGENCY_INR_PER_LAKH_DIAMONDS?: number;
+    MIN_PAYOUT_DIAMONDS?: number;
+  };
   merchants: MerchantRow[];
   payouts: PayoutRecord[];
 }
@@ -44,10 +59,11 @@ interface WalletViewProps {
   onRefreshUser: () => void;
   onOpenIntegrationModal?: () => void;
   onOpenBadges?: () => void;
+  onOpenAgency?: () => void;
   onToast: (msg: string) => void;
 }
 
-export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOpenBadges, onToast }: WalletViewProps) {
+export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOpenBadges, onOpenAgency, onToast }: WalletViewProps) {
   const [tab, setTab] = useState<'coin' | 'fun' | 'diamond'>('coin');
   const [wallet, setWallet] = useState<WalletSummary | null>(null);
   const [recordsVisible, setRecordsVisible] = useState(false);
@@ -79,11 +95,14 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
     }
   };
 
+  const diamondsPerInr = wallet?.economy?.DIAMONDS_PER_INR || 125;
+  const minPayoutDiamonds = wallet?.economy?.MIN_PAYOUT_DIAMONDS || 10000;
+
   const handlePayout = async (e: React.FormEvent) => {
     e.preventDefault();
     const numDiamonds = parseInt(payoutDiamonds, 10);
-    if (!Number.isFinite(numDiamonds) || numDiamonds < 10000) {
-      onToast('Minimum withdrawal is 10,000 Diamonds (₹100).');
+    if (!Number.isFinite(numDiamonds) || numDiamonds < minPayoutDiamonds) {
+      onToast(`Minimum withdrawal is ${minPayoutDiamonds.toLocaleString()} Diamonds (₹${(minPayoutDiamonds / diamondsPerInr).toFixed(0)}).`);
       return;
     }
     setPayoutBusy(true);
@@ -336,13 +355,15 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
               }}
             >
               <div style={{ fontSize: 13, fontWeight: 700, color: '#e3efff' }}>
-                Creator Diamonds (60% Gift Share • Withdrawable):
+                {wallet?.canWithdrawCash
+                  ? 'Agency Owner Diamonds (Withdrawable & Exchangeable):'
+                  : 'Creator Diamonds (Exchange to Real Coins Only):'}
               </div>
               <div style={{ fontSize: 32, fontWeight: 900 }}>
                 {(wallet?.diamondBalance ?? 0).toLocaleString()}
               </div>
               <div style={{ fontSize: 12, fontWeight: 700, color: '#e3efff' }}>
-                ≈ ₹{((wallet?.diamondBalance ?? 0) / 100).toFixed(2)} INR (100 💎 = ₹1 • 10,000 🪙 gift → 6,000 💎 = ₹60)
+                Agency Rate: 1,00,000 💎 = ₹800 INR (Est. ₹{((wallet?.diamondBalance ?? 0) / diamondsPerInr).toFixed(2)})
               </div>
             </div>
 
@@ -423,43 +444,73 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
               </button>
             </form>
 
-            <form className="card-white" onSubmit={handlePayout} style={{ marginBottom: 16 }}>
-              <div style={{ fontSize: 16, fontWeight: 800 }}>Request Creator Withdrawal</div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', margin: '4px 0 10px' }}>
-                KYC Status:{' '}
-                <strong style={{ color: '#34d399' }}>
-                  {wallet?.kycStatus?.toUpperCase()}
-                </strong>
-                {wallet?.kycStatus !== 'verified' ? ' — Verify KYC in My tab first.' : ''}
-              </div>
-              <label style={{ fontSize: 12, fontWeight: 700 }}>Diamonds (Min 10,000 = ₹100)</label>
-              <input
-                className="input-sand"
-                type="number"
-                min={10000}
-                value={payoutDiamonds}
-                onChange={(e) => setPayoutDiamonds(e.target.value)}
-                style={{ margin: '4px 0 10px' }}
-              />
-              <label style={{ fontSize: 12, fontWeight: 700 }}>UPI / Payout Account ID</label>
-              <input
-                className="input-sand"
-                value={payoutUpi}
-                onChange={(e) => setPayoutUpi(e.target.value)}
-                placeholder="creator@okicici"
-                style={{ margin: '4px 0 12px' }}
-              />
-              <button
-                type="submit"
-                disabled={payoutBusy || wallet?.kycStatus !== 'verified'}
-                className="emerald-btn"
-                style={{ width: '100%' }}
+            {wallet?.canWithdrawCash ? (
+              <form className="card-white" onSubmit={handlePayout} style={{ marginBottom: 16, border: '1.5px solid rgba(52,211,153,0.45)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                  <div style={{ fontSize: 16, fontWeight: 800 }}>Agency Owner Cash Withdrawal</div>
+                  <span style={{ fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: 'rgba(16,185,129,0.2)', color: '#6ee7b7' }}>
+                    {wallet.ownedAgency ? `Code ${wallet.ownedAgency.agency_code}` : 'ADMIN'}
+                  </span>
+                </div>
+                <div style={{ fontSize: 12, color: '#cbd5e1', margin: '4px 0 10px' }}>
+                  KYC Status:{' '}
+                  <strong style={{ color: '#34d399' }}>
+                    {wallet?.kycStatus?.toUpperCase()}
+                  </strong>
+                  {wallet?.kycStatus !== 'verified' ? ' — Verify KYC in My tab first.' : ''}
+                </div>
+                <label style={{ fontSize: 12, fontWeight: 700 }}>
+                  Diamonds (Min {minPayoutDiamonds.toLocaleString()} 💎 = ₹{(minPayoutDiamonds / diamondsPerInr).toFixed(0)} • 1L 💎 = ₹800)
+                </label>
+                <input
+                  className="input-sand"
+                  type="number"
+                  min={minPayoutDiamonds}
+                  value={payoutDiamonds}
+                  onChange={(e) => setPayoutDiamonds(e.target.value)}
+                  style={{ margin: '4px 0 10px' }}
+                />
+                <label style={{ fontSize: 12, fontWeight: 700 }}>UPI / Payout Account ID</label>
+                <input
+                  className="input-sand"
+                  value={payoutUpi}
+                  onChange={(e) => setPayoutUpi(e.target.value)}
+                  placeholder="agencyowner@okicici"
+                  style={{ margin: '4px 0 12px' }}
+                />
+                <button
+                  type="submit"
+                  disabled={payoutBusy || wallet?.kycStatus !== 'verified'}
+                  className="emerald-btn"
+                  style={{ width: '100%' }}
+                >
+                  {payoutBusy
+                    ? 'Submitting...'
+                    : `Withdraw Cash (₹${((parseInt(payoutDiamonds, 10) || 0) / diamondsPerInr).toFixed(2)})`}
+                </button>
+              </form>
+            ) : (
+              <div
+                className="card-white"
+                style={{
+                  marginBottom: 16,
+                  border: '1.5px solid rgba(251,191,36,0.45)',
+                  background: 'linear-gradient(145deg, rgba(30,18,56,0.92), rgba(15,10,28,0.96))',
+                }}
               >
-                {payoutBusy
-                  ? 'Submitting...'
-                  : `Submit Withdrawal (₹${((parseInt(payoutDiamonds, 10) || 0) / 100).toFixed(2)})`}
-              </button>
-            </form>
+                <div style={{ fontSize: 14, fontWeight: 900, color: '#fde047', marginBottom: 4 }}>
+                  🔒 Cash Withdrawal: Agency Owners Only
+                </div>
+                <p style={{ margin: '0 0 10px', fontSize: 12, color: '#cbd5e1', lineHeight: 1.45 }}>
+                  Regular users and Hosts can <strong>only exchange Diamonds → Real Coins</strong> above ({exchangeRate} 💎 = 1 Coin). Gift Diamonds earned by Agency Hosts credit directly to your <strong>Agency Owner</strong> for monthly <strong>₹800 / 1 Lakh 💎</strong> settlement, or create your own Agency for 5,000 Coins!
+                </p>
+                {onOpenAgency ? (
+                  <button type="button" onClick={onOpenAgency} className="gold-btn" style={{ width: '100%', padding: '9px 12px' }}>
+                    Open Agency & Salary Chart →
+                  </button>
+                ) : null}
+              </div>
+            )}
 
             <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 8 }}>Withdrawal History</div>
             {(wallet?.payouts || []).map((p) => (

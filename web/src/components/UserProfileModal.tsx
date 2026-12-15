@@ -452,7 +452,7 @@ export function UserProfileModal({
                 </div>
               ) : null}
 
-              {/* Family / Agency Strip */}
+              {/* Agency & Family Strips */}
               {data.agency ? (
                 <div
                   style={{
@@ -468,9 +468,33 @@ export function UserProfileModal({
                   }}
                 >
                   <span>
-                    <AuraIcon name="lion" size={16} /> Family: <strong>{data.agency.name}</strong> (ID: {data.agency.agency_code})
+                    <AuraIcon name="lion" size={16} /> Agency: <strong>{data.agency.name}</strong> (Code: {data.agency.agency_code})
                   </span>
-                  <span style={{ color: '#fde047', fontWeight: 800 }}>{data.agency.member_count} members</span>
+                  <span style={{ color: '#fde047', fontWeight: 800 }}>
+                    {data.agency.member_count}/{data.agency.max_members || 100}
+                  </span>
+                </div>
+              ) : null}
+              {data.family ? (
+                <div
+                  style={{
+                    marginTop: 6,
+                    padding: '6px 10px',
+                    borderRadius: 10,
+                    background: 'rgba(16,185,129,0.22)',
+                    border: '1px solid rgba(52,211,153,0.45)',
+                    fontSize: 11,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <span>
+                    <AuraIcon name="palace" size={16} /> Family: <strong>{data.family.name}</strong> (Lv.{data.family.level})
+                  </span>
+                  <span style={{ color: '#6ee7b7', fontWeight: 800 }}>
+                    {data.family.member_count}/{data.family.max_members || 50}
+                  </span>
                 </div>
               ) : null}
 

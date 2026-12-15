@@ -1094,6 +1094,165 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
     fanChatWs.close();
   }
 
+  // Multi-Agency (5k Coins, 100 Cap, Gift Diamonds -> Agency Owner + Breakdown, 1L=₹800..10M=₹80k Target Chart)
+  // + Multi-Family (5k Coins, 50 Initial Cap -> Level Up XP Expansion)
+  const regAgencyOwner = await api(srv.baseUrl, '/api/auth/register', {
+    method: 'POST',
+    body: { name: 'AgencyBoss', email: 'agboss@example.com', phone: '9888001122', password: 'password123' },
+  });
+  assert.equal(regAgencyOwner.status, 201);
+  const agBossToken = regAgencyOwner.data.token;
+  const agBossId = regAgencyOwner.data.user.id;
+
+  const poorCreateAg = await api(srv.baseUrl, '/api/agency/create', {
+    method: 'POST',
+    token: agBossToken,
+    body: { name: 'NoCoinsAgency' },
+  });
+  assert.equal(poorCreateAg.status, 400);
+
+  srv.db.prepare('UPDATE users SET coin_balance = 60000 WHERE id = ?').run(agBossId);
+  const createAgRes = await api(srv.baseUrl, '/api/agency/create', {
+    method: 'POST',
+    token: agBossToken,
+    body: { name: 'Empire Talent Agency', bio: '₹800 per 1L Diamonds' },
+  });
+  assert.equal(createAgRes.status, 201);
+  assert.equal(createAgRes.data.coinBalance, 55000);
+  assert.equal(createAgRes.data.agency.max_members, 100);
+  const empAgencyId = createAgRes.data.agency.id;
+  const empAgencyCode = createAgRes.data.agency.agency_code;
+
+  // Fan joins Boss's Agency, receives gift -> Diamonds credit directly to Agency Boss + tracked per host!
+  const joinBossAg = await api(srv.baseUrl, '/api/agency/join', {
+    method: 'POST',
+    token: fanToken,
+    body: { agencyCode: empAgencyCode },
+  });
+  assert.equal(joinBossAg.status, 200);
+
+  const fanBalBefore = srv.db.prepare('SELECT diamond_balance FROM users WHERE id = ?').get(fanId).diamond_balance;
+  const bossBalBefore = srv.db.prepare('SELECT diamond_balance FROM users WHERE id = ?').get(agBossId).diamond_balance;
+
+  const giftToHost = await api(srv.baseUrl, '/api/gifts/send', {
+    method: 'POST',
+    token: agBossToken,
+    body: { roomId: 'direct', recipientId: fanId, giftId: 'gift_dragon_throne', quantity: 1 },
+  });
+  // Lookup a valid gift from catalog cleanly if id differs
+  const catalogRes = await api(srv.baseUrl, '/api/gifts', { token: agBossToken });
+  const chosenGift = catalogRes.data.gifts.find((g) => g.coinCost >= 1000) || catalogRes.data.gifts[0];
+  const validGiftToHost = giftToHost.status === 201
+    ? giftToHost
+    : await api(srv.baseUrl, '/api/gifts/send', {
+        method: 'POST',
+        token: agBossToken,
+        body: { roomId: 'direct', recipientId: fanId, giftId: chosenGift.id, quantity: 1 },
+      });
+  assert.equal(validGiftToHost.status, 201);
+  assert.equal(validGiftToHost.data.routedToAgencyOwner, true);
+  assert.equal(srv.db.prepare('SELECT diamond_balance FROM users WHERE id = ?').get(fanId).diamond_balance, fanBalBefore);
+  assert.equal(
+    srv.db.prepare('SELECT diamond_balance FROM users WHERE id = ?').get(agBossId).diamond_balance,
+    bossBalBefore + validGiftToHost.data.creatorDiamonds
+  );
+
+  const bossCenter = await api(srv.baseUrl, '/api/agency/host-center', { token: agBossToken });
+  assert.equal(bossCenter.status, 200);
+  assert.ok(bossCenter.data.agenciesList.some((a) => a.id === empAgencyId));
+  assert.equal(bossCenter.data.salaryChart.tiers[0].targetDiamonds, 100000);
+  assert.equal(bossCenter.data.salaryChart.tiers[0].salaryInr, 800);
+  assert.equal(bossCenter.data.salaryChart.tiers.at(-1).targetDiamonds, 10000000);
+  assert.equal(bossCenter.data.salaryChart.tiers.at(-1).salaryInr, 80000);
+  const fanRowInAg = bossCenter.data.agency.memberEarnings.find((m) => m.id === fanId);
+  assert.ok(fanRowInAg && fanRowInAg.monthlyDiamonds >= validGiftToHost.data.creatorDiamonds);
+
+  // Regular user / Host cannot withdraw cash (403), but CAN exchange personal Diamonds -> Real Coins
+  srv.db.prepare('UPDATE users SET kyc_status = ?, kyc_upi_id = ?, diamond_balance = diamond_balance + 10000 WHERE id = ?').run('verified', 'fan@okicici', fanId);
+  const fanPayoutBlocked = await api(srv.baseUrl, '/api/wallet/payout', {
+    method: 'POST',
+    token: fanToken,
+    body: { diamonds: 10000 },
+  });
+  assert.equal(fanPayoutBlocked.status, 403);
+  const fanExchangeOk = await api(srv.baseUrl, '/api/wallet/exchange-diamonds', {
+    method: 'POST',
+    token: fanToken,
+    body: { diamonds: 200 },
+  });
+  assert.equal(fanExchangeOk.status, 201);
+
+  // Enforce 100-member Agency cap
+  for (let idx = 2; idx < 100; idx += 1) {
+    const uidTmp = `dummy_ag_${idx}`;
+    const nowIso = new Date().toISOString();
+    srv.db.prepare(
+      `INSERT INTO users (id, uid, name, email, phone, password_hash, avatar_url, invite_code, created_at)
+       VALUES (?, ?, ?, ?, ?, 'x', '/assets/avatars/avatar_overlord.jpg', ?, ?)`
+    ).run(uidTmp, String(9100000 + idx), `Host${idx}`, `h${idx}@x.in`, `90000${10000 + idx}`, `INVAG${idx}`, nowIso);
+    srv.db.prepare(
+      'INSERT INTO agency_members (agency_id, user_id, role, joined_at) VALUES (?, ?, ?, ?)'
+    ).run(empAgencyId, uidTmp, 'host', nowIso);
+  }
+  const extraReg = await api(srv.baseUrl, '/api/auth/register', {
+    method: 'POST',
+    body: { name: 'Host101', email: 'h101@example.com', phone: '9888001199', password: 'password123' },
+  });
+  const agFullErr = await api(srv.baseUrl, '/api/agency/join', {
+    method: 'POST',
+    token: extraReg.data.token,
+    body: { agencyCode: empAgencyCode },
+  });
+  assert.equal(agFullErr.status, 409);
+
+  // Multi-Family Creation (5,000 Coins), Lv.1 50-member Cap, and XP Level-Up Unlocking 75 Slots
+  const famCreateRes = await api(srv.baseUrl, '/api/families/create', {
+    method: 'POST',
+    token: agBossToken,
+    body: { name: 'Phoenix Clan' },
+  });
+  assert.equal(famCreateRes.status, 201);
+  assert.equal(famCreateRes.data.family.level, 1);
+  assert.equal(famCreateRes.data.family.max_members, 50);
+  const famId = famCreateRes.data.family.id;
+  const famCode = famCreateRes.data.family.family_code;
+
+  for (let idx = 1; idx < 50; idx += 1) {
+    const uidTmp = `dummy_fam_${idx}`;
+    const nowIso = new Date().toISOString();
+    srv.db.prepare(
+      `INSERT INTO users (id, uid, name, email, phone, password_hash, avatar_url, invite_code, created_at)
+       VALUES (?, ?, ?, ?, ?, 'x', '/assets/avatars/avatar_overlord.jpg', ?, ?)`
+    ).run(uidTmp, String(9200000 + idx), `FamMem${idx}`, `fm${idx}@x.in`, `90100${10000 + idx}`, `FINV${idx}`, nowIso);
+    srv.db.prepare(
+      'INSERT INTO family_members (family_id, user_id, role, xp_contributed, joined_at) VALUES (?, ?, ?, 0, ?)'
+    ).run(famId, uidTmp, 'member', nowIso);
+  }
+  const famFullErr = await api(srv.baseUrl, '/api/families/join', {
+    method: 'POST',
+    token: extraReg.data.token,
+    body: { familyCode: famCode },
+  });
+  assert.equal(famFullErr.status, 409);
+
+  // Boss contributes 25,000 Coins -> Family levels up to Lv.2 (75 max members) -> Member #51 can now join!
+  const famLevelRes = await api(srv.baseUrl, '/api/families/contribute', {
+    method: 'POST',
+    token: agBossToken,
+    body: { amountCoins: 25000 },
+  });
+  assert.equal(famLevelRes.status, 201);
+  assert.equal(famLevelRes.data.family.level, 2);
+  assert.equal(famLevelRes.data.family.max_members, 75);
+
+  const joinAfterLevelUp = await api(srv.baseUrl, '/api/families/join', {
+    method: 'POST',
+    token: extraReg.data.token,
+    body: { familyCode: famCode },
+  });
+  assert.equal(joinAfterLevelUp.status, 200);
+  assert.equal(joinAfterLevelUp.data.family.member_count, 51);
+
   // Play Store Legal Routes + Self-Service Permanent Account Deletion
   const privRes = await fetch(`${srv.baseUrl}/privacy`);
   assert.equal(privRes.status, 200);

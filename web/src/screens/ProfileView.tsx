@@ -33,6 +33,7 @@ interface ProfileViewProps {
   onOpenStore: (tab?: 'store' | 'love' | 'backpack') => void;
   onOpenGames: (gameId?: string) => void;
   onOpenHostCenter: (sub?: 'center' | 'data' | 'agency') => void;
+  onOpenFamilies: () => void;
   onOpenBadges: () => void;
   onOpenPublicProfile?: (userIdOrUid: string) => void;
   onLogout: () => void;
@@ -49,6 +50,7 @@ export function ProfileView({
   onOpenStore,
   onOpenGames,
   onOpenHostCenter,
+  onOpenFamilies,
   onOpenBadges,
   onOpenPublicProfile,
   onLogout,
@@ -231,7 +233,7 @@ export function ProfileView({
     { icon: 'level', label: 'Level', onClick: () => setInfoModal('level') },
     { icon: 'store', label: 'Store', onClick: () => onOpenStore('store') },
     { icon: 'tasks', label: 'Tasks', onClick: onOpenParty },
-    { icon: 'palace', label: 'Family', onClick: () => onOpenRankings('family') },
+    { icon: 'palace', label: 'Family', onClick: onOpenFamilies },
     { icon: 'vip', label: 'VIP', onClick: () => setInfoModal('vip') },
     { icon: 'relationship', label: 'CP', onClick: () => onOpenRankings('cp') },
     { icon: 'backpack', label: 'Backpack', onClick: () => onOpenStore('backpack') },

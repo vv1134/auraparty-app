@@ -74,6 +74,7 @@ export interface UserProfile {
   whatsappNumber?: string;
   merchantParentId?: string;
   agencyId?: string;
+  familyId?: string;
   hostPoints?: number;
   nobleTier?: number;
 }

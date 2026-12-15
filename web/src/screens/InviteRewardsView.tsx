@@ -277,9 +277,9 @@ export function InviteRewardsView({
           </div>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 12, color: '#cbd5e1', fontWeight: 500, display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
-              <span>Verified Creator Earnings (10</span>
+              <span>Agency Target Rate (1,00,000</span>
               <AuraIcon name="diamond" size={13} />
-              <span>= ₹1)</span>
+              <span>= ₹800)</span>
             </div>
             <div style={{ fontSize: 24, fontWeight: 700, color: '#fde047', margin: '2px 0' }}>
               ₹{(summary?.withdrawableInr ?? 0).toFixed(2)}

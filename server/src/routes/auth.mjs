@@ -687,8 +687,13 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir, verifyGo
     const badges = getUserBadges(db, target.id);
     const agency = target.agency_id
       ? db
-          .prepare('SELECT id, agency_code, name, logo_icon, member_count FROM agencies WHERE id = ?')
+          .prepare('SELECT id, agency_code, name, logo_icon, member_count, max_members FROM agencies WHERE id = ?')
           .get(target.agency_id)
+      : null;
+    const family = target.family_id
+      ? db
+          .prepare('SELECT id, family_code, name, crest_icon, level, member_count, max_members FROM families WHERE id = ?')
+          .get(target.family_id)
       : null;
 
     const followers = db
@@ -788,6 +793,7 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir, verifyGo
           bio: '🔒 Protected by VIP Profile Shield',
         },
         agency,
+        family,
         relationships: [],
         followersCount,
         followingCount,
@@ -813,6 +819,7 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir, verifyGo
       privacyProtected: false,
       profile: sanitizeUser(target, target.id === req.user.id, badges),
       agency,
+      family,
       relationships: relationships.active,
       followersCount,
       followingCount,

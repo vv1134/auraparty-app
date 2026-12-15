@@ -174,7 +174,23 @@ test('AuraParty full backend lifecycle: Auth, Cashfree Webhook, Atomic Gifting, 
   assert.equal(giftRes.data.creatorDiamonds, 18000);
   assert.equal(giftRes.data.recipientDiamondBalance, 18000);
 
-  // 4. Payout requires KYC verification first, then debits Diamonds cleanly (10,000 Diamonds = ₹100 rate)
+  // 4. Cash Payout is restricted to Verified Agency Owners only (1,00,000 💎 = ₹800 -> 125 💎 = ₹1)
+  const nonAgencyOwnerPayout = await api(srv.baseUrl, '/api/wallet/payout', {
+    method: 'POST',
+    token: creatorToken,
+    body: { diamonds: 10000, upiId: 'priya@okicici' },
+  });
+  assert.equal(nonAgencyOwnerPayout.status, 403);
+
+  // Give creator 5,000 Coins to open their Agency, then verify KYC -> unverified vs verified payout
+  srv.db.prepare('UPDATE users SET coin_balance = coin_balance + 5000 WHERE id = ?').run(creatorUser.id);
+  const createAgencyRes = await api(srv.baseUrl, '/api/agency/create', {
+    method: 'POST',
+    token: creatorToken,
+    body: { name: 'Priya Star Agency' },
+  });
+  assert.equal(createAgencyRes.status, 201);
+
   const unverifiedPayout = await api(srv.baseUrl, '/api/wallet/payout', {
     method: 'POST',
     token: creatorToken,
@@ -190,7 +206,7 @@ test('AuraParty full backend lifecycle: Auth, Cashfree Webhook, Atomic Gifting, 
   assert.equal(kycRes.status, 200);
   assert.equal(kycRes.data.user.kycStatus, 'verified');
 
-  // Give creator enough diamonds (from e.g. large gifts) to meet 10,000 Diamond (₹100) threshold
+  // Give creator enough diamonds (from e.g. large gifts) to meet 10,000 Diamond threshold
   srv.db.prepare('UPDATE users SET diamond_balance = diamond_balance + 14000 WHERE id = ?').run(creatorUser.id);
 
   const payoutRes = await api(srv.baseUrl, '/api/wallet/payout', {
@@ -199,7 +215,7 @@ test('AuraParty full backend lifecycle: Auth, Cashfree Webhook, Atomic Gifting, 
     body: { diamonds: 15000 },
   });
   assert.equal(payoutRes.status, 201);
-  assert.equal(payoutRes.data.payout.amount_inr, 150);
+  assert.equal(payoutRes.data.payout.amount_inr, 120);
   assert.equal(payoutRes.data.diamondBalance, 17000);
 
   // 5. Discover Posts, Daily Check-in, and Messages Records
