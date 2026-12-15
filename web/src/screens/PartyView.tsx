@@ -8,6 +8,7 @@ import { VipName } from '../components/VipName';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
 import { PullToRefresh } from '../components/PullToRefresh';
 import { AuraIdentityModal } from '../components/AuraIdentityModal';
+import { EventsHub } from '../components/EventsHub';
 import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
 import { computeAuraProfile } from '../utils/profileTier';
 import { resizeImageToDataUrl } from '../utils/imageResize';
@@ -121,7 +122,7 @@ export function PartyView({
   };
 
   const loadRooms = useCallback(async () => {
-    const queryTab = headerTab === 'party' ? filterPill : headerTab;
+    const queryTab = headerTab === 'party' ? filterPill : headerTab === 'events' ? 'popular' : headerTab;
     const [roomsRes, rewardRes] = await Promise.all([
       apiRequest<{ rooms: RoomRow[] }>(`/api/rooms?tab=${queryTab}`),
       apiRequest<{ checkedInToday: boolean }>('/api/rewards/summary'),
@@ -433,6 +434,7 @@ export function PartyView({
           {[
             { key: 'popular', label: 'Popular', icon: 'trophy' as AuraIconName, active: filterPill === 'popular' && headerTab === 'party', onClick: () => { setHeaderTab('party'); setFilterPill('popular'); } },
             { key: 'new', label: 'New', icon: 'sparkles' as AuraIconName, active: filterPill === 'new' && headerTab === 'party', onClick: () => { setHeaderTab('party'); setFilterPill('new'); } },
+            { key: 'events_hub', label: '24h Events', icon: 'crown' as AuraIconName, active: headerTab === 'events', onClick: () => setHeaderTab('events') },
             { key: 'games', label: '9 Games', icon: 'gamepad' as AuraIconName, active: false, onClick: () => onOpenGames?.() },
             { key: 'store', label: 'Store', icon: 'store' as AuraIconName, active: false, onClick: () => onOpenStore?.() },
             { key: 'gift_top', label: 'Gift Top', icon: 'vip' as AuraIconName, active: false, onClick: () => onOpenRankings('gift') },
@@ -470,8 +472,16 @@ export function PartyView({
           ))}
         </div>
 
-        {/* 2-Column Square Photo Room Grid (Exact Screenshot 1 Parity + Full-Screen Square Covers) */}
-        {rooms.length === 0 ? (
+        {/* 24H Events Arena OR 2-Column Square Photo Room Grid */}
+        {headerTab === 'events' ? (
+          <EventsHub
+            currentUserId={user.id}
+            onRefreshUser={onRefreshUser}
+            onOpenGames={() => onOpenGames?.()}
+            onOpenPartyRooms={() => setHeaderTab('party')}
+            onToast={onToast}
+          />
+        ) : rooms.length === 0 ? (
           <div className="card-white" style={{ textAlign: 'center', padding: 24, marginBottom: 12 }}>
             <AuraIcon name="party" size={44} />
             <div style={{ fontSize: 15, fontWeight: 700, color: '#f3e8ff', marginTop: 8 }}>

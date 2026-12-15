@@ -104,6 +104,7 @@ interface MicRequestMember {
   name: string;
   avatarUrl?: string;
   userLevel?: number;
+  seatNumber?: number;
 }
 
 interface RoomViewProps {
@@ -196,6 +197,8 @@ export function RoomView({
   const [selectedOwnSeat, setSelectedOwnSeat] = useState<SeatMember | null>(null);
   const [selectedSpeakerSeat, setSelectedSpeakerSeat] = useState<SeatMember | null>(null);
   const [selectedEmptySeat, setSelectedEmptySeat] = useState<SeatMember | null>(null);
+  const [requestSeatTarget, setRequestSeatTarget] = useState<SeatMember | null>(null);
+  const [highlightOpenSeats, setHighlightOpenSeats] = useState(false);
   const [selectedChatMessage, setSelectedChatMessage] = useState<RoomMessage | null>(null);
   const [announcementModalVisible, setAnnouncementModalVisible] = useState(false);
   const [announcementInput, setAnnouncementInput] = useState('');
@@ -1020,6 +1023,9 @@ export function RoomView({
           callbacksRef.current.onGlobalBannerEvent(data.banner);
         } else if (data.type === 'game_state' && data.games) {
           setGamesState(data.games);
+          if (Array.isArray(data.games?.party?.micRequests)) {
+            setMicRequests(data.games.party.micRequests);
+          }
         } else if (data.type === 'room_video_state' && data.video) {
           if (!data.video.active) {
             mountedVideoKeyRef.current = '';
@@ -1079,7 +1085,17 @@ export function RoomView({
         } else if (data.type === 'room_visitors' && Array.isArray(data.visitors)) {
           setVisitors(data.visitors);
         } else if (data.type === 'mic_requests' && Array.isArray(data.requests)) {
-          setMicRequests(data.requests);
+          setMicRequests((prev) => {
+            if (data.requests.length > prev.length) {
+              const latest = data.requests[data.requests.length - 1];
+              if (latest && latest.userId !== user.id) {
+                callbacksRef.current.onToast(
+                  `✋ ${latest.name} requested a mic seat${latest.seatNumber ? ` #${latest.seatNumber}` : ''}!`
+                );
+              }
+            }
+            return data.requests;
+          });
         } else if (data.type === 'rtc_speaking') {
           setSpeakingUsers((prev) => ({
             ...prev,
@@ -1166,7 +1182,15 @@ export function RoomView({
 
   const handleSeatAction = async (seatNumber: number, action: 'take' | 'leave' | 'toggle_mute') => {
     try {
+      const res = await apiRequest<{ seats: SeatMember[] }>(`/api/rooms/${roomId}/seats`, {
+        method: 'POST',
+        body: { seatNumber, action },
+      });
+      setSeats(res.seats);
+      setSelectedOwnSeat(null);
+      setRequestSeatTarget(null);
       if (action === 'take') {
+        sendWs({ type: 'clear_hand', targetUserId: user.id });
         await startLocalMic();
       } else if (action === 'leave') {
         stopLocalMic();
@@ -1181,19 +1205,16 @@ export function RoomView({
           }
         }
       }
-
-      const res = await apiRequest<{ seats: SeatMember[] }>(`/api/rooms/${roomId}/seats`, {
-        method: 'POST',
-        body: { seatNumber, action },
-      });
-      setSeats(res.seats);
-      setSelectedOwnSeat(null);
     } catch (err: any) {
+      if (action === 'take') {
+        stopLocalMic();
+      }
       onToast(err.message);
     }
   };
 
   const mySeat = seats.find((s) => s.user_id === user.id);
+  const myMicRequest = micRequests.find((r) => r.userId === user.id);
 
   // Force-sync WebRTC local mic when Host/Admin mutes your seat remotely
   useEffect(() => {
@@ -1214,14 +1235,22 @@ export function RoomView({
 
   const handleQuickMicToggle = async () => {
     if (!mySeat) {
-      const openSeat = seats.find(
-        (s) => !s.user_id && !s.is_locked && (s.seat_number !== 1 || room?.host_id === user.id)
-      );
-      if (!openSeat) {
-        onToast('All open mic seats are occupied or locked.');
+      const openSeat =
+        ((room?.mic_access || 'anyone') === 'anyone' || isHostOrAdmin) &&
+        seats.find((s) => !s.user_id && !s.is_locked && (s.seat_number !== 1 || room?.host_id === user.id));
+      if (openSeat) {
+        setHighlightOpenSeats(true);
+        window.setTimeout(() => setHighlightOpenSeats(false), 2400);
+        onToast('Tap any empty mic seat above to sit & speak!');
         return;
       }
-      await handleSeatAction(openSeat.seat_number, 'take');
+      const fallbackGuestSeat =
+        seats.find((s) => s.seat_number >= 2 && !s.user_id) || seats.find((s) => s.seat_number >= 2) || null;
+      if (fallbackGuestSeat && !isHostOrAdmin) {
+        setRequestSeatTarget(fallbackGuestSeat);
+      } else {
+        onToast('All open mic seats are occupied or locked.');
+      }
       return;
     }
     if (micStatus === 'idle' || micStatus === 'denied' || micStatus === 'insecure') {
@@ -1241,8 +1270,8 @@ export function RoomView({
         setSelectedEmptySeat(seat);
         return;
       }
-      if (seat.is_locked && !isHostOrAdmin) {
-        onToast('Seat is locked by Host. Raise Hand to request a mic seat.');
+      if ((seat.is_locked || (room?.mic_access || 'anyone') !== 'anyone') && !isHostOrAdmin) {
+        setRequestSeatTarget(seat);
         return;
       }
       handleSeatAction(seat.seat_number, 'take');
@@ -1776,8 +1805,20 @@ export function RoomView({
             {!mySeat && !isHostOrAdmin ? (
               <button
                 onClick={() => {
-                  sendWs({ type: 'raise_hand' });
-                  onToast('Raised hand for mic seat!');
+                  if (myMicRequest) {
+                    sendWs({ type: 'clear_hand', targetUserId: user.id });
+                    onToast('Cancelled mic seat request.');
+                    return;
+                  }
+                  const target =
+                    seats.find((s) => s.seat_number >= 2 && !s.user_id) ||
+                    seats.find((s) => s.seat_number >= 2);
+                  if (target) {
+                    setRequestSeatTarget(target);
+                  } else {
+                    sendWs({ type: 'raise_hand' });
+                    onToast('Mic seat request sent to Host!');
+                  }
                 }}
                 style={{
                   ...chipStyle,
@@ -1787,13 +1828,13 @@ export function RoomView({
                   cursor: 'pointer',
                   whiteSpace: 'nowrap',
                   flexShrink: 0,
-                  background: 'rgba(56,189,248,0.22)',
-                  borderColor: '#38bdf8',
-                  color: '#e0f2fe',
+                  background: myMicRequest ? 'rgba(245,194,66,0.28)' : 'rgba(56,189,248,0.22)',
+                  borderColor: myMicRequest ? '#f5c242' : '#38bdf8',
+                  color: myMicRequest ? '#fef08a' : '#e0f2fe',
                 }}
               >
                 <Hand size={11} />
-                <span>Seat</span>
+                <span>{myMicRequest ? 'Requested ⏳' : 'Request Seat'}</span>
               </button>
             ) : null}
             {audioBlocked ? (
@@ -2224,6 +2265,7 @@ export function RoomView({
                     }}
                   >
                     <div
+                      className={!occupied && !seat.is_locked && highlightOpenSeats ? 'seat-invite-pulse' : undefined}
                       style={{
                         width: 54,
                         height: 54,
@@ -3745,6 +3787,111 @@ export function RoomView({
         </div>
       ) : null}
 
+      {/* Locked / Approval-Only Seat Request Sheet (Guest UX) */}
+      {requestSeatTarget && !isHostOrAdmin ? (
+        <div className="modal-backdrop" onClick={() => setRequestSeatTarget(null)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+              <div
+                style={{
+                  width: 42,
+                  height: 42,
+                  borderRadius: 14,
+                  background: 'rgba(245,194,66,0.16)',
+                  border: '1px solid rgba(245,194,66,0.45)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#fbbf24',
+                  flexShrink: 0,
+                }}
+              >
+                {requestSeatTarget.is_locked ? <Lock size={20} /> : <Hand size={20} />}
+              </div>
+              <div>
+                <h3 style={{ margin: 0, fontSize: 16 }}>
+                  {requestSeatTarget.is_locked
+                    ? `Seat #${requestSeatTarget.seat_number} is Locked`
+                    : `Host Approval Needed`}
+                </h3>
+                <div style={{ fontSize: 11.5, color: '#cbd5e1', marginTop: 2 }}>
+                  {(room?.mic_access || 'anyone') !== 'anyone'
+                    ? 'This room requires Host / Admin approval before sitting on mic.'
+                    : 'This mic seat is currently locked by the Room Owner / Admin.'}
+                </div>
+              </div>
+            </div>
+
+            {myMicRequest ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
+                <div
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: 12,
+                    background: 'rgba(245,194,66,0.14)',
+                    border: '1px solid rgba(245,194,66,0.35)',
+                    fontSize: 12.5,
+                    color: '#fef08a',
+                    fontWeight: 700,
+                    textAlign: 'center',
+                  }}
+                >
+                  ✋ Your request is live in the Host&apos;s mic queue!
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    sendWs({ type: 'clear_hand', targetUserId: user.id });
+                    setRequestSeatTarget(null);
+                    onToast('Cancelled mic seat request.');
+                  }}
+                  style={{
+                    borderRadius: 999,
+                    padding: '10px 14px',
+                    border: '1px solid rgba(248,113,113,0.45)',
+                    background: 'rgba(220,38,38,0.2)',
+                    color: '#fecaca',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Cancel Request
+                </button>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
+                <button
+                  type="button"
+                  className="gold-btn"
+                  onClick={() => {
+                    sendWs({ type: 'raise_hand', seatNumber: requestSeatTarget.seat_number });
+                    setRequestSeatTarget(null);
+                    onToast(`✋ Seat #${requestSeatTarget.seat_number} request sent to Host!`);
+                  }}
+                >
+                  ✋ Request Seat #{requestSeatTarget.seat_number} from Host
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRequestSeatTarget(null)}
+                  style={{
+                    borderRadius: 999,
+                    padding: '9px 14px',
+                    border: '1px solid rgba(255,255,255,0.18)',
+                    background: 'rgba(255,255,255,0.08)',
+                    color: '#e2e8f0',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Stay in Chat
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : null}
+
       {/* Admin Message Moderation Sheet */}
       {selectedChatMessage && isHostOrAdmin ? (
         <div className="modal-backdrop" onClick={() => setSelectedChatMessage(null)}>
@@ -3949,17 +4096,22 @@ export function RoomView({
                       }}
                     >
                       <AvatarDisplay avatarUrl={reqUser.avatarUrl} size={34} userLevel={reqUser.userLevel} />
-                      <div style={{ flex: 1, fontSize: 13, fontWeight: 800 }}>{reqUser.name}</div>
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontSize: 13, fontWeight: 800 }}>{reqUser.name}</div>
+                        {reqUser.seatNumber ? (
+                          <div style={{ fontSize: 10.5, color: '#fef08a', fontWeight: 700 }}>
+                            Requested Seat #{reqUser.seatNumber}
+                          </div>
+                        ) : null}
+                      </div>
                       <button
                         className="emerald-btn"
                         style={{ padding: '5px 12px', fontSize: 11 }}
                         onClick={async () => {
-                          const freeSeat = seats.find((s) => s.seat_number >= 2 && !s.user_id && !s.is_locked);
-                          if (!freeSeat) {
-                            onToast('No open guest seat available.');
-                            return;
-                          }
-                          await handleSeatControl(freeSeat.seat_number, 'assign_user', reqUser.userId);
+                          const targetSeatNum = reqUser.seatNumber && reqUser.seatNumber >= 2
+                            ? reqUser.seatNumber
+                            : seats.find((s) => s.seat_number >= 2 && !s.user_id && !s.is_locked)?.seat_number || 2;
+                          await handleSeatControl(targetSeatNum, 'assign_user', reqUser.userId);
                           sendWs({ type: 'clear_hand', targetUserId: reqUser.userId });
                         }}
                       >

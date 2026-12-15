@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { GAMES_CATALOG, GREEDY_CAT_ITEMS } from '../config.mjs';
 import { adjustBalance, applyUserProgression, getUserBadges, runInTransaction } from '../db.mjs';
+import { recordEventProgress } from '../eventsEngine.mjs';
 import { sanitizeUser } from '../auth.mjs';
 
 const playSchema = z.object({
@@ -456,6 +457,16 @@ export function createGamesRouter({ db, requireAuth, broadcastGlobal }) {
             `INSERT INTO game_rounds (id, user_id, game_id, currency, bet_amount, payout_amount, multiplier, result_json, created_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
           ).run(roundId, req.user.id, gameId, currency, betAmount, payoutAmount, outcome.multiplier, JSON.stringify(outcome.detail), now);
+
+          if (currency === 'COIN') {
+            recordEventProgress(db, {
+              userId: req.user.id,
+              metrics: {
+                game_wager: betAmount,
+                combined_spend: betAmount,
+              },
+            });
+          }
 
           if (payoutAmount >= 1000) {
             db.prepare(

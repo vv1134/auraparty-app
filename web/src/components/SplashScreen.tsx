@@ -1,31 +1,40 @@
-import { LiveStageCanvas } from './LiveStageCanvas';
-import { AuraIcon } from './icons/AuraSvgIcons';
+import { Sparkles } from 'lucide-react';
 
 interface SplashScreenProps {
-  statusText: string;
+  statusText?: string;
   slowNotice?: boolean;
   onRetryNow?: () => void;
 }
 
-export function SplashScreen({ statusText, slowNotice, onRetryNow }: SplashScreenProps) {
+/**
+ * Full-bleed luxury AuraParty launch canvas synchronized pixel-for-pixel with MainActivity's native splash.
+ */
+export function SplashScreen({
+  statusText = 'Preparing royal stage...',
+  slowNotice = false,
+  onRetryNow,
+}: SplashScreenProps) {
   return (
     <div
       style={{
-        flex: 1,
+        position: 'relative',
+        height: '100%',
+        minHeight: '100%',
+        width: '100%',
+        backgroundColor: '#030d0b',
+        color: '#fff',
+        overflow: 'hidden',
         display: 'flex',
         flexDirection: 'column',
+        justifyContent: 'flex-end',
         alignItems: 'center',
-        justifyContent: 'center',
-        background: 'radial-gradient(circle at top, #1b1240 0%, #070a14 68%, #041b14 100%)',
-        color: '#fff',
-        position: 'relative',
-        overflow: 'hidden',
-        padding: 24,
+        padding: '24px 24px 48px',
+        userSelect: 'none',
       }}
     >
-      {/* Full-bleed Gemini 9:16 Luxury Palace Splash Artwork */}
+      {/* Unified Gemini 9:16 3D Aura Halo Stage */}
       <img
-        src="/assets/art/splash_royal.jpg"
+        src="/assets/art/splash_royal_v114.jpg"
         alt=""
         style={{
           position: 'absolute',
@@ -33,132 +42,110 @@ export function SplashScreen({ statusText, slowNotice, onRetryNow }: SplashScree
           width: '100%',
           height: '100%',
           objectFit: 'cover',
+          objectPosition: 'center center',
+          zIndex: 0,
           pointerEvents: 'none',
         }}
       />
+
+      {/* Soft cinematic vignette preserving the luminous center halo */}
       <div
         style={{
           position: 'absolute',
           inset: 0,
-          background: 'linear-gradient(180deg, rgba(4,18,14,0.34) 0%, rgba(4,18,14,0.58) 52%, rgba(4,14,12,0.88) 100%)',
+          background:
+            'radial-gradient(circle at 50% 41%, rgba(245,194,66,0.08) 0%, rgba(3,13,11,0.18) 52%, rgba(3,13,11,0.88) 100%)',
+          zIndex: 1,
           pointerEvents: 'none',
         }}
       />
 
-      <LiveStageCanvas variant="gold" density={42} />
-
+      {/* Subtle breathing ambient ring aligned over the 3D Aura Prism */}
       <div
-        className="slide-up-enter"
+        className="aura-breathe-glow"
+        style={{
+          position: 'absolute',
+          top: '34%',
+          left: '50%',
+          width: 210,
+          height: 210,
+          marginLeft: -105,
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(245,194,66,0.22) 0%, rgba(16,185,129,0.08) 45%, transparent 72%)',
+          filter: 'blur(18px)',
+          zIndex: 1,
+          pointerEvents: 'none',
+        }}
+      />
+
+      {/* Clean Bottom-Anchored Flagship Typography & Seamless Shimmer Loader */}
+      <div
         style={{
           position: 'relative',
           zIndex: 2,
+          width: '100%',
+          maxWidth: 320,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           textAlign: 'center',
-          maxWidth: 320,
         }}
       >
-        {/* Top Royal Crest Pill */}
         <div
+          className="vip-name-shimmer"
           style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-            padding: '5px 14px',
-            borderRadius: 999,
-            background: 'rgba(245, 194, 66, 0.14)',
-            border: '1px solid rgba(245, 194, 66, 0.48)',
-            color: '#fde047',
-            fontSize: 10,
+            fontSize: 30,
             fontWeight: 900,
-            letterSpacing: 1.1,
-            marginBottom: 22,
-          }}
-        >
-          <AuraIcon name="crown" size={14} />
-          AURAPARTY VIP • v11.3.0
-        </div>
-
-        {/* Sculpted Gemini 3D App Crest */}
-        <div
-          style={{
-            position: 'relative',
-            width: 148,
-            height: 148,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginBottom: 22,
-          }}
-        >
-          <div
-            style={{
-              position: 'absolute',
-              inset: -14,
-              borderRadius: 42,
-              background: 'radial-gradient(circle, rgba(245,194,66,0.35) 0%, rgba(16,185,129,0.12) 55%, rgba(0,0,0,0) 76%)',
-              pointerEvents: 'none',
-            }}
-          />
-          <img
-            src="/assets/art/app_icon.jpg"
-            alt="AuraParty"
-            style={{
-              position: 'relative',
-              zIndex: 2,
-              width: 136,
-              height: 136,
-              borderRadius: 34,
-              border: '2.5px solid #f5c242',
-              boxShadow: '0 14px 40px rgba(0,0,0,0.65), 0 0 28px rgba(245, 194, 66, 0.45)',
-              objectFit: 'cover',
-            }}
-          />
-        </div>
-
-        <div
-          style={{
-            fontSize: 36,
-            fontWeight: 900,
-            letterSpacing: 0.7,
-            background: 'linear-gradient(135deg, #fffbeb 0%, #f5c242 58%, #e39d1c 100%)',
+            letterSpacing: '0.26em',
+            paddingLeft: '0.26em',
+            background: 'linear-gradient(90deg, #fef0b8 0%, #f5c242 40%, #ffffff 55%, #e5b842 100%)',
+            backgroundSize: '200% auto',
             WebkitBackgroundClip: 'text',
             WebkitTextFillColor: 'transparent',
+            textShadow: '0 8px 28px rgba(0, 0, 0, 0.45)',
           }}
         >
-          AuraParty
+          AURAPARTY
         </div>
 
-        <div style={{ fontSize: 13, fontWeight: 700, color: '#6ee7b7', marginTop: 6, marginBottom: 24, textAlign: 'center', lineHeight: 1.4 }}>
-          Light Up Your Aura • Voice Parties, Ludo, Carrom & Royal VFX
-        </div>
-
-        {/* Glowing Shimmer Progress Bar */}
         <div
-          className="shimmer-card"
           style={{
-            width: 246,
-            height: 10,
-            borderRadius: 999,
-            background: 'rgba(255,255,255,0.12)',
-            border: '1px solid rgba(245,194,66,0.5)',
-            overflow: 'hidden',
-            marginBottom: 10,
-            boxShadow: '0 0 18px rgba(245,194,66,0.28)',
+            marginTop: 6,
+            fontSize: 10.5,
+            fontWeight: 700,
+            letterSpacing: '0.22em',
+            color: '#6ee7b7',
+            opacity: 0.92,
           }}
         >
-          <div
-            style={{
-              width: '86%',
-              height: '100%',
-              borderRadius: 999,
-              background: 'linear-gradient(90deg, #10b981, #fde047, #f59e0b, #38bdf8)',
-            }}
-          />
+          LIVE VOICE • ROYAL STAGE
         </div>
 
-        <div style={{ fontSize: 12, fontWeight: 700, color: '#e2e8f0', lineHeight: 1.5 }}>
+        {/* Continuous smooth shimmer track */}
+        <div
+          style={{
+            width: 156,
+            height: 3.5,
+            borderRadius: 999,
+            background: 'rgba(110, 231, 183, 0.14)',
+            overflow: 'hidden',
+            marginTop: 22,
+            position: 'relative',
+            boxShadow: 'inset 0 0 0 1px rgba(245, 194, 66, 0.18)',
+          }}
+        >
+          <div className="splash-sweep-bar" />
+        </div>
+
+        <div
+          style={{
+            marginTop: 12,
+            fontSize: 11.5,
+            color: 'rgba(226, 232, 240, 0.82)',
+            fontWeight: 500,
+            letterSpacing: '0.02em',
+          }}
+        >
           {statusText}
         </div>
 
@@ -166,35 +153,52 @@ export function SplashScreen({ statusText, slowNotice, onRetryNow }: SplashScree
           <div
             style={{
               marginTop: 14,
-              padding: '10px 14px',
+              width: '100%',
+              background: 'rgba(6, 26, 20, 0.82)',
+              backdropFilter: 'blur(12px)',
+              border: '1px solid rgba(245, 194, 66, 0.38)',
               borderRadius: 14,
-              background: 'rgba(255,255,255,0.06)',
-              border: '1px solid rgba(255,255,255,0.14)',
-              fontSize: 11,
-              color: '#cbd5e1',
+              padding: '10px 14px',
+              boxShadow: '0 10px 28px rgba(0, 0, 0, 0.48)',
             }}
           >
-            Cloud server cold-booting (~30-50s on free plan). Your account & coins stay safe.
+            <div style={{ fontSize: 11.5, fontWeight: 700, color: '#fde68a', marginBottom: 4 }}>
+              Waking secure cloud node...
+            </div>
+            <div style={{ fontSize: 10.5, color: '#cbd5e1', lineHeight: 1.4, marginBottom: 8 }}>
+              First cold-start takes a few seconds. Tap retry to ping immediately.
+            </div>
             {onRetryNow ? (
-              <div style={{ marginTop: 8 }}>
-                <button
-                  type="button"
-                  onClick={onRetryNow}
-                  style={{
-                    background: 'linear-gradient(135deg, #f5c242, #d97706)',
-                    color: '#1f1600',
-                    borderRadius: 999,
-                    padding: '6px 14px',
-                    fontSize: 11,
-                    fontWeight: 900,
-                  }}
-                >
-                  Retry Connection
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={onRetryNow}
+                className="gold-btn"
+                style={{
+                  padding: '6px 16px',
+                  fontSize: 11.5,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <Sparkles size={13} />
+                Reconnect Now
+              </button>
             ) : null}
           </div>
         ) : null}
+
+        <div
+          style={{
+            marginTop: 18,
+            fontSize: 9.5,
+            fontWeight: 700,
+            letterSpacing: '0.18em',
+            color: 'rgba(254, 240, 184, 0.42)',
+          }}
+        >
+          VIP EDITION • v11.4.0
+        </div>
       </div>
     </div>
   );

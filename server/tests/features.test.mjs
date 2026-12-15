@@ -1271,4 +1271,90 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.equal(delAccRes.data.deleted, true);
   const meAfterDel = await api(srv.baseUrl, '/api/auth/me', { token: fanToken });
   assert.equal(meAfterDel.status, 401);
+
+  // Zero Auto-Seat on Room Creation/Entry + Locked Seat Assign Approval + 24h Competitive Events
+  const noAutoRoomRes = await api(srv.baseUrl, '/api/rooms', {
+    method: 'POST',
+    token: agBossToken,
+    body: { title: 'Audience First Lounge' },
+  });
+  assert.equal(noAutoRoomRes.status, 201);
+  const noAutoRoomId = noAutoRoomRes.data.room.id;
+
+  const getNoAutoRoom = await api(srv.baseUrl, `/api/rooms/${noAutoRoomId}`, { token: agBossToken });
+  assert.equal(getNoAutoRoom.status, 200);
+  assert.equal(getNoAutoRoom.data.seats.every((s) => s.user_id === null), true);
+
+  // Lock all guest seats -> assign_user still unlocks & seats requested user cleanly
+  for (let s = 2; s <= 8; s += 1) {
+    await api(srv.baseUrl, `/api/rooms/${noAutoRoomId}/seat-control`, {
+      method: 'POST',
+      token: agBossToken,
+      body: { seatNumber: s, action: 'lock' },
+    });
+  }
+  const extraTakeLocked = await api(srv.baseUrl, `/api/rooms/${noAutoRoomId}/seats`, {
+    method: 'POST',
+    token: extraReg.data.token,
+    body: { seatNumber: 2, action: 'take' },
+  });
+  assert.equal(extraTakeLocked.status, 403);
+
+  const approveLocked = await api(srv.baseUrl, `/api/rooms/${noAutoRoomId}/seat-control`, {
+    method: 'POST',
+    token: agBossToken,
+    body: { seatNumber: 2, action: 'assign_user', targetUserId: extraReg.data.user.id },
+  });
+  assert.equal(approveLocked.status, 200);
+  const approvedSeat2 = approveLocked.data.seats.find((s) => s.seat_number === 2);
+  assert.equal(approvedSeat2.user_id, extraReg.data.user.id);
+  assert.equal(approvedSeat2.is_locked, 0);
+
+  // 24h Rotating Competitive Events: progress tracking, milestone claim, and 24h settlement
+  const eventsInitRes = await api(srv.baseUrl, '/api/events', { token: agBossToken });
+  assert.equal(eventsInitRes.status, 200);
+  assert.equal(eventsInitRes.data.events.length, 4);
+  const giftEvent = eventsInitRes.data.events.find((e) => e.metric === 'gift_coins');
+  assert.ok(giftEvent);
+  assert.ok(giftEvent.remainingMs > 0);
+
+  srv.db.prepare('UPDATE users SET coin_balance = coin_balance + 12000 WHERE id = ?').run(agBossId);
+  const evtGiftSend = await api(srv.baseUrl, '/api/gifts/send', {
+    method: 'POST',
+    token: agBossToken,
+    body: { roomId: noAutoRoomId, recipientId: extraReg.data.user.id, giftId: 'gift_crown', quantity: 1 },
+  });
+  assert.equal(evtGiftSend.status, 201);
+
+  const eventsAfterGift = await api(srv.baseUrl, '/api/events', { token: agBossToken });
+  const updatedGiftEvent = eventsAfterGift.data.events.find((e) => e.id === giftEvent.id);
+  assert.ok(updatedGiftEvent.myScore >= 5000);
+  assert.equal(updatedGiftEvent.myRank, 1);
+
+  const claimMsRes = await api(srv.baseUrl, `/api/events/${giftEvent.id}/claim-milestone`, {
+    method: 'POST',
+    token: agBossToken,
+  });
+  assert.equal(claimMsRes.status, 200);
+  assert.equal(claimMsRes.data.coinsAwarded, giftEvent.milestoneCoins);
+
+  const dupClaimMs = await api(srv.baseUrl, `/api/events/${giftEvent.id}/claim-milestone`, {
+    method: 'POST',
+    token: agBossToken,
+  });
+  assert.equal(dupClaimMs.status, 409);
+
+  // Simulate 24h expiry -> verifies automatic Frame + Coins payout & Cycle #2 rotation
+  srv.db.prepare("UPDATE events SET ends_at = '2020-01-01T00:00:00.000Z' WHERE id = ?").run(giftEvent.id);
+  const settledEventsRes = await api(srv.baseUrl, '/api/events', { token: agBossToken });
+  assert.equal(settledEventsRes.status, 200);
+  const winnerRow = settledEventsRes.data.recentWinners.find((w) => w.userId === agBossId && w.rank === 1);
+  assert.ok(winnerRow);
+  assert.equal(winnerRow.frameId, 'frame_royal_wings');
+  const wonInv = srv.db
+    .prepare("SELECT * FROM user_inventory WHERE user_id = ? AND item_id = 'frame_royal_wings'")
+    .get(agBossId);
+  assert.ok(wonInv);
+  const nextCycleEv = settledEventsRes.data.events.find((e) => e.templateId === giftEvent.templateId);
+  assert.equal(nextCycleEv.cycleNumber, 2);
 });

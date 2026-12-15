@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { adjustBalance, applyUserProgression, getUserBadges, runInTransaction } from '../db.mjs';
+import { recordEventProgress } from '../eventsEngine.mjs';
 import { sanitizeUser } from '../auth.mjs';
 
 const createTableSchema = z.object({
@@ -680,6 +681,14 @@ export function createMultiplayerRouter({ db, requireAuth, broadcastToRoom, noti
                   addedXp: winBonusXp,
                   wageredCoins: row.stake_coins,
                   now,
+                });
+                recordEventProgress(db, {
+                  userId: p.id,
+                  metrics: {
+                    game_wager: row.stake_coins,
+                    combined_spend: row.stake_coins,
+                    room_activity: p.id === stepResult.winnerId ? 40 : 10,
+                  },
                 });
               }
             }

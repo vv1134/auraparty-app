@@ -3,6 +3,7 @@ import { WebSocketServer } from 'ws';
 import { verifyToken } from './auth.mjs';
 import { QUIZ_BANK, WORD_PUZZLES } from './config.mjs';
 import { recomputeRoomLevel } from './db.mjs';
+import { recordEventProgress } from './eventsEngine.mjs';
 
 function checkTttWinner(board) {
   const lines = [
@@ -381,6 +382,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
 
         const games = getOrInitGameState(room.id);
         ws.send(JSON.stringify({ type: 'game_state', roomId: room.id, games: sanitizeGameState(games) }));
+        ws.send(JSON.stringify({ type: 'mic_requests', roomId: room.id, requests: games.party.micRequests }));
 
         const activeVideo = roomVideoStates.get(room.id);
         if (activeVideo && activeVideo.active) {
@@ -425,6 +427,9 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
         const firstVisit = !visitedSet.has(user.id);
         visitedSet.add(user.id);
         const visitorHeatBonus = firstVisit ? 25 : 0;
+        if (firstVisit) {
+          recordEventProgress(db, { userId: user.id, metrics: { room_activity: 15 } });
+        }
 
         db.prepare(
           `UPDATE rooms
@@ -561,6 +566,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
           `INSERT INTO room_messages (id, room_id, user_id, type, content, meta_json, created_at)
            VALUES (?, ?, ?, 'chat', ?, ?, ?)`
         ).run(msgId, roomId, user.id, text, meta, now);
+        recordEventProgress(db, { userId: user.id, metrics: { room_activity: 2 } });
 
         broadcastToRoom(roomId, {
           type: 'chat_message',
@@ -585,21 +591,30 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
       }
 
       if (msg.type === 'raise_hand') {
-        if (!games.party.micRequests.some((r) => r.userId === user.id)) {
+        const reqSeatNum = Number(msg.seatNumber || 0) || undefined;
+        const existingIdx = games.party.micRequests.findIndex((r) => r.userId === user.id);
+        if (existingIdx === -1) {
           games.party.micRequests.push({
             userId: user.id,
             uid: user.uid,
             name: ws.user.name,
+            avatarUrl: ws.user.avatar_url,
             avatar_url: ws.user.avatar_url,
+            userLevel: ws.user.user_level || 1,
+            seatNumber: reqSeatNum,
           });
-          broadcastToRoom(roomId, { type: 'game_state', roomId, games: sanitizeGameState(games) });
+        } else if (reqSeatNum) {
+          games.party.micRequests[existingIdx].seatNumber = reqSeatNum;
         }
+        broadcastToRoom(roomId, { type: 'game_state', roomId, games: sanitizeGameState(games) });
+        broadcastToRoom(roomId, { type: 'mic_requests', roomId, requests: games.party.micRequests });
         return;
       }
 
       if (msg.type === 'clear_hand' && msg.targetUserId) {
         games.party.micRequests = games.party.micRequests.filter((r) => r.userId !== String(msg.targetUserId));
         broadcastToRoom(roomId, { type: 'game_state', roomId, games: sanitizeGameState(games) });
+        broadcastToRoom(roomId, { type: 'mic_requests', roomId, requests: games.party.micRequests });
         return;
       }
 
@@ -625,6 +640,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
         if (correct) {
           games.quiz.scores[user.name] = (games.quiz.scores[user.name] || 0) + 10;
           db.prepare('UPDATE users SET xp = xp + 10 WHERE id = ?').run(user.id);
+          recordEventProgress(db, { userId: user.id, metrics: { room_activity: 15 } });
         }
         broadcastToRoom(roomId, {
           type: 'game_state',
@@ -692,6 +708,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
         if (guess === games.word.puzzle.word) {
           games.word.winnerName = user.name;
           db.prepare('UPDATE users SET xp = xp + 15 WHERE id = ?').run(user.id);
+          recordEventProgress(db, { userId: user.id, metrics: { room_activity: 20 } });
           broadcastToRoom(roomId, {
             type: 'game_state',
             roomId,

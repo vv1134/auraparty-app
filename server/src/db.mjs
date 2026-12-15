@@ -521,6 +521,60 @@ export function initDatabase(dbPath, config = {}) {
       data_b64 TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS events (
+      id TEXT PRIMARY KEY,
+      template_id TEXT NOT NULL,
+      cycle_number INTEGER NOT NULL DEFAULT 1,
+      title TEXT NOT NULL,
+      subtitle TEXT DEFAULT '',
+      metric TEXT NOT NULL,
+      unit_label TEXT DEFAULT 'Pts',
+      icon_url TEXT DEFAULT '',
+      milestone_target INTEGER NOT NULL DEFAULT 1000,
+      milestone_coins INTEGER NOT NULL DEFAULT 500,
+      first_frame_id TEXT DEFAULT '',
+      first_enter_id TEXT DEFAULT '',
+      first_coins INTEGER NOT NULL DEFAULT 10000,
+      second_frame_id TEXT DEFAULT '',
+      second_enter_id TEXT DEFAULT '',
+      second_coins INTEGER NOT NULL DEFAULT 5000,
+      third_coins INTEGER NOT NULL DEFAULT 2500,
+      starts_at TEXT NOT NULL,
+      ends_at TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'finalized'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_events_status ON events(status, template_id, ends_at);
+
+    CREATE TABLE IF NOT EXISTS event_participants (
+      event_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      score INTEGER NOT NULL DEFAULT 0,
+      milestone_claimed INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (event_id, user_id),
+      FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS event_winners (
+      id TEXT PRIMARY KEY,
+      event_id TEXT NOT NULL,
+      event_title TEXT NOT NULL,
+      rank INTEGER NOT NULL,
+      user_id TEXT NOT NULL,
+      user_name TEXT NOT NULL,
+      score INTEGER NOT NULL DEFAULT 0,
+      coins_awarded INTEGER NOT NULL DEFAULT 0,
+      frame_id TEXT DEFAULT '',
+      enter_effect_id TEXT DEFAULT '',
+      cycle_number INTEGER NOT NULL DEFAULT 1,
+      awarded_at TEXT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_event_winners_time ON event_winners(awarded_at DESC);
   `);
 
   seedInitialData(db);
@@ -726,7 +780,7 @@ function ensureRoleColumnAndAdmin(db, config) {
            VALUES (?, '100', 'AuraParty Official Lounge', ?, 'emerald_palace', 'crown_emerald', '1. Respect all room members. 2. Official Admin Support Room.', 'official', 'Welcome to Official AuraParty Lounge (Room ID: 100)!', 1, 0, 1, 1, 0, ?)`
         ).run(rId, adminId, now);
         const insSeat = db.prepare('INSERT OR IGNORE INTO room_seats (room_id, seat_number, user_id, charm_in_room, is_muted) VALUES (?, ?, ?, 0, 0)');
-        for (let s = 1; s <= 8; s++) insSeat.run(rId, s, s === 1 ? adminId : null);
+        for (let s = 1; s <= 8; s++) insSeat.run(rId, s, null);
       }
       db.prepare("INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('admin_reset_v107_done', ?)").run(now);
     }

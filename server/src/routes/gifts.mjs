@@ -10,6 +10,7 @@ import {
   ROCKET_LEVEL_THRESHOLDS,
 } from '../config.mjs';
 import { adjustBalance, applyFamilyXp, applyUserProgression, recomputeRoomLevel, runInTransaction } from '../db.mjs';
+import { recordEventProgress } from '../eventsEngine.mjs';
 
 const sendGiftSchema = z.object({
   roomId: z.string().optional().default('direct'),
@@ -190,6 +191,21 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
           creatorDiamonds,
           recipient.id
         );
+
+        recordEventProgress(db, {
+          userId: req.user.id,
+          metrics: {
+            gift_coins: totalCoins,
+            combined_spend: totalCoins,
+            room_activity: isRoomGift ? 15 : 8,
+          },
+        });
+        recordEventProgress(db, {
+          userId: recipient.id,
+          metrics: {
+            room_activity: Math.max(10, Math.floor(totalCoins / 100)),
+          },
+        });
 
         let rocket = null;
         let nextRocketLevel = 1;

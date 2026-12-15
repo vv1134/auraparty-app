@@ -38,9 +38,10 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -125,9 +126,9 @@ public class MainActivity extends Activity {
 
     private View buildNativeSplashView() {
         FrameLayout wrapper = new FrameLayout(this);
-        wrapper.setBackgroundColor(Color.parseColor("#04120e"));
+        wrapper.setBackgroundColor(Color.parseColor("#030d0b"));
 
-        // Full-bleed Gemini royal sanctuary splash artwork
+        // Unified full-bleed Gemini 3D Aura Halo splash backdrop
         ImageView backdrop = new ImageView(this);
         backdrop.setImageResource(R.drawable.splash_royal_bg);
         backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -140,9 +141,9 @@ public class MainActivity extends Activity {
         GradientDrawable scrimGrad = new GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             new int[] {
-                Color.parseColor("#5504120e"),
-                Color.parseColor("#8804120e"),
-                Color.parseColor("#cc04120e")
+                Color.parseColor("#18030d0b"),
+                Color.parseColor("#24030d0b"),
+                Color.parseColor("#e0030d0b")
             }
         );
         scrim.setBackground(scrimGrad);
@@ -151,100 +152,95 @@ public class MainActivity extends Activity {
             FrameLayout.LayoutParams.MATCH_PARENT
         ));
 
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setGravity(Gravity.CENTER);
-
         float dp = getResources().getDisplayMetrics().density;
 
-        TextView vipPill = new TextView(this);
-        vipPill.setText("AURAPARTY VIP • v11.3.0");
-        vipPill.setTextColor(Color.parseColor("#fde047"));
-        vipPill.setTextSize(10);
-        vipPill.setTypeface(Typeface.DEFAULT_BOLD);
-        GradientDrawable pillBg = new GradientDrawable();
-        pillBg.setColor(Color.parseColor("#55041a13"));
-        pillBg.setStroke((int) (1 * dp), Color.parseColor("#f5c242"));
-        pillBg.setCornerRadius(40 * dp);
-        vipPill.setBackground(pillBg);
-        vipPill.setPadding((int) (14 * dp), (int) (5 * dp), (int) (14 * dp), (int) (5 * dp));
-        LinearLayout.LayoutParams pillParams = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        );
-        pillParams.bottomMargin = (int) (22 * dp);
-        box.addView(vipPill, pillParams);
-
-        FrameLayout crestFrame = new FrameLayout(this);
-        GradientDrawable halo = new GradientDrawable();
-        halo.setCornerRadius(34 * dp);
-        halo.setColor(Color.parseColor("#082821"));
-        halo.setStroke((int) (2.5f * dp), Color.parseColor("#f5c242"));
-        crestFrame.setBackground(halo);
-        crestFrame.setPadding((int) (4 * dp), (int) (4 * dp), (int) (4 * dp), (int) (4 * dp));
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            crestFrame.setClipToOutline(true);
-        }
-
-        int frameSize = (int) (140 * dp);
-        FrameLayout.LayoutParams logoParams = new FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
-        );
-        ImageView logo = new ImageView(this);
-        logo.setImageResource(R.mipmap.ic_launcher);
-        logo.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        crestFrame.addView(logo, logoParams);
-        crestFrame.setScaleX(0.86f);
-        crestFrame.setScaleY(0.86f);
-        crestFrame.animate().scaleX(1.0f).scaleY(1.0f).setDuration(680).start();
-
-        LinearLayout.LayoutParams frameParams = new LinearLayout.LayoutParams(frameSize, frameSize);
-        frameParams.bottomMargin = (int) (20 * dp);
-        box.addView(crestFrame, frameParams);
+        LinearLayout footer = new LinearLayout(this);
+        footer.setOrientation(LinearLayout.VERTICAL);
+        footer.setGravity(Gravity.CENTER_HORIZONTAL);
+        footer.setAlpha(0.92f);
 
         TextView title = new TextView(this);
-        title.setText("AuraParty");
-        title.setTextColor(Color.parseColor("#ffe994"));
-        title.setTextSize(34);
+        title.setText("AURAPARTY");
+        title.setTextColor(Color.parseColor("#fef0b8"));
+        title.setTextSize(26);
         title.setTypeface(Typeface.DEFAULT_BOLD);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            title.setLetterSpacing(0.26f);
+        }
         title.setGravity(Gravity.CENTER);
-        box.addView(title);
+        title.setShadowLayer(12 * dp, 0f, 3 * dp, Color.parseColor("#88000000"));
+        footer.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("Voice Parties • Ludo & Carrom • UNO • Royal VFX");
+        sub.setText("LIVE VOICE • ROYAL STAGE");
         sub.setTextColor(Color.parseColor("#6ee7b7"));
-        sub.setTextSize(13);
+        sub.setTextSize(10.5f);
         sub.setTypeface(Typeface.DEFAULT_BOLD);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            sub.setLetterSpacing(0.2f);
+        }
         sub.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams subParams = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         );
         subParams.topMargin = (int) (6 * dp);
-        subParams.bottomMargin = (int) (26 * dp);
-        box.addView(sub, subParams);
+        subParams.bottomMargin = (int) (20 * dp);
+        footer.addView(sub, subParams);
 
-        ProgressBar spinner = new ProgressBar(this);
-        spinner.setIndeterminate(true);
-        box.addView(spinner);
+        // Slim liquid-gold capsule sweep track (replaces jarring white spinner + box crest)
+        int trackW = (int) (156 * dp);
+        int barW = (int) (68 * dp);
+        int barH = (int) (3.5f * dp);
+        FrameLayout track = new FrameLayout(this);
+        GradientDrawable trackBg = new GradientDrawable();
+        trackBg.setColor(Color.parseColor("#246ee7b7"));
+        trackBg.setCornerRadius(99 * dp);
+        track.setBackground(trackBg);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            track.setClipToOutline(true);
+        }
 
-        TextView foot = new TextView(this);
-        foot.setText("Connecting securely via HTTPS...");
-        foot.setTextColor(Color.parseColor("#cbd5e1"));
-        foot.setTextSize(11);
-        foot.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams footParams = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
+        View shimmerBar = new View(this);
+        GradientDrawable barGrad = new GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            new int[] {
+                Color.parseColor("#00f5c242"),
+                Color.parseColor("#f5c242"),
+                Color.parseColor("#fffbeb"),
+                Color.parseColor("#00f5c242")
+            }
         );
-        footParams.topMargin = (int) (12 * dp);
-        box.addView(foot, footParams);
+        barGrad.setCornerRadius(99 * dp);
+        shimmerBar.setBackground(barGrad);
+        track.addView(shimmerBar, new FrameLayout.LayoutParams(barW, barH));
 
-        wrapper.addView(box, new FrameLayout.LayoutParams(
+        ObjectAnimator sweep = ObjectAnimator.ofFloat(shimmerBar, "translationX", -barW, trackW);
+        sweep.setDuration(1300);
+        sweep.setRepeatCount(ValueAnimator.INFINITE);
+        sweep.start();
+
+        LinearLayout.LayoutParams trackParams = new LinearLayout.LayoutParams(trackW, barH);
+        trackParams.bottomMargin = (int) (14 * dp);
+        footer.addView(track, trackParams);
+
+        TextView ver = new TextView(this);
+        ver.setText("VIP EDITION • v11.4.0");
+        ver.setTextColor(Color.parseColor("#70fef0b8"));
+        ver.setTextSize(9.5f);
+        ver.setTypeface(Typeface.DEFAULT_BOLD);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            ver.setLetterSpacing(0.16f);
+        }
+        footer.addView(ver);
+
+        FrameLayout.LayoutParams footerParams = new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
-        ));
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL
+        );
+        footerParams.bottomMargin = (int) (50 * dp);
+        wrapper.addView(footer, footerParams);
 
         return wrapper;
     }
@@ -252,14 +248,14 @@ public class MainActivity extends Activity {
     private void hideNativeSplash() {
         if (nativeSplash == null || nativeSplash.getVisibility() != View.VISIBLE) return;
         long elapsed = System.currentTimeMillis() - launchTimeMs;
-        long delay = Math.max(0, 1400 - elapsed);
+        long delay = Math.max(0, 520 - elapsed);
         new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
             @Override
             public void run() {
                 if (nativeSplash != null && nativeSplash.getVisibility() == View.VISIBLE) {
                     nativeSplash.animate()
                         .alpha(0f)
-                        .setDuration(320)
+                        .setDuration(360)
                         .withEndAction(new Runnable() {
                             @Override
                             public void run() {

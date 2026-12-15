@@ -1057,4 +1057,32 @@ html, body, #root {
     0 0 22px rgba(168, 85, 247, 0.32);
 }
 
+@keyframes splashSweep {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(260%); }
+}
+
+.splash-sweep-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 44%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(245, 194, 66, 0) 0%, #f5c242 45%, #fffbeb 75%, rgba(245, 194, 66, 0) 100%);
+  animation: splashSweep 1.3s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+}
+
+@keyframes seatInvitePulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(253, 224, 71, 0.72);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(253, 224, 71, 0.14);
+  }
+}
+
+.seat-invite-pulse {
+  animation: seatInvitePulse 0.9s ease-in-out infinite;
+}
+
 

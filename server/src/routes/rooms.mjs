@@ -230,7 +230,7 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
          VALUES (?, ?, ?, 0, 0)`
       );
       for (let s = 1; s <= 8; s++) {
-        insertSeat.run(roomId, s, s === 1 ? req.user.id : null);
+        insertSeat.run(roomId, s, null);
       }
 
       db.prepare(
@@ -678,10 +678,35 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     } else if (action === 'unmute_all') {
       db.prepare('UPDATE room_seats SET is_muted = 0 WHERE room_id = ? AND seat_number >= 2').run(roomId);
     } else if (action === 'assign_user' && targetUserId) {
-      const freeSeat = db.prepare('SELECT seat_number FROM room_seats WHERE room_id = ? AND seat_number >= 2 AND seat_number <= ? AND user_id IS NULL AND is_locked = 0 ORDER BY seat_number ASC LIMIT 1').get(roomId, maxSeats);
-      if (!freeSeat) return res.status(400).json({ error: 'No unlocked empty mic seat available' });
+      let targetSeat =
+        seatNumber >= 2 && seatNumber <= maxSeats
+          ? db
+              .prepare(
+                'SELECT seat_number FROM room_seats WHERE room_id = ? AND seat_number = ? AND user_id IS NULL'
+              )
+              .get(roomId, seatNumber)
+          : null;
+      if (!targetSeat) {
+        targetSeat = db
+          .prepare(
+            'SELECT seat_number FROM room_seats WHERE room_id = ? AND seat_number >= 2 AND seat_number <= ? AND user_id IS NULL AND is_locked = 0 ORDER BY seat_number ASC LIMIT 1'
+          )
+          .get(roomId, maxSeats);
+      }
+      if (!targetSeat) {
+        targetSeat = db
+          .prepare(
+            'SELECT seat_number FROM room_seats WHERE room_id = ? AND seat_number >= 2 AND seat_number <= ? AND user_id IS NULL ORDER BY seat_number ASC LIMIT 1'
+          )
+          .get(roomId, maxSeats);
+      }
+      if (!targetSeat) return res.status(400).json({ error: 'All guest mic seats are currently occupied' });
       db.prepare('UPDATE room_seats SET user_id = NULL WHERE room_id = ? AND user_id = ?').run(roomId, targetUserId);
-      db.prepare('UPDATE room_seats SET user_id = ?, is_muted = 0 WHERE room_id = ? AND seat_number = ?').run(targetUserId, roomId, freeSeat.seat_number);
+      db.prepare('UPDATE room_seats SET user_id = ?, is_locked = 0, is_muted = 0 WHERE room_id = ? AND seat_number = ?').run(
+        targetUserId,
+        roomId,
+        targetSeat.seat_number
+      );
     } else {
       return res.status(400).json({ error: 'Invalid seat-control action' });
     }

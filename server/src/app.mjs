@@ -25,6 +25,7 @@ import { createAgencyRouter } from './routes/agency.mjs';
 import { createFamiliesRouter } from './routes/families.mjs';
 import { createBadgesRouter } from './routes/badges.mjs';
 import { createRelationshipsRouter } from './routes/relationships.mjs';
+import { createEventsRouter } from './routes/events.mjs';
 import { createLegalRouter } from './routes/legal.mjs';
 
 /**
@@ -162,6 +163,7 @@ export function createAppServer(configOverrides = {}) {
   app.use('/api/families', createFamiliesRouter({ db, requireAuth, notifyUser }));
   app.use('/api/badges', createBadgesRouter({ db, requireAuth, notifyUser }));
   app.use('/api/relationships', createRelationshipsRouter({ db, requireAuth, notifyUser }));
+  app.use('/api/events', createEventsRouter({ db, requireAuth }));
   app.use(createLegalRouter());
 
   app.get('/embed/video', (req, res) => {
