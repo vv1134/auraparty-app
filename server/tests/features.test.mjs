@@ -1263,6 +1263,17 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   const delGuideRes = await fetch(`${srv.baseUrl}/delete-account`);
   assert.equal(delGuideRes.status, 200);
 
+  // Unlisted Direct-Link Official Download Portal (/download & /download-media & APK route)
+  const dlRes = await fetch(`${srv.baseUrl}/download`);
+  assert.equal(dlRes.status, 200);
+  assert.equal(dlRes.headers.get('x-robots-tag'), 'noindex, nofollow');
+  const dlHtml = await dlRes.text();
+  assert.ok(dlHtml.includes('AuraParty Official Portal'));
+  assert.ok(dlHtml.includes('/auraparty-app.apk'));
+  assert.equal(/google play/i.test(dlHtml), false);
+  const dlIconRes = await fetch(`${srv.baseUrl}/download-media/app_icon.jpg`);
+  assert.equal(dlIconRes.status, 200);
+
   const delAccRes = await api(srv.baseUrl, '/api/auth/account', {
     method: 'DELETE',
     token: fanToken,

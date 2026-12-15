@@ -26,6 +26,7 @@ import { createFamiliesRouter } from './routes/families.mjs';
 import { createBadgesRouter } from './routes/badges.mjs';
 import { createRelationshipsRouter } from './routes/relationships.mjs';
 import { createEventsRouter } from './routes/events.mjs';
+import { createDownloadRouter } from './routes/download.mjs';
 import { createLegalRouter } from './routes/legal.mjs';
 
 /**
@@ -164,6 +165,7 @@ export function createAppServer(configOverrides = {}) {
   app.use('/api/badges', createBadgesRouter({ db, requireAuth, notifyUser }));
   app.use('/api/relationships', createRelationshipsRouter({ db, requireAuth, notifyUser }));
   app.use('/api/events', createEventsRouter({ db, requireAuth }));
+  app.use(createDownloadRouter());
   app.use(createLegalRouter());
 
   app.get('/embed/video', (req, res) => {
@@ -280,7 +282,7 @@ export function createAppServer(configOverrides = {}) {
         },
       })
     );
-    app.get(/^(?!\/api\/|\/uploads\/|\/embed\/|\/ws$|\/health$|\/privacy$|\/terms$|\/delete-account$).*/, (_req, res) => {
+    app.get(/^(?!\/api\/|\/uploads\/|\/embed\/|\/download-media\/|\/ws$|\/health$|\/privacy$|\/terms$|\/delete-account$|\/download$|\/auraparty-app\.apk$).*/, (_req, res) => {
       res.setHeader('Cache-Control', 'no-store');
       res.sendFile(path.join(webDistPath, 'index.html'));
     });
