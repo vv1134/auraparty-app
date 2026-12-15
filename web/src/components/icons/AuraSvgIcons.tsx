@@ -61,6 +61,10 @@ export type AuraIconName =
   | 'lock'
   | 'megaphone'
   | 'heart'
+  | 'center_orb'
+  | 'reel'
+  | 'tasks'
+  | 'post'
   | 'gift_heart'
   | 'gift_clap'
   | 'gift_rose'
@@ -123,11 +127,21 @@ const GEMINI_UI_PNG_MAP: Record<string, string> = {
   wallet: '/assets/ui/icon_wallet.png',
   store: '/assets/ui/icon_store.png',
   mic: '/assets/ui/icon_host_mic.png',
-  agency: '/assets/ui/icon_host_mic.png',
-  vip: '/assets/ui/icon_medallion_vip.png',
+  agency: '/assets/ui/icon_agency_briefcase.png',
+  vip: '/assets/ui/icon_gem_badge.png',
   noble: '/assets/ui/icon_medallion_vip.png',
   crown: '/assets/ui/icon_medallion_vip.png',
-  badge_shield: '/assets/ui/icon_overlord_shield.png',
+  badge_shield: '/assets/ui/icon_gem_badge.png',
+  gamepad: '/assets/ui/icon_gamepad.png',
+  ludo_dice: '/assets/ui/icon_ludo_dice.png',
+  palace: '/assets/ui/icon_family_palace.png',
+  backpack: '/assets/ui/icon_backpack.png',
+  lion: '/assets/ui/icon_lion_crest.png',
+  tiger: '/assets/ui/icon_tiger_crest.png',
+  tasks: '/assets/ui/icon_tasks_checklist.png',
+  post: '/assets/ui/icon_post_pen.png',
+  reel: '/assets/ui/icon_video_reel.png',
+  center_orb: '/assets/ui/nav_center_orb.png',
   camera: '/assets/ui/icon_camera.png',
   cover_gallery: '/assets/ui/icon_cover_gallery.png',
   settings: '/assets/ui/icon_settings.png',

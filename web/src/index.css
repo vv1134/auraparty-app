@@ -58,13 +58,13 @@ html, body, #root {
   max-width: 440px;
   height: 100%;
   height: 100dvh;
-  background: radial-gradient(circle at 20% 0%, rgba(16, 185, 129, 0.08) 0%, transparent 45%),
-    linear-gradient(180deg, #090c18 0%, #060811 60%, #080d17 100%);
+  background: radial-gradient(circle at 50% 0%, rgba(139, 92, 246, 0.28) 0%, transparent 48%),
+    linear-gradient(180deg, #270944 0%, #16062d 42%, #0a0317 100%);
   display: flex;
   flex-direction: column;
   position: relative;
   overflow: hidden;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.82);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85);
 }
 
 .scroll-area {
@@ -75,21 +75,20 @@ html, body, #root {
   -webkit-overflow-scrolling: touch;
 }
 
-/* Refined Obsidian & Satin Gold Headers */
+/* Refined Velvet Cosmic Violet & Frosted Glass Headers */
 .ornate-header {
   position: relative;
   padding: 12px 14px 10px;
-  background: rgba(11, 15, 28, 0.88);
+  background: rgba(28, 10, 54, 0.45);
   backdrop-filter: blur(18px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.28);
-  color: var(--gold-light);
+  border-bottom: none;
+  color: #f8fafc;
   overflow: hidden;
   flex-shrink: 0;
 }
 
 .ornate-header.emerald {
-  background: rgba(8, 28, 22, 0.88);
+  background: rgba(18, 7, 36, 0.82);
   color: var(--text-light);
 }
 
@@ -110,32 +109,40 @@ html, body, #root {
 .header-tabs {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
 }
 
 .header-tab-btn {
   background: none;
   border: none;
   cursor: pointer;
-  padding: 2px 0;
-  font-size: 15px;
-  font-weight: 700;
-  color: rgba(255, 248, 226, 0.58);
+  padding: 5px 6px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: rgba(233, 213, 255, 0.65);
   position: relative;
-  display: flex;
+  display: inline-flex;
   flex-direction: column;
   align-items: center;
+  transition: all 0.2s ease;
 }
 
 .header-tab-btn.active {
-  font-size: 18px;
-  font-weight: 900;
-  color: var(--gold-light);
-  text-shadow: 0 0 12px rgba(245, 194, 66, 0.45);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #ffffff;
+  background: linear-gradient(90deg, #e11d74 0%, #9333ea 100%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(225, 29, 116, 0.42);
+}
+
+.phone-shell:not([data-theme="damask"]):not([data-theme="emerald"]) .tab-underline {
+  display: none;
 }
 
 .ornate-header.emerald .header-tab-btn { color: rgba(255, 248, 226, 0.65); }
-.ornate-header.emerald .header-tab-btn.active { color: var(--gold-light); }
+.ornate-header.emerald .header-tab-btn.active { color: #ffffff; }
 
 .tab-underline {
   width: 22px;
@@ -147,8 +154,8 @@ html, body, #root {
 
 .badge-dot {
   position: absolute;
-  top: 0;
-  right: -7px;
+  top: 2px;
+  right: -2px;
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -156,12 +163,12 @@ html, body, #root {
 }
 
 .icon-btn-circle {
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
-  border: 1px solid rgba(245, 194, 66, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.08);
-  color: var(--gold-light);
+  color: #f3e8ff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -180,11 +187,11 @@ html, body, #root {
 
 /* Sleek Obsidian Velvet Glass Bottom Navigation Bar */
 .bottom-nav {
-  height: 64px;
-  background: rgba(11, 15, 28, 0.92);
+  height: 62px;
+  background: rgba(7, 4, 14, 0.96);
   backdrop-filter: blur(18px);
-  border-top: 1px solid rgba(245, 194, 66, 0.2);
-  box-shadow: 0 -8px 26px rgba(0, 0, 0, 0.52);
+  border-top: 1px solid rgba(168, 85, 247, 0.16);
+  box-shadow: 0 -8px 26px rgba(0, 0, 0, 0.56);
   display: flex;
   align-items: center;
   justify-content: space-around;
@@ -217,27 +224,25 @@ html, body, #root {
 }
 
 .center-medallion {
-  width: 54px;
-  height: 54px;
+  width: 50px;
+  height: 50px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 24%, #252e4a 0%, #10162b 65%, #070a15 100%);
-  border: 1.5px solid rgba(245, 194, 66, 0.65);
+  background: radial-gradient(circle at 35% 24%, #e879f9 0%, #9333ea 58%, #4c1d95 100%);
+  border: 1.5px solid rgba(240, 171, 252, 0.72);
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-top: -18px;
+  margin-top: -14px;
   box-shadow:
-    inset 0 1px 0 rgba(255, 244, 200, 0.25),
-    0 0 22px rgba(245, 194, 66, 0.35),
+    0 0 24px rgba(192, 38, 211, 0.65),
     0 8px 18px rgba(0, 0, 0, 0.6);
 }
 
 .center-medallion.active {
-  background: radial-gradient(circle at 35% 24%, #0f523d 0%, #07291f 75%);
-  border-color: #fde047;
+  background: radial-gradient(circle at 35% 24%, #f472b6 0%, #a855f7 65%, #581c87 100%);
+  border-color: #fdf4ff;
   box-shadow:
-    inset 0 1px 0 rgba(255, 244, 200, 0.4),
-    0 0 26px rgba(52, 211, 153, 0.55),
+    0 0 28px rgba(232, 121, 249, 0.8),
     0 8px 18px rgba(0, 0, 0, 0.6);
 }
 
@@ -297,15 +302,15 @@ html, body, #root {
 }
 
 .card-white {
-  background: linear-gradient(160deg, rgba(18, 24, 44, 0.88) 0%, rgba(11, 15, 29, 0.94) 100%);
+  background: linear-gradient(160deg, rgba(35, 13, 62, 0.82) 0%, rgba(19, 7, 36, 0.92) 100%);
   backdrop-filter: blur(18px);
   border-radius: 18px;
-  border: 1px solid rgba(245, 194, 66, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.09);
   padding: 14px;
   color: #f8fafc;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 12px 30px rgba(0, 0, 0, 0.34);
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 12px 28px rgba(0, 0, 0, 0.32);
 }
 
 .input-sand {
@@ -829,6 +834,12 @@ html, body, #root {
 
 .phone-shell[data-theme="damask"] .header-tab-btn.active {
   color: #fde8a3;
+  background: none;
+  padding: 2px 0;
+  border-radius: 0;
+  box-shadow: none;
+  font-size: 18px;
+  font-weight: 900;
   text-shadow: 0 0 12px rgba(245, 194, 66, 0.6);
 }
 

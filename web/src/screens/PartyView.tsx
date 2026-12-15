@@ -1,15 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BarChart2, CheckSquare, Palette, Plus, Search, Share2, Users, X } from 'lucide-react';
+import { BarChart2, CheckSquare, Plus, Search, Share2, Trophy, Users, X } from 'lucide-react';
 import { apiRequest, resolveMediaUrl } from '../api';
-import { getAppTheme, toggleAppTheme } from '../utils/appTheme';
 import { OrnateHeader } from '../components/OrnateHeader';
 import { DailyCheckinModal } from '../components/DailyCheckinModal';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { VipName } from '../components/VipName';
-import { SUPER_ADMIN_COVER_URL } from '../utils/vipTiers';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
 import { PullToRefresh } from '../components/PullToRefresh';
-import { BadgeChip } from '../components/badges/BadgeChip';
 import { AuraIdentityModal } from '../components/AuraIdentityModal';
 import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
 import { computeAuraProfile } from '../utils/profileTier';
@@ -90,6 +87,7 @@ export function PartyView({
   const [lanModalVisible, setLanModalVisible] = useState(false);
   const [lanUrls, setLanUrls] = useState<string[]>([]);
   const [lanHttpsUrls, setLanHttpsUrls] = useState<string[]>([]);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResult, setSearchResult] = useState<{
     users: Array<{ id: string; uid: string; custom_uid?: string; name: string; avatar_url: string; user_level: number; vip_level: number }>;
@@ -161,12 +159,11 @@ export function PartyView({
     }
   };
 
-  const featuredRooms = rooms.filter((r) => r.is_featured === 1).slice(0, 2);
-  const listRooms = rooms.filter((r) => !featuredRooms.some((f) => f.id === r.id));
+  const sortedRooms = [...rooms].sort((a, b) => (b.is_featured || 0) - (a.is_featured || 0));
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', position: 'relative', background: 'var(--bg-light)' }}>
-      <LiveStageCanvas variant="cosmic" density={26} />
+      <LiveStageCanvas variant="cosmic" density={20} />
       <OrnateHeader
         tabs={[
           { key: 'mine', label: 'Mine' },
@@ -179,22 +176,36 @@ export function PartyView({
           <>
             <button
               className="icon-btn-circle"
-              onClick={() => {
-                const next = toggleAppTheme();
-                onToast(next === 'damask' ? '🏰 Imperial Damask Theme Activated!' : '💎 Royal Emerald Theme Activated!');
-              }}
-              title={`Switch App Theme (Current: ${getAppTheme() === 'damask' ? 'Imperial Damask' : 'Royal Emerald'})`}
+              onClick={() => setSearchOpen((prev) => !prev)}
+              title="Search UID or Room"
+              style={searchOpen ? { background: 'rgba(168,85,247,0.38)', borderColor: '#e879f9' } : undefined}
             >
-              <Palette size={15} />
-            </button>
-            <button className="icon-btn-circle" onClick={openLanModal} title="Share Local Server Link">
-              <Share2 size={15} />
-            </button>
-            <button className="icon-btn-circle" onClick={() => setCheckinVisible(true)} title="Daily Check-in">
-              <CheckSquare size={15} />
+              <Search size={15} />
             </button>
             <button className="icon-btn-circle" onClick={() => onOpenRankings('gift')} title="Rankings">
-              <BarChart2 size={15} />
+              <Trophy size={15} />
+            </button>
+            <button
+              className="icon-btn-circle"
+              onClick={() => setCheckinVisible(true)}
+              title="Daily Rewards & Check-in"
+              style={{ position: 'relative' }}
+            >
+              <CheckSquare size={15} />
+              {!checkedInToday ? (
+                <span
+                  style={{
+                    position: 'absolute',
+                    top: 3,
+                    right: 3,
+                    width: 7,
+                    height: 7,
+                    borderRadius: '50%',
+                    background: '#f43f5e',
+                    border: '1px solid #16062d',
+                  }}
+                />
+              ) : null}
             </button>
             <button className="icon-btn-circle" onClick={() => setCreateVisible(true)} title="Create Room">
               <Plus size={16} />
@@ -208,582 +219,447 @@ export function PartyView({
           await Promise.all([loadRooms(), onRefreshUser()]);
           onToast('Rooms refreshed');
         }}
-        style={{ position: 'relative', zIndex: 1, padding: '12px 12px 84px' }}
+        style={{ position: 'relative', zIndex: 1, padding: '10px 14px 86px' }}
       >
-        {/* Global Search Bar for User UID/Name or Room Code */}
-        <div style={{ marginBottom: 10, position: 'relative' }}>
-          <div
-            className="damask-parchment"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              background: 'rgba(255,255,255,0.09)',
-              border: '1px solid rgba(245,194,66,0.38)',
-              borderRadius: 16,
-              padding: '7px 12px',
-            }}
-          >
-            <Search size={15} color="#f5c242" />
-            <input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search UID, user name, or Room ID..."
+        {/* Expandable Search Bar + LAN Server Link (Cleanly hidden unless toggled like Screenshot 1) */}
+        {searchOpen || searchQuery.trim() ? (
+          <div style={{ marginBottom: 10, position: 'relative' }}>
+            <div
+              className="damask-parchment"
               style={{
-                flex: 1,
-                background: 'none',
-                border: 'none',
-                color: '#fff',
-                fontSize: 13,
-                outline: 'none',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                background: 'rgba(20, 8, 42, 0.88)',
+                border: '1px solid rgba(192, 132, 252, 0.35)',
+                borderRadius: 14,
+                padding: '7px 12px',
               }}
-            />
-            {searchQuery ? (
+            >
+              <Search size={15} color="#d8b4fe" />
+              <input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search UID, user name, or Room ID..."
+                autoFocus
+                style={{
+                  flex: 1,
+                  background: 'none',
+                  border: 'none',
+                  color: '#fff',
+                  fontSize: 13,
+                  outline: 'none',
+                }}
+              />
               <button
                 type="button"
-                onClick={() => setSearchQuery('')}
+                onClick={openLanModal}
+                title="LAN Invite Link"
+                style={{
+                  background: 'rgba(147,51,234,0.28)',
+                  border: '1px solid rgba(216,180,254,0.35)',
+                  borderRadius: 999,
+                  padding: '3px 8px',
+                  color: '#e9d5ff',
+                  fontSize: 10.5,
+                  fontWeight: 600,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  cursor: 'pointer',
+                }}
+              >
+                <Share2 size={11} /> LAN
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setSearchOpen(false);
+                }}
                 style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 0 }}
               >
                 <X size={14} />
               </button>
-            ) : null}
-          </div>
+            </div>
 
-          {searchQuery.trim() && (searchResult.users.length > 0 || searchResult.rooms.length > 0) ? (
-            <div
-              style={{
-                marginTop: 6,
-                background: 'rgba(11,16,36,0.96)',
-                border: '1.5px solid var(--gold-primary)',
-                borderRadius: 16,
-                padding: 10,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 6,
-                boxShadow: '0 12px 28px rgba(0,0,0,0.6)',
-              }}
-            >
-              {searchResult.users.map((su) => (
-                <button
-                  key={su.id}
-                  onClick={() => {
-                    setSearchQuery('');
-                    onOpenProfile?.(su.id);
-                  }}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    background: 'rgba(255,255,255,0.06)',
-                    border: 'none',
-                    borderRadius: 12,
-                    padding: '6px 10px',
-                    color: '#fff',
-                    textAlign: 'left',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <AvatarDisplay avatarUrl={su.avatar_url} size={34} userLevel={su.user_level} />
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 13, fontWeight: 800 }}>
-                      <VipName name={su.name} vipLevel={su.vip_level} uid={su.uid} />
+            {searchQuery.trim() && (searchResult.users.length > 0 || searchResult.rooms.length > 0) ? (
+              <div
+                style={{
+                  marginTop: 6,
+                  background: 'rgba(14, 6, 30, 0.96)',
+                  border: '1px solid rgba(192, 132, 252, 0.45)',
+                  borderRadius: 14,
+                  padding: 10,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                  boxShadow: '0 12px 28px rgba(0,0,0,0.6)',
+                }}
+              >
+                {searchResult.users.map((su) => (
+                  <button
+                    key={su.id}
+                    onClick={() => {
+                      setSearchQuery('');
+                      setSearchOpen(false);
+                      onOpenProfile?.(su.id);
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      background: 'rgba(255,255,255,0.06)',
+                      border: 'none',
+                      borderRadius: 12,
+                      padding: '6px 10px',
+                      color: '#fff',
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <AvatarDisplay avatarUrl={su.avatar_url} size={34} userLevel={su.user_level} />
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontSize: 13, fontWeight: 600 }}>
+                        <VipName name={su.name} vipLevel={su.vip_level} uid={su.uid} />
+                      </div>
+                      <div style={{ fontSize: 10, color: '#d8b4fe' }}>UID: {su.custom_uid || su.uid} • Lv.{su.user_level}</div>
                     </div>
-                    <div style={{ fontSize: 10, color: '#a6dec1' }}>User UID: {su.custom_uid || su.uid} • Lv.{su.user_level}</div>
-                  </div>
-                  <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--gold-light)' }}>Profile ›</span>
-                </button>
-              ))}
-              {searchResult.rooms.map((sr) => (
-                <button
-                  key={sr.id}
-                  onClick={() => {
-                    setSearchQuery('');
-                    onOpenRoom(sr.id);
-                  }}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    background: 'rgba(16,185,129,0.14)',
-                    border: 'none',
-                    borderRadius: 12,
-                    padding: '6px 10px',
-                    color: '#fff',
-                    textAlign: 'left',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {renderRoomLogo(sr.logo_url, sr.host_avatar, 34)}
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 13, fontWeight: 800 }}>{sr.title}</div>
-                    <div style={{ fontSize: 10, color: '#6ee7b7' }}>Room ID: {sr.room_code} • Host: {sr.host_name}</div>
-                  </div>
-                  <span style={{ fontSize: 11, fontWeight: 800, color: '#6ee7b7' }}>Join ›</span>
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
-
-        {/* Super Admin Exclusive Command Sanctuary Strip OR VIP Premium Dashboard Summary */}
-        {user.role === 'super_admin' || String(user.uid) === '100' ? (
-          <div
-            className="shimmer-card super-admin-obsidian-card"
-            style={{
-              backgroundImage: `linear-gradient(90deg, rgba(8,5,18,0.92) 0%, rgba(6,44,32,0.72) 60%, rgba(12,8,24,0.88) 100%), url('${SUPER_ADMIN_COVER_URL}')`,
-              backgroundSize: 'cover',
-              backgroundPosition: 'center',
-              borderRadius: 16,
-              padding: '11px 14px',
-              marginBottom: 10,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 10,
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-              <AvatarDisplay
-                avatarUrl={user.avatarUrl}
-                size={42}
-                frameId={user.equippedFrame || 'vip_frame_super_admin'}
-                reserveFrameSpace
-              />
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 700 }}>
-                  <VipName name={user.name} vipLevel={user.vipLevel} role={user.role} uid={user.uid} showBadge />
-                </div>
-                <div style={{ fontSize: 10.5, color: '#6ee7b7', marginTop: 2, display: 'flex', alignItems: 'center', gap: 4 }}>
-                  <AuraIcon name="crown" size={12} />
-                  <span>Overlord Authority • Room ID: 100</span>
-                </div>
+                    <span style={{ fontSize: 11, fontWeight: 600, color: '#f472b6' }}>Profile ›</span>
+                  </button>
+                ))}
+                {searchResult.rooms.map((sr) => (
+                  <button
+                    key={sr.id}
+                    onClick={() => {
+                      setSearchQuery('');
+                      setSearchOpen(false);
+                      onOpenRoom(sr.id);
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      background: 'rgba(147,51,234,0.16)',
+                      border: 'none',
+                      borderRadius: 12,
+                      padding: '6px 10px',
+                      color: '#fff',
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {renderRoomLogo(sr.logo_url, sr.host_avatar, 34)}
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontSize: 13, fontWeight: 600 }}>{sr.title}</div>
+                      <div style={{ fontSize: 10, color: '#c4b5fd' }}>Room ID: {sr.room_code} • Host: {sr.host_name}</div>
+                    </div>
+                    <span style={{ fontSize: 11, fontWeight: 600, color: '#6ee7b7' }}>Join ›</span>
+                  </button>
+                ))}
               </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => onOpenProfile?.(user.id)}
-              className="gold-btn"
-              style={{ padding: '5px 10px', fontSize: 10.5, flexShrink: 0 }}
-            >
-              Sanctuary ›
-            </button>
+            ) : null}
           </div>
         ) : null}
 
-        {/* Hero Wallet Banner: Fun Coins (1-time Claim) + Real Coins Overview */}
+        {/* Screenshot-1 Clean Flagship Cosmic Promo & Wallet Banner */}
         <button
           onClick={() => onOpenFreeCoins?.()}
           className="shimmer-card"
           style={{
             width: '100%',
-            backgroundImage: "linear-gradient(90deg, rgba(10,12,28,0.9) 0%, rgba(16,24,48,0.48) 60%, rgba(10,12,28,0.78) 100%), url('/assets/art/banner_treasure.jpg')",
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-            borderRadius: 18,
-            padding: '12px 14px',
-            border: '1px solid rgba(245, 194, 66, 0.45)',
+            background:
+              'linear-gradient(110deg, rgba(76, 29, 149, 0.92) 0%, rgba(126, 34, 206, 0.85) 52%, rgba(219, 39, 119, 0.78) 100%)',
+            borderRadius: 16,
+            padding: '10px 12px',
+            border: '1px solid rgba(216, 180, 254, 0.32)',
             color: '#fff',
             textAlign: 'left',
             marginBottom: 12,
             cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'space-between',
-            boxShadow: '0 10px 26px rgba(0, 0, 0, 0.48)',
+            gap: 10,
+            boxShadow: '0 8px 24px rgba(10, 3, 24, 0.52)',
           }}
         >
-          <div>
-            <div style={{ fontSize: 10, fontWeight: 900, color: '#38bdf8', letterSpacing: 0.4 }}>
-              {user.funCoinsClaimed ? 'OFFICIAL MERCHANTS + FUN PLAY WALLET' : '1-TIME WELCOME BONUS AVAILABLE'}
+          <img
+            src="/assets/ui/icon_tiger_crest.png"
+            alt="AuraParty"
+            style={{
+              width: 50,
+              height: 50,
+              objectFit: 'contain',
+              filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.45))',
+              flexShrink: 0,
+            }}
+          />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: '-0.02em', color: '#fff' }}>
+              {user.funCoinsClaimed ? 'Welcome To AuraParty' : 'Claim +100,000 Fun Coins!'}
             </div>
-            <div style={{ fontSize: 15, fontWeight: 900, color: 'var(--gold-light)', marginTop: 2 }}>
-              {user.funCoinsClaimed ? 'Real & Fun Wallets Ready!' : 'Claim 1-Time +100,000 Fun Coins!'}
-            </div>
-            <div style={{ fontSize: 11, color: '#cbd5e1', marginTop: 2 }}>
-              Real: {user.coinBalance.toLocaleString()} • Fun: {(user.funCoins || 0).toLocaleString()}
+            <div style={{ fontSize: 11, color: '#f3e8ff', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              Coins: {user.coinBalance.toLocaleString()} • Fun: {(user.funCoins || 0).toLocaleString()} • {userAura.tierName}
             </div>
           </div>
-          <span className="gold-btn" style={{ padding: '6px 12px', fontSize: 11 }}>
+          <span
+            style={{
+              background: 'rgba(15, 6, 32, 0.72)',
+              border: '1px solid rgba(255,255,255,0.2)',
+              borderRadius: 999,
+              padding: '5px 11px',
+              fontSize: 11,
+              fontWeight: 600,
+              color: '#f5d0fe',
+              flexShrink: 0,
+            }}
+          >
             {user.funCoinsClaimed ? 'Wallet ›' : 'Claim 100K'}
           </span>
         </button>
 
-        {/* Living Aura Identity Bar */}
-        <button
-          type="button"
-          onClick={() => setAuraModalVisible(true)}
+        {/* Single Sleek Horizontal Scrollable Pill Strip (Filters + Quick Hubs, zero stacked clutter) */}
+        <div
           style={{
-            width: '100%',
-            background: userAura.cardOverlay,
-            border: `1.25px solid ${userAura.borderColor}`,
-            borderRadius: 14,
-            padding: '8px 12px',
-            marginBottom: 12,
-            color: '#fff',
             display: 'flex',
             alignItems: 'center',
-            gap: 10,
-            cursor: 'pointer',
-            textAlign: 'left',
-            boxShadow: '0 4px 16px rgba(0,0,0,0.3)',
+            gap: 8,
+            overflowX: 'auto',
+            scrollbarWidth: 'none',
+            paddingBottom: 2,
+            marginBottom: 12,
           }}
         >
-          <img
-            src={userAura.orbImage}
-            alt="Aura"
-            className="spin-slow"
-            style={{ width: 34, height: 34, borderRadius: '50%', mixBlendMode: 'screen', flexShrink: 0 }}
-          />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 11, fontWeight: 900, color: userAura.accentColor }}>
-              ✨ YOUR LIVING AURA • {userAura.tierName.toUpperCase()}
-            </div>
-            <div style={{ fontSize: 11, color: '#e2e8f0', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {userAura.auraScore.toLocaleString()} Aura Power • {userAura.auraElement} ({userAura.dailyResonancePct}% Resonance)
-            </div>
-          </div>
-          <span style={{ fontSize: 11, fontWeight: 900, color: '#fde047', flexShrink: 0 }}>
-            Pulse ›
-          </span>
-        </button>
-
-        {/* 3 Ranking Cards */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 10 }}>
           {[
-            {
-              key: 'gift',
-              title: 'Gift Ranking',
-              icon: 'vip' as AuraIconName,
-              sub: 'Top Creators',
-              bg: 'linear-gradient(155deg, rgba(225, 29, 72, 0.28) 0%, rgba(18, 12, 24, 0.94) 100%)',
-              border: 'rgba(251, 113, 133, 0.45)',
-            },
-            {
-              key: 'cp',
-              title: 'CP Ranking',
-              icon: 'relationship' as AuraIconName,
-              sub: 'Level Leaders',
-              bg: 'linear-gradient(155deg, rgba(147, 51, 234, 0.28) 0%, rgba(16, 12, 32, 0.94) 100%)',
-              border: 'rgba(192, 132, 252, 0.45)',
-            },
-            {
-              key: 'family',
-              title: 'Family',
-              icon: 'palace' as AuraIconName,
-              sub: 'Top Rooms',
-              bg: 'linear-gradient(155deg, rgba(37, 99, 235, 0.28) 0%, rgba(12, 16, 36, 0.94) 100%)',
-              border: 'rgba(96, 165, 250, 0.45)',
-            },
-          ].map((c) => (
+            { key: 'popular', label: 'Popular', icon: 'trophy' as AuraIconName, active: filterPill === 'popular' && headerTab === 'party', onClick: () => { setHeaderTab('party'); setFilterPill('popular'); } },
+            { key: 'new', label: 'New', icon: 'sparkles' as AuraIconName, active: filterPill === 'new' && headerTab === 'party', onClick: () => { setHeaderTab('party'); setFilterPill('new'); } },
+            { key: 'games', label: '9 Games', icon: 'gamepad' as AuraIconName, active: false, onClick: () => onOpenGames?.() },
+            { key: 'store', label: 'Store', icon: 'store' as AuraIconName, active: false, onClick: () => onOpenStore?.() },
+            { key: 'gift_top', label: 'Gift Top', icon: 'vip' as AuraIconName, active: false, onClick: () => onOpenRankings('gift') },
+            { key: 'cp_top', label: 'CP Top', icon: 'relationship' as AuraIconName, active: false, onClick: () => onOpenRankings('cp') },
+            { key: 'pariwar', label: 'Pariwar 7150', icon: 'palace' as AuraIconName, active: false, onClick: () => onOpenAgency?.() },
+            { key: 'aura', label: 'My Aura', icon: 'badge_shield' as AuraIconName, active: false, onClick: () => setAuraModalVisible(true) },
+          ].map((pill) => (
             <button
-              key={c.key}
-              onClick={() => onOpenRankings(c.key as any)}
-              className="shimmer-card"
+              key={pill.key}
+              type="button"
+              onClick={pill.onClick}
               style={{
-                background: c.bg,
-                borderRadius: 16,
-                padding: '10px 6px',
-                border: `1px solid ${c.border}`,
-                boxShadow: '0 8px 20px rgba(0,0,0,0.34)',
-                color: '#fff',
-                cursor: 'pointer',
-                display: 'flex',
-                flexDirection: 'column',
+                flexShrink: 0,
+                display: 'inline-flex',
                 alignItems: 'center',
+                gap: 6,
+                padding: '6px 12px',
+                borderRadius: 999,
+                border: pill.active
+                  ? '1px solid rgba(244, 114, 182, 0.7)'
+                  : '1px solid rgba(255, 255, 255, 0.14)',
+                background: pill.active
+                  ? 'linear-gradient(90deg, rgba(219, 39, 119, 0.85), rgba(147, 51, 234, 0.85))'
+                  : 'rgba(28, 12, 54, 0.72)',
+                color: '#fff',
+                fontSize: 12,
+                fontWeight: pill.active ? 600 : 500,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
               }}
             >
-              <div style={{ fontWeight: 800, fontSize: 12, marginBottom: 4 }}>{c.title}</div>
-              <AuraIcon name={c.icon} size={34} />
-              <div style={{ fontSize: 10, color: 'var(--gold-light)', fontWeight: 700, marginTop: 4 }}>{c.sub}</div>
+              <AuraIcon name={pill.icon} size={15} />
+              <span>{pill.label}</span>
             </button>
           ))}
         </div>
 
-        {/* Quick Hub Row: 9 Games, Store & Pariwar Agency */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12 }}>
-          <button
-            onClick={() => onOpenGames?.()}
-            className="shimmer-card"
-            style={{
-              background: 'linear-gradient(145deg, rgba(2, 132, 199, 0.3) 0%, rgba(12, 18, 38, 0.94) 100%)',
-              borderRadius: 14,
-              border: '1px solid rgba(56, 189, 248, 0.44)',
-              padding: '9px 6px',
-              color: '#e0f2fe',
-              fontSize: 11,
-              fontWeight: 900,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 5,
-            }}
-          >
-            <AuraIcon name="gamepad" size={20} /> 9 Games
-          </button>
-          <button
-            onClick={() => onOpenStore?.()}
-            className="shimmer-card"
-            style={{
-              background: 'linear-gradient(145deg, rgba(16, 185, 129, 0.28) 0%, rgba(9, 24, 20, 0.94) 100%)',
-              borderRadius: 14,
-              border: '1px solid rgba(245, 194, 66, 0.44)',
-              padding: '9px 6px',
-              color: 'var(--gold-light)',
-              fontSize: 11,
-              fontWeight: 900,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 5,
-            }}
-          >
-            <AuraIcon name="store" size={20} /> Props Store
-          </button>
-          <button
-            onClick={() => onOpenAgency?.()}
-            className="shimmer-card"
-            style={{
-              background: 'linear-gradient(145deg, rgba(126, 34, 206, 0.3) 0%, rgba(20, 12, 36, 0.94) 100%)',
-              borderRadius: 14,
-              border: '1px solid rgba(192, 132, 252, 0.44)',
-              padding: '9px 6px',
-              color: '#f3e8ff',
-              fontSize: 11,
-              fontWeight: 900,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 5,
-            }}
-          >
-            <AuraIcon name="lion" size={20} /> Pariwar 7150
-          </button>
-        </div>
-
-        {/* Popular / New Filter Pills */}
-        <div style={{ display: 'flex', gap: 10, marginBottom: 12 }}>
-          {[
-            { key: 'popular', label: 'Popular', icon: 'trophy' as AuraIconName },
-            { key: 'new', label: 'New', icon: 'sparkles' as AuraIconName },
-          ].map((p) => {
-            const active = filterPill === p.key;
-            return (
-              <button
-                key={p.key}
-                onClick={() => setFilterPill(p.key as any)}
-                style={{
-                  padding: '7px 15px',
-                  borderRadius: 18,
-                  border: `1px solid ${active ? '#2ec96b' : 'var(--gold-border)'}`,
-                  background: active
-                    ? 'linear-gradient(135deg, #27b85c 0%, #12853e 100%)'
-                    : 'rgba(255,255,255,0.08)',
-                  color: active ? '#fff' : '#cbd5e1',
-                  fontWeight: active ? 700 : 500,
-                  fontSize: 13,
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                }}
-              >
-                <AuraIcon name={p.icon} size={15} />
-                <span>{p.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* 2 Featured Spotlight Room Cards */}
-        {featuredRooms.length > 0 ? (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 12 }}>
-            {featuredRooms.map((room, idx) => {
-              const hasRoomBgPhoto = Boolean(
-                room.logo_url &&
-                  (room.logo_url.startsWith('/uploads/') ||
-                    room.logo_url.startsWith('/assets/') ||
-                    room.logo_url.startsWith('http') ||
-                    room.logo_url.startsWith('data:image/'))
-              );
-              const spotBgUrl = hasRoomBgPhoto ? resolveMediaUrl(room.logo_url) : '';
-              return (
-              <button
-                key={room.id}
-                onClick={() => onOpenRoom(room.id)}
-                style={{
-                  position: 'relative',
-                  borderRadius: 16,
-                  padding: 11,
-                  border: '1px solid rgba(245, 194, 66, 0.45)',
-                  background: hasRoomBgPhoto
-                    ? `linear-gradient(180deg, rgba(10,14,28,0.42) 0%, rgba(10,14,28,0.92) 100%), url('${spotBgUrl}') center / cover no-repeat`
-                    : idx === 0
-                    ? 'linear-gradient(145deg, rgba(16, 185, 129, 0.28) 0%, rgba(10, 26, 22, 0.94) 100%)'
-                    : 'linear-gradient(145deg, rgba(56, 189, 248, 0.28) 0%, rgba(12, 18, 40, 0.94) 100%)',
-                  color: '#fff',
-                  textAlign: 'left',
-                  cursor: 'pointer',
-                  minHeight: 142,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  overflow: 'hidden',
-                  boxShadow: '0 8px 22px rgba(0, 0, 0, 0.35)',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
-                  <span
-                    style={{
-                      background: 'rgba(245, 194, 66, 0.2)',
-                      border: '1px solid rgba(245, 194, 66, 0.55)',
-                      color: '#fde047',
-                      fontWeight: 700,
-                      fontSize: 9.5,
-                      padding: '2px 7px',
-                      borderRadius: 999,
-                    }}
-                  >
-                    {idx === 0 ? 'Recommended' : 'Trending'}
-                  </span>
-                  <span style={{ fontSize: 10.5, fontWeight: 700, color: '#fde047' }}>#{idx + 1}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'center', margin: '8px 0' }}>
-                  {renderRoomLogo(room.logo_url, room.host_avatar, 58)}
-                </div>
-                <div>
-                  <div style={{ fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {room.title}
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10.5, marginTop: 4, color: '#cbd5e1' }}>
-                    <VipName name={room.host_name} vipLevel={room.host_vip} role={room.host_role} />
-                    <span style={{ color: 'var(--gold-light)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                      <Users size={11} /> {room.member_count}
-                    </span>
-                  </div>
-                </div>
-              </button>
-              );
-            })}
-          </div>
-        ) : null}
-
-        {/* Room Rows (Live DB Rooms Only — Zero Dummy Rooms) */}
+        {/* 2-Column Square Photo Room Grid (Exact Screenshot 1 Parity + Full-Screen Square Covers) */}
         {rooms.length === 0 ? (
           <div className="card-white" style={{ textAlign: 'center', padding: 24, marginBottom: 12 }}>
             <AuraIcon name="party" size={44} />
-            <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--gold-light)', marginTop: 8 }}>
+            <div style={{ fontSize: 15, fontWeight: 700, color: '#f3e8ff', marginTop: 8 }}>
               No Live Rooms Open Yet
             </div>
-            <div style={{ fontSize: 12, color: '#94a3b8', margin: '4px 0 12px' }}>
-              Tap Create Room above to launch your own chatroom with custom Room Logo & Rules!
+            <div style={{ fontSize: 12, color: '#c4b5fd', margin: '4px 0 12px' }}>
+              Tap + above to launch your live audio room with custom square Room Photo!
             </div>
             <button onClick={() => setCreateVisible(true)} className="emerald-btn">
               + Create First Live Room
             </button>
           </div>
-        ) : null}
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            {sortedRooms.map((room, idx) => {
+              const photoCandidate =
+                room.logo_url &&
+                (room.logo_url.startsWith('/uploads/') ||
+                  room.logo_url.startsWith('/assets/') ||
+                  room.logo_url.startsWith('http') ||
+                  room.logo_url.startsWith('data:image/'))
+                  ? resolveMediaUrl(room.logo_url)
+                  : room.host_avatar &&
+                    (room.host_avatar.startsWith('/uploads/') ||
+                      room.host_avatar.startsWith('/assets/') ||
+                      room.host_avatar.startsWith('http') ||
+                      room.host_avatar.startsWith('data:image/'))
+                  ? resolveMediaUrl(room.host_avatar)
+                  : '';
 
-        {listRooms.map((room) => (
-          <button
-            key={room.id}
-            onClick={() => onOpenRoom(room.id)}
-            className="card-white"
-            style={{
-              width: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              marginBottom: 10,
-              cursor: 'pointer',
-              textAlign: 'left',
-            }}
-          >
-            <div
-              style={{
-                width: 68,
-                height: 68,
-                borderRadius: 14,
-                background: 'rgba(15,23,42,0.85)',
-                border: '1px solid var(--gold-border)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                overflow: 'hidden',
-                flexShrink: 0,
-              }}
-            >
-              {renderRoomLogo(room.logo_url, room.host_avatar, 66)}
-            </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 14.5, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {room.title}
-              </div>
-              <div style={{ fontSize: 11.5, color: '#cbd5e1', marginTop: 3, display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span>Host: <VipName name={room.host_name} vipLevel={room.host_vip} role={room.host_role} /></span>
-                <BadgeChip badgeId={room.host_badge} compact />
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
-                <span
+              return (
+                <button
+                  key={room.id}
+                  onClick={() => onOpenRoom(room.id)}
                   style={{
-                    background: 'linear-gradient(135deg,#25c961,#0e853a)',
-                    color: '#fff',
-                    fontSize: 10,
-                    fontWeight: 600,
-                    padding: '2px 8px',
-                    borderRadius: 10,
+                    position: 'relative',
+                    aspectRatio: '1 / 1.06',
+                    borderRadius: 16,
+                    overflow: 'hidden',
+                    border: '1px solid rgba(255, 255, 255, 0.14)',
+                    background:
+                      idx % 2 === 0
+                        ? 'linear-gradient(155deg, #3b1363 0%, #140626 100%)'
+                        : 'linear-gradient(155deg, #2e1065 0%, #0f0720 100%)',
+                    padding: 0,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    boxShadow: '0 8px 22px rgba(6, 2, 18, 0.5)',
                   }}
                 >
-                  VIP {room.host_vip || 1}
-                </span>
-                <span
-                  style={{
-                    background: 'var(--sandstone)',
-                    border: '1px solid var(--gold-border)',
-                    fontSize: 10,
-                    fontWeight: 600,
-                    padding: '2px 8px',
-                    borderRadius: 10,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 4,
-                  }}
-                >
-                  <AuraIcon name="gamepad" size={12} /> Quiz • TTT
-                </span>
-                <span
-                  style={{
-                    marginLeft: 'auto',
-                    background: 'var(--sandstone-muted)',
-                    fontSize: 11,
-                    fontWeight: 600,
-                    padding: '2px 8px',
-                    borderRadius: 10,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 4,
-                  }}
-                >
-                  <Users size={11} /> {room.member_count}
-                </span>
-              </div>
-            </div>
-          </button>
-        ))}
+                  {photoCandidate ? (
+                    <img
+                      src={photoCandidate}
+                      alt={room.title}
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        objectPosition: 'center top',
+                      }}
+                    />
+                  ) : (
+                    <div
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingBottom: 24,
+                      }}
+                    >
+                      {renderRoomLogo(room.logo_url, room.host_avatar, 78)}
+                    </div>
+                  )}
 
-        {rooms.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: 30, color: 'var(--text-muted)', fontSize: 13 }}>
-            No rooms yet in this tab. Tap + above to create one!
+                  {/* Top Row: Tag / VIP + Member Count */}
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: 8,
+                      left: 8,
+                      right: 8,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 4,
+                      zIndex: 2,
+                    }}
+                  >
+                    <span
+                      style={{
+                        background:
+                          room.is_featured === 1
+                            ? 'linear-gradient(90deg, #e11d74, #9333ea)'
+                            : 'rgba(10, 4, 24, 0.68)',
+                        backdropFilter: 'blur(6px)',
+                        border: '1px solid rgba(255,255,255,0.18)',
+                        color: '#fff',
+                        fontSize: 9.5,
+                        fontWeight: 600,
+                        padding: '2px 7px',
+                        borderRadius: 6,
+                      }}
+                    >
+                      {room.is_featured === 1 ? 'Hot' : `VIP ${room.host_vip || 1}`}
+                    </span>
+
+                    <span
+                      style={{
+                        background: 'rgba(10, 4, 24, 0.65)',
+                        backdropFilter: 'blur(6px)',
+                        borderRadius: 999,
+                        padding: '2px 7px',
+                        fontSize: 10.5,
+                        fontWeight: 600,
+                        color: '#fff',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 3,
+                      }}
+                    >
+                      <Users size={10} /> {room.member_count}
+                    </span>
+                  </div>
+
+                  {/* Bottom Fade Overlay + Audio Room Pill & Room Info */}
+                  <div
+                    style={{
+                      position: 'absolute',
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      padding: '28px 9px 9px',
+                      background:
+                        'linear-gradient(180deg, rgba(8, 3, 20, 0) 0%, rgba(10, 4, 24, 0.9) 70%, rgba(7, 2, 16, 0.98) 100%)',
+                      zIndex: 2,
+                    }}
+                  >
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        padding: '3px 8px',
+                        borderRadius: 8,
+                        background: 'linear-gradient(90deg, rgba(168, 85, 247, 0.9), rgba(124, 58, 237, 0.94))',
+                        color: '#fff',
+                        fontSize: 10,
+                        fontWeight: 600,
+                        marginBottom: 4,
+                      }}
+                    >
+                      <BarChart2 size={11} /> Audio Room
+                    </span>
+                    <div
+                      style={{
+                        fontSize: 12.5,
+                        fontWeight: 600,
+                        color: '#fff',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {room.title}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 10,
+                        color: '#d8b4fe',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        marginTop: 1,
+                      }}
+                    >
+                      <VipName name={room.host_name} vipLevel={room.host_vip} role={room.host_role} />
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
           </div>
-        ) : null}
+        )}
       </PullToRefresh>
-
-      <button className="floating-gift" onClick={() => setCheckinVisible(true)}>
-        <AuraIcon name="gift" size={34} />
-        <span className="receive-pill">receive</span>
-      </button>
 
       {createVisible ? (
         <div className="modal-backdrop" onClick={() => setCreateVisible(false)}>

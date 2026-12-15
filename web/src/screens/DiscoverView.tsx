@@ -211,8 +211,8 @@ export function DiscoverView({
                   alignItems: 'center',
                   gap: 8,
                   padding: 8,
-                  borderColor: active ? 'var(--gold-primary)' : 'var(--divider)',
-                  background: active ? 'rgba(245,194,66,0.18)' : 'rgba(20, 26, 52, 0.85)',
+                  borderColor: active ? 'rgba(232,121,249,0.75)' : 'var(--divider)',
+                  background: active ? 'rgba(147,51,234,0.28)' : 'rgba(32, 12, 62, 0.72)',
                   color: '#fff',
                   textAlign: 'left',
                   cursor: 'pointer',
@@ -248,13 +248,13 @@ export function DiscoverView({
             alignItems: 'center',
             gap: 8,
             background: 'rgba(255,255,255,0.08)',
-            border: '1px solid rgba(245,194,66,0.35)',
+            border: '1px solid rgba(192,132,252,0.38)',
             borderRadius: 16,
             padding: '7px 12px',
             marginBottom: 10,
           }}
         >
-          <Search size={15} color="#f5c242" />
+          <Search size={15} color="#d8b4fe" />
           <input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -292,8 +292,8 @@ export function DiscoverView({
                   gap: 8,
                   padding: '6px 10px',
                   borderRadius: 14,
-                  background: 'rgba(11,58,40,0.85)',
-                  border: '1px solid var(--gold-primary)',
+                  background: 'rgba(38,16,74,0.85)',
+                  border: '1px solid rgba(192,132,252,0.55)',
                   color: '#fff',
                   cursor: 'pointer',
                 }}

@@ -1,12 +1,12 @@
-export type AppThemeId = 'damask' | 'emerald';
+export type AppThemeId = 'cosmic' | 'emerald' | 'damask';
 
 const THEME_STORAGE_KEY = 'auraparty_app_theme';
-export const DEFAULT_APP_THEME: AppThemeId = 'damask';
+export const DEFAULT_APP_THEME: AppThemeId = 'cosmic';
 
 export function getAppTheme(): AppThemeId {
   try {
     const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
-    if (raw === 'emerald' || raw === 'damask') return raw;
+    if (raw === 'cosmic' || raw === 'emerald' || raw === 'damask') return raw;
   } catch {
     // ignore storage errors
   }
@@ -23,7 +23,8 @@ export function setAppTheme(theme: AppThemeId): void {
 }
 
 export function toggleAppTheme(): AppThemeId {
-  const next: AppThemeId = getAppTheme() === 'damask' ? 'emerald' : 'damask';
+  const cur = getAppTheme();
+  const next: AppThemeId = cur === 'cosmic' ? 'emerald' : cur === 'emerald' ? 'damask' : 'cosmic';
   setAppTheme(next);
   return next;
 }

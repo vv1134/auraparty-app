@@ -2,6 +2,7 @@ import { Component, ErrorInfo, ReactNode, useCallback, useEffect, useState } fro
 import { apiRequest } from '../../api';
 import { UserProfile } from '../../types';
 import { AvatarDisplay } from '../AvatarDisplay';
+import { AuraIcon } from '../icons/AuraSvgIcons';
 import { LiveStageCanvas } from '../LiveStageCanvas';
 import { GreedyCatGame } from './GreedyCatGame';
 import { ArcadeGameShell } from './ArcadeGames';
@@ -291,74 +292,76 @@ export function GameCenterView({
         minHeight: 0,
         width: '100%',
         height: '100%',
-        background: 'linear-gradient(180deg, #0b2239 0%, #091229 55%, #060914 100%)',
+        background: 'linear-gradient(180deg, #270944 0%, #16062d 52%, #0a0317 100%)',
         color: '#fff',
         position: 'relative',
       }}
     >
-      <LiveStageCanvas variant="cosmic" density={28} />
+      <LiveStageCanvas variant="cosmic" density={24} />
 
       {/* Top Bar */}
       <div style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px' }}>
         <button onClick={onBack} className="back-btn" style={{ color: '#fff' }}>‹</button>
-        <strong style={{ fontSize: 18, color: 'var(--gold-light)' }}>Game Center</strong>
+        <strong style={{ fontSize: 17, fontWeight: 700, color: '#f8fafc' }}>Game Center</strong>
         <button
           onClick={onOpenWallet}
           className="gold-btn"
-          style={{ padding: '5px 11px', fontSize: 11 }}
+          style={{ padding: '5px 11px', fontSize: 11, fontWeight: 700 }}
         >
           + Free Coins
         </button>
       </div>
 
-      {/* Player Balance Row */}
-      <div style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', gap: 10, padding: '0 14px 10px' }}>
-        <AvatarDisplay avatarUrl={user.avatarUrl} size={44} frameId={user.equippedFrame} />
+      {/* Player Balance Row with Frame Clearance */}
+      <div style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', gap: 12, padding: '6px 14px 12px' }}>
+        <AvatarDisplay avatarUrl={user.avatarUrl} size={44} frameId={user.equippedFrame} reserveFrameSpace />
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <strong style={{ fontSize: 15 }}>{user.name}</strong>
-            <span style={{ background: '#22c55e', borderRadius: 10, padding: '1px 7px', fontSize: 10, fontWeight: 900 }}>
-              ★ {user.userLevel}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+            <strong style={{ fontSize: 15, fontWeight: 700 }}>{user.name}</strong>
+            <span style={{ background: 'rgba(34,197,94,0.25)', border: '1px solid rgba(74,222,128,0.5)', color: '#bbf7d0', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <AuraIcon name="level" size={11} /> Lv.{user.userLevel}
             </span>
           </div>
-          <div style={{ display: 'flex', gap: 14, fontSize: 12, color: '#fde047', fontWeight: 800, marginTop: 2 }}>
-            <span>🪙 {user.coinBalance.toLocaleString()}</span>
-            <span>💎 {user.diamondBalance.toLocaleString()}</span>
+          <div style={{ display: 'flex', gap: 14, fontSize: 12, color: '#fde047', fontWeight: 600, marginTop: 4 }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <AuraIcon name="coin" size={14} /> {user.coinBalance.toLocaleString()}
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <AuraIcon name="diamond" size={14} /> {user.diamondBalance.toLocaleString()}
+            </span>
           </div>
         </div>
       </div>
 
       <div className="scroll-area" style={{ position: 'relative', zIndex: 1, padding: '4px 12px 24px' }}>
-        {/* LUCKY STAR Top-3 Banner (Screenshot #16) */}
+        {/* LUCKY STAR Top-3 Banner (Zero Frame Clipping) */}
         <div
-          className="shimmer-card"
           style={{
-            background: 'linear-gradient(135deg, #5b21b6 0%, #9333ea 55%, #4f46e5 100%)',
-            borderRadius: 16,
-            border: '1.5px solid #fde047',
-            padding: '10px 12px',
+            background: 'linear-gradient(135deg, rgba(91,33,182,0.88) 0%, rgba(126,34,206,0.72) 55%, rgba(79,70,229,0.78) 100%)',
+            borderRadius: 18,
+            border: '1px solid rgba(253,224,71,0.52)',
+            padding: '12px 12px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             marginBottom: 14,
-            gap: 8,
-            boxShadow: '0 8px 24px rgba(124, 58, 237, 0.38)',
+            gap: 10,
+            boxShadow: '0 8px 24px rgba(88, 28, 135, 0.42)',
           }}
         >
-          <div>
-            <div style={{ fontSize: 17, fontWeight: 900, letterSpacing: 0.4, color: '#fff' }}>LUCKY STAR</div>
-            <div style={{ fontSize: 10, color: '#e9d5ff', fontWeight: 700 }}>Top 3 Winners • Coins + Free Practice</div>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 15.5, fontWeight: 700, letterSpacing: 0.3, color: '#fff' }}>LUCKY STAR</div>
+            <div style={{ fontSize: 10.5, color: '#e9d5ff', fontWeight: 500, marginTop: 2 }}>Top 3 Winners • Coins + Free Play</div>
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexShrink: 0 }}>
             {[0, 1, 2].map((idx) => {
               const s = stars[idx];
               return (
-                <div key={idx} style={{ textAlign: 'center' }}>
-                  <div style={{ display: 'flex', justifyContent: 'center' }}>
-                    <AvatarDisplay avatarUrl={s?.avatar_url} size={34} frameId="frame_golden_laurel" fallback={idx === 0 ? '👑' : '🌟'} />
-                  </div>
-                  <div style={{ fontSize: 9, color: '#fde047', fontWeight: 900, marginTop: 2 }}>
-                    🪙 {s ? `${(s.total_won / 1000).toFixed(1)}K` : `${(3 - idx) * 10}K`}
+                <div key={idx} style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                  <AvatarDisplay avatarUrl={s?.avatar_url} size={32} frameId="frame_golden_laurel" reserveFrameSpace />
+                  <div style={{ fontSize: 9.5, color: '#fde047', fontWeight: 700, marginTop: 4, display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+                    <AuraIcon name="coin" size={10} />
+                    <span>{s ? `${(s.total_won / 1000).toFixed(1)}K` : `${(3 - idx) * 10}K`}</span>
                   </div>
                 </div>
               );
@@ -366,20 +369,23 @@ export function GameCenterView({
           </div>
         </div>
 
-        {/* v9.0.0: Real Multiplayer Arena (Room & Friends — Free or Real Coins) */}
+        {/* Real Multiplayer Arena (Room & Friends — Free or Real Coins) */}
         <div
           style={{
-            background: 'linear-gradient(135deg, rgba(6,78,59,0.72), rgba(15,23,42,0.92))',
-            border: '1.5px solid rgba(52,211,153,0.55)',
-            borderRadius: 16,
-            padding: 10,
+            background: 'linear-gradient(145deg, rgba(35,13,62,0.85), rgba(17,7,36,0.92))',
+            border: '1px solid rgba(168,85,247,0.45)',
+            borderRadius: 18,
+            padding: 12,
             marginBottom: 14,
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
             <div>
-              <div style={{ fontSize: 13, fontWeight: 900, color: '#6ee7b7' }}>👑 Multiplayer Arena (Friends & Room)</div>
-              <div style={{ fontSize: 10, color: '#cbd5e1' }}>Real Physics Carrom • Royal Ludo • UNO Cards • TTT</div>
+              <div style={{ fontSize: 13.5, fontWeight: 700, color: '#6ee7b7', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <AuraIcon name="crown" size={16} />
+                <span>Multiplayer Arena (Friends & Room)</span>
+              </div>
+              <div style={{ fontSize: 10.5, color: '#cbd5e1', marginTop: 2 }}>Real Physics Carrom • Royal Ludo • UNO Cards • TTT</div>
             </div>
             <button
               onClick={() => setMultiplayerGame('ludo')}

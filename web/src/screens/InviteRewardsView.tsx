@@ -3,6 +3,7 @@ import { RefreshCw } from 'lucide-react';
 import { apiRequest } from '../api';
 import { DailyCheckinModal } from '../components/DailyCheckinModal';
 import { AvatarDisplay } from '../components/AvatarDisplay';
+import { AuraIcon } from '../components/icons/AuraSvgIcons';
 import { UserProfile } from '../types';
 
 interface RewardsSummary {
@@ -64,14 +65,14 @@ export function InviteRewardsView({
     <div
       className="scroll-area"
       style={{
-        background: 'linear-gradient(160deg, #042116 0%, #0a3d2a 60%, #062c1e 100%)',
+        background: 'linear-gradient(180deg, #270944 0%, #16062d 55%, #0a0317 100%)',
         padding: '14px 14px 86px',
         color: '#fff',
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <span style={{ width: 24 }} />
-        <strong style={{ fontSize: 19 }}>Invite & Creator Hub</strong>
+        <strong style={{ fontSize: 18, fontWeight: 700 }}>Invite & Creator Hub</strong>
         <button
           onClick={() => {
             loadSummary();
@@ -90,7 +91,7 @@ export function InviteRewardsView({
           background: 'rgba(0,0,0,0.35)',
           borderRadius: 24,
           padding: 4,
-          border: '1px solid var(--gold-border)',
+          border: '1px solid rgba(255,255,255,0.12)',
           marginBottom: 14,
         }}
       >
@@ -108,10 +109,10 @@ export function InviteRewardsView({
                 flex: 1,
                 padding: '8px 4px',
                 borderRadius: 20,
-                border: active ? '1px solid var(--gold-light)' : 'none',
-                background: active ? 'var(--emerald-bright)' : 'transparent',
-                color: active ? '#fff' : '#c4b898',
-                fontWeight: active ? 800 : 700,
+                border: active ? '1px solid rgba(240,171,252,0.65)' : 'none',
+                background: active ? 'linear-gradient(90deg, #db2777, #9333ea)' : 'transparent',
+                color: active ? '#fff' : '#cbd5e1',
+                fontWeight: active ? 700 : 500,
                 fontSize: 12,
                 cursor: 'pointer',
               }}
@@ -125,39 +126,45 @@ export function InviteRewardsView({
       {/* Hero Treasure Card */}
       <div
         style={{
-          background: 'linear-gradient(135deg, #176b43 0%, #0a3f29 60%, #124e34 100%)',
+          background: 'linear-gradient(145deg, rgba(88,28,135,0.68) 0%, rgba(30,14,62,0.88) 100%)',
           borderRadius: 20,
-          padding: 18,
-          border: '2px solid var(--gold-primary)',
+          padding: 16,
+          border: '1px solid rgba(245,194,66,0.42)',
           textAlign: 'center',
           marginBottom: 14,
         }}
       >
-        <div style={{ fontSize: 42, marginBottom: 6 }}>💎 👑 🪙</div>
-        <div style={{ color: 'var(--gold-light)', fontSize: 13, fontWeight: 700 }}>
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 14, marginBottom: 8 }}>
+          <AuraIcon name="diamond" size={32} />
+          <AuraIcon name="crown" size={36} />
+          <AuraIcon name="coin" size={32} />
+        </div>
+        <div style={{ color: 'var(--gold-light)', fontSize: 12.5, fontWeight: 600 }}>
           {segment === 'coins'
             ? 'Recharge Coins via Cashfree UPI/Cards'
             : segment === 'privileges'
             ? 'Level up VIP & Host Badges transparently'
             : 'Earn 70% Creator Diamonds on room gifts'}
         </div>
-        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'baseline', gap: 10, marginTop: 10 }}>
-          <span style={{ color: '#d7f7e4', fontSize: 15, fontWeight: 700 }}>
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 8 }}>
+          <span style={{ color: '#e2e8f0', fontSize: 14, fontWeight: 600 }}>
             {segment === 'coins' ? 'Your Coins:' : segment === 'privileges' ? 'Free Gems:' : 'Withdrawable:'}
           </span>
-          <span style={{ color: 'var(--gold-primary)', fontSize: 28, fontWeight: 900 }}>
-            {segment === 'coins'
-              ? `🪙 ${(summary?.coinBalance ?? user.coinBalance).toLocaleString()}`
-              : segment === 'privileges'
-              ? `💎 ${(summary?.gemBalance ?? user.gemBalance).toLocaleString()}`
-              : `₹${(summary?.withdrawableInr ?? 0).toFixed(2)}`}
+          <span style={{ color: 'var(--gold-primary)', fontSize: 26, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            {segment === 'coins' ? (
+              <><AuraIcon name="coin" size={24} /> {(summary?.coinBalance ?? user.coinBalance).toLocaleString()}</>
+            ) : segment === 'privileges' ? (
+              <><AuraIcon name="diamond" size={24} /> {(summary?.gemBalance ?? user.gemBalance).toLocaleString()}</>
+            ) : (
+              `₹${(summary?.withdrawableInr ?? 0).toFixed(2)}`
+            )}
           </span>
         </div>
       </div>
 
       {/* 4 Circular Ledger Rings */}
       <div style={{ textAlign: 'center', marginBottom: 12 }}>
-        <div style={{ color: 'var(--gold-light)', fontSize: 13, fontWeight: 700, marginBottom: 8 }}>
+        <div style={{ color: 'var(--gold-light)', fontSize: 13, fontWeight: 600, marginBottom: 8 }}>
           Verified Ledger Summary
         </div>
         <div style={{ display: 'flex', justifyContent: 'center', gap: 10 }}>
@@ -173,18 +180,18 @@ export function InviteRewardsView({
                   width: 54,
                   height: 54,
                   borderRadius: '50%',
-                  border: '2px solid var(--gold-primary)',
-                  background: 'rgba(20,148,72,0.35)',
+                  border: '1.5px solid rgba(245,194,66,0.55)',
+                  background: 'rgba(88,28,135,0.42)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  fontWeight: 900,
+                  fontWeight: 700,
                   fontSize: 13,
                 }}
               >
                 {c.val}
               </div>
-              <div style={{ fontSize: 10, color: 'var(--text-emerald)', marginTop: 4 }}>{c.lbl}</div>
+              <div style={{ fontSize: 10, color: '#cbd5e1', marginTop: 4 }}>{c.lbl}</div>
             </div>
           ))}
         </div>
@@ -192,65 +199,75 @@ export function InviteRewardsView({
 
       <div
         style={{
-          background: 'rgba(0,0,0,0.35)',
+          background: 'rgba(18,7,36,0.65)',
           borderRadius: 12,
-          padding: '7px 12px',
+          padding: '8px 12px',
           marginBottom: 14,
-          border: '1px solid rgba(245,194,66,0.25)',
-          color: '#a8f2c8',
-          fontSize: 12,
+          border: '1px solid rgba(255,255,255,0.1)',
+          color: '#e9d5ff',
+          fontSize: 11.5,
           textAlign: 'center',
-          fontWeight: 600,
+          fontWeight: 500,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 6,
         }}
       >
-        {summary?.recentActivity?.[0]
-          ? `${summary.recentActivity[0].name} (Lv.${summary.recentActivity[0].user_level}) +${summary.recentActivity[0].delta} ${summary.recentActivity[0].currency}`
-          : '👑 All rewards and creator gifts are logged on your verified ledger.'}
+        <AuraIcon name="crown" size={14} />
+        <span>
+          {summary?.recentActivity?.[0]
+            ? `${summary.recentActivity[0].name} (Lv.${summary.recentActivity[0].user_level}) +${summary.recentActivity[0].delta} ${summary.recentActivity[0].currency}`
+            : 'All rewards and creator gifts are logged on your verified ledger.'}
+        </span>
       </div>
 
-      {/* Cosmic Glass Reward Summary Card */}
+      {/* Cosmic Glass Reward Summary Card (Non-Clipped Check-In Header) */}
       <div
-        className="shimmer-card"
         style={{
-          backgroundImage: "linear-gradient(160deg, rgba(16,20,44,0.88), rgba(10,13,30,0.94)), url('/assets/art/banner_treasure.jpg')",
+          backgroundImage: "linear-gradient(160deg, rgba(28,12,56,0.88), rgba(14,6,30,0.94)), url('/assets/art/banner_treasure.jpg')",
           backgroundSize: 'cover',
           backgroundPosition: 'center',
           borderRadius: 20,
           padding: 16,
-          border: '2px solid var(--gold-primary)',
+          border: '1px solid rgba(245,194,66,0.42)',
           color: '#fff',
           position: 'relative',
         }}
       >
-        <button
-          onClick={() => setCheckinVisible(true)}
-          style={{
-            position: 'absolute',
-            right: 12,
-            top: -12,
-            background: 'var(--gold-light)',
-            color: '#2b1b06',
-            padding: '4px 10px',
-            borderRadius: 12,
-            border: '1.5px solid var(--gold-rich)',
-            fontSize: 11,
-            fontWeight: 900,
-            cursor: 'pointer',
-          }}
-        >
-          🎁 receive
-        </button>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+          <span style={{ fontSize: 12, fontWeight: 600, color: '#fde047' }}>Creator Rewards Card</span>
+          <button
+            onClick={() => setCheckinVisible(true)}
+            style={{
+              background: 'linear-gradient(135deg, #fde047, #f59e0b)',
+              color: '#2b1b06',
+              padding: '4px 10px',
+              borderRadius: 999,
+              border: '1px solid #fff',
+              fontSize: 11,
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+            }}
+          >
+            <AuraIcon name="gift" size={14} />
+            <span>Daily Reward</span>
+          </button>
+        </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 14 }}>
-          <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-            <AvatarDisplay avatarUrl={user.avatarUrl} size={46} fallback="🎧" />
+          <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+            <AvatarDisplay avatarUrl={user.avatarUrl} size={52} frameId={user.equippedFrame} reserveFrameSpace />
             <span
               style={{
                 display: 'inline-block',
-                background: 'var(--emerald-bright)',
+                background: '#16a34a',
                 color: '#fff',
                 fontSize: 10,
-                fontWeight: 800,
+                fontWeight: 700,
                 padding: '2px 8px',
                 borderRadius: 10,
               }}
@@ -258,14 +275,16 @@ export function InviteRewardsView({
               Lv.{user.userLevel}
             </span>
           </div>
-          <div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 700 }}>
-              Verified Creator Earnings (10 💎 = ₹1)
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 12, color: '#cbd5e1', fontWeight: 500, display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+              <span>Verified Creator Earnings (10</span>
+              <AuraIcon name="diamond" size={13} />
+              <span>= ₹1)</span>
             </div>
-            <div style={{ fontSize: 26, fontWeight: 900, color: '#fde047', margin: '2px 0' }}>
+            <div style={{ fontSize: 24, fontWeight: 700, color: '#fde047', margin: '2px 0' }}>
               ₹{(summary?.withdrawableInr ?? 0).toFixed(2)}
             </div>
-            <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--emerald-mid)' }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: '#6ee7b7' }}>
               Your Invite Code: {summary?.inviteCode || user.inviteCode}
             </div>
           </div>

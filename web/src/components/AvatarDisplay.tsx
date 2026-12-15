@@ -445,23 +445,23 @@ export function AvatarDisplay({
   );
 
   if (!frameSpec && !micWaveId && !isSpeaking) {
-    if (isSquare) {
-      return (
-        <div
-          style={{
-            width: size,
-            height: size,
-            borderRadius: radiusVal,
-            overflow: 'hidden',
-            display: 'inline-flex',
-            flexShrink: 0,
-          }}
-        >
-          {core}
-        </div>
-      );
-    }
-    return core;
+    return (
+      <div
+        style={{
+          width: size,
+          height: size,
+          borderRadius: radiusVal,
+          overflow: 'hidden',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexShrink: 0,
+          background: 'rgba(15, 23, 42, 0.72)',
+        }}
+      >
+        {core}
+      </div>
+    );
   }
 
   const showAuraHalo = isSpeaking;

@@ -940,7 +940,7 @@ export default function App() {
                 onClick={() => setActiveTab('discover')}
                 className={`nav-item ${activeTab === 'discover' ? 'active' : ''}`}
               >
-                <AuraIcon name="discover" size={22} />
+                <AuraIcon name="reel" size={22} />
                 <span>{tr('tabDiscover', lang)}</span>
               </button>
 
@@ -950,7 +950,7 @@ export default function App() {
                 aria-label="Invite & Creator Hub"
               >
                 <span className={`center-medallion ${activeTab === 'rewards' ? 'active' : ''}`}>
-                  <AuraIcon name="vip" size={32} />
+                  <AuraIcon name="center_orb" size={44} />
                 </span>
               </button>
 
