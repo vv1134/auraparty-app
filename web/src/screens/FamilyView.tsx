@@ -58,7 +58,7 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
       await loadFamilies();
       onRefreshUser?.();
       setTab('my');
-      onToast('Family created at Lv.1 (Max 50 members)! 500,000 Coins deducted.');
+      onToast('Family created at Lv.1 (Max 50 members)! 3,000,000 Coins deducted.');
     } catch (err: any) {
       onToast(err.message);
     } finally {

@@ -197,7 +197,7 @@ export function SplashScreen({
             color: 'rgba(254, 240, 184, 0.42)',
           }}
         >
-          VIP EDITION • v11.6.0
+          VIP EDITION • v11.7.0
         </div>
       </div>
     </div>

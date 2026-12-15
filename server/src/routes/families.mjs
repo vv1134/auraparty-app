@@ -104,7 +104,7 @@ export function createFamiliesRouter({ db, requireAuth, notifyUser }) {
       myFamily: buildFamilyDetail(db, myFamRow, req.user.id),
       myFamilyId: myFamRow?.id || '',
       levelTiers: FAMILY_LEVEL_TIERS,
-      creationFeeCoins: ECONOMY.FAMILY_CREATION_FEE_COINS || 5000,
+      creationFeeCoins: ECONOMY.FAMILY_CREATION_FEE_COINS || 3000000,
       initialMaxMembers: ECONOMY.FAMILY_INITIAL_MAX_MEMBERS || 50,
     });
   });
@@ -123,7 +123,7 @@ export function createFamiliesRouter({ db, requireAuth, notifyUser }) {
     }
 
     const { name, bio, crestIcon } = parsed.data;
-    const feeCoins = ECONOMY.FAMILY_CREATION_FEE_COINS || 5000;
+    const feeCoins = ECONOMY.FAMILY_CREATION_FEE_COINS || 3000000;
     const initialCap = ECONOMY.FAMILY_INITIAL_MAX_MEMBERS || 50;
     const id = `fam_${crypto.randomUUID().slice(0, 8)}`;
     let code = String(2000 + crypto.randomInt(7999));

@@ -213,7 +213,7 @@ export function createStoreRouter({ db, requireAuth, notifyUser }) {
       .get(customUid, customUid, req.user.id);
     if (dup) return res.status(409).json({ error: 'That Custom ID is already claimed' });
 
-    const cost = req.user.role === 'super_admin' ? 0 : renew ? 2000 : 3500;
+    const cost = req.user.role === 'super_admin' ? 0 : renew ? 3000000 : 5000000;
     try {
       const coinBalance = runInTransaction(db, () => {
         const bal =

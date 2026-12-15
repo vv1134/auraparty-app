@@ -59,7 +59,7 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   // New accounts receive 1,000,000 Welcome Coins automatically; seed extra for store/gift/agency checks
   assert.equal(hostRes.data.user.coinBalance, 1000000);
   assert.equal(fanRes.data.user.coinBalance, 1000000);
-  srv.db.prepare('UPDATE users SET coin_balance = 15000000 WHERE id = ?').run(fanId);
+  srv.db.prepare('UPDATE users SET coin_balance = 80000000 WHERE id = ?').run(fanId);
 
   // 1. Store buy + equip + custom ID + New Gift & Welcome Mount catalogs
   const storeCatRes = await api(srv.baseUrl, '/api/store', { token: fanToken });
@@ -97,13 +97,13 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.equal(cidRes.status, 200);
   assert.equal(cidRes.data.user.customUid, '10000001');
 
-  // 2. All 9 games work in practice mode AND real coin mode (min bet 10,000 Coins)
+  // 2. All 9 games work in practice mode AND real coin mode (min bet 30,000 Coins)
   const gameIds = ['greedy_cat', 'lucky_olympus', 'lion_tiger', 'crash', 'fishing', 'slot_frenzy', 'chicken_cross', 'teen_patti', 'ludo'];
   for (const gameId of gameIds) {
     const pRes = await api(srv.baseUrl, '/api/games/play', {
       method: 'POST',
       token: fanToken,
-      body: { gameId, betAmount: 10000, practice: true },
+      body: { gameId, betAmount: 30000, practice: true },
     });
     assert.equal(pRes.status, 200);
     assert.equal(pRes.data.practice, true);
@@ -111,21 +111,21 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   const lowBetRejected = await api(srv.baseUrl, '/api/games/play', {
     method: 'POST',
     token: fanToken,
-    body: { gameId: 'greedy_cat', betAmount: 500, currency: 'COIN', practice: false, choice: { selectedId: 'tomato' } },
+    body: { gameId: 'greedy_cat', betAmount: 15000, currency: 'COIN', practice: false, choice: { selectedId: 'tomato' } },
   });
   assert.equal(lowBetRejected.status, 400);
 
   const coinGame = await api(srv.baseUrl, '/api/games/play', {
     method: 'POST',
     token: fanToken,
-    body: { gameId: 'greedy_cat', betAmount: 10000, currency: 'COIN', practice: false, choice: { selectedId: 'tomato' } },
+    body: { gameId: 'greedy_cat', betAmount: 30000, currency: 'COIN', practice: false, choice: { selectedId: 'tomato' } },
   });
   assert.equal(coinGame.status, 201);
 
   const tpPotGame = await api(srv.baseUrl, '/api/games/play', {
     method: 'POST',
     token: fanToken,
-    body: { gameId: 'teen_patti', betAmount: 10000, practice: true, choice: { pot: 'B' } },
+    body: { gameId: 'teen_patti', betAmount: 30000, practice: true, choice: { pot: 'B' } },
   });
   assert.equal(tpPotGame.status, 200);
   assert.equal(tpPotGame.data.detail?.mode, 'three_pots');
@@ -290,16 +290,16 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.equal(grantOfficial.status, 200);
   assert.ok(grantOfficial.data.badges.some((b) => b.badge_id === 'official'));
 
-  // Merchant sells 2,000,000 Real Coins to Host by UID -> Auto-unlocks VIP 1 & VIP 1 Frame!
-  srv.db.prepare('UPDATE users SET coin_balance = coin_balance + 3000000 WHERE id = ?').run(fanId);
+  // Merchant sells 4,000,000 Real Coins to Host by UID -> Auto-unlocks VIP 1 & VIP 1 Frame!
+  srv.db.prepare('UPDATE users SET coin_balance = coin_balance + 5000000 WHERE id = ?').run(fanId);
   const hostMeBefore = await api(srv.baseUrl, '/api/auth/me', { token: hostToken });
   const merchantSell = await api(srv.baseUrl, '/api/badges/merchant-sell', {
     method: 'POST',
     token: fanToken,
-    body: { buyerUid: hostMeBefore.data.user.uid, amountCoins: 2000000, note: 'Test VIP1 recharge purchase' },
+    body: { buyerUid: hostMeBefore.data.user.uid, amountCoins: 4000000, note: 'Test VIP1 recharge purchase' },
   });
   assert.equal(merchantSell.status, 201);
-  assert.equal(merchantSell.data.buyerCoinBalance, hostMeBefore.data.user.coinBalance + 2000000);
+  assert.equal(merchantSell.data.buyerCoinBalance, hostMeBefore.data.user.coinBalance + 4000000);
   assert.equal(merchantSell.data.buyer.vipLevel, 1);
 
   // Admin real-time ledger records Merchant transfer
@@ -427,8 +427,8 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   });
   assert.equal(appointMerchant.status, 201);
 
-  // CP relationship proposal (500,000 Coins) -> Host proposes to Fan -> Fan accepts
-  srv.db.prepare('UPDATE users SET coin_balance = coin_balance + 600000 WHERE id = ?').run(hostId);
+  // CP relationship proposal (3,000,000 Coins) -> Host proposes to Fan -> Fan accepts
+  srv.db.prepare('UPDATE users SET coin_balance = coin_balance + 3500000 WHERE id = ?').run(hostId);
   const cpPropose = await api(srv.baseUrl, '/api/relationships/propose', {
     method: 'POST',
     token: hostToken,
@@ -464,8 +464,8 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   });
   assert.equal(banOwnerFail.status, 403);
 
-  // Direct VIP 3 Purchase (10,000,000 Coins) + VIP 3 Profile Privacy + VIP 10 Anti-Kick
-  srv.db.prepare('UPDATE users SET coin_balance = 12000000 WHERE id = ?').run(hostId);
+  // Direct VIP 3 Purchase (20,000,000 Coins) + VIP 3 Profile Privacy + VIP 10 Anti-Kick
+  srv.db.prepare('UPDATE users SET coin_balance = 25000000 WHERE id = ?').run(hostId);
   const buyVip3 = await api(srv.baseUrl, '/api/wallet/buy-vip', {
     method: 'POST',
     token: hostToken,
@@ -509,30 +509,30 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.equal(exchRes.data.diamondBalance, 250);
   assert.equal(exchRes.data.coinBalance, 225);
 
-  // 11. Staggered XP leveling & Gamer Badges auto-unlock (50,000+ Real Coins wagered)
-  srv.db.prepare('UPDATE users SET xp = 0, user_level = 1, total_wagered = 0, coin_balance = 200000 WHERE id = ?').run(hostId);
+  // 11. Staggered XP leveling & Gamer Badges auto-unlock (150,000+ Real Coins wagered)
+  srv.db.prepare('UPDATE users SET xp = 0, user_level = 1, total_wagered = 0, coin_balance = 400000 WHERE id = ?').run(hostId);
   const wagerPlay = await api(srv.baseUrl, '/api/games/play', {
     method: 'POST',
     token: hostToken,
-    body: { gameId: 'greedy_cat', betAmount: 55000, currency: 'COIN', practice: false, choice: { stakes: { tomato: 55000 } } },
+    body: { gameId: 'greedy_cat', betAmount: 150000, currency: 'COIN', practice: false, choice: { stakes: { tomato: 150000 } } },
   });
   assert.equal(wagerPlay.status, 201);
-  assert.ok(wagerPlay.data.user.totalWagered >= 55000);
+  assert.ok(wagerPlay.data.user.totalWagered >= 150000);
   assert.ok(wagerPlay.data.user.badges.some((b) => b.badge_id === 'gamer_noob'));
   assert.ok(wagerPlay.data.user.userLevel < 5, 'Staggered curve prevents overnight level jumps');
 
-  // 12. Real Multiplayer Coins Wager Match (TTT 1v1 between Host & Fan) + Pot Settlement
+  // 12. Real Multiplayer Coins Wager Match (TTT 1v1 between Host & Fan, min 30,000) + Pot Settlement
   srv.db.prepare('UPDATE users SET coin_balance = 100000 WHERE id = ?').run(hostId);
   srv.db.prepare('UPDATE users SET coin_balance = 100000 WHERE id = ?').run(fanId);
   const mpCreate = await api(srv.baseUrl, '/api/multiplayer/tables', {
     method: 'POST',
     token: hostToken,
-    body: { gameType: 'ttt', mode: 'coins', stakeCoins: 20000, maxPlayers: 2, invitedUserId: fanId },
+    body: { gameType: 'ttt', mode: 'coins', stakeCoins: 30000, maxPlayers: 2, invitedUserId: fanId },
   });
   assert.equal(mpCreate.status, 201);
   const tableId = mpCreate.data.table.id;
   const hostAfterCreate = await api(srv.baseUrl, '/api/auth/me', { token: hostToken });
-  assert.equal(hostAfterCreate.data.user.coinBalance, 80000);
+  assert.equal(hostAfterCreate.data.user.coinBalance, 70000);
 
   const mpJoin = await api(srv.baseUrl, `/api/multiplayer/tables/${tableId}/join`, {
     method: 'POST',
@@ -541,7 +541,7 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.equal(mpJoin.status, 200);
   assert.equal(mpJoin.data.table.status, 'playing');
 
-  // Host (X): 0, Fan (O): 3, Host: 1, Fan: 4, Host: 2 -> Host wins 40,000 Coins pot (80K + 40K = 120K)!
+  // Host (X): 0, Fan (O): 3, Host: 1, Fan: 4, Host: 2 -> Host wins 60,000 Coins pot (70K + 60K = 130K)!
   await api(srv.baseUrl, `/api/multiplayer/tables/${tableId}/action`, { method: 'POST', token: hostToken, body: { action: 'ttt_move', payload: { cellIndex: 0 } } });
   await api(srv.baseUrl, `/api/multiplayer/tables/${tableId}/action`, { method: 'POST', token: fanToken, body: { action: 'ttt_move', payload: { cellIndex: 3 } } });
   await api(srv.baseUrl, `/api/multiplayer/tables/${tableId}/action`, { method: 'POST', token: hostToken, body: { action: 'ttt_move', payload: { cellIndex: 1 } } });
@@ -554,7 +554,7 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.equal(mpWin.status, 200);
   assert.equal(mpWin.data.table.status, 'finished');
   assert.equal(mpWin.data.table.winnerId, hostId);
-  assert.equal(mpWin.data.user.coinBalance, 120000);
+  assert.equal(mpWin.data.user.coinBalance, 130000);
 
   // Free Ludo / Carrom / Cards vs Bot tables verify cleanly
   for (const gameType of ['ludo', 'carrom', 'cards']) {
@@ -566,12 +566,29 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
     assert.equal(botMatch.status, 201);
     assert.equal(botMatch.data.table.status, 'playing');
     if (gameType === 'ludo') {
+      assert.deepEqual(botMatch.data.table.state.colors, ['red', 'green']);
       const rollRes = await api(srv.baseUrl, `/api/multiplayer/tables/${botMatch.data.table.id}/action`, {
         method: 'POST',
         token: fanToken,
         body: { action: 'ludo_roll', payload: {} },
       });
       assert.equal(rollRes.status, 200);
+      // Verify 13x13 44-tile Ludo finishes at exact step 47 (not old 57)
+      const ludRow = srv.db.prepare('SELECT state_json FROM multiplayer_tables WHERE id = ?').get(botMatch.data.table.id);
+      const stNearWin = JSON.parse(ludRow.state_json);
+      stNearWin.tokens = [[47, 47, 47, 45], [-1, -1, -1, -1]];
+      stNearWin.turnIndex = 0;
+      stNearWin.phase = 'move';
+      stNearWin.dice = 2;
+      srv.db.prepare('UPDATE multiplayer_tables SET state_json = ? WHERE id = ?').run(JSON.stringify(stNearWin), botMatch.data.table.id);
+      const winLudo = await api(srv.baseUrl, `/api/multiplayer/tables/${botMatch.data.table.id}/action`, {
+        method: 'POST',
+        token: fanToken,
+        body: { action: 'ludo_move', payload: { tokenIndex: 3 } },
+      });
+      assert.equal(winLudo.status, 200);
+      assert.equal(winLudo.data.table.status, 'finished');
+      assert.equal(winLudo.data.table.winnerId, fanId);
     } else if (gameType === 'cards') {
       assert.equal(botMatch.data.table.state.myHand.length, 7);
       assert.equal(botMatch.data.table.state.hands, undefined);
@@ -631,8 +648,8 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
     .all(roomId);
   assert.ok(roomMsgs.some((m) => m.content.includes('LUDO')));
 
-  // VIP 10 Anti-Kick test: upgrade Fan to VIP 10 (250,000,000 Coins) & verify Host cannot kick/ban Fan
-  srv.db.prepare('UPDATE users SET coin_balance = 260000000 WHERE id = ?').run(fanId);
+  // VIP 10 Anti-Kick test: upgrade Fan to VIP 10 (400,000,000 Coins) & verify Host cannot kick/ban Fan
+  srv.db.prepare('UPDATE users SET coin_balance = 420000000 WHERE id = ?').run(fanId);
   const buyVip10 = await api(srv.baseUrl, '/api/wallet/buy-vip', {
     method: 'POST',
     token: fanToken,
@@ -1126,14 +1143,14 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   });
   assert.equal(poorCreateAg.status, 400);
 
-  srv.db.prepare('UPDATE users SET coin_balance = 6000000 WHERE id = ?').run(agBossId);
+  srv.db.prepare('UPDATE users SET coin_balance = 15000000 WHERE id = ?').run(agBossId);
   const createAgRes = await api(srv.baseUrl, '/api/agency/create', {
     method: 'POST',
     token: agBossToken,
     body: { name: 'Empire Talent Agency', bio: '₹800 per 1L Diamonds' },
   });
   assert.equal(createAgRes.status, 201);
-  assert.equal(createAgRes.data.coinBalance, 5500000);
+  assert.equal(createAgRes.data.coinBalance, 12000000);
   assert.equal(createAgRes.data.agency.max_members, 100);
   const empAgencyId = createAgRes.data.agency.id;
   const empAgencyCode = createAgRes.data.agency.agency_code;
@@ -1449,7 +1466,7 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
 
   // Bot gameplay + bot-to-bot gift update bot profile only (NEVER platform_ledger or global rankings or events)
   srv.aiCast.playBotGameRound();
-  srv.db.prepare('UPDATE users SET coin_balance = 50000 WHERE is_bot = 1').run();
+  srv.db.prepare('UPDATE users SET coin_balance = 100000 WHERE is_bot = 1').run();
   const botGiftOut = srv.aiCast.performBotToBotGift('room_ai_vibes');
   assert.ok(botGiftOut);
 
@@ -1523,42 +1540,70 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   });
   assert.equal(dupClaim1M.status, 409);
 
-  // MD preservation + 1M Claim Offer check via initDatabase re-run migration on MD + Test User
-  const mdReg = await api(srv.baseUrl, '/api/auth/register', {
-    method: 'POST',
-    body: { name: 'MD', email: 'md@example.com', phone: '+919700000001', password: 'password123' },
-  });
-  assert.equal(mdReg.status, 201);
-  srv.db.prepare('UPDATE users SET coin_balance = 5555555, user_level = 9, vip_level = 4 WHERE id = ?').run(mdReg.data.user.id);
-  srv.db.prepare('UPDATE users SET coin_balance = 999999, user_level = 7, vip_level = 2 WHERE id = ?').run(extraReg.data.user.id);
-  srv.db.prepare("DELETE FROM schema_meta WHERE key = 'v116_reset_and_offer_v1'").run();
-
+  // MD preservation + Full Strip Reset (crowns/frames/badges/rooms/balances) + 1M Claim Offer check via v117_full_strip_reset_v1
   const { initDatabase } = await import('../src/db.mjs');
   const tmpMigPath = path.join(srv.uploadsDir, 'mig_check.sqlite');
   fs.rmSync(tmpMigPath, { force: true });
-  // Trigger ensureRoleColumnAndAdmin in-place by backing up & opening existing test DB only if file-backed; for :memory: verify SQL logic directly via file DB
   const fileDb = initDatabase(tmpMigPath, { admin: { email: 'admin@auraparty.app', password: 'Admin@Aura2026' } });
   fileDb.prepare(
-    `INSERT INTO users (id, uid, role, name, email, phone, password_hash, avatar_url, coin_balance, user_level, vip_level, invite_code, welcome_coins_claimed, created_at)
-     VALUES ('u_md', '5550001', 'user', 'MD', 'md@test.in', '+911111111111', 'x', '👑', 7777777, 12, 5, 'MDINV1', 1, '2026-01-01T00:00:00Z'),
-            ('u_tst', '5550002', 'user', 'Test User', 'test@test.in', '+912222222222', 'x', '🎧', 888888, 6, 3, 'TSTINV2', 1, '2026-01-01T00:00:00Z')`
+    `INSERT INTO users (id, uid, role, name, email, phone, password_hash, avatar_url, coin_balance, fun_coins, diamond_balance, xp, user_level, vip_level, vip_points, equipped_frame, equipped_enter_effect, equipped_badge, custom_uid, invite_code, welcome_coins_claimed, fun_coins_claimed, created_at)
+     VALUES ('u_md', '5550001', 'user', 'MD', 'md@test.in', '+911111111111', 'x', '👑', 7777777, 100000, 5000, 9999, 12, 5, 100000, 'vip_frame_5', 'vip_enter_5', 'vip_partner', '88888888', 'MDINV1', 1, 1, '2026-01-01T00:00:00Z'),
+            ('u_tst', '5550002', 'user', 'Test User', 'test@test.in', '+912222222222', 'x', '🎧', 888888, 200000, 3000, 5000, 6, 3, 20000000, 'vip_frame_3', 'vip_enter_3', 'vip_partner', '77777777', 'TSTINV2', 1, 1, '2026-01-01T00:00:00Z')`
   ).run();
-  fileDb.prepare("DELETE FROM schema_meta WHERE key = 'v116_reset_and_offer_v1'").run();
+  fileDb.prepare(
+    `INSERT INTO user_inventory (id, user_id, item_id, category, expires_at, created_at)
+     VALUES ('inv_md', 'u_md', 'vip_frame_5', 'frames', '2099-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+            ('inv_tst', 'u_tst', 'vip_frame_3', 'frames', '2099-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`
+  ).run();
+  fileDb.prepare(
+    `INSERT INTO user_badges (id, user_id, badge_id, granted_by, note, created_at)
+     VALUES ('bdg_md', 'u_md', 'vip_partner', 'admin', 'kept', '2026-01-01T00:00:00Z'),
+            ('bdg_tst', 'u_tst', 'vip_partner', 'admin', 'strip', '2026-01-01T00:00:00Z')`
+  ).run();
+  fileDb.prepare(
+    `INSERT INTO rooms (id, room_code, title, host_id, theme_id, category, room_level, heat_score, created_at)
+     VALUES ('rm_tst', '5550099', 'Test LV4 Room', 'u_tst', 'royal_gold', 'popular', 4, 15000, '2026-01-01T00:00:00Z')`
+  ).run();
+  fileDb.prepare("DELETE FROM schema_meta WHERE key IN ('v116_reset_and_offer_v1', 'v117_full_strip_reset_v1')").run();
   fileDb.close();
   const reinitDb = initDatabase(tmpMigPath, { admin: { email: 'admin@auraparty.app', password: 'Admin@Aura2026' } });
-  const mdRow = reinitDb.prepare("SELECT coin_balance, user_level, vip_level, welcome_coins_claimed FROM users WHERE id = 'u_md'").get();
-  const tstRow = reinitDb.prepare("SELECT coin_balance, user_level, vip_level, welcome_coins_claimed FROM users WHERE id = 'u_tst'").get();
-  const admRow = reinitDb.prepare("SELECT coin_balance, user_level, vip_level, welcome_coins_claimed FROM users WHERE role = 'super_admin'").get();
+  const mdRow = reinitDb.prepare("SELECT coin_balance, user_level, vip_level, equipped_frame, equipped_badge, custom_uid, welcome_coins_claimed, fun_coins_claimed FROM users WHERE id = 'u_md'").get();
+  const tstRow = reinitDb.prepare("SELECT coin_balance, fun_coins, diamond_balance, user_level, vip_level, vip_points, equipped_frame, equipped_enter_effect, equipped_badge, custom_uid, welcome_coins_claimed, fun_coins_claimed FROM users WHERE id = 'u_tst'").get();
+  const tstInvCnt = reinitDb.prepare("SELECT COUNT(*) AS cnt FROM user_inventory WHERE user_id = 'u_tst'").get().cnt;
+  const tstBdgCnt = reinitDb.prepare("SELECT COUNT(*) AS cnt FROM user_badges WHERE user_id = 'u_tst'").get().cnt;
+  const mdInvCnt = reinitDb.prepare("SELECT COUNT(*) AS cnt FROM user_inventory WHERE user_id = 'u_md'").get().cnt;
+  const mdBdgCnt = reinitDb.prepare("SELECT COUNT(*) AS cnt FROM user_badges WHERE user_id = 'u_md'").get().cnt;
+  const tstRoom = reinitDb.prepare("SELECT room_level, heat_score FROM rooms WHERE id = 'rm_tst'").get();
+  const admRow = reinitDb.prepare("SELECT coin_balance, user_level, vip_level, equipped_frame, equipped_badge, welcome_coins_claimed FROM users WHERE role = 'super_admin'").get();
   assert.equal(mdRow.coin_balance, 7777777);
   assert.equal(mdRow.user_level, 12);
   assert.equal(mdRow.vip_level, 5);
+  assert.equal(mdRow.equipped_frame, 'vip_frame_5');
+  assert.equal(mdRow.equipped_badge, 'vip_partner');
   assert.equal(mdRow.welcome_coins_claimed, 0);
+  assert.equal(mdRow.fun_coins_claimed, 0);
+  assert.equal(mdInvCnt, 1);
+  assert.equal(mdBdgCnt, 1);
   assert.equal(tstRow.coin_balance, 0);
+  assert.equal(tstRow.fun_coins, 0);
+  assert.equal(tstRow.diamond_balance, 0);
   assert.equal(tstRow.user_level, 1);
   assert.equal(tstRow.vip_level, 0);
+  assert.equal(tstRow.vip_points, 0);
+  assert.equal(tstRow.equipped_frame, '');
+  assert.equal(tstRow.equipped_enter_effect, '');
+  assert.equal(tstRow.equipped_badge, '');
+  assert.equal(tstRow.custom_uid, '');
   assert.equal(tstRow.welcome_coins_claimed, 0);
+  assert.equal(tstRow.fun_coins_claimed, 0);
+  assert.equal(tstInvCnt, 0);
+  assert.equal(tstBdgCnt, 0);
+  assert.equal(tstRoom.room_level, 1);
+  assert.equal(tstRoom.heat_score, 0);
   assert.equal(admRow.coin_balance, 0);
   assert.equal(admRow.user_level, 1);
+  assert.equal(admRow.equipped_frame, 'vip_frame_super_admin');
+  assert.equal(admRow.equipped_badge, 'super_admin');
   assert.equal(admRow.welcome_coins_claimed, 0);
   reinitDb.close();
 });

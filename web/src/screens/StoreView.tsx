@@ -283,7 +283,7 @@ export function StoreView({
                 }}
               >
                 <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-                  {isInfinityOwner ? 'Change ID (Free ∞)' : <>Change (<AuraIcon name="coin" size={13} />3,500)</>}
+                  {isInfinityOwner ? 'Change ID (Free ∞)' : <>Change (<AuraIcon name="coin" size={13} />5,000,000)</>}
                 </span>
               </button>
               <button
@@ -292,7 +292,7 @@ export function StoreView({
                 className="emerald-btn"
               >
                 <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-                  {isInfinityOwner ? 'Renew (Free ∞)' : <>Renew (<AuraIcon name="coin" size={13} />2,000)</>}
+                  {isInfinityOwner ? 'Renew (Free ∞)' : <>Renew (<AuraIcon name="coin" size={13} />3,000,000)</>}
                 </span>
               </button>
             </div>

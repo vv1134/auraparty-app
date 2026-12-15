@@ -28,7 +28,7 @@ const ITEMS: GreedyItem[] = [
   { id: 'corn', name: 'Royal Corn', iconName: 'corn', spriteUrl: '/assets/games/sprites/food_corn.png', multiplier: 5, group: 'salad', angle: 315 },
 ];
 
-const WAGERS = [10000, 50000, 100000, 500000, 1000000];
+const WAGERS = [30000, 100000, 300000, 1000000, 5000000];
 const VEG_IDS = ['tomato', 'pepper', 'carrot', 'corn'];
 const NONVEG_IDS = ['shrimp', 'meat', 'fish', 'chicken'];
 
@@ -53,9 +53,9 @@ export function GreedyCatGame({
   onToast,
   onBack,
 }: GreedyCatGameProps) {
-  const [useFunWallet, setUseFunWallet] = useState(user.coinBalance < 10000);
-  const [stakes, setStakes] = useState<Record<string, number>>({ tomato: 10000 });
-  const [chip, setChip] = useState<number>(10000);
+  const [useFunWallet, setUseFunWallet] = useState(user.coinBalance < 30000);
+  const [stakes, setStakes] = useState<Record<string, number>>({ tomato: 30000 });
+  const [chip, setChip] = useState<number>(30000);
   const [spinning, setSpinning] = useState(false);
   const [highlightIdx, setHighlightIdx] = useState<number>(0);
   const [countdown, setCountdown] = useState(18);
@@ -129,8 +129,8 @@ export function GreedyCatGame({
 
   const handleSpin = async () => {
     if (spinning) return;
-    if (totalWager < 10000) {
-      onToast('Minimum bet is 10,000 Coins! Select a plate, Salad (5x), or Non-Veg (10x–45x).');
+    if (totalWager < 30000) {
+      onToast('Minimum bet is 30,000 Coins! Select a plate, Salad (5x), or Non-Veg (10x–45x).');
       return;
     }
     if (availableBalance < totalWager) {

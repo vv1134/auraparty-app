@@ -71,7 +71,7 @@ export function MultiplayerLobby({
   const [activeTable, setActiveTable] = useState<MultiplayerTable | null>(null);
   const [gameType, setGameType] = useState<MultiplayerGameType>(initialGameType);
   const [mode, setMode] = useState<'free' | 'coins'>('free');
-  const [stakeCoins, setStakeCoins] = useState<number>(10000);
+  const [stakeCoins, setStakeCoins] = useState<number>(30000);
   const [maxPlayers, setMaxPlayers] = useState<number>(2);
   const [opponentMode, setOpponentMode] = useState<'open' | 'bot' | 'friend'>('open');
   const [invitedFriendId, setInvitedFriendId] = useState<string>('');
@@ -649,7 +649,7 @@ export function MultiplayerLobby({
 
         {mode === 'coins' ? (
           <div style={{ display: 'flex', gap: 5 }}>
-            {[10000, 50000, 100000, 500000, 1000000].map((amt) => (
+            {[30000, 100000, 300000, 1000000, 5000000].map((amt) => (
               <button
                 key={amt}
                 onClick={() => setStakeCoins(amt)}

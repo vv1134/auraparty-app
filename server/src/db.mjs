@@ -835,17 +835,77 @@ function ensureRoleColumnAndAdmin(db, config) {
     }
     db.prepare("UPDATE rooms SET room_level = 5 WHERE host_id = ? AND room_level < 5").run(adminId);
 
-    // One-time v11.6.0 rebalance:
-    // - Reset all non-MD users (including Test User & Aura Admin) to coin_balance=0, user_level=1, xp=0, vip_level=0
-    // - Preserve MD completely (no balance/level deduction) and unlock 1M Claim Offer for everyone
-    const v116Done = db.prepare("SELECT value FROM schema_meta WHERE key = 'v116_reset_and_offer_v1'").get();
-    if (!v116Done) {
+    // One-time v11.7.0 full reset & strip migration:
+    // - Reset ALL non-MD, non-super_admin users completely: zero coins/diamonds/fun/XP/wager, Lv.1, VIP 0,
+    //   and strip every owned/equipped crown, frame, vehicle, bubble, chat card, mic wave, theme, badge, custom ID, and room level
+    // - Preserve MD completely (all balances, XP, levels, VIP, crowns/frames untouched) & enable 1M Claim Offer
+    // - Keep Aura Admin (role='super_admin', UID 100) unlocked with AURA ∞ / VIP ∞ + Room Lv.5 while keeping wallet at 0 + 1M Claim Offer
+    const v117Done = db.prepare("SELECT value FROM schema_meta WHERE key = 'v117_full_strip_reset_v1'").get();
+    if (!v117Done) {
       const isMdSql = "(LOWER(TRIM(name)) = 'md' OR LOWER(TRIM(name)) LIKE 'md %' OR LOWER(TRIM(email)) LIKE 'md@%')";
+      const nonMdNonAdminWhere = `role != 'super_admin' AND NOT ${isMdSql}`;
       db.prepare(
         `UPDATE users
          SET coin_balance = 0,
              fun_coins = 0,
              diamond_balance = 0,
+             gem_balance = 0,
+             charm_score = 0,
+             xp = 0,
+             user_level = 1,
+             vip_level = 0,
+             vip_points = 0,
+             host_points = 0,
+             total_wagered = 0,
+             active_minutes = 0,
+             checkin_streak = 0,
+             last_checkin_date = '',
+             custom_uid = '',
+             vip_hide_profile = 0,
+             vip_stealth_mode = 0,
+             equipped_frame = '',
+             equipped_enter_effect = '',
+             equipped_chat_bubble = '',
+             equipped_mic_wave = '',
+             equipped_chat_card = '',
+             equipped_theme = '',
+             equipped_badge = '',
+             welcome_coins_claimed = 0,
+             fun_coins_claimed = 0
+         WHERE ${nonMdNonAdminWhere}`
+      ).run();
+      db.prepare(`DELETE FROM user_inventory WHERE user_id IN (SELECT id FROM users WHERE ${nonMdNonAdminWhere})`).run();
+      db.prepare(`DELETE FROM user_badges WHERE user_id IN (SELECT id FROM users WHERE ${nonMdNonAdminWhere})`).run();
+      db.prepare(`DELETE FROM badge_applications WHERE user_id IN (SELECT id FROM users WHERE ${nonMdNonAdminWhere})`).run();
+      db.prepare(
+        `UPDATE rooms
+         SET room_level = 1,
+             heat_score = 0,
+             peak_visitors = 1,
+             celebrity_seat_enabled = 0,
+             theme_id = 'emerald_palace'
+         WHERE host_id IN (SELECT id FROM users WHERE ${nonMdNonAdminWhere})`
+      ).run();
+      db.prepare(
+        `UPDATE room_rockets
+         SET level = 1,
+             progress_coins = 0,
+             total_launches = 0
+         WHERE room_id IN (SELECT id FROM rooms WHERE host_id IN (SELECT id FROM users WHERE ${nonMdNonAdminWhere}))`
+      ).run();
+      db.prepare(
+        `UPDATE room_seats
+         SET charm_in_room = 0
+         WHERE room_id IN (SELECT id FROM rooms WHERE host_id IN (SELECT id FROM users WHERE ${nonMdNonAdminWhere}))`
+      ).run();
+      db.prepare("UPDATE multiplayer_tables SET status = 'finished' WHERE game_type = 'ludo' AND status != 'finished'").run();
+      db.prepare(
+        `UPDATE users
+         SET coin_balance = 0,
+             fun_coins = 0,
+             diamond_balance = 0,
+             gem_balance = 0,
+             charm_score = 0,
              xp = 0,
              user_level = 1,
              vip_level = 0,
@@ -853,7 +913,7 @@ function ensureRoleColumnAndAdmin(db, config) {
              total_wagered = 0,
              welcome_coins_claimed = 0,
              fun_coins_claimed = 0
-         WHERE NOT ${isMdSql}`
+         WHERE role = 'super_admin' AND NOT ${isMdSql}`
       ).run();
       db.prepare(
         `UPDATE users
@@ -863,13 +923,14 @@ function ensureRoleColumnAndAdmin(db, config) {
       ).run();
       db.prepare("UPDATE rooms SET room_level = 5 WHERE host_id IN (SELECT id FROM users WHERE role = 'super_admin')").run();
       db.prepare("INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('v116_reset_and_offer_v1', ?)").run(now);
+      db.prepare("INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('v117_full_strip_reset_v1', ?)").run(now);
     }
     const agencyExists = db.prepare('SELECT COUNT(*) AS cnt FROM agencies').get().cnt;
     if (agencyExists === 0) {
       db.prepare(
         `INSERT INTO agencies (id, agency_code, name, owner_id, bio, logo_icon, member_count, max_members, total_points, monthly_diamonds, cycle_month, creation_fee_coins, created_at)
          VALUES ('agency_7150', '7150', 'Aapka Apna Pariwar', ?, 'Official AuraParty Creator Agency — Code: 7150 (₹800 per 1L Diamonds)', '🦁', 1, ?, 0, 0, ?, ?, ?)`
-      ).run(adminId, ECONOMY.AGENCY_MAX_MEMBERS || 100, currentCycleMonth(), ECONOMY.AGENCY_CREATION_FEE_COINS || 5000, now);
+      ).run(adminId, ECONOMY.AGENCY_MAX_MEMBERS || 100, currentCycleMonth(), ECONOMY.AGENCY_CREATION_FEE_COINS || 3000000, now);
       db.prepare(
         `INSERT OR IGNORE INTO agency_members (agency_id, user_id, role, joined_at) VALUES ('agency_7150', ?, 'owner', ?)`
       ).run(adminId, now);
@@ -882,7 +943,7 @@ function ensureRoleColumnAndAdmin(db, config) {
       ['max_members', `INTEGER NOT NULL DEFAULT ${ECONOMY.AGENCY_MAX_MEMBERS || 100}`],
       ['monthly_diamonds', 'INTEGER NOT NULL DEFAULT 0'],
       ['cycle_month', "TEXT NOT NULL DEFAULT ''"],
-      ['creation_fee_coins', `INTEGER NOT NULL DEFAULT ${ECONOMY.AGENCY_CREATION_FEE_COINS || 5000}`],
+      ['creation_fee_coins', `INTEGER NOT NULL DEFAULT ${ECONOMY.AGENCY_CREATION_FEE_COINS || 3000000}`],
     ];
     for (const [col, def] of agAdd) {
       if (!agCols.some((c) => c.name === col)) {
@@ -1138,7 +1199,7 @@ function seedInitialData(db) {
   ).run(
     'ntc_games_launch',
     '🎮 Game Center Open: 10+ Arcade & Social Games!',
-    `Play with your Free Welcome Coins or claim ${(ECONOMY.FUN_BONUS_COINS || 10000000).toLocaleString()} Fun Coins for practice rounds — stakes start from 10,000 Coins across Greedy Cat, Ludo, Carrom & more!`,
+    `Play with your Free Welcome Coins or claim ${(ECONOMY.FUN_BONUS_COINS || 10000000).toLocaleString()} Fun Coins for practice rounds — stakes start from 30,000 Coins across Greedy Cat, Ludo, Carrom & more!`,
     now
   );
 }

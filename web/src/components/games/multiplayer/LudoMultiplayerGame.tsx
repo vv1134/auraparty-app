@@ -39,10 +39,10 @@ const COLOR_HEX: Record<string, { bg: string; glow: string }> = {
   blue: { bg: '#2563eb', glow: '#60a5fa' },
 };
 
-// Exact cell centers (%) measured on the 13x13 (5 + 3 + 5) Baroque Ludo board asset
-const GRID_PCT = [5.03, 12.35, 19.68, 27.0, 34.33, 42.0, 49.95, 57.9, 65.59, 72.93, 80.27, 87.62, 94.96];
+// Exact cell centers (%) measured on the 13x13 (5 + 3 + 5) 680x680 Baroque Ludo board asset
+const GRID_PCT = [4.56, 12.06, 19.41, 27.06, 34.78, 41.95, 49.93, 57.95, 65.15, 72.79, 80.44, 87.57, 95.07];
 
-// 44-tile clockwise outer perimeter [rowIdx, colIdx] in 0..12 grid
+// 44-tile clockwise outer perimeter [rowIdx, colIdx] in 0..12 grid (11 tiles per quadrant = 1 integer step each)
 const PERIM_44: Array<[number, number]> = [
   [5, 1], [5, 2], [5, 3], [5, 4],
   [4, 5], [3, 5], [2, 5], [1, 5], [0, 5],
@@ -58,57 +58,42 @@ const PERIM_44: Array<[number, number]> = [
   [6, 0], [5, 0],
 ];
 
-const LOCAL_QUADRANT_POS = [0, 0.85, 1.7, 2.55, 3.4, 4.25, 5.1, 6.0, 6.9, 7.8, 8.7, 9.45, 10.15];
-
+// 4 exact colored home stretch cells per seat (step 43..46), ordered clockwise [Red, Green, Blue, Yellow]
 const HOME_LANES: Array<Array<[number, number]>> = [
-  [[6, 1], [6, 2], [6, 3], [6, 4], [6, 4.65], [6, 5.2]],
-  [[1, 6], [2, 6], [3, 6], [4, 6], [4.65, 6], [5.2, 6]],
-  [[6, 11], [6, 10], [6, 9], [6, 8], [6, 7.35], [6, 6.8]],
-  [[11, 6], [10, 6], [9, 6], [8, 6], [7.35, 6], [6.8, 6]],
+  [[6, 1], [6, 2], [6, 3], [6, 4]],
+  [[1, 6], [2, 6], [3, 6], [4, 6]],
+  [[6, 11], [6, 10], [6, 9], [6, 8]],
+  [[11, 6], [10, 6], [9, 6], [8, 6]],
 ];
 
+const LUDO_HOME_STEP = 47;
+
+// Center home triangle finish coordinates (%) per seat [Red, Green, Blue, Yellow]
 const FINISH_CENTER_PCT: Array<[number, number]> = [
-  [49.95, 43.2],
-  [43.2, 49.95],
-  [49.95, 56.7],
-  [56.7, 49.95],
+  [49.93, 42.6],
+  [42.6, 49.93],
+  [49.93, 57.3],
+  [57.3, 49.93],
 ];
 
+// Exact yard socket centers (%) clockwise: Top-Left Red -> Top-Right Green -> Bottom-Right Blue -> Bottom-Left Yellow
 const YARD_DOCK_PCT: Array<Array<[number, number]>> = [
-  [[12.55, 12.55], [12.55, 25.73], [25.73, 12.55], [25.73, 25.73]],
-  [[12.55, 73.29], [12.55, 86.47], [25.73, 73.29], [25.73, 86.47]],
-  [[73.29, 73.29], [73.29, 86.47], [86.47, 73.29], [86.47, 86.47]],
-  [[73.29, 12.55], [73.29, 25.73], [86.47, 12.55], [86.47, 25.73]],
+  [[12.9, 12.7], [12.9, 26.8], [26.6, 12.9], [26.7, 26.7]],
+  [[12.9, 73.4], [12.9, 86.8], [26.6, 73.3], [26.7, 86.8]],
+  [[73.6, 73.0], [73.6, 86.8], [87.4, 73.0], [87.4, 86.8]],
+  [[73.6, 12.9], [73.6, 26.7], [87.4, 12.9], [87.4, 26.7]],
 ];
-
-function gridCoordToPct(val: number): number {
-  const clamped = Math.max(0, Math.min(12, val));
-  const lo = Math.floor(clamped);
-  const hi = Math.min(12, lo + 1);
-  const t = clamped - lo;
-  return GRID_PCT[lo] + (GRID_PCT[hi] - GRID_PCT[lo]) * t;
-}
 
 function getTokenCenterPct(seatIdx: number, tokenIdx: number, step: number): [number, number] {
   const s = seatIdx % 4;
   if (step < 0) return YARD_DOCK_PCT[s][tokenIdx % 4];
-  if (step <= 50) {
-    const startPerim = s * 11;
-    const quadrant = Math.floor(step / 13);
-    const local = step % 13;
-    const pFloat = (startPerim + quadrant * 11 + LOCAL_QUADRANT_POS[local]) % 44;
-    const i0 = Math.floor(pFloat) % 44;
-    const i1 = (i0 + 1) % 44;
-    const frac = pFloat - Math.floor(pFloat);
-    const [r0, c0] = PERIM_44[i0];
-    const [r1, c1] = PERIM_44[i1];
-    const r = Math.abs(r1 - r0) <= 1 ? r0 + (r1 - r0) * frac : r0;
-    const c = Math.abs(c1 - c0) <= 1 ? c0 + (c1 - c0) * frac : c0;
-    return [gridCoordToPct(r), gridCoordToPct(c)];
+  if (step <= 42) {
+    const [r, c] = PERIM_44[(s * 11 + step) % 44];
+    return [GRID_PCT[r], GRID_PCT[c]];
   }
-  if (step <= 56) {
-    const [r, c] = HOME_LANES[s][Math.min(5, step - 51)];
-    return [gridCoordToPct(r), gridCoordToPct(c)];
+  if (step <= 46) {
+    const [r, c] = HOME_LANES[s][Math.min(3, step - 43)];
+    return [GRID_PCT[r], GRID_PCT[c]];
   }
   return FINISH_CENTER_PCT[s];
 }
@@ -256,7 +241,7 @@ export function LudoMultiplayerGame({ tableId, players, currentUserId, state, di
   const canMoveToken = (seatIdx: number, tokenIdx: number) => {
     if (!isMyTurn || seatIdx !== mySeat || state.phase !== 'move' || !state.dice) return false;
     const pos = displayTokens[seatIdx]?.[tokenIdx] ?? state.tokens[seatIdx]?.[tokenIdx] ?? -1;
-    return (pos === -1 && state.dice === 6) || (pos >= 0 && pos + state.dice <= 57);
+    return (pos === -1 && state.dice === 6) || (pos >= 0 && pos + state.dice <= LUDO_HOME_STEP);
   };
 
   const coordBuckets = new Map<string, Array<{ seatIdx: number; tokenIdx: number; color: string; topPct: number; leftPct: number; movable: boolean; hopping: boolean }>>();
@@ -290,7 +275,7 @@ export function LudoMultiplayerGame({ tableId, players, currentUserId, state, di
           const active = idx === state.turnIndex && !visualLock;
           const isMe = idx === mySeat;
           const col = COLOR_HEX[state.colors?.[idx] || 'red'];
-          const homeCount = (displayTokens?.[idx] || []).filter((t) => t === 57).length;
+          const homeCount = (displayTokens?.[idx] || []).filter((t) => t >= LUDO_HOME_STEP).length;
           return (
             <div
               key={p.id}
@@ -386,7 +371,7 @@ export function LudoMultiplayerGame({ tableId, players, currentUserId, state, di
                     position: 'absolute',
                     left: `${tk.leftPct + offsetX}%`,
                     top: `${tk.topPct + offsetY}%`,
-                    transform: `translate(-50%, ${tk.hopping ? '-72%' : '-56%'}) scale(${tk.hopping ? 1.32 : tk.movable ? 1.24 : 1})`,
+                    transform: `translate(-50%, ${tk.hopping ? '-84%' : '-68%'}) scale(${tk.hopping ? 1.32 : tk.movable ? 1.24 : 1})`,
                     background: 'transparent',
                     border: 'none',
                     padding: 0,

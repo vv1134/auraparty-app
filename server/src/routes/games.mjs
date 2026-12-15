@@ -394,8 +394,8 @@ export function createGamesRouter({ db, requireAuth, broadcastGlobal }) {
       return res.status(400).json({ error: parsed.error.issues[0].message });
     }
     const { gameId, betAmount, currency, practice, choice } = parsed.data;
-    if (!practice && betAmount < 10000) {
-      return res.status(400).json({ error: 'Minimum game wager is 10,000 Coins' });
+    if (!practice && betAmount < 30000) {
+      return res.status(400).json({ error: 'Minimum game wager is 30,000 Coins' });
     }
     const resolver = GAME_RESOLVERS[gameId];
     if (!resolver) return res.status(404).json({ error: 'Game not found' });

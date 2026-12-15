@@ -21,9 +21,10 @@ const actionSchema = z.object({
   payload: z.record(z.any()).optional().default({}),
 });
 
-const LUDO_COLORS = ['red', 'green', 'yellow', 'blue'];
-const LUDO_STARTS = [0, 13, 26, 39];
-const LUDO_SAFE_TILES = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
+const LUDO_COLORS = ['red', 'green', 'blue', 'yellow'];
+const LUDO_STARTS = [0, 11, 22, 33];
+const LUDO_SAFE_TILES = new Set([0, 9, 11, 18, 20, 22, 31, 33, 40, 42]);
+const LUDO_HOME_STEP = 47;
 const CARD_COLORS = ['red', 'emerald', 'gold', 'sapphire'];
 const TTT_LINES = [
   [0, 1, 2],
@@ -147,8 +148,8 @@ function createInitialGameState(gameType, players) {
 }
 
 function getLudoGlobalTile(seatIdx, relStep) {
-  if (relStep < 0 || relStep > 50) return -1;
-  return (LUDO_STARTS[seatIdx % 4] + relStep) % 52;
+  if (relStep < 0 || relStep > 42) return -1;
+  return (LUDO_STARTS[seatIdx % 4] + relStep) % 44;
 }
 
 function getLudoMovableTokens(tokens, dice) {
@@ -157,7 +158,7 @@ function getLudoMovableTokens(tokens, dice) {
   for (let i = 0; i < tokens.length; i++) {
     const pos = tokens[i];
     if (pos === -1 && dice === 6) res.push(i);
-    else if (pos >= 0 && pos + dice <= 57) res.push(i);
+    else if (pos >= 0 && pos + dice <= LUDO_HOME_STEP) res.push(i);
   }
   return res;
 }
@@ -268,21 +269,21 @@ function applySingleGameStep({ gameType, players, state, seatIdx, action, payloa
         captured: capturedList,
       };
 
-      if (next.tokens[seatIdx].every((p) => p === 57)) {
+      if (next.tokens[seatIdx].every((p) => p === LUDO_HOME_STEP)) {
         winnerId = player.id;
         next.dice = null;
         next.lastEvent = `👑 ${player.name} brought all 4 pieces home and WON!`;
         return { nextState: next, winnerId, draw };
       }
 
-      const bonusTurn = dice === 6 || Boolean(capturedName) || newPos === 57;
+      const bonusTurn = dice === 6 || Boolean(capturedName) || newPos === LUDO_HOME_STEP;
       next.consecutiveSixes = dice === 6 ? next.consecutiveSixes + 1 : 0;
       next.dice = null;
       next.phase = 'roll';
       if (bonusTurn) {
         next.lastEvent = capturedName
           ? `💥 ${player.name} captured ${capturedName}'s token! Bonus roll!`
-          : newPos === 57
+          : newPos === LUDO_HOME_STEP
           ? `🏠 ${player.name} reached HOME! Bonus roll!`
           : `🎲 ${player.name} rolled 6! Roll again.`;
       } else {
@@ -891,7 +892,7 @@ export function createMultiplayerRouter({ db, requireAuth, broadcastToRoom, noti
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
     const data = parsed.data;
     const maxPlayers = data.gameType === 'ttt' ? 2 : data.maxPlayers;
-    const stakeCoins = data.mode === 'coins' ? Math.max(10000, data.stakeCoins) : 0;
+    const stakeCoins = data.mode === 'coins' ? Math.max(30000, data.stakeCoins) : 0;
     if (data.mode === 'coins' && data.withBot) {
       return res.status(400).json({ error: 'Practice bots are only available in Free Play mode' });
     }

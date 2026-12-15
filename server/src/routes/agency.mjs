@@ -140,7 +140,7 @@ export function createAgencyRouter({ db, requireAuth, notifyUser }) {
   router.get('/list', requireAuth, (req, res) => {
     res.json({
       agencies: listAllAgencies(db),
-      creationFeeCoins: ECONOMY.AGENCY_CREATION_FEE_COINS || 5000,
+      creationFeeCoins: ECONOMY.AGENCY_CREATION_FEE_COINS || 3000000,
       maxMembersCap: ECONOMY.AGENCY_MAX_MEMBERS || 100,
     });
   });
@@ -227,7 +227,7 @@ export function createAgencyRouter({ db, requireAuth, notifyUser }) {
       myMonthlyHostDiamonds,
       myMonthlyHostInr: diamondsToAgencyInr(myMonthlyHostDiamonds),
       agenciesList,
-      creationFeeCoins: ECONOMY.AGENCY_CREATION_FEE_COINS || 5000,
+      creationFeeCoins: ECONOMY.AGENCY_CREATION_FEE_COINS || 3000000,
       maxMembersCap: ECONOMY.AGENCY_MAX_MEMBERS || 100,
       salaryChart: {
         cycleMonth: cycle,
@@ -251,7 +251,7 @@ export function createAgencyRouter({ db, requireAuth, notifyUser }) {
     }
 
     const { name, bio, logoIcon } = parsed.data;
-    const feeCoins = ECONOMY.AGENCY_CREATION_FEE_COINS || 5000;
+    const feeCoins = ECONOMY.AGENCY_CREATION_FEE_COINS || 3000000;
     const maxMembers = ECONOMY.AGENCY_MAX_MEMBERS || 100;
     const id = `ag_${crypto.randomUUID().slice(0, 8)}`;
     let code = String(1000 + crypto.randomInt(8999));

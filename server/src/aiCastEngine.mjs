@@ -519,7 +519,7 @@ export function createAiCastEngine({ db, broadcastToRoom }) {
     const gift =
       affordableGifts.length > 0
         ? affordableGifts[crypto.randomInt(0, affordableGifts.length)]
-        : GIFT_CATALOG.find((g) => g.id === 'gift_rose');
+        : GIFT_CATALOG.find((g) => g.id === 'gift_heart') || GIFT_CATALOG[0];
     if (!gift || sender.coin_balance < gift.coinCost) return null;
 
     const totalCoins = gift.coinCost;

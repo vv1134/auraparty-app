@@ -168,7 +168,7 @@ test('AuraParty full backend lifecycle: Auth, Cashfree Webhook, Atomic Gifting, 
   const giftRes = await api(srv.baseUrl, '/api/gifts/send', {
     method: 'POST',
     token: senderToken,
-    body: { roomId, recipientId: creatorUser.id, giftId: 'gift_palace', quantity: 1 },
+    body: { roomId, recipientId: creatorUser.id, giftId: 'gift_bag', quantity: 1 },
   });
   assert.equal(giftRes.status, 201);
   assert.equal(giftRes.data.senderCoinBalance, 19500000);
@@ -183,8 +183,8 @@ test('AuraParty full backend lifecycle: Auth, Cashfree Webhook, Atomic Gifting, 
   });
   assert.equal(nonAgencyOwnerPayout.status, 403);
 
-  // Creator uses welcome Coins (500,000 fee) to open their Agency, then verify KYC -> unverified vs verified payout
-  srv.db.prepare('UPDATE users SET coin_balance = coin_balance + 500000 WHERE id = ?').run(creatorUser.id);
+  // Creator uses welcome Coins + seeded balance (3,000,000 fee) to open their Agency, then verify KYC -> unverified vs verified payout
+  srv.db.prepare('UPDATE users SET coin_balance = coin_balance + 3000000 WHERE id = ?').run(creatorUser.id);
   const createAgencyRes = await api(srv.baseUrl, '/api/agency/create', {
     method: 'POST',
     token: creatorToken,
