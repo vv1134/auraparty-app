@@ -1737,4 +1737,97 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   pkHostWs.terminate();
   pkFanWs.terminate();
   await new Promise((r) => setTimeout(r, 60));
+
+  // v12.1.0: Coin-Aligned User Level Scaling (1L-2L Gifts stay Lv.2, never Lv.40!), Smart Game Bots & Royal Roulette
+  const { calculateLevelFromXp } = await import('../src/config.mjs');
+  assert.equal(calculateLevelFromXp(0), 1);
+  assert.equal(calculateLevelFromXp(200000), 2);
+  assert.equal(calculateLevelFromXp(4000000), 7);
+  assert.ok(calculateLevelFromXp(152100000) >= 40);
+
+  const lvlRes = await api(srv.baseUrl, '/api/auth/register', {
+    method: 'POST',
+    body: { name: 'Level Tester', email: 'lvl.test@example.com', phone: '+919866661111', password: 'password123', gender: 'male', age: 25 },
+  });
+  assert.equal(lvlRes.status, 201);
+  const lvlToken = lvlRes.data.token;
+  await api(srv.baseUrl, '/api/gifts/send', {
+    method: 'POST',
+    token: lvlToken,
+    body: { roomId: pkRoomId, recipientId: adminRow.id, giftId: 'gift_gem', quantity: 2 },
+  });
+  const lvlAfterGift = await api(srv.baseUrl, '/api/auth/me', { token: lvlToken });
+  assert.ok(lvlAfterGift.data.user.userLevel <= 3, `2L gift must stay realistic (<= Lv.3), got Lv.${lvlAfterGift.data.user.userLevel}`);
+
+  // Smart Bots unit checks (Ludo spawns 2nd piece on 6 + prioritizes capture, TTT blocks/wins via Minimax, Carrom 2D physics)
+  const { chooseBestLudoToken, chooseBestTttCell, planSmartCarromShot } = await import('../src/routes/gameAiEngine.mjs');
+  const ludoSpawnPick = chooseBestLudoToken({
+    tokensBySeat: [[5, 14, -1, -1], [4, -1, -1, -1]],
+    seatIdx: 1,
+    dice: 6,
+    movable: [0, 1, 2, 3],
+    safeTiles: new Set([0, 9, 11, 18, 20, 22, 31, 33, 40, 42]),
+    homeStep: 47,
+    getGlobalTile: (s, rel) => (rel < 0 || rel > 42 ? -1 : ([0, 11, 22, 33][s % 4] + rel) % 44),
+  });
+  assert.ok(ludoSpawnPick >= 1, `Smart Ludo AI should spawn a new piece on 6 instead of blindly looping #0 (picked #${ludoSpawnPick})`);
+
+  const ludoCapturePick = chooseBestLudoToken({
+    tokensBySeat: [[16, -1, -1, -1], [1, 10, -1, -1]],
+    seatIdx: 1,
+    dice: 4,
+    movable: [0, 1],
+    safeTiles: new Set([0, 9, 11, 18, 20, 22, 31, 33, 40, 42]),
+    homeStep: 47,
+    getGlobalTile: (s, rel) => (rel < 0 || rel > 42 ? -1 : ([0, 11, 22, 33][s % 4] + rel) % 44),
+  });
+  assert.equal(ludoCapturePick, 0, 'Smart Ludo AI should prioritize capturing exposed enemy at tile 16');
+
+  const tttBlock = chooseBestTttCell(['X', 'X', null, null, 'O', null, null, null, null], 'O', 'X');
+  assert.equal(tttBlock, 2, 'Smart TTT Minimax AI must block opponent winning line');
+
+  const carromShot = planSmartCarromShot({
+    pucks: [{ id: 'p_target', color: 'white', x: 310, y: 90, pocketed: false }, { id: 'queen', color: 'queen', x: 200, y: 200, pocketed: false }],
+    queenPendingSeat: null,
+  }, 0);
+  assert.ok(carromShot && Number.isFinite(carromShot.vx) && Array.isArray(carromShot.sim.pucks));
+
+  // Royal Roulette 5-Round Multiplayer vs Smart Bot
+  const roulCreate = await api(srv.baseUrl, '/api/multiplayer/tables', {
+    method: 'POST',
+    token: lvlToken,
+    body: { gameType: 'roulette', mode: 'free', maxPlayers: 2, withBot: true },
+  });
+  assert.equal(roulCreate.status, 201);
+  assert.equal(roulCreate.data.table.state.round, 1);
+  assert.equal(roulCreate.data.table.state.luckyNumbers.length, 3);
+  const roulId = roulCreate.data.table.id;
+
+  const overBetTry = await api(srv.baseUrl, `/api/multiplayer/tables/${roulId}/action`, {
+    method: 'POST',
+    token: lvlToken,
+    body: { action: 'roulette_spin', payload: { bets: [{ target: 'red', amount: 999999 }] } },
+  });
+  assert.equal(overBetTry.status, 400);
+
+  let roulTbl = roulCreate.data.table;
+  for (let round = 1; round <= 5 && roulTbl.status === 'playing'; round++) {
+    const spinRes = await api(srv.baseUrl, `/api/multiplayer/tables/${roulId}/action`, {
+      method: 'POST',
+      token: lvlToken,
+      body: {
+        action: 'roulette_spin',
+        payload: {
+          bets: [
+            { target: 'red', amount: 500 },
+            { target: `n:${roulTbl.state.luckyNumbers[0].num}`, amount: 100 },
+          ],
+        },
+      },
+    });
+    assert.equal(spinRes.status, 200);
+    roulTbl = spinRes.data.table;
+    assert.ok(roulTbl.state.lastSpin && roulTbl.state.lastSpin.winNum >= 0 && roulTbl.state.lastSpin.winNum <= 36);
+  }
+  assert.equal(roulTbl.status, 'finished');
 });

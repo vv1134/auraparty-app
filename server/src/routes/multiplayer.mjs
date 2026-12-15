@@ -4,9 +4,21 @@ import { z } from 'zod';
 import { adjustBalance, applyUserProgression, getUserBadges, runInTransaction } from '../db.mjs';
 import { recordEventProgress } from '../eventsEngine.mjs';
 import { sanitizeUser } from '../auth.mjs';
+import {
+  chooseBestCardsMove,
+  chooseBestLudoToken,
+  chooseBestTttCell,
+  computeRouletteBetReturn,
+  createInitialRouletteState,
+  generateRoyalLuckyNumbers,
+  generateSmartRouletteBotBets,
+  getRouletteColor,
+  isValidRouletteTarget,
+  planSmartCarromShot,
+} from './gameAiEngine.mjs';
 
 const createTableSchema = z.object({
-  gameType: z.enum(['ludo', 'ttt', 'carrom', 'cards']),
+  gameType: z.enum(['ludo', 'ttt', 'carrom', 'cards', 'roulette']),
   mode: z.enum(['free', 'coins']).default('free'),
   stakeCoins: z.number().int().min(0).max(50_000_000).default(0),
   maxPlayers: z.number().int().min(2).max(4).default(2),
@@ -128,6 +140,9 @@ function createInitialGameState(gameType, players) {
       lastShot: null,
       lastEvent: `${players[0]?.name || 'Striker'} to break!`,
     };
+  }
+  if (gameType === 'roulette') {
+    return createInitialRouletteState(players);
   }
   // Royal Color Cards (UNO style)
   const deck = buildCardDeck();
@@ -483,17 +498,129 @@ function applySingleGameStep({ gameType, players, state, seatIdx, action, payloa
     throw Object.assign(new Error('Invalid card action'), { statusCode: 400 });
   }
 
+  if (gameType === 'roulette') {
+    if (action !== 'roulette_spin') {
+      throw Object.assign(new Error('Invalid Roulette action'), { statusCode: 400 });
+    }
+    const myChips = Math.max(0, Math.floor(Number(next.chips?.[seatIdx] || 0)));
+    if (next.ready?.[seatIdx] && players.some((p, i) => !p.isBot && !next.ready[i] && Number(next.chips[i] || 0) > 0)) {
+      throw Object.assign(new Error('Wait for remaining players to place bets'), { statusCode: 400 });
+    }
+
+    const rawBets = Array.isArray(payload.bets) ? payload.bets.slice(0, 28) : [];
+    const cleanBets = [];
+    let betSum = 0;
+    for (const b of rawBets) {
+      const target = String(b?.target || '');
+      const amount = Math.floor(Number(b?.amount || 0));
+      if (!isValidRouletteTarget(target) || amount <= 0) continue;
+      if (betSum + amount > myChips) {
+        throw Object.assign(new Error('Total bet exceeds your table chips'), { statusCode: 400 });
+      }
+      betSum += amount;
+      cleanBets.push({ target, amount });
+    }
+    if (myChips > 0 && cleanBets.length === 0) {
+      throw Object.assign(new Error('Place at least one chip on the table before spinning!'), { statusCode: 400 });
+    }
+
+    next.pendingBets[seatIdx] = cleanBets;
+    next.ready[seatIdx] = true;
+
+    const waitingHuman = players.some(
+      (p, idx) => !p.isBot && !next.ready[idx] && Number(next.chips[idx] || 0) > 0
+    );
+    if (waitingHuman) {
+      next.lastEvent = `🎰 ${player.name} locked ${betSum.toLocaleString()} chips! Waiting for opponent...`;
+      return { nextState: next, winnerId: null, draw: false };
+    }
+
+    // All humans locked -> bots place smart Jili bets & wheel spins!
+    for (let i = 0; i < players.length; i++) {
+      if (players[i].isBot) {
+        next.pendingBets[i] = generateSmartRouletteBotBets(
+          next.chips[i],
+          next.history || [],
+          next.luckyNumbers || []
+        );
+        next.ready[i] = true;
+      }
+    }
+
+    const winNum = crypto.randomInt(37);
+    const winColor = getRouletteColor(winNum);
+    const luckyNumbers = next.luckyNumbers || [];
+    const luckyHit = luckyNumbers.find((ln) => ln.num === winNum) || null;
+    const perSeatResults = players.map((p, idx) => {
+      const seatBets = next.pendingBets[idx] || [];
+      let wagered = 0;
+      let returned = 0;
+      for (const b of seatBets) {
+        wagered += b.amount;
+        returned += computeRouletteBetReturn(b.target, b.amount, winNum, luckyNumbers);
+      }
+      const prevChips = Number(next.chips[idx] || 0);
+      next.chips[idx] = Math.max(0, prevChips - wagered + returned);
+      return {
+        seatIdx: idx,
+        name: p.name,
+        wagered,
+        returned,
+        net: returned - wagered,
+        chipsAfter: next.chips[idx],
+      };
+    });
+
+    const spinSummary = {
+      round: next.round,
+      winNum,
+      winColor,
+      luckyMult: luckyHit?.mult || null,
+      results: perSeatResults,
+      seq: next.seq,
+    };
+    next.lastSpin = spinSummary;
+    next.history = [...(next.history || []).slice(-19), { round: next.round, num: winNum, color: winColor, luckyMult: luckyHit?.mult || null }];
+
+    const aliveSeats = next.chips.filter((c) => Number(c) > 0).length;
+    const matchEnded = next.round >= (next.totalRounds || 5) || aliveSeats <= 1;
+
+    if (matchEnded) {
+      const maxChips = Math.max(...next.chips);
+      const topSeats = next.chips
+        .map((c, idx) => ({ c, idx }))
+        .filter((x) => x.c === maxChips);
+      if (topSeats.length > 1) {
+        draw = true;
+        next.lastEvent = `🎡 ${winNum} ${winColor.toUpperCase()}! 🤝 Match Draw at ${maxChips.toLocaleString()} chips!`;
+      } else {
+        const winSeat = topSeats[0].idx;
+        winnerId = players[winSeat].id;
+        next.lastEvent = `🎡 ${winNum} ${winColor.toUpperCase()}${luckyHit ? ` (${luckyHit.mult}x!)` : ''}! 👑 ${players[winSeat].name} WINS (${maxChips.toLocaleString()} chips)!`;
+      }
+      return { nextState: next, winnerId, draw };
+    }
+
+    next.round += 1;
+    next.pendingBets = players.map(() => []);
+    next.ready = players.map((p) => Boolean(p.isBot));
+    next.luckyNumbers = generateRoyalLuckyNumbers();
+    next.lastEvent = `🎡 Pocket ${winNum} (${winColor.toUpperCase()}${luckyHit ? ` ⚡${luckyHit.mult}x` : ''})! Round ${next.round}/${next.totalRounds} Open!`;
+    return { nextState: next, winnerId: null, draw: false };
+  }
+
   throw Object.assign(new Error('Unsupported game'), { statusCode: 400 });
 }
 
-function computeSingleBotStep({ gameType, players, state }) {
+function computeSingleBotStep({ gameType, players, state, carromPlan = null }) {
   const bot = players[state?.turnIndex];
   if (!bot || !bot.isBot) return null;
 
   if (gameType === 'ttt') {
-    const empties = state.board.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
-    if (empties.length === 0) return null;
-    const pick = empties.includes(4) ? 4 : empties[crypto.randomInt(empties.length)];
+    const botMark = state.turnIndex === 0 ? 'X' : 'O';
+    const oppMark = botMark === 'X' ? 'O' : 'X';
+    const pick = chooseBestTttCell([...state.board], botMark, oppMark);
+    if (pick < 0) return null;
     return applySingleGameStep({ gameType, players, state, seatIdx: state.turnIndex, action: 'ttt_move', payload: { cellIndex: pick } });
   }
 
@@ -503,50 +630,60 @@ function computeSingleBotStep({ gameType, players, state }) {
     }
     const movable = getLudoMovableTokens(state.tokens[state.turnIndex], state.dice);
     if (movable.length === 0) return null;
-    movable.sort((a, b) => state.tokens[state.turnIndex][b] - state.tokens[state.turnIndex][a]);
-    return applySingleGameStep({ gameType, players, state, seatIdx: state.turnIndex, action: 'ludo_move', payload: { tokenIndex: movable[0] } });
+    const pickedToken = chooseBestLudoToken({
+      tokensBySeat: state.tokens,
+      seatIdx: state.turnIndex,
+      dice: state.dice,
+      movable,
+      safeTiles: LUDO_SAFE_TILES,
+      homeStep: LUDO_HOME_STEP,
+      getGlobalTile: getLudoGlobalTile,
+    });
+    return applySingleGameStep({
+      gameType,
+      players,
+      state,
+      seatIdx: state.turnIndex,
+      action: 'ludo_move',
+      payload: { tokenIndex: pickedToken ?? movable[0] },
+    });
   }
 
   if (gameType === 'carrom') {
-    const avail = (state.pucks || []).filter((p) => !p.pocketed && p.color !== 'queen');
-    const target = avail.length > 0 ? avail[crypto.randomInt(avail.length)] : null;
-    const willPocket = Boolean(target) && crypto.randomInt(100) < 58;
-    const pocketedIds = willPocket && target ? [target.id] : [];
-    const nextPucks =
-      !willPocket && target
-        ? state.pucks.map((p) =>
-            p.id === target.id
-              ? {
-                  ...p,
-                  x: Math.max(58, Math.min(342, Math.round((p.x + crypto.randomInt(-18, 19)) * 10) / 10)),
-                  y: Math.max(58, Math.min(342, Math.round((p.y + crypto.randomInt(-18, 19)) * 10) / 10)),
-                }
-              : p
-          )
-        : state.pucks;
+    const plan = carromPlan || planSmartCarromShot(state, state.turnIndex);
     return applySingleGameStep({
       gameType,
       players,
       state,
       seatIdx: state.turnIndex,
       action: 'carrom_shot',
-      payload: { pucks: nextPucks, pocketedIds, strikerFouled: false },
+      payload: {
+        pucks: plan.sim.pucks,
+        pocketedIds: plan.sim.pocketedIds,
+        strikerFouled: plan.sim.strikerFouled,
+      },
     });
   }
 
   if (gameType === 'cards') {
     const hand = state.hands[state.turnIndex] || [];
-    const top = state.discardTop;
-    const validIdx = hand.findIndex((c) => c.color === 'wild' || c.color === state.activeColor || c.value === top?.value);
-    if (validIdx >= 0) {
-      const freqColor = hand.find((c, i) => i !== validIdx && c.color !== 'wild')?.color || CARD_COLORS[crypto.randomInt(4)];
+    const pick = chooseBestCardsMove({
+      hand,
+      topCard: state.discardTop,
+      activeColor: state.activeColor,
+      direction: state.direction,
+      hands: state.hands,
+      seatIdx: state.turnIndex,
+      cardColors: CARD_COLORS,
+    });
+    if (pick) {
       return applySingleGameStep({
         gameType,
         players,
         state,
         seatIdx: state.turnIndex,
         action: 'cards_play',
-        payload: { cardIndex: validIdx, chosenColor: freqColor },
+        payload: { cardIndex: pick.cardIndex, chosenColor: pick.chosenColor },
       });
     }
     return applySingleGameStep({ gameType, players, state, seatIdx: state.turnIndex, action: 'cards_draw', payload: {} });
@@ -568,6 +705,15 @@ function sanitizeTableForViewer(row, viewerId) {
       handCounts: rawState.hands.map((h) => h.length),
       myHand: viewerSeat >= 0 ? rawState.hands[viewerSeat] : [],
       hands: undefined,
+    };
+  } else if (row.game_type === 'roulette' && Array.isArray(rawState.pendingBets)) {
+    const viewerSeat = players.findIndex((p) => p.id === viewerId);
+    safeState = {
+      ...rawState,
+      pendingTotals: rawState.pendingBets.map((arr) =>
+        (arr || []).reduce((acc, b) => acc + Number(b?.amount || 0), 0)
+      ),
+      pendingBets: rawState.pendingBets.map((arr, idx) => (idx === viewerSeat ? arr : [])),
     };
   }
   return {
@@ -595,6 +741,7 @@ function sanitizeTableForViewer(row, viewerId) {
 export function createMultiplayerRouter({ db, requireAuth, broadcastToRoom, notifyUser }) {
   const router = Router();
   const botTimers = new Map();
+  const plannedCarromShots = new Map();
 
   function clearBotTimer(tableId) {
     const timers = botTimers.get(tableId);
@@ -602,6 +749,7 @@ export function createMultiplayerRouter({ db, requireAuth, broadcastToRoom, noti
       for (const t of timers) clearTimeout(t);
     }
     botTimers.delete(tableId);
+    plannedCarromShots.delete(tableId);
   }
 
   function emitTableUpdate(row) {
@@ -677,7 +825,7 @@ export function createMultiplayerRouter({ db, requireAuth, broadcastToRoom, noti
           if (row.stake_coins > 0) {
             for (const p of players) {
               if (!p.isBot) {
-                const winBonusXp = p.id === stepResult.winnerId ? Math.max(25, Math.floor(potCoins / 5)) : 10;
+                const winBonusXp = p.id === stepResult.winnerId ? Math.max(2500, Math.floor(potCoins / 4)) : Math.max(500, Math.floor(row.stake_coins / 15));
                 applyUserProgression(db, p.id, {
                   addedXp: winBonusXp,
                   wageredCoins: row.stake_coins,
@@ -704,6 +852,7 @@ export function createMultiplayerRouter({ db, requireAuth, broadcastToRoom, noti
   }
 
   function executeSingleBotStep(tableId) {
+    const carromPlan = plannedCarromShots.get(tableId) || null;
     clearBotTimer(tableId);
     let row;
     try {
@@ -715,7 +864,7 @@ export function createMultiplayerRouter({ db, requireAuth, broadcastToRoom, noti
 
     const players = JSON.parse(row.players_json || '[]');
     const currentState = JSON.parse(row.state_json || '{}');
-    const stepResult = computeSingleBotStep({ gameType: row.game_type, players, state: currentState });
+    const stepResult = computeSingleBotStep({ gameType: row.game_type, players, state: currentState, carromPlan });
     if (!stepResult) return;
 
     const now = new Date().toISOString();
@@ -763,21 +912,9 @@ export function createMultiplayerRouter({ db, requireAuth, broadcastToRoom, noti
         reg(() => executeSingleBotStep(row.id), 900);
       }
     } else if (row.game_type === 'carrom') {
-      const avail = (state.pucks || []).filter((p) => !p.pocketed && p.color !== 'queen');
-      const target = avail.length > 0 ? avail[crypto.randomInt(avail.length)] : null;
-      const strikerY = state.turnIndex % 2 === 0 ? 319 : 81;
-      const strikerX = Math.max(104, Math.min(296, Math.round(target ? target.x : 200)));
-      const tx = target ? target.x : 200;
-      const ty = target ? target.y : 200;
-      const dx = tx - strikerX;
-      const dy = ty - strikerY;
-      const dist = Math.hypot(dx, dy) || 1;
-      const aimDrag = {
-        x: Math.round((strikerX - (dx / dist) * 56) * 10) / 10,
-        y: Math.round((strikerY - (dy / dist) * 56) * 10) / 10,
-      };
-      const vx = (dx / dist) * 15.5;
-      const vy = (dy / dist) * 15.5;
+      const plan = planSmartCarromShot(state, state.turnIndex);
+      plannedCarromShots.set(row.id, plan);
+      const { strikerX, strikerY, aimDrag, vx, vy } = plan;
 
       reg(() => {
         try {

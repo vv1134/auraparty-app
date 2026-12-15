@@ -35,6 +35,7 @@ const ROOM_PROMO_GAMES: Array<{
   thumb: string;
   action: 'center' | 'drawer';
 }> = [
+  { id: 'royal_roulette', title: 'Royal Roulette', hook: '200x Jili Wheel', tag: 'NEW', thumb: '/assets/art/game_roulette.jpg', action: 'center' },
   { id: 'greedy_cat', title: 'Greedy Cat', hook: '45x Food Feast', tag: 'HOT', thumb: '/assets/games/sprites/cat_mascot_king.png', action: 'center' },
   { id: 'teen_patti', title: 'Teen Patti', hook: '3-Chair 2.85x', tag: 'NEW', thumb: '/assets/games/sprites/tp_throne_sapphire.png', action: 'center' },
   { id: 'ludo', title: 'Royal Ludo', hook: '1v1 & 4P Match', tag: 'LIVE', thumb: '/assets/games/sprites/piece_ludo_crown.png', action: 'center' },

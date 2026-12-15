@@ -925,6 +925,19 @@ function ensureRoleColumnAndAdmin(db, config) {
       db.prepare("INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('v116_reset_and_offer_v1', ?)").run(now);
       db.prepare("INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('v117_full_strip_reset_v1', ?)").run(now);
     }
+
+    // One-time v12.1.0 User Level rescaling (aligned to ₹100 = 4,000,000 Coins, 100K XP base):
+    // Recomputes user_level for non-MD, non-super_admin users from actual XP so 100K-200K gifts stay around Lv.2 instead of jumping to Lv.40+.
+    const v121LevelDone = db.prepare("SELECT value FROM schema_meta WHERE key = 'v121_user_level_rescale_v1'").get();
+    if (!v121LevelDone) {
+      const isMdSql = "(LOWER(TRIM(name)) = 'md' OR LOWER(TRIM(name)) LIKE 'md %' OR LOWER(TRIM(email)) LIKE 'md@%')";
+      const allUsers = db.prepare(`SELECT id, xp FROM users WHERE role != 'super_admin' AND NOT ${isMdSql}`).all();
+      const updStmt = db.prepare('UPDATE users SET user_level = ? WHERE id = ?');
+      for (const u of allUsers) {
+        updStmt.run(calculateLevelFromXp(u.xp || 0), u.id);
+      }
+      db.prepare("INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('v121_user_level_rescale_v1', ?)").run(now);
+    }
     const agencyExists = db.prepare('SELECT COUNT(*) AS cnt FROM agencies').get().cnt;
     if (agencyExists === 0) {
       db.prepare(

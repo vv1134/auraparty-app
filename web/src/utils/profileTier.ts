@@ -25,8 +25,9 @@ export interface ComputedAuraProfile extends ProfileAuraTier {
  */
 export function getProfileAuraTier(level = 1): ProfileAuraTier {
   const lv = Math.max(1, Math.floor(level));
-  const currentLevelXp = 250 * Math.pow(lv - 1, 2);
-  const nextLevelXp = 250 * Math.pow(lv, 2);
+  const USER_LEVEL_BASE_XP = 100000;
+  const currentLevelXp = USER_LEVEL_BASE_XP * Math.pow(lv - 1, 2);
+  const nextLevelXp = USER_LEVEL_BASE_XP * Math.pow(lv, 2);
 
   if (lv >= 50) {
     return {

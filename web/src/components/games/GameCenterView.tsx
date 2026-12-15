@@ -179,8 +179,12 @@ export function GameCenterView({
   onToast,
 }: GameCenterViewProps) {
   const [summary, setSummary] = useState<GameSummaryResponse | null>(null);
-  const [activeGameId, setActiveGameId] = useState<string>(initialGameId || '');
-  const [multiplayerGame, setMultiplayerGame] = useState<MultiplayerGameType | null>(null);
+  const [activeGameId, setActiveGameId] = useState<string>(
+    initialGameId === 'royal_roulette' ? '' : initialGameId || ''
+  );
+  const [multiplayerGame, setMultiplayerGame] = useState<MultiplayerGameType | null>(
+    initialGameId === 'royal_roulette' ? 'roulette' : null
+  );
 
   const loadSummary = useCallback(async () => {
     const res = await apiRequest<GameSummaryResponse>('/api/games/summary');
@@ -385,22 +389,23 @@ export function GameCenterView({
                 <AuraIcon name="crown" size={16} />
                 <span>Multiplayer Arena (Friends & Room)</span>
               </div>
-              <div style={{ fontSize: 10.5, color: '#cbd5e1', marginTop: 2 }}>Real Physics Carrom • Royal Ludo • UNO Cards • TTT</div>
+              <div style={{ fontSize: 10.5, color: '#cbd5e1', marginTop: 2 }}>Royal Roulette • Physics Carrom • Royal Ludo • UNO • TTT</div>
             </div>
             <button
-              onClick={() => setMultiplayerGame('ludo')}
+              onClick={() => setMultiplayerGame('roulette')}
               className="emerald-btn"
               style={{ padding: '5px 10px', fontSize: 10 }}
             >
               Open Lobby
             </button>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 7 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 6 }}>
             {[
-              { id: 'ludo' as const, label: 'Ludo 4P' },
+              { id: 'roulette' as const, label: 'Roulette' },
+              { id: 'ludo' as const, label: 'Ludo' },
               { id: 'carrom' as const, label: 'Carrom' },
               { id: 'cards' as const, label: 'UNO' },
-              { id: 'ttt' as const, label: 'TTT 1v1' },
+              { id: 'ttt' as const, label: 'TTT' },
             ].map((mp) => (
               <button
                 key={mp.id}

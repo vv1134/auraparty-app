@@ -95,7 +95,7 @@ export function MiniGamesDrawer({
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
           {[
             { id: 'party', label: '🏮 Party & Store' },
-            { id: 'arena', label: '🎮 Arena (4 Games)' },
+            { id: 'arena', label: '🎮 Arena (5 Games)' },
             { id: 'quiz', label: '🧠 Trivia' },
             { id: 'ttt', label: '⭕ TTT' },
             { id: 'word', label: '🔤 Word' },

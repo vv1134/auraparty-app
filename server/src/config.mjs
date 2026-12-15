@@ -131,17 +131,20 @@ export function computeRoomLevelFromStats(heatScore = 0, peakVisitors = 1) {
 }
 
 /**
- * Staggered progressive XP-to-Level curve:
- * Lv.2 = 250 XP, Lv.3 = 1,000 XP, Lv.5 = 4,000 XP, Lv.10 = 20,250 XP, Lv.20 = 90,250 XP, Lv.50 = 600,250 XP.
+ * Coin-aligned progressive XP-to-Level curve (calibrated to ₹100 = 4,000,000 Coins, 40,000 Coins/₹1):
+ * Lv.2 = 100,000 XP (1L), Lv.3 = 400,000 XP (4L), Lv.5 = 1,600,000 XP, Lv.7 = 3,600,000 XP,
+ * Lv.10 = 8,100,000 XP, Lv.20 = 36,100,000 XP, Lv.40 = 152,100,000 XP, Lv.64 = 396,900,000 XP.
  */
+export const USER_LEVEL_BASE_XP = 100000;
+
 export function xpThresholdForLevel(level) {
   const safeLv = Math.max(1, Math.floor(Number(level || 1)));
-  return 250 * Math.pow(safeLv - 1, 2);
+  return USER_LEVEL_BASE_XP * Math.pow(safeLv - 1, 2);
 }
 
 export function calculateLevelFromXp(xp) {
   const safeXp = Math.max(0, Number(xp || 0));
-  return Math.max(1, Math.min(99, Math.floor(Math.sqrt(safeXp / 250)) + 1));
+  return Math.max(1, Math.min(99, Math.floor(Math.sqrt(safeXp / USER_LEVEL_BASE_XP)) + 1));
 }
 
 export const RELATIONSHIP_TYPES = {

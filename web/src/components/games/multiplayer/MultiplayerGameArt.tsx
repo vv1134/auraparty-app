@@ -6,6 +6,7 @@ const MULTIPLAYER_COVER_IMAGES: Record<MultiplayerGameType, string> = {
   carrom: '/assets/games/carrom_board_hd.jpg',
   cards: '/assets/art/game_cards.png',
   ttt: '/assets/art/game_ttt.png',
+  roulette: '/assets/art/game_roulette.jpg',
 };
 
 /**

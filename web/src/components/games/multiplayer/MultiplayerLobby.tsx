@@ -5,11 +5,12 @@ import { AvatarDisplay } from '../../AvatarDisplay';
 import { CarromGame } from './CarromGame';
 import { LudoMultiplayerGame } from './LudoMultiplayerGame';
 import { RoyalCardsGame } from './RoyalCardsGame';
+import { RoyalRouletteGame } from './RoyalRouletteGame';
 import { TicTacToeMultiplayerGame } from './TicTacToeMultiplayerGame';
 import { GameCoverArt } from './MultiplayerGameArt';
 import { playGameFx } from '../../../utils/soundFx';
 
-export type MultiplayerGameType = 'ludo' | 'carrom' | 'cards' | 'ttt';
+export type MultiplayerGameType = 'ludo' | 'carrom' | 'cards' | 'ttt' | 'roulette';
 
 interface MultiplayerTable {
   id: string;
@@ -43,6 +44,7 @@ const GAME_META: Record<MultiplayerGameType, { title: string; icon: string; subt
   carrom: { title: 'Carrom Physics', icon: '🎯', subtitle: '2–4P Striker Arena', gradient: 'linear-gradient(135deg,#78350f,#451a03)' },
   cards: { title: 'Royal UNO Cards', icon: '🃏', subtitle: '2–4P Color Clash', gradient: 'linear-gradient(135deg,#991b1b,#450a0a)' },
   ttt: { title: 'Tic-Tac-Toe', icon: '⭕', subtitle: '1v1 Speed Duel', gradient: 'linear-gradient(135deg,#1d4ed8,#0f172a)' },
+  roulette: { title: 'Royal Roulette', icon: '🎡', subtitle: '2–4P Jili Fortune Wheel', gradient: 'linear-gradient(135deg,#064e3b,#78350f)' },
 };
 
 interface MultiplayerLobbyProps {
@@ -489,6 +491,14 @@ export function MultiplayerLobby({
                 disabled={activeTable.status !== 'playing' || busy}
                 onAction={handleAction}
               />
+            ) : activeTable.gameType === 'roulette' ? (
+              <RoyalRouletteGame
+                players={activeTable.players}
+                currentUserId={user.id}
+                state={activeTable.state}
+                disabled={activeTable.status !== 'playing' || busy}
+                onAction={handleAction}
+              />
             ) : (
               <TicTacToeMultiplayerGame
                 players={activeTable.players}
@@ -535,9 +545,9 @@ export function MultiplayerLobby({
         </div>
       ) : null}
 
-      {/* 4 Illustrated SVG Cover Art Game Tiles */}
+      {/* 5 Illustrated Studio Cover Art Game Tiles */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
-        {(['ludo', 'carrom', 'cards', 'ttt'] as MultiplayerGameType[]).map((gt) => {
+        {(['ludo', 'carrom', 'cards', 'ttt', 'roulette'] as MultiplayerGameType[]).map((gt) => {
           const meta = GAME_META[gt];
           const selected = gameType === gt;
           return (
@@ -551,6 +561,7 @@ export function MultiplayerLobby({
               className="shimmer-card"
               style={{
                 position: 'relative',
+                gridColumn: gt === 'roulette' ? 'span 2' : undefined,
                 border: selected ? '2px solid #fde047' : '1px solid rgba(255,255,255,0.2)',
                 borderRadius: 16,
                 padding: 0,

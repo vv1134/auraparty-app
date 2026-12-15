@@ -449,7 +449,7 @@ export function createGamesRouter({ db, requireAuth, broadcastGlobal }) {
         let gainedXp = 0;
         let progression = null;
         if (!isFunWallet) {
-          gainedXp = Math.max(10, Math.min(2000, Math.floor(betAmount / 500)));
+          gainedXp = Math.max(500, Math.min(250000, Math.floor(betAmount / 10)));
           progression = applyUserProgression(db, req.user.id, {
             addedXp: gainedXp,
             wageredCoins: currency === 'COIN' ? betAmount : 0,
