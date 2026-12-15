@@ -29,6 +29,10 @@ function checkTttWinner(board) {
  */
 export function attachWebSocketServer({ server, db, jwtSecret }) {
   const wss = new WebSocketServer({ noServer: true });
+  let aiCastEngine = null;
+  function setAiCastEngine(engine) {
+    aiCastEngine = engine;
+  }
   const roomSockets = new Map(); // roomId -> Set<WebSocket>
   const userSockets = new Map(); // userId -> Set<WebSocket>
   const roomGames = new Map(); // roomId -> { quiz, ttt, word, party }
@@ -205,6 +209,12 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
           equipped_frame: client.user.equipped_frame || '',
           equipped_badge: client.user.equipped_badge || '',
         });
+      }
+    }
+    const botVisitors = aiCastEngine?.getBotRoomVisitors?.(roomId) || [];
+    for (const bv of botVisitors) {
+      if (bv?.id && !seen.has(bv.id)) {
+        seen.set(bv.id, bv);
       }
     }
     return Array.from(seen.values());
@@ -498,6 +508,9 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
             enterEffectId,
           });
         }
+        if (!wasAlreadyInSameRoom) {
+          aiCastEngine?.handleHumanJoinRoom?.(room.id, { id: user.id, ...ws.user });
+        }
         return;
       }
 
@@ -587,6 +600,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
             created_at: now,
           },
         });
+        aiCastEngine?.handleHumanRoomChat?.(roomId, ws.user, text);
         return;
       }
 
@@ -1004,7 +1018,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
     pendingExitTimers.clear();
   });
 
-  return { wss, broadcastToRoom, notifyUser, broadcastGlobal, attachUpgradeServer };
+  return { wss, broadcastToRoom, notifyUser, broadcastGlobal, attachUpgradeServer, setAiCastEngine };
 }
 
 function sanitizeGameState(games) {

@@ -25,6 +25,7 @@ export interface UserProfile {
   id: string;
   uid: string;
   role: 'user' | 'admin' | 'super_admin';
+  isBot?: boolean;
   permissions?: {
     canChat: boolean;
     canSpeak: boolean;

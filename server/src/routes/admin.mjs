@@ -92,12 +92,12 @@ function getPlatformRevenueSummary(db) {
 /**
  * Creates role-protected Admin & Super-Admin control panel APIs.
  */
-export function createAdminRouter({ db, config, requireAuth, requireAdmin, requireSuperAdmin }) {
+export function createAdminRouter({ db, config, requireAuth, requireAdmin, requireSuperAdmin, aiCast }) {
   const router = Router();
   router.use(requireAuth, requireAdmin);
 
   router.get('/overview', (_req, res) => {
-    const totalUsers = db.prepare("SELECT COUNT(*) AS cnt FROM users WHERE role = 'user'").get().cnt;
+    const totalUsers = db.prepare("SELECT COUNT(*) AS cnt FROM users WHERE role = 'user' AND COALESCE(is_bot, 0) = 0").get().cnt;
     const adminCount = db
       .prepare("SELECT COUNT(*) AS cnt FROM users WHERE role IN ('admin', 'super_admin')")
       .get().cnt;
@@ -127,18 +127,55 @@ export function createAdminRouter({ db, config, requireAuth, requireAdmin, requi
         paidInr: revenue.grossPaidInr,
         commissionInr: revenue.totalCommissionInr,
         availablePlatformInr: revenue.availableInr,
+        aiCast: aiCast ? aiCast.getStatus() : null,
       },
     });
+  });
+
+  router.get('/ai-cast', (_req, res) => {
+    if (!aiCast) return res.json({ running: false, botCount: 0, roomCount: 0, bots: [], aiRooms: [] });
+    res.json(aiCast.getStatus());
+  });
+
+  router.post('/ai-cast', (req, res) => {
+    if (!aiCast) return res.status(400).json({ error: 'AI Cast engine unavailable' });
+    const action = String(req.body?.action || 'start');
+    if (action === 'start') {
+      db.prepare("INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('ai_cast_disabled', '0')").run();
+      return res.json(aiCast.startAiCast());
+    }
+    if (action === 'reset_coins') {
+      db.prepare("INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('ai_cast_disabled', '0')").run();
+      return res.json(aiCast.startAiCast({ resetBalances: true }));
+    }
+    if (action === 'spawn_room') {
+      aiCast.startAiCast();
+      aiCast.spawnAdditionalAiRoom(String(req.body?.title || '').trim().slice(0, 60));
+      return res.json(aiCast.getStatus());
+    }
+    if (action === 'run_tick') {
+      aiCast.runAiTick();
+      return res.json(aiCast.getStatus());
+    }
+    if (action === 'stop') {
+      db.prepare("INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('ai_cast_disabled', '1')").run();
+      return res.json(aiCast.stopAiCast({ purge: false }));
+    }
+    if (action === 'purge') {
+      db.prepare("INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('ai_cast_disabled', '1')").run();
+      return res.json(aiCast.stopAiCast({ purge: true }));
+    }
+    return res.status(400).json({ error: 'Invalid AI Cast action' });
   });
 
   router.get('/users', (_req, res) => {
     const users = db
       .prepare(
-        `SELECT id, uid, custom_uid, role, is_banned, can_chat, can_speak, can_gift, can_create_room,
+        `SELECT id, uid, custom_uid, role, is_bot, is_banned, can_chat, can_speak, can_gift, can_create_room,
                 name, email, phone, avatar_url, coin_balance, fun_coins, diamond_balance, gem_balance,
                 vip_level, user_level, active_minutes, equipped_badge, kyc_status, kyc_pan, kyc_upi_id, created_at
          FROM users
-         ORDER BY CASE role WHEN 'super_admin' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, created_at DESC
+         ORDER BY CASE role WHEN 'super_admin' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, COALESCE(is_bot, 0) ASC, created_at DESC
          LIMIT 150`
       )
       .all()

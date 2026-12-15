@@ -23,6 +23,7 @@ export function AdminView({ currentUser, onBack, onToast }: AdminViewProps) {
   const [quickCoins, setQuickCoins] = useState('5000');
   const [searchQuery, setSearchQuery] = useState('');
   const [payouts, setPayouts] = useState<any[]>([]);
+  const [aiBusy, setAiBusy] = useState(false);
   const [rooms, setRooms] = useState<any[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
   const [revenueData, setRevenueData] = useState<{
@@ -126,6 +127,33 @@ export function AdminView({ currentUser, onBack, onToast }: AdminViewProps) {
   useEffect(() => {
     loadAll().catch((err) => onToast(err.message));
   }, [loadAll, onToast]);
+
+  const handleAiCastAction = async (action: 'start' | 'stop' | 'purge' | 'reset_coins' | 'spawn_room') => {
+    if (aiBusy) return;
+    setAiBusy(true);
+    try {
+      const res = await apiRequest<{ running: boolean; botCount: number; roomCount: number }>('/api/admin/ai-cast', {
+        method: 'POST',
+        body: { action },
+      });
+      onToast(
+        action === 'purge'
+          ? 'All AI Demo accounts & rooms removed cleanly'
+          : action === 'stop'
+          ? 'AI Demo Cast paused'
+          : action === 'reset_coins'
+          ? 'All AI accounts reset to 10,000 Coins'
+          : action === 'spawn_room'
+          ? `New AI Room launched (Total AI Rooms: ${res.roomCount})`
+          : `AI Demo Cast active (${res.botCount} bots across ${res.roomCount} rooms)`
+      );
+      await loadAll();
+    } catch (err: any) {
+      onToast(err.message || 'AI Cast control failed');
+    } finally {
+      setAiBusy(false);
+    }
+  };
 
   const reviewKyc = async (userId: string, status: 'verified' | 'unverified') => {
     try {
@@ -425,6 +453,90 @@ export function AdminView({ currentUser, onBack, onToast }: AdminViewProps) {
                   <div style={{ fontSize: 11, fontWeight: 700 }}>{s.label}</div>
                 </div>
               ))}
+            </div>
+
+            <div
+              className="card-white"
+              style={{
+                marginBottom: 14,
+                borderColor: stats?.aiCast?.running ? '#34d399' : 'rgba(255,255,255,0.18)',
+                background: 'linear-gradient(145deg, rgba(10,36,28,0.92), rgba(20,10,40,0.92))',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                <div style={{ fontSize: 14, fontWeight: 800, color: '#fde047' }}>
+                  🤖 AI Demo Cast Studio (Ad Testing)
+                </div>
+                <span
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 800,
+                    padding: '2px 8px',
+                    borderRadius: 999,
+                    background: stats?.aiCast?.running ? 'rgba(16,185,129,0.24)' : 'rgba(148,163,184,0.2)',
+                    color: stats?.aiCast?.running ? '#6ee7b7' : '#cbd5e1',
+                  }}
+                >
+                  {stats?.aiCast?.running ? 'LIVE RUNNING' : 'PAUSED'}
+                </span>
+              </div>
+              <div style={{ fontSize: 11, color: '#cbd5e1', marginBottom: 10 }}>
+                AI Hosts: <strong>{stats?.aiCast?.botCount ?? 0}</strong> • AI Rooms: <strong>{stats?.aiCast?.roomCount ?? 0}</strong> • Isolated from real revenue &amp; rankings.
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 7 }}>
+                <button
+                  type="button"
+                  disabled={aiBusy}
+                  className="emerald-btn"
+                  style={{ fontSize: 11.5, padding: '8px 10px' }}
+                  onClick={() => handleAiCastAction(stats?.aiCast?.running ? 'stop' : 'start')}
+                >
+                  {stats?.aiCast?.running ? 'Pause AI Cast' : 'Start AI Cast'}
+                </button>
+                <button
+                  type="button"
+                  disabled={aiBusy}
+                  className="gold-btn"
+                  style={{ fontSize: 11.5, padding: '8px 10px' }}
+                  onClick={() => handleAiCastAction('spawn_room')}
+                >
+                  + New AI Room
+                </button>
+                <button
+                  type="button"
+                  disabled={aiBusy}
+                  onClick={() => handleAiCastAction('reset_coins')}
+                  style={{
+                    borderRadius: 999,
+                    border: '1px solid rgba(255,255,255,0.2)',
+                    background: 'rgba(255,255,255,0.08)',
+                    color: '#fef08a',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    padding: '8px 10px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Reset 10K Coins
+                </button>
+                <button
+                  type="button"
+                  disabled={aiBusy}
+                  onClick={() => handleAiCastAction('purge')}
+                  style={{
+                    borderRadius: 999,
+                    border: '1px solid rgba(248,113,113,0.5)',
+                    background: 'rgba(220,38,38,0.22)',
+                    color: '#fecaca',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    padding: '8px 10px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Remove All Demo Bots
+                </button>
+              </div>
             </div>
 
             <form className="card-white" onSubmit={publishNotice} style={{ marginBottom: 14 }}>

@@ -295,6 +295,11 @@ export function UserProfileModal({
                   <span style={{ background: modalTier.pillBg, color: '#fff', fontSize: 9.5, fontWeight: 600, padding: '2px 7px', borderRadius: 999 }}>
                     {modalTier.tierName}
                   </span>
+                  {p.isBot ? (
+                    <span style={{ background: 'rgba(16,185,129,0.24)', border: '1px solid rgba(110,231,183,0.5)', color: '#6ee7b7', fontSize: 9.5, fontWeight: 800, padding: '2px 7px', borderRadius: 999 }}>
+                      AI DEMO CAST
+                    </span>
+                  ) : null}
                   {p.equippedBadge ? <BadgeChip badgeId={p.equippedBadge} compact /> : null}
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'center', gap: 5, flexWrap: 'wrap', marginTop: 6 }}>
@@ -351,6 +356,41 @@ export function UserProfileModal({
                   }}
                 >
                   🔒 <strong>VIP Profile Privacy Shield Active:</strong> Details, gift wall & followers are hidden from lower VIP levels.
+                </div>
+              ) : null}
+
+              {p.isBot ? (
+                <div
+                  style={{
+                    marginTop: 10,
+                    padding: '9px 11px',
+                    borderRadius: 12,
+                    background: 'linear-gradient(135deg, rgba(16,185,129,0.16), rgba(245,194,66,0.14))',
+                    border: '1px solid rgba(245,194,66,0.38)',
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(3, 1fr)',
+                    gap: 6,
+                    textAlign: 'center',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: 13, fontWeight: 900, color: '#fde047' }}>
+                      {Number(p.coinBalance || 0).toLocaleString()}
+                    </div>
+                    <div style={{ fontSize: 9.5, color: '#cbd5e1', fontWeight: 700 }}>Demo Coins</div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 13, fontWeight: 900, color: '#67e8f9' }}>
+                      {Number(p.diamondBalance || 0).toLocaleString()}
+                    </div>
+                    <div style={{ fontSize: 9.5, color: '#cbd5e1', fontWeight: 700 }}>Demo 💎</div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 13, fontWeight: 900, color: '#c4b5fd' }}>
+                      {Number(p.totalWagered || 0).toLocaleString()}
+                    </div>
+                    <div style={{ fontSize: 9.5, color: '#cbd5e1', fontWeight: 700 }}>Games Played</div>
+                  </div>
                 </div>
               ) : null}
 

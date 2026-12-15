@@ -223,6 +223,25 @@ export function RoomView({
   const [promoVisible, setPromoVisible] = useState(true);
   const [promoGameIdx, setPromoGameIdx] = useState(0);
   const [exitConfirmVisible, setExitConfirmVisible] = useState(false);
+  const [aiVoiceEnabled, setAiVoiceEnabled] = useState(true);
+  const aiVoiceEnabledRef = useRef(true);
+  useEffect(() => {
+    aiVoiceEnabledRef.current = aiVoiceEnabled;
+    if (!aiVoiceEnabled) {
+      try {
+        (window as any).AuraNative?.stopSpeech?.();
+        window.speechSynthesis?.cancel();
+      } catch {}
+    }
+  }, [aiVoiceEnabled]);
+  useEffect(() => {
+    return () => {
+      try {
+        (window as any).AuraNative?.stopSpeech?.();
+        window.speechSynthesis?.cancel();
+      } catch {}
+    };
+  }, []);
   const promoScrollRef = useRef<HTMLDivElement | null>(null);
   const promoPausedUntilRef = useRef<number>(0);
   const lastEntranceShownRef = useRef<Map<string, number>>(new Map());
@@ -1084,6 +1103,28 @@ export function RoomView({
           );
         } else if (data.type === 'room_visitors' && Array.isArray(data.visitors)) {
           setVisitors(data.visitors);
+        } else if (data.type === 'ai_voice_line' && data.text) {
+          if (aiVoiceEnabledRef.current && isEffectsEnabled()) {
+            const spoken = String(data.text)
+              .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+              .replace(/\s+/g, ' ')
+              .trim();
+            if (spoken) {
+              try {
+                const native = (window as any).AuraNative;
+                if (native?.speakText) {
+                  native.speakText(spoken, String(data.gender || 'male'));
+                } else if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                  window.speechSynthesis.cancel();
+                  const utt = new SpeechSynthesisUtterance(spoken);
+                  utt.lang = 'en-IN';
+                  utt.pitch = data.gender === 'female' ? 1.16 : 0.95;
+                  utt.rate = 1.03;
+                  window.speechSynthesis.speak(utt);
+                }
+              } catch {}
+            }
+          }
         } else if (data.type === 'mic_requests' && Array.isArray(data.requests)) {
           setMicRequests((prev) => {
             if (data.requests.length > prev.length) {
@@ -1835,6 +1876,30 @@ export function RoomView({
               >
                 <Hand size={11} />
                 <span>{myMicRequest ? 'Requested ⏳' : 'Request Seat'}</span>
+              </button>
+            ) : null}
+            {String(room?.host_id || '').startsWith('ai_bot_') ? (
+              <button
+                onClick={() => {
+                  const next = !aiVoiceEnabled;
+                  setAiVoiceEnabled(next);
+                  onToast(next ? 'AI Host Voice Audio ON 🔊' : 'AI Host Voice Audio Muted 🔇');
+                }}
+                style={{
+                  ...chipStyle,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                  background: aiVoiceEnabled ? 'rgba(16,185,129,0.22)' : 'rgba(148,163,184,0.18)',
+                  borderColor: aiVoiceEnabled ? '#34d399' : 'rgba(255,255,255,0.2)',
+                  color: aiVoiceEnabled ? '#a7f3d0' : '#cbd5e1',
+                }}
+              >
+                <Volume2 size={11} />
+                <span>{aiVoiceEnabled ? 'AI Voice' : 'Muted'}</span>
               </button>
             ) : null}
             {audioBlocked ? (

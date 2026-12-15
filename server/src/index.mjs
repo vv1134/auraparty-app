@@ -10,7 +10,8 @@ const bootConfig = getConfig();
 await restoreDatabaseSnapshotIfConfigured(bootConfig.dbPath);
 
 let cloudSyncRef = null;
-const { app, server, config, db, attachUpgradeServer } = createAppServer({
+const { app, server, config, db, attachUpgradeServer, aiCast } = createAppServer({
+  enableAiCast: process.env.DISABLE_AI_CAST !== 'true',
   onMutate: () => cloudSyncRef?.scheduleFlush?.(),
 });
 const cloudSync = createCloudSyncScheduler({ db, dbPath: config.dbPath });

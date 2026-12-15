@@ -8,6 +8,7 @@ import { getConfig, SERVER_ROOT } from './config.mjs';
 import { initDatabase } from './db.mjs';
 import { createAuthMiddleware, requireAdmin, requireSuperAdmin } from './auth.mjs';
 import { attachWebSocketServer } from './ws.mjs';
+import { createAiCastEngine } from './aiCastEngine.mjs';
 import { getCloudDbStatus } from './cloudSync.mjs';
 import { syncDiskUploadsIntoDb } from './mediaStore.mjs';
 import { createAuthRouter } from './routes/auth.mjs';
@@ -43,12 +44,20 @@ export function createAppServer(configOverrides = {}) {
 
   const app = express();
   const server = http.createServer(app);
-  const { broadcastToRoom, notifyUser, broadcastGlobal, wss, attachUpgradeServer } =
+  const { broadcastToRoom, notifyUser, broadcastGlobal, wss, attachUpgradeServer, setAiCastEngine } =
     attachWebSocketServer({
       server,
       db,
       jwtSecret: config.jwtSecret,
     });
+  const aiCast = createAiCastEngine({ db, broadcastToRoom });
+  setAiCastEngine(aiCast);
+  if (configOverrides.enableAiCast) {
+    const disabledFlag = db.prepare("SELECT value FROM schema_meta WHERE key = 'ai_cast_disabled'").get();
+    if (disabledFlag?.value !== '1') {
+      aiCast.startAiCast();
+    }
+  }
 
   app.use(cors());
   app.use((req, res, next) => {
@@ -150,7 +159,7 @@ export function createAppServer(configOverrides = {}) {
   });
 
   app.use('/api/auth', createAuthRouter({ db, config, requireAuth, uploadsDir, verifyGoogleToken: configOverrides.verifyGoogleToken }));
-  app.use('/api/admin', createAdminRouter({ db, config, requireAuth, requireAdmin, requireSuperAdmin }));
+  app.use('/api/admin', createAdminRouter({ db, config, requireAuth, requireAdmin, requireSuperAdmin, aiCast }));
   app.use('/api/rooms', createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser, uploadsDir }));
   app.use('/api/wallet', createWalletRouter({ db, config, requireAuth }));
   app.use('/api/gifts', createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser, broadcastGlobal }));
@@ -292,5 +301,5 @@ export function createAppServer(configOverrides = {}) {
     res.status(err.statusCode || 500).json({ error: err.message || 'Internal server error' });
   });
 
-  return { app, server, wss, db, config, broadcastToRoom, attachUpgradeServer };
+  return { app, server, wss, db, config, broadcastToRoom, attachUpgradeServer, aiCast };
 }

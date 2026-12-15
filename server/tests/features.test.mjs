@@ -32,6 +32,7 @@ async function api(baseUrl, urlPath, { method = 'GET', token, body } = {}) {
 test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, Tiered Gifts & Notifications', async (t) => {
   const srv = await startTestServer();
   t.after(() => {
+    srv.aiCast?.stopAiCast?.();
     srv.wss.close();
     srv.server.closeAllConnections?.();
     srv.server.close();
@@ -1368,4 +1369,62 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.ok(wonInv);
   const nextCycleEv = settledEventsRes.data.events.find((e) => e.templateId === giftEvent.templateId);
   assert.equal(nextCycleEv.cycleNumber, 2);
+
+  // AI Demo Cast Engine: 10K initial coins, rooms & seats, bot gameplay & gifting isolated from real revenue/rankings
+  const superAdminToken = adminToken;
+  const ledgerBeforeBots = srv.db.prepare('SELECT COUNT(*) AS cnt, COALESCE(SUM(coins_amount), 0) AS sumCoins FROM platform_ledger').get();
+
+  const startAiRes = await api(srv.baseUrl, '/api/admin/ai-cast', {
+    method: 'POST',
+    token: superAdminToken,
+    body: { action: 'start' },
+  });
+  assert.equal(startAiRes.status, 200);
+  assert.equal(startAiRes.data.running, true);
+  assert.equal(startAiRes.data.botCount, 6);
+  assert.equal(startAiRes.data.roomCount, 3);
+  assert.equal(startAiRes.data.bots.every((b) => b.coin_balance === 10000), true);
+
+  // AI rooms appear with seated bots & open seats for humans
+  const aiRoomDetail = await api(srv.baseUrl, '/api/rooms/room_ai_vibes', { token: agBossToken });
+  assert.equal(aiRoomDetail.status, 200);
+  assert.ok(aiRoomDetail.data.seats.filter((s) => s.user_id).length >= 3);
+  assert.ok(aiRoomDetail.data.seats.filter((s) => !s.user_id).length >= 4);
+
+  // Bot gameplay + bot-to-bot gift update bot profile only (NEVER platform_ledger or global rankings or events)
+  srv.aiCast.playBotGameRound();
+  const botGiftOut = srv.aiCast.performBotToBotGift('room_ai_vibes');
+  assert.ok(botGiftOut);
+
+  const ledgerAfterBots = srv.db.prepare('SELECT COUNT(*) AS cnt, COALESCE(SUM(coins_amount), 0) AS sumCoins FROM platform_ledger').get();
+  assert.equal(ledgerAfterBots.cnt, ledgerBeforeBots.cnt);
+  assert.equal(ledgerAfterBots.sumCoins, ledgerBeforeBots.sumCoins);
+
+  const recipientBotProf = await api(srv.baseUrl, `/api/auth/profile/${botGiftOut.recipientId}`, { token: agBossToken });
+  assert.equal(recipientBotProf.status, 200);
+  assert.equal(recipientBotProf.data.profile.isBot, true);
+  assert.ok(recipientBotProf.data.profile.diamondBalance >= 0);
+  assert.ok(recipientBotProf.data.profile.charmScore > 0);
+
+  const rankingsClean = await api(srv.baseUrl, '/api/rooms/rankings', { token: agBossToken });
+  assert.equal(rankingsClean.data.giftRanking.some((u) => String(u.id).startsWith('ai_bot_')), false);
+  assert.equal(rankingsClean.data.cpRanking.some((u) => String(u.id).startsWith('ai_bot_')), false);
+  assert.equal(rankingsClean.data.familyRanking.some((r) => String(r.id).startsWith('room_ai_')), false);
+
+  const eventsClean = await api(srv.baseUrl, '/api/events', { token: agBossToken });
+  assert.equal(
+    eventsClean.data.events.some((ev) => ev.leaderboard.some((row) => String(row.userId).startsWith('ai_bot_'))),
+    false
+  );
+
+  // Purge cleanly removes all demo bots & AI rooms
+  const purgeAiRes = await api(srv.baseUrl, '/api/admin/ai-cast', {
+    method: 'POST',
+    token: superAdminToken,
+    body: { action: 'purge' },
+  });
+  assert.equal(purgeAiRes.status, 200);
+  assert.equal(purgeAiRes.data.running, false);
+  assert.equal(purgeAiRes.data.botCount, 0);
+  assert.equal(purgeAiRes.data.roomCount, 0);
 });

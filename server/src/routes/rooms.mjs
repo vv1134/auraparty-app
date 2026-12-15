@@ -175,19 +175,20 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     const giftRanking = db
       .prepare(
         `SELECT id, uid, role, name, avatar_url, charm_score, vip_level, user_level, equipped_frame
-         FROM users ORDER BY charm_score DESC LIMIT 15`
+         FROM users WHERE COALESCE(is_bot, 0) = 0 ORDER BY charm_score DESC LIMIT 15`
       )
       .all();
     const levelRanking = db
       .prepare(
         `SELECT id, uid, role, name, avatar_url, xp, user_level, vip_level, equipped_frame
-         FROM users ORDER BY xp DESC LIMIT 15`
+         FROM users WHERE COALESCE(is_bot, 0) = 0 ORDER BY xp DESC LIMIT 15`
       )
       .all();
     const roomRanking = db
       .prepare(
         `SELECT r.id, r.room_code, r.title, r.heat_score, r.member_count, u.name AS host_name, u.avatar_url AS host_avatar, u.vip_level AS host_vip, u.role AS host_role
          FROM rooms r JOIN users u ON u.id = r.host_id
+         WHERE COALESCE(u.is_bot, 0) = 0
          ORDER BY r.heat_score DESC LIMIT 15`
       )
       .all();

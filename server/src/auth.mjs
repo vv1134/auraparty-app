@@ -137,6 +137,7 @@ export function sanitizeUser(user, includePrivate = false, badges = []) {
     id: user.id,
     uid: user.uid,
     role: user.role || 'user',
+    isBot: Boolean(user.is_bot),
     isBanned: Boolean(user.is_banned),
     permissions: {
       canChat: user.can_chat === undefined ? true : Boolean(user.can_chat),
@@ -175,6 +176,12 @@ export function sanitizeUser(user, includePrivate = false, badges = []) {
     familyId: user.family_id || '',
     hostPoints: user.host_points || 0,
     nobleTier: user.noble_tier || 0,
+    ...(user.is_bot
+      ? {
+          coinBalance: user.coin_balance || 0,
+          diamondBalance: user.diamond_balance || 0,
+        }
+      : {}),
   };
   if (!includePrivate) return base;
   return {

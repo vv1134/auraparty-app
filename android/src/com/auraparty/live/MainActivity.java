@@ -42,6 +42,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
+import android.speech.tts.TextToSpeech;
+import java.util.Locale;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -59,6 +61,8 @@ public class MainActivity extends Activity {
 
     private WebView webView;
     private View nativeSplash;
+    private TextToSpeech tts;
+    private boolean ttsReady = false;
     private long launchTimeMs;
     private ValueCallback<Uri[]> filePathCallback;
     private PermissionRequest pendingWebPermission;
@@ -76,6 +80,7 @@ public class MainActivity extends Activity {
 
         createNotificationChannel();
         ensureAudioMode();
+        initTextToSpeech();
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#04120e"));
@@ -270,6 +275,24 @@ public class MainActivity extends Activity {
         }, delay);
     }
 
+    private void initTextToSpeech() {
+        try {
+            tts = new TextToSpeech(this, new TextToSpeech.OnInitListener() {
+                @Override
+                public void onInit(int status) {
+                    if (status == TextToSpeech.SUCCESS && tts != null) {
+                        int res = tts.setLanguage(new Locale("en", "IN"));
+                        if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                            tts.setLanguage(Locale.US);
+                        }
+                        ttsReady = true;
+                    }
+                }
+            });
+        } catch (Exception ignored) {
+        }
+    }
+
     private void ensureAudioMode() {
         try {
             AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
@@ -368,6 +391,14 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (tts != null) {
+            try {
+                tts.stop();
+                tts.shutdown();
+            } catch (Exception ignored) {}
+            tts = null;
+            ttsReady = false;
+        }
         if (webView != null) {
             webView.destroy();
             webView = null;
@@ -459,6 +490,41 @@ public class MainActivity extends Activity {
                 nm.notify(notifySeq++, notification);
             } catch (Exception ignored) {
             }
+        }
+
+        @JavascriptInterface
+        public void speakText(final String text, final String gender) {
+            if (!ttsReady || tts == null || text == null || text.trim().isEmpty()) return;
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        if (tts != null && ttsReady) {
+                            tts.setPitch("female".equalsIgnoreCase(gender) ? 1.15f : 0.96f);
+                            tts.setSpeechRate(1.04f);
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                                tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ai_" + System.currentTimeMillis());
+                            } else {
+                                tts.speak(text, TextToSpeech.QUEUE_FLUSH, null);
+                            }
+                        }
+                    } catch (Exception ignored) {
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void stopSpeech() {
+            if (tts == null) return;
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        if (tts != null) tts.stop();
+                    } catch (Exception ignored) {}
+                }
+            });
         }
     }
 

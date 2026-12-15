@@ -595,6 +595,9 @@ function ensureRoleColumnAndAdmin(db, config) {
       db.exec(`ALTER TABLE users ADD COLUMN ${permCol} INTEGER NOT NULL DEFAULT 1;`);
     }
   }
+  if (!cols.some((c) => c.name === 'is_bot')) {
+    db.exec('ALTER TABLE users ADD COLUMN is_bot INTEGER NOT NULL DEFAULT 0;');
+  }
   const cosmeticCols = [
     ["custom_uid", "TEXT DEFAULT ''"],
     ["equipped_frame", "TEXT DEFAULT ''"],
