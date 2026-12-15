@@ -26,22 +26,12 @@ interface MerchantRow {
   seller_role?: string;
 }
 
-interface CoinPackageRow {
-  id: string;
-  amountInr: number;
-  coinsBase: number;
-  coinsBonus: number;
-  badge?: string;
-}
-
 interface WalletSummary {
   coinBalance: number;
   funCoins: number;
   funCoinsClaimed: boolean;
   diamondBalance: number;
   gemBalance: number;
-  packages?: CoinPackageRow[];
-  cashfreeMode?: string;
   merchants: MerchantRow[];
 }
 
@@ -54,13 +44,11 @@ interface WalletViewProps {
   onToast: (msg: string) => void;
 }
 
-export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOpenBadges, onToast }: WalletViewProps) {
+export function WalletView({ onBack, onOpenIntegrationModal, onOpenBadges, onToast }: WalletViewProps) {
   const [tab, setTab] = useState<'coin' | 'fun'>('coin');
   const [wallet, setWallet] = useState<WalletSummary | null>(null);
   const [recordsVisible, setRecordsVisible] = useState(false);
   const [ledgerRecords, setLedgerRecords] = useState<any[]>([]);
-  const [buyingPackId, setBuyingPackId] = useState('');
-  const [pendingSandboxOrder, setPendingSandboxOrder] = useState<{ orderId: string; amountInr: number; coinsTotal: number } | null>(null);
 
   const loadWallet = useCallback(async () => {
     const res = await apiRequest<WalletSummary>('/api/wallet');
@@ -78,52 +66,6 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
       setLedgerRecords(res.ledger || []);
     } catch {
       // ignore
-    }
-  };
-
-  const handleBuyPackage = async (pack: CoinPackageRow) => {
-    setBuyingPackId(pack.id);
-    try {
-      const res = await apiRequest<{
-        order: { order_id: string; amount_inr: number; coins_total: number };
-        checkout: { checkoutUrl?: string; mode?: string };
-      }>('/api/wallet/recharge', {
-        method: 'POST',
-        body: { packageId: pack.id, paymentMethod: 'UPI' },
-      });
-      if (res.checkout?.mode === 'sandbox_local' || wallet?.cashfreeMode === 'sandbox_local') {
-        setPendingSandboxOrder({
-          orderId: res.order.order_id,
-          amountInr: res.order.amount_inr,
-          coinsTotal: res.order.coins_total,
-        });
-        onToast(`Order ₹${res.order.amount_inr} created — tap Complete Sandbox Test below!`);
-      } else if (res.checkout?.checkoutUrl) {
-        window.open(res.checkout.checkoutUrl, '_blank', 'noopener,noreferrer');
-      }
-    } catch (err: any) {
-      onToast(err.message || 'Could not start recharge');
-    } finally {
-      setBuyingPackId('');
-    }
-  };
-
-  const handleCompleteSandbox = async () => {
-    if (!pendingSandboxOrder) return;
-    setBuyingPackId(pendingSandboxOrder.orderId);
-    try {
-      await apiRequest('/api/wallet/sandbox-complete', {
-        method: 'POST',
-        body: { orderId: pendingSandboxOrder.orderId },
-      });
-      onToast(`+${pendingSandboxOrder.coinsTotal.toLocaleString()} Real Coins credited!`);
-      setPendingSandboxOrder(null);
-      await loadWallet();
-      onRefreshUser();
-    } catch (err: any) {
-      onToast(err.message || 'Could not complete sandbox order');
-    } finally {
-      setBuyingPackId('');
     }
   };
 
@@ -207,68 +149,6 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
                 History
               </button>
             </div>
-
-            {(wallet?.packages || []).length > 0 ? (
-              <div className="card-white" style={{ marginBottom: 12, borderColor: 'rgba(250,204,21,0.4)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                  <strong style={{ fontSize: 14, color: 'var(--gold-light)' }}>Instant Coin Recharge Packs</strong>
-                  <span style={{ fontSize: 10, fontWeight: 800, color: '#6ee7b7' }}>₹100 = 4,000,000 Coins</span>
-                </div>
-                {pendingSandboxOrder ? (
-                  <div style={{ background: 'rgba(16,185,129,0.16)', border: '1px solid #34d399', borderRadius: 12, padding: 10, marginBottom: 10 }}>
-                    <div style={{ fontSize: 12, fontWeight: 800, color: '#a7f3d0', marginBottom: 6 }}>
-                      Order ₹{pendingSandboxOrder.amountInr} → +{pendingSandboxOrder.coinsTotal.toLocaleString()} Coins
-                    </div>
-                    <button
-                      type="button"
-                      disabled={Boolean(buyingPackId)}
-                      onClick={handleCompleteSandbox}
-                      className="emerald-btn"
-                      style={{ width: '100%', padding: '8px 12px', fontSize: 12 }}
-                    >
-                      {buyingPackId ? 'Crediting...' : 'Complete Sandbox Top-Up ✓'}
-                    </button>
-                  </div>
-                ) : null}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                  {(wallet?.packages || []).map((pack) => {
-                    const totalPack = pack.coinsBase + pack.coinsBonus;
-                    return (
-                      <button
-                        key={pack.id}
-                        type="button"
-                        disabled={Boolean(buyingPackId)}
-                        onClick={() => handleBuyPackage(pack)}
-                        style={{
-                          padding: '10px 8px',
-                          borderRadius: 12,
-                          border: '1px solid rgba(250,204,21,0.35)',
-                          background: 'rgba(255,255,255,0.05)',
-                          color: '#fff',
-                          textAlign: 'left',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                          <strong style={{ fontSize: 15, color: '#fde047' }}>₹{pack.amountInr}</strong>
-                          {pack.badge ? (
-                            <span style={{ fontSize: 9, fontWeight: 800, padding: '2px 6px', borderRadius: 999, background: 'rgba(236,72,153,0.3)', color: '#f9a8d4' }}>
-                              {pack.badge}
-                            </span>
-                          ) : null}
-                        </div>
-                        <div style={{ fontSize: 12, fontWeight: 800, color: '#e2e8f0' }}>
-                          {totalPack >= 1000000 ? `${(totalPack / 1000000).toFixed(totalPack % 1000000 === 0 ? 0 : 1)}M` : totalPack.toLocaleString()} Coins
-                        </div>
-                        <div style={{ fontSize: 10, color: '#94a3b8' }}>
-                          {pack.coinsBonus > 0 ? `Includes +${(pack.coinsBonus / 1000000).toFixed(1)}M bonus` : '40,000 Coins / ₹1'}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : null}
 
             <div className="card-white" style={{ marginBottom: 12, borderColor: '#f59e0b' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>

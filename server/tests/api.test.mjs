@@ -317,6 +317,15 @@ test('AuraParty full backend lifecycle: Auth, Cashfree Webhook, Atomic Gifting, 
   ws1.send(JSON.stringify({ type: 'rtc_speaking', isSpeaking: true }));
   await rtcSpeakPromise;
 
+  // Free On-Seat Animation (resolves seated sender seat_number automatically & broadcasts reactionId)
+  const seatReactPromise = waitForMsg(
+    ws1,
+    (m) => m.type === 'reaction' && m.reactionId === 'clap' && m.seatNumber === 2
+  );
+  ws2.send(JSON.stringify({ type: 'reaction', reactionId: 'clap', emoji: '👏' }));
+  const seatReactEvent = await seatReactPromise;
+  assert.equal(seatReactEvent.targetUserId, regSender.data.user.id);
+
   ws1.terminate();
   ws2.terminate();
 

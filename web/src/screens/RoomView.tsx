@@ -157,6 +157,123 @@ function buildVideoEmbedUrl(
   return `/embed/video?${params.toString()}`;
 }
 
+interface SeatReactionItem {
+  reactionId: string;
+  emoji: string;
+  senderName: string;
+  ts: number;
+}
+
+const SEAT_REACTIONS = [
+  { id: 'clap', label: 'Clap', emoji: '👏', image: '/assets/gifts/gift_clap.png', ring: '#fde047' },
+  { id: 'laugh', label: 'Haha!', emoji: '😂', image: '/assets/gifts/gift_disco.png', ring: '#38bdf8' },
+  { id: 'love', label: 'Love', emoji: '❤️', image: '/assets/gifts/gift_heart.png', ring: '#f472b6' },
+  { id: 'fire', label: 'Lit', emoji: '🔥', image: '/assets/gifts/gift_fireworks.png', ring: '#fb923c' },
+  { id: 'kiss', label: 'Kiss', emoji: '😘', image: '/assets/gifts/gift_kiss.png', ring: '#e879f9' },
+  { id: 'party', label: 'Party', emoji: '🎉', image: '/assets/gifts/gift_confetti.png', ring: '#34d399' },
+] as const;
+
+type SeatReactionSpec = (typeof SEAT_REACTIONS)[number];
+
+function SeatReactionOverlay({ reaction }: { reaction?: SeatReactionItem }) {
+  if (!reaction) return null;
+  const spec = SEAT_REACTIONS.find((r) => r.id === reaction.reactionId || r.emoji === reaction.emoji) || SEAT_REACTIONS[0];
+  return (
+    <div
+      key={reaction.ts}
+      className="seat-reaction-anim"
+      style={{
+        position: 'absolute',
+        inset: -8,
+        zIndex: 24,
+        pointerEvents: 'none',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <span
+        className="seat-reaction-ring"
+        style={{
+          position: 'absolute',
+          inset: 2,
+          borderRadius: '50%',
+          border: `2.5px solid ${spec.ring}`,
+        }}
+      />
+      <img
+        src={spec.image}
+        alt={spec.label}
+        style={{
+          width: 44,
+          height: 44,
+          objectFit: 'contain',
+          filter: `drop-shadow(0 0 10px ${spec.ring})`,
+        }}
+      />
+      <span
+        style={{
+          marginTop: -6,
+          background: 'rgba(10, 4, 24, 0.9)',
+          border: `1px solid ${spec.ring}`,
+          borderRadius: 999,
+          padding: '1px 6px',
+          fontSize: 9,
+          fontWeight: 900,
+          color: '#fff',
+          whiteSpace: 'nowrap',
+          boxShadow: '0 2px 8px rgba(0,0,0,0.55)',
+        }}
+      >
+        {spec.id === 'laugh' ? '😂 HAHA!' : `${spec.emoji} ${spec.label}`}
+      </span>
+    </div>
+  );
+}
+
+function SeatReactionGrid({
+  title,
+  onPick,
+}: {
+  title: string;
+  onPick: (sr: SeatReactionSpec) => void;
+}) {
+  return (
+    <div style={{ marginBottom: 12 }}>
+      <div style={{ fontSize: 11, fontWeight: 800, color: '#fde047', marginBottom: 6 }}>
+        ✨ {title}
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+        {SEAT_REACTIONS.map((sr) => (
+          <button
+            key={sr.id}
+            type="button"
+            onClick={() => onPick(sr)}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 4,
+              padding: '6px 4px',
+              borderRadius: 12,
+              border: `1px solid ${sr.ring}`,
+              background: 'rgba(255,255,255,0.08)',
+              color: '#fff',
+              fontSize: 11,
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            <img src={sr.image} alt={sr.label} style={{ width: 20, height: 20, objectFit: 'contain' }} />
+            <span>{sr.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function RoomView({
   roomId,
   user,
@@ -220,6 +337,7 @@ export function RoomView({
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
   const [giftTargetUser, setGiftTargetUser] = useState<{ id: string; name: string; avatar_url?: string; user_level?: number } | null>(null);
   const [floatingReaction, setFloatingReaction] = useState('');
+  const [seatReactions, setSeatReactions] = useState<Record<string, SeatReactionItem>>({});
   const [gamesState, setGamesState] = useState<RoomGamesState | null>(null);
   const [roomToolsOpen, setRoomToolsOpen] = useState(false);
   const [promoVisible, setPromoVisible] = useState(true);
@@ -887,13 +1005,38 @@ export function RoomView({
           return;
         } else if (data.type === 'room_announcement' && data.announcement) {
           setRoom((prev) => (prev ? { ...prev, announcement: data.announcement } : prev));
-        } else if (data.type === 'reaction' && data.emoji) {
+        } else if (data.type === 'reaction' && (data.emoji || data.reactionId)) {
           setFloatingReaction(
             data.emoji === '✨'
               ? `✨ ${data.userName} ignited Living Aura! ✨`
-              : `${data.userName}: ${data.emoji}`
+              : `${data.userName}: ${data.emoji || '👏'}`
           );
           setTimeout(() => setFloatingReaction(''), 2200);
+          const rKeySeat = data.seatNumber ? `seat:${data.seatNumber}` : '';
+          const rKeyUser = data.targetUserId ? `user:${data.targetUserId}` : (!rKeySeat && data.userId ? `user:${data.userId}` : '');
+          const ts = Date.now();
+          const item: SeatReactionItem = {
+            reactionId: String(data.reactionId || ''),
+            emoji: String(data.emoji || '✨'),
+            senderName: String(data.userName || 'Guest'),
+            ts,
+          };
+          if (rKeySeat || rKeyUser) {
+            setSeatReactions((prev) => {
+              const next = { ...prev };
+              if (rKeySeat) next[rKeySeat] = item;
+              if (rKeyUser) next[rKeyUser] = item;
+              return next;
+            });
+            window.setTimeout(() => {
+              setSeatReactions((prev) => {
+                const next = { ...prev };
+                if (rKeySeat && next[rKeySeat]?.ts === ts) delete next[rKeySeat];
+                if (rKeyUser && next[rKeyUser]?.ts === ts) delete next[rKeyUser];
+                return next;
+              });
+            }, 2550);
+          }
         } else if (data.type === 'multiplayer_invite' && data.table) {
           setRoomMpTable(data.table);
           window.dispatchEvent(new CustomEvent('auraparty_mp_event', { detail: data }));
@@ -2310,6 +2453,12 @@ export function RoomView({
                               <MicOff size={11} color="#f87171" />
                             </span>
                           ) : null}
+                          <SeatReactionOverlay
+                            reaction={
+                              seatReactions[`seat:${seat.seat_number}`] ||
+                              (seat.user_id ? seatReactions[`user:${seat.user_id}`] : undefined)
+                            }
+                          />
                         </div>
                         <div style={{ fontSize: 12.5, fontWeight: 800, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {occupied ? (
@@ -2412,15 +2561,23 @@ export function RoomView({
                       }}
                     />
                   ) : null}
-                  <AvatarDisplay
-                    avatarUrl={throneOccupied ? throneSeat.avatar_url : room?.host_avatar}
-                    size={46}
-                    frameId={throneSeat.equipped_frame}
-                    micWaveId={throneSeat.equipped_mic_wave}
-                    userLevel={throneSeat.user_level}
-                    isSpeaking={throneSpeaking}
-                    reserveFrameSpace
-                  />
+                  <div style={{ position: 'relative', flexShrink: 0 }}>
+                    <AvatarDisplay
+                      avatarUrl={throneOccupied ? throneSeat.avatar_url : room?.host_avatar}
+                      size={46}
+                      frameId={throneSeat.equipped_frame}
+                      micWaveId={throneSeat.equipped_mic_wave}
+                      userLevel={throneSeat.user_level}
+                      isSpeaking={throneSpeaking}
+                      reserveFrameSpace
+                    />
+                    <SeatReactionOverlay
+                      reaction={
+                        seatReactions['seat:1'] ||
+                        (throneOccupied && throneSeat.user_id ? seatReactions[`user:${throneSeat.user_id}`] : undefined)
+                      }
+                    />
+                  </div>
                   <div style={{ textAlign: 'left' }}>
                     <div style={{ fontSize: 9, fontWeight: 700, color: throneTier.accentColor, letterSpacing: 0.6 }}>
                       {throneTier.level >= 2 ? throneTier.title.toUpperCase() : 'OWNER THRONE'}
@@ -2593,6 +2750,12 @@ export function RoomView({
                           ADM
                         </span>
                       ) : null}
+                      <SeatReactionOverlay
+                        reaction={
+                          seatReactions[`seat:${seat.seat_number}`] ||
+                          (seat.user_id ? seatReactions[`user:${seat.user_id}`] : undefined)
+                        }
+                      />
                     </div>
                     <div
                       style={{
@@ -3251,41 +3414,72 @@ export function RoomView({
         )}
       </div>
 
-      {/* Free Normal Emoji Tray above Chat Input (Non-overlapping, compact scrollable tray) */}
+      {/* Free Live Seat Animations + Normal Emoji Tray above Chat Input */}
       {emojiPickerOpen ? (
         <div
           style={{
             display: 'flex',
-            flexWrap: 'wrap',
-            gap: 5,
-            padding: '6px 10px',
-            maxHeight: 92,
+            flexDirection: 'column',
+            gap: 6,
+            padding: '7px 10px',
+            maxHeight: 132,
             overflowY: 'auto',
             flexShrink: 0,
             background: isDamaskMode ? 'rgba(56,6,17,0.97)' : 'rgba(11,15,28,0.97)',
             borderTop: '1px solid rgba(223,176,76,0.45)',
           }}
         >
-          {['😂', '❤️', '🔥', '😭', '👏', '🥳', '😍', '😎', '🙏', '🥰', '🤯', '🫡', '💃', '🕺', '✨', '👍', '💯', '😅', '🤦', '🤗'].map((em) => (
-            <button
-              key={em}
-              type="button"
-              onClick={() => {
-                setChatText((t) => `${t}${em}`);
-                sendWs({ type: 'reaction', emoji: em });
-              }}
-              style={{
-                background: 'rgba(255,255,255,0.08)',
-                border: '1px solid rgba(255,255,255,0.1)',
-                borderRadius: 10,
-                padding: '5px 8px',
-                fontSize: 17,
-                cursor: 'pointer',
-              }}
-            >
-              {em}
-            </button>
-          ))}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
+            <span style={{ fontSize: 9.5, fontWeight: 900, color: '#fde047', flexShrink: 0 }}>SEAT FX (FREE):</span>
+            {SEAT_REACTIONS.map((sr) => (
+              <button
+                key={sr.id}
+                type="button"
+                onClick={() => {
+                  sendWs({ type: 'reaction', reactionId: sr.id, emoji: sr.emoji });
+                }}
+                style={{
+                  flexShrink: 0,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  background: 'rgba(255,255,255,0.1)',
+                  border: `1px solid ${sr.ring}`,
+                  borderRadius: 999,
+                  padding: '3px 9px',
+                  color: '#fff',
+                  fontSize: 11,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                <img src={sr.image} alt={sr.label} style={{ width: 18, height: 18, objectFit: 'contain' }} />
+                <span>{sr.label}</span>
+              </button>
+            ))}
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+            {['😂', '❤️', '🔥', '😭', '👏', '🥳', '😍', '😎', '🙏', '🥰', '🤯', '🫡', '💃', '🕺', '✨', '👍', '💯', '😅', '🤦', '🤗'].map((em) => (
+              <button
+                key={em}
+                type="button"
+                onClick={() => {
+                  setChatText((t) => `${t}${em}`);
+                  sendWs({ type: 'reaction', emoji: em });
+                }}
+                style={{
+                  background: 'rgba(255,255,255,0.08)',
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  borderRadius: 10,
+                  padding: '5px 8px',
+                  fontSize: 17,
+                  cursor: 'pointer',
+                }}
+              >
+                {em}
+              </button>
+            ))}
+          </div>
         </div>
       ) : null}
 
@@ -3599,6 +3793,14 @@ export function RoomView({
         <div className="modal-backdrop" onClick={() => setSelectedOwnSeat(null)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <h3 style={{ margin: '0 0 10px' }}>Seat #{selectedOwnSeat.seat_number} Controls</h3>
+            <SeatReactionGrid
+              title="Free Seat Animations (Show on Your Seat)"
+              onPick={(sr) => {
+                const sn = selectedOwnSeat.seat_number;
+                setSelectedOwnSeat(null);
+                sendWs({ type: 'reaction', reactionId: sr.id, emoji: sr.emoji, seatNumber: sn, targetUserId: user.id });
+              }}
+            />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <button
                 className="gold-btn"
@@ -3647,6 +3849,20 @@ export function RoomView({
                 </div>
               </div>
             </div>
+            <SeatReactionGrid
+              title={`Free Seat Reaction (${selectedSpeakerSeat.name || 'Speaker'})`}
+              onPick={(sr) => {
+                const targetSeat = selectedSpeakerSeat;
+                setSelectedSpeakerSeat(null);
+                sendWs({
+                  type: 'reaction',
+                  reactionId: sr.id,
+                  emoji: sr.emoji,
+                  seatNumber: targetSeat.seat_number,
+                  targetUserId: targetSeat.user_id || undefined,
+                });
+              }}
+            />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {selectedSpeakerSeat.user_id && onOpenProfile ? (
                 <button

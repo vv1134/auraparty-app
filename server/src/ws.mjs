@@ -832,17 +832,47 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
         return;
       }
 
-      // Live Reaction emoji pulse
-      if (msg.type === 'reaction' && msg.emoji) {
-        const allowed = ['👏', '❤️', '🔥', '😂', '👑', '🎉'];
-        const emoji = String(msg.emoji);
-        if (allowed.includes(emoji)) {
+      // Live Reaction & Free On-Seat Animation pulse
+      if (msg.type === 'reaction' && (msg.emoji || msg.reactionId)) {
+        const allowedEmojis = ['👏', '❤️', '🔥', '😂', '👑', '🎉', '😘', '😭', '🥳', '✨'];
+        const allowedIds = ['clap', 'laugh', 'love', 'fire', 'kiss', 'party'];
+        const emojiMap = { clap: '👏', laugh: '😂', love: '❤️', fire: '🔥', kiss: '😘', party: '🎉' };
+        const idByEmoji = { '👏': 'clap', '😂': 'laugh', '❤️': 'love', '🔥': 'fire', '😘': 'kiss', '🎉': 'party' };
+        const reactionId = allowedIds.includes(String(msg.reactionId || '')) ? String(msg.reactionId) : '';
+        const emoji = allowedEmojis.includes(String(msg.emoji || ''))
+          ? String(msg.emoji)
+          : emojiMap[reactionId] || '';
+        if (emoji || reactionId) {
+          let targetSeat = Number(msg.seatNumber || 0) || null;
+          let targetUserId = msg.targetUserId ? String(msg.targetUserId) : '';
+          if (!targetSeat && !targetUserId) {
+            const selfSeat = db
+              .prepare('SELECT seat_number FROM room_seats WHERE room_id = ? AND user_id = ? LIMIT 1')
+              .get(roomId, user.id);
+            if (selfSeat) {
+              targetSeat = selfSeat.seat_number;
+              targetUserId = user.id;
+            }
+          } else if (targetSeat && !targetUserId) {
+            const seatRow = db
+              .prepare('SELECT user_id FROM room_seats WHERE room_id = ? AND seat_number = ?')
+              .get(roomId, targetSeat);
+            if (seatRow?.user_id) targetUserId = seatRow.user_id;
+          } else if (targetUserId && !targetSeat) {
+            const seatRow = db
+              .prepare('SELECT seat_number FROM room_seats WHERE room_id = ? AND user_id = ? LIMIT 1')
+              .get(roomId, targetUserId);
+            if (seatRow) targetSeat = seatRow.seat_number;
+          }
           broadcastToRoom(roomId, {
             type: 'reaction',
             roomId,
             userId: user.id,
             userName: user.name,
-            emoji,
+            targetUserId: targetUserId || undefined,
+            seatNumber: targetSeat || undefined,
+            reactionId: reactionId || idByEmoji[emoji] || '',
+            emoji: emoji || '✨',
           });
         }
         return;

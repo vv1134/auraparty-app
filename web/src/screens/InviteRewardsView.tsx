@@ -140,7 +140,7 @@ export function InviteRewardsView({
         </div>
         <div style={{ color: 'var(--gold-light)', fontSize: 12.5, fontWeight: 600 }}>
           {segment === 'coins'
-            ? 'New accounts get 1,000,000 Free Welcome Coins • Top-up ₹100 = 4,000,000 Coins'
+            ? 'New accounts get 1,000,000 Free Welcome Coins • Official Merchant Rate: ₹100 = 4,000,000 Coins'
             : 'Level up VIP & unlock Wings, Rides & Exclusive Privileges'}
         </div>
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 8 }}>

@@ -1085,4 +1085,26 @@ html, body, #root {
   animation: seatInvitePulse 0.9s ease-in-out infinite;
 }
 
+@keyframes seatReactionBounce {
+  0% { transform: scale(0.35) translateY(8px); opacity: 0; }
+  18% { transform: scale(1.22) translateY(-6px) rotate(-6deg); opacity: 1; }
+  36% { transform: scale(0.95) translateY(0px) rotate(6deg); opacity: 1; }
+  54% { transform: scale(1.16) translateY(-5px) rotate(-5deg); opacity: 1; }
+  74% { transform: scale(1.0) translateY(-2px) rotate(3deg); opacity: 1; }
+  100% { transform: scale(0.85) translateY(-14px); opacity: 0; }
+}
+
+.seat-reaction-anim {
+  animation: seatReactionBounce 2.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes seatReactionRing {
+  0% { transform: scale(0.6); opacity: 0.95; }
+  100% { transform: scale(1.65); opacity: 0; }
+}
+
+.seat-reaction-ring {
+  animation: seatReactionRing 1.2s ease-out infinite;
+}
+
 

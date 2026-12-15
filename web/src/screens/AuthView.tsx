@@ -349,7 +349,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
               required
             />
 
-            <label style={labelStyle}>Phone Number (for UPI / Cashfree)</label>
+            <label style={labelStyle}>Phone Number</label>
             <input
               className="input-dark"
               value={phone}
