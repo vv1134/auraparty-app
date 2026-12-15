@@ -54,6 +54,7 @@ export function createAppServer(configOverrides = {}) {
     recordPkGiftScore,
     isRoomPkActive,
     getRoomPkSnapshot,
+    getRoomMusicSnapshot,
   } = attachWebSocketServer({
     server,
     db,
@@ -83,7 +84,7 @@ export function createAppServer(configOverrides = {}) {
   });
   app.use(
     express.json({
-      limit: '4mb',
+      limit: '16mb',
       verify: (req, _res, buf) => {
         // Store exact raw payload bytes for Cashfree HMAC-SHA256 webhook verification
         req.rawBody = buf.toString('utf8');
@@ -92,6 +93,7 @@ export function createAppServer(configOverrides = {}) {
   );
   app.use('/uploads', (req, res, next) => {
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('Accept-Ranges', 'bytes');
     next();
   }, express.static(uploadsDir, { maxAge: '7d' }));
 
@@ -107,9 +109,25 @@ export function createAppServer(configOverrides = {}) {
     } catch {
       // ignore disk cache write failures
     }
-    res.setHeader('Content-Type', row.mime_type || 'image/jpeg');
+    const mime = row.mime_type || 'image/jpeg';
+    res.setHeader('Content-Type', mime);
     res.setHeader('Cache-Control', 'public, max-age=31536000');
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('Accept-Ranges', 'bytes');
+    const rangeHdr = req.headers.range;
+    if (rangeHdr && rangeHdr.startsWith('bytes=')) {
+      const total = buf.length;
+      const parts = rangeHdr.replace('bytes=', '').split(',')[0].split('-');
+      const start = parts[0] ? Math.max(0, parseInt(parts[0], 10) || 0) : 0;
+      const end = parts[1] ? Math.min(total - 1, parseInt(parts[1], 10) || total - 1) : total - 1;
+      if (start < total && end >= start) {
+        res.status(206);
+        res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
+        res.setHeader('Content-Length', String(end - start + 1));
+        return res.send(buf.subarray(start, end + 1));
+      }
+    }
+    res.setHeader('Content-Length', String(buf.length));
     return res.send(buf);
   });
 
@@ -169,7 +187,7 @@ export function createAppServer(configOverrides = {}) {
 
   app.use('/api/auth', createAuthRouter({ db, config, requireAuth, uploadsDir, verifyGoogleToken: configOverrides.verifyGoogleToken }));
   app.use('/api/admin', createAdminRouter({ db, config, requireAuth, requireAdmin, requireSuperAdmin, aiCast }));
-  app.use('/api/rooms', createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser, uploadsDir, isRoomPkActive, getRoomPkSnapshot }));
+  app.use('/api/rooms', createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser, uploadsDir, isRoomPkActive, getRoomPkSnapshot, getRoomMusicSnapshot }));
   app.use('/api/wallet', createWalletRouter({ db, config, requireAuth }));
   app.use('/api/gifts', createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser, broadcastGlobal, recordPkGiftScore }));
   app.use('/api/discover', createDiscoverRouter({ db, requireAuth, uploadsDir }));

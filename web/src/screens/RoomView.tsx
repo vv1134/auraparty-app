@@ -441,17 +441,28 @@ export function RoomView({
   const [videoUrlInput, setVideoUrlInput] = useState('');
   const [videoTitleInput, setVideoTitleInput] = useState('');
 
-  // Room Phone Songs & Ambient Music Player state
+  // Shared Server-Synced Room Music & Phone Audio Player state
   const [musicModalVisible, setMusicModalVisible] = useState(false);
+  const [roomMusic, setRoomMusic] = useState<{
+    active: boolean;
+    trackId?: string;
+    audioUrl?: string;
+    title?: string;
+    isPlaying?: boolean;
+    currentPositionSec?: number;
+    serverNowMs?: number;
+    djId?: string;
+    djName?: string;
+  } | null>(null);
+  const [musicAudioBlocked, setMusicAudioBlocked] = useState(false);
+  const [musicMutedLocal, setMusicMutedLocal] = useState(false);
+  const [songUploading, setSongUploading] = useState(false);
+  const [songUrlInput, setSongUrlInput] = useState('');
+  const [songTitleInput, setSongTitleInput] = useState('');
   const [phoneSongs, setPhoneSongs] = useState<Array<{ id: string; name: string; url: string }>>([]);
-  const [currentSongIdx, setCurrentSongIdx] = useState(0);
   const [songPlaying, setSongPlaying] = useState(false);
   const [songVolume, setSongVolume] = useState(0.85);
-  const [broadcastSong, setBroadcastSong] = useState(true);
   const phoneAudioRef = useRef<HTMLAudioElement | null>(null);
-  const songCtxRef = useRef<AudioContext | null>(null);
-  const songMediaSrcRef = useRef<MediaElementAudioSourceNode | null>(null);
-  const songDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
   const phoneSongsRef = useRef<Array<{ url: string }>>([]);
 
   const [giftBanner, setGiftBanner] = useState('');
@@ -499,10 +510,6 @@ export function RoomView({
         } catch {
           // ignore
         }
-      }
-      if (songCtxRef.current) {
-        songCtxRef.current.close().catch(() => {});
-        songCtxRef.current = null;
       }
     };
   }, []);
@@ -578,8 +585,55 @@ export function RoomView({
 
   useEffect(() => {
     const el = phoneAudioRef.current;
-    if (el) el.volume = songVolume;
-  }, [songVolume]);
+    if (!el) return;
+    el.volume = musicMutedLocal ? 0 : songVolume;
+  }, [songVolume, musicMutedLocal]);
+
+  useEffect(() => {
+    const el = phoneAudioRef.current;
+    if (!el) return;
+    if (!roomMusic?.active || !roomMusic.audioUrl) {
+      el.pause();
+      el.removeAttribute('src');
+      el.removeAttribute('data-track');
+      setSongPlaying(false);
+      setMusicAudioBlocked(false);
+      return;
+    }
+
+    const trackKey = roomMusic.trackId || roomMusic.audioUrl;
+    const fullSrc = resolveMediaUrl(roomMusic.audioUrl);
+    if (el.getAttribute('data-track') !== trackKey) {
+      el.setAttribute('data-track', trackKey);
+      el.src = fullSrc;
+      el.loop = true;
+    }
+    el.volume = musicMutedLocal ? 0 : songVolume;
+
+    const targetPos = Math.max(0, Number(roomMusic.currentPositionSec || 0));
+    if (Number.isFinite(el.duration) && el.duration > 15) {
+      const wrapped = targetPos % el.duration;
+      if (Math.abs(el.currentTime - wrapped) > 2.8) {
+        try {
+          el.currentTime = wrapped;
+        } catch {}
+      }
+    }
+
+    if (roomMusic.isPlaying !== false) {
+      el.play()
+        .then(() => {
+          setSongPlaying(true);
+          setMusicAudioBlocked(false);
+        })
+        .catch(() => {
+          setMusicAudioBlocked(true);
+        });
+    } else {
+      el.pause();
+      setSongPlaying(false);
+    }
+  }, [roomMusic, musicMutedLocal, songVolume]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -939,6 +993,7 @@ export function RoomView({
           activeLuckyBag?: LuckyBag | null;
           topGifters?: TopGifter[];
           roomPk?: RoomPkState;
+          roomMusic?: any;
         }>(`/api/rooms/${roomId}${qs}`),
         apiRequest<{ gifts: GiftItem[] }>('/api/gifts'),
       ]);
@@ -956,6 +1011,9 @@ export function RoomView({
       if (roomRes.rocketLevels) setRocketLevels(roomRes.rocketLevels);
       if (Array.isArray(roomRes.topGifters)) setTopGifters(roomRes.topGifters);
       if (roomRes.roomPk) setRoomPk(roomRes.roomPk);
+      if (roomRes.roomMusic) {
+        setRoomMusic(roomRes.roomMusic.active ? roomRes.roomMusic : null);
+      }
       if (roomRes.activeLuckyBag && !roomRes.activeLuckyBag.claimed_by_me) {
         callbacksRef.current.onLuckyBagEvent(roomRes.activeLuckyBag);
       }
@@ -1264,6 +1322,8 @@ export function RoomView({
             }
             setRoomVideo(v);
           }
+        } else if (data.type === 'room_music_state' && data.music) {
+          setRoomMusic(data.music.active ? data.music : null);
         } else if (data.type === 'theme_updated') {
           setRoom((prev) => (prev ? { ...prev, theme_id: data.themeId } : prev));
         } else if (data.type === 'room_settings_updated' && data.room) {
@@ -1864,7 +1924,7 @@ export function RoomView({
         <div style={{ display: 'flex', gap: 4, position: 'relative', zIndex: 2, flexShrink: 0 }}>
           <button
             onClick={() => {
-              if (roomLevel < 2 && !musicOn && !songPlaying) {
+              if (!roomMusic?.active && roomLevel < 2 && !musicOn) {
                 setRoomLevelModalVisible(true);
                 onToast('🔒 Room Music unlocks at Room Level 2 (500+ Heat & Visitors)!');
                 return;
@@ -1874,11 +1934,11 @@ export function RoomView({
             style={{
               ...ctrlBtnStyle,
               position: 'relative',
-              background: musicOn || songPlaying ? 'rgba(52, 211, 153, 0.35)' : roomLevel < 2 ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.14)',
-              border: musicOn || songPlaying ? '1px solid #34d399' : 'none',
-              opacity: roomLevel < 2 && !musicOn && !songPlaying ? 0.72 : 1,
+              background: roomMusic?.active || musicOn || songPlaying ? 'rgba(52, 211, 153, 0.35)' : roomLevel < 2 ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.14)',
+              border: roomMusic?.active || musicOn || songPlaying ? '1px solid #34d399' : 'none',
+              opacity: !roomMusic?.active && roomLevel < 2 && !musicOn && !songPlaying ? 0.72 : 1,
             }}
-            title={roomLevel < 2 ? 'Room Music (Unlocks at Lv.2)' : 'Room Music & Phone Songs'}
+            title={roomMusic?.active ? `Now Playing: ${roomMusic.title}` : roomLevel < 2 ? 'Room Music (Unlocks at Lv.2)' : 'Room Music Deck'}
           >
             <Music size={14} />
           </button>
@@ -3307,6 +3367,123 @@ export function RoomView({
         >
           📢 {room?.announcement || 'Welcome! Tap 🎤 at bottom to talk or play games.'}
         </div>
+
+        {/* Shared Synced Room Music Now-Playing Strip (Visible & Audible to Everyone!) */}
+        {roomMusic?.active ? (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 6,
+              background: 'linear-gradient(90deg, rgba(6,78,59,0.92), rgba(15,23,42,0.9))',
+              border: '1px solid #34d399',
+              borderRadius: 10,
+              padding: '4px 8px',
+              marginBottom: 5,
+              flexShrink: 0,
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setMusicModalVisible(true)}
+              style={{
+                background: 'none',
+                border: 'none',
+                padding: 0,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 5,
+                minWidth: 0,
+                flex: 1,
+                textAlign: 'left',
+                color: '#ecfdf5',
+                cursor: 'pointer',
+              }}
+            >
+              <Music size={12} color="#34d399" />
+              <span style={{ fontSize: 10.5, fontWeight: 800, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {roomMusic.title || 'Room Music'}
+              </span>
+              <span style={{ fontSize: 9.5, color: '#a7f3d0', flexShrink: 0 }}>
+                • {roomMusic.djName || 'DJ'}
+              </span>
+            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+              {musicAudioBlocked ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const el = phoneAudioRef.current;
+                    if (!el) return;
+                    el.volume = musicMutedLocal ? 0 : songVolume;
+                    el.play()
+                      .then(() => {
+                        setSongPlaying(true);
+                        setMusicAudioBlocked(false);
+                      })
+                      .catch(() => {});
+                  }}
+                  style={{
+                    background: 'linear-gradient(90deg, #f59e0b, #10b981)',
+                    border: 'none',
+                    borderRadius: 999,
+                    padding: '2px 8px',
+                    color: '#fff',
+                    fontSize: 9.5,
+                    fontWeight: 900,
+                    cursor: 'pointer',
+                  }}
+                >
+                  🔊 Tap to Listen
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setMusicMutedLocal((m) => !m)}
+                  style={{
+                    background: musicMutedLocal ? 'rgba(239,68,68,0.28)' : 'rgba(16,185,129,0.28)',
+                    border: `1px solid ${musicMutedLocal ? '#fca5a5' : '#34d399'}`,
+                    borderRadius: 999,
+                    padding: '2px 7px',
+                    color: '#fff',
+                    fontSize: 9.5,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {musicMutedLocal ? '🔇 Muted' : '🔊 Live'}
+                </button>
+              )}
+              {(isHostOrAdmin || roomMusic.djId === user.id) ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      sendWs({
+                        type: 'room_music_update',
+                        action: roomMusic.isPlaying === false ? 'play' : 'pause',
+                        positionSec: Math.floor(phoneAudioRef.current?.currentTime || roomMusic.currentPositionSec || 0),
+                      })
+                    }
+                    style={{ background: 'rgba(255,255,255,0.14)', border: 'none', borderRadius: 6, padding: '2px 6px', color: '#fef08a', fontSize: 10, cursor: 'pointer' }}
+                    title={roomMusic.isPlaying === false ? 'Resume for Room' : 'Pause for Room'}
+                  >
+                    {roomMusic.isPlaying === false ? <Play size={11} /> : <Pause size={11} />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => sendWs({ type: 'room_music_update', action: 'stop', active: false })}
+                    style={{ background: 'rgba(239,68,68,0.35)', border: 'none', borderRadius: 6, padding: '2px 6px', color: '#fecaca', fontSize: 9.5, fontWeight: 900, cursor: 'pointer' }}
+                    title="Stop Room Music"
+                  >
+                    ⏹
+                  </button>
+                </>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
 
         {/* Live Room Multiplayer Game Invite Banner */}
         {roomMpTable ? (
@@ -4832,194 +5009,310 @@ export function RoomView({
         </div>
       ) : null}
 
-      {/* Hidden Phone Music Audio Element + WebRTC Broadcast Stream Hook */}
+      {/* Shared Synced Room Audio Element (Plays uploaded MP3 / room audio for everyone) */}
       <audio
         ref={phoneAudioRef}
-        src={phoneSongs[currentSongIdx]?.url || undefined}
+        loop
         onPlay={() => setSongPlaying(true)}
         onPause={() => setSongPlaying(false)}
-        onEnded={() => {
-          if (phoneSongs.length === 0) return;
-          const next = (currentSongIdx + 1) % phoneSongs.length;
-          setCurrentSongIdx(next);
-          window.setTimeout(() => {
-            phoneAudioRef.current?.play().catch(() => {});
-          }, 80);
-        }}
         style={{ display: 'none' }}
       />
 
-      {/* Room Music & Phone Songs Modal */}
-      {musicModalVisible ? (
-        <div className="modal-backdrop bottom" onClick={() => setMusicModalVisible(false)}>
-          <div
-            className="modal-sheet"
-            style={{ background: 'linear-gradient(180deg, #063d2d 0%, #090d16 100%)', color: '#fff', borderTop: '2px solid #34d399' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <h3 style={{ margin: 0, fontSize: 16, color: '#6ee7b7', display: 'flex', alignItems: 'center', gap: 6 }}>
-                <Music size={17} /> Room Music & Phone Songs
-              </h3>
-              <button onClick={() => setMusicModalVisible(false)} style={{ background: 'none', border: 'none', color: '#fff', fontSize: 18, cursor: 'pointer' }}>✕</button>
-            </div>
+      {/* Unified Room Music Player Modal */}
+      {musicModalVisible ? (() => {
+        const hasActiveRoomTrack = Boolean(roomMusic?.active);
+        const canStartOrChangeMusic = hasActiveRoomTrack
+          ? Boolean(isHostOrAdmin || roomMusic?.djId === user.id)
+          : Boolean(isHostOrAdmin || mySeat);
 
-            <label
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 8,
-                padding: '10px 14px',
-                borderRadius: 14,
-                border: '1.5px dashed #fde047',
-                background: 'rgba(245,194,66,0.14)',
-                color: '#fef08a',
-                fontWeight: 900,
-                fontSize: 13,
-                cursor: 'pointer',
-                marginBottom: 12,
-              }}
+        const handlePickPhoneAudio = async (ev: React.ChangeEvent<HTMLInputElement>) => {
+          const file = ev.target.files?.[0];
+          ev.target.value = '';
+          if (!file) return;
+          if (file.size > 10_000_000) {
+            onToast('Audio file must be under 10 MB so all listeners stream smoothly!');
+            return;
+          }
+          setSongUploading(true);
+          try {
+            const dataUrl = await new Promise<string>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result || ''));
+              reader.onerror = () => reject(new Error('Could not read audio file'));
+              reader.readAsDataURL(file);
+            });
+            const trackTitle = file.name.replace(/\.[^/.]+$/, '').slice(0, 60) || 'Room Song';
+            const up = await apiRequest<{ url: string; title: string }>(`/api/rooms/${roomId}/music`, {
+              method: 'POST',
+              body: { audioDataUrl: dataUrl, title: trackTitle },
+            });
+            setPhoneSongs((prev) => [...prev, { id: `${Date.now()}`, name: up.title, url: up.url }]);
+            sendWs({
+              type: 'room_music_update',
+              action: 'start',
+              audioUrl: up.url,
+              title: up.title,
+              positionSec: 0,
+            });
+            onToast(`🎵 Broadcast started for everyone: ${up.title}`);
+          } catch (err: any) {
+            onToast(err?.message || 'Could not upload room audio');
+          } finally {
+            setSongUploading(false);
+          }
+        };
+
+        return (
+          <div className="modal-backdrop bottom" onClick={() => setMusicModalVisible(false)}>
+            <div
+              className="modal-sheet"
+              style={{ background: 'linear-gradient(180deg, #063d2d 0%, #090d16 100%)', color: '#fff', borderTop: '2px solid #34d399' }}
+              onClick={(e) => e.stopPropagation()}
             >
-              <Upload size={16} /> Pick Songs from Your Phone (MP3 / Audio)
-              <input
-                type="file"
-                accept="audio/*"
-                multiple
-                style={{ display: 'none' }}
-                onChange={(ev) => {
-                  const files = Array.from(ev.target.files || []);
-                  if (!files.length) return;
-                  const added = files.map((f) => ({
-                    id: `${Date.now()}_${Math.random()}`,
-                    name: f.name.replace(/\.[^/.]+$/, ''),
-                    url: URL.createObjectURL(f),
-                  }));
-                  const firstNewIdx = phoneSongs.length;
-                  setPhoneSongs((prev) => [...prev, ...added]);
-                  setCurrentSongIdx(firstNewIdx);
-                  window.setTimeout(async () => {
-                    const el = phoneAudioRef.current;
-                    if (!el) return;
-                    try {
-                      el.src = added[0].url;
-                      await el.play();
-                      setSongPlaying(true);
-                      if (broadcastSong) {
-                        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-                        if (AudioCtx) {
-                          if (!songCtxRef.current) songCtxRef.current = new AudioCtx();
-                          if (songCtxRef.current.state === 'suspended') await songCtxRef.current.resume().catch(() => {});
-                          if (!songMediaSrcRef.current) {
-                            songMediaSrcRef.current = songCtxRef.current.createMediaElementSource(el);
-                            songDestRef.current = songCtxRef.current.createMediaStreamDestination();
-                            songMediaSrcRef.current.connect(songCtxRef.current.destination);
-                            songMediaSrcRef.current.connect(songDestRef.current);
-                          }
-                          const songTrack = songDestRef.current?.stream.getAudioTracks()[0];
-                          if (songTrack) {
-                            if (!localStreamRef.current) {
-                              localStreamRef.current = songDestRef.current!.stream;
-                              sendWs({ type: 'rtc_hello', hasMic: true });
-                              for (const [peerId, peerHasMic] of peerMicRef.current.entries()) {
-                                if (!peerHasMic || user.id < peerId) initiateOfferTo(peerId).catch(() => {});
-                              }
-                            } else {
-                              for (const pc of peersRef.current.values()) {
-                                const sender = pc.getSenders().find((s) => s.track?.kind === 'audio');
-                                if (sender) sender.replaceTrack(songTrack).catch(() => {});
-                              }
-                            }
-                          }
-                        }
-                      }
-                      onToast(`🎵 Playing: ${added[0].name}`);
-                    } catch {
-                      onToast('Loaded song! Tap Play inside Music Deck.');
-                    }
-                  }, 60);
-                  ev.target.value = '';
-                }}
-              />
-            </label>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <h3 style={{ margin: 0, fontSize: 16, color: '#6ee7b7', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <Music size={17} /> {hasActiveRoomTrack ? 'Now Playing in Room' : 'Room Music Deck'}
+                </h3>
+                <button onClick={() => setMusicModalVisible(false)} style={{ background: 'none', border: 'none', color: '#fff', fontSize: 18, cursor: 'pointer' }}>✕</button>
+              </div>
 
-            {phoneSongs.length > 0 ? (
-              <div style={{ background: 'rgba(0,0,0,0.34)', borderRadius: 14, padding: 10, marginBottom: 12, border: '1px solid rgba(52,211,153,0.3)' }}>
-                <div style={{ fontSize: 12, fontWeight: 900, color: '#fef08a', marginBottom: 6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  🎵 {phoneSongs[currentSongIdx]?.name || 'Select a track'}
+              {hasActiveRoomTrack && roomMusic ? (
+                <div style={{ background: 'rgba(0,0,0,0.38)', borderRadius: 14, padding: 12, marginBottom: 12, border: '1px solid #34d399' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                    <strong style={{ fontSize: 13.5, color: '#fef08a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
+                      🎵 {roomMusic.title || 'Room Music'}
+                    </strong>
+                    <span style={{ fontSize: 10, fontWeight: 900, color: roomMusic.isPlaying === false ? '#fca5a5' : '#6ee7b7', marginLeft: 8 }}>
+                      {roomMusic.isPlaying === false ? 'PAUSED' : 'LIVE FOR ALL'}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 11, color: '#a7f3d0', marginBottom: 10 }}>
+                    DJ: <strong>{roomMusic.djName || 'Host'}</strong> • Everyone in this room hears the same track
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+                    {musicAudioBlocked ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const el = phoneAudioRef.current;
+                          if (!el) return;
+                          el.volume = musicMutedLocal ? 0 : songVolume;
+                          el.play()
+                            .then(() => {
+                              setSongPlaying(true);
+                              setMusicAudioBlocked(false);
+                            })
+                            .catch(() => {});
+                        }}
+                        className="gold-btn"
+                        style={{ flex: 1, padding: '8px 10px', fontSize: 12 }}
+                      >
+                        🔊 Tap to Start Audio on Your Phone
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setMusicMutedLocal((m) => !m)}
+                        style={{
+                          flex: 1,
+                          padding: '8px 10px',
+                          borderRadius: 10,
+                          border: `1px solid ${musicMutedLocal ? '#fca5a5' : '#34d399'}`,
+                          background: musicMutedLocal ? 'rgba(239,68,68,0.22)' : 'rgba(16,185,129,0.22)',
+                          color: '#fff',
+                          fontSize: 11.5,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {musicMutedLocal ? '🔇 Unmute Audio' : '🔊 Listening (Tap to Mute)'}
+                      </button>
+                    )}
+
+                    {canStartOrChangeMusic ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            sendWs({
+                              type: 'room_music_update',
+                              action: roomMusic.isPlaying === false ? 'play' : 'pause',
+                              positionSec: Math.floor(phoneAudioRef.current?.currentTime || roomMusic.currentPositionSec || 0),
+                            })
+                          }
+                          className="emerald-btn"
+                          style={{ padding: '8px 12px', fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                        >
+                          {roomMusic.isPlaying === false ? <Play size={14} /> : <Pause size={14} />}
+                          {roomMusic.isPlaying === false ? 'Resume' : 'Pause'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => sendWs({ type: 'room_music_update', action: 'stop', active: false })}
+                          style={{
+                            padding: '8px 12px',
+                            borderRadius: 10,
+                            border: '1px solid #ef4444',
+                            background: 'rgba(239,68,68,0.22)',
+                            color: '#fecaca',
+                            fontSize: 11.5,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Stop All
+                        </button>
+                      </>
+                    ) : null}
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 11 }}>
+                    <span>My Vol: {Math.round(songVolume * 100)}%</span>
+                    <input
+                      type="range"
+                      min={0.05}
+                      max={1}
+                      step={0.05}
+                      value={songVolume}
+                      onChange={(e) => setSongVolume(Number(e.target.value))}
+                      style={{ flex: 1 }}
+                    />
+                  </div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const prev = (currentSongIdx - 1 + phoneSongs.length) % phoneSongs.length;
-                      setCurrentSongIdx(prev);
-                      window.setTimeout(() => phoneAudioRef.current?.play().catch(() => {}), 50);
+              ) : null}
+
+              {canStartOrChangeMusic ? (
+                <>
+                  <label
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 8,
+                      padding: '10px 14px',
+                      borderRadius: 14,
+                      border: '1.5px dashed #fde047',
+                      background: 'rgba(245,194,66,0.14)',
+                      color: '#fef08a',
+                      fontWeight: 900,
+                      fontSize: 12.5,
+                      cursor: songUploading ? 'wait' : 'pointer',
+                      marginBottom: 10,
+                      opacity: songUploading ? 0.6 : 1,
                     }}
-                    style={{ ...ctrlBtnStyle, width: 32, height: 32 }}
                   >
-                    <ChevronLeft size={16} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const el = phoneAudioRef.current;
-                      if (!el) return;
-                      if (songPlaying) el.pause();
-                      else el.play().catch(() => {});
-                    }}
-                    className="emerald-btn"
-                    style={{ flex: 1, padding: '7px 12px', fontSize: 12, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
-                  >
-                    {songPlaying ? <Pause size={14} /> : <Play size={14} />}
-                    {songPlaying ? 'Pause Song' : 'Play Song'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = (currentSongIdx + 1) % phoneSongs.length;
-                      setCurrentSongIdx(next);
-                      window.setTimeout(() => phoneAudioRef.current?.play().catch(() => {}), 50);
-                    }}
-                    style={{ ...ctrlBtnStyle, width: 32, height: 32 }}
-                  >
-                    <ChevronRight size={16} />
-                  </button>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, fontSize: 11 }}>
-                  <span>Vol: {Math.round(songVolume * 100)}%</span>
-                  <input
-                    type="range"
-                    min={0.1}
-                    max={1}
-                    step={0.05}
-                    value={songVolume}
-                    onChange={(e) => setSongVolume(Number(e.target.value))}
-                    style={{ flex: 1 }}
-                  />
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, cursor: 'pointer', color: '#6ee7b7' }}>
-                    <input type="checkbox" checked={broadcastSong} onChange={(e) => setBroadcastSong(e.target.checked)} />
-                    <span>Share to Room</span>
+                    <Upload size={16} />
+                    <span>{songUploading ? 'Uploading & Syncing to Room...' : hasActiveRoomTrack ? 'Switch Phone Audio (Sync All)' : 'Pick Song from Phone (Sync Everyone)'}</span>
+                    <input
+                      type="file"
+                      accept="audio/*"
+                      disabled={songUploading}
+                      style={{ display: 'none' }}
+                      onChange={handlePickPhoneAudio}
+                    />
                   </label>
-                </div>
-              </div>
-            ) : (
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginBottom: 10 }}>
-                No phone songs added yet. Pick any MP3 / audio from your phone above to listen & share in the room!
-              </div>
-            )}
 
-            <button
-              type="button"
-              onClick={() => setMusicOn(toggleAmbientMusic())}
-              className="gold-btn"
-              style={{ width: '100%', padding: '9px 14px', fontSize: 12 }}
-            >
-              {musicOn ? '🔇 Stop Built-in Party Synth' : '🎶 Play Built-in Party Synth Loop'}
-            </button>
+                  <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+                    <input
+                      className="input-sand"
+                      value={songUrlInput}
+                      onChange={(e) => setSongUrlInput(e.target.value)}
+                      placeholder="Or paste HTTPS MP3 / Audio URL..."
+                      style={{ flex: 1, fontSize: 11 }}
+                    />
+                    <input
+                      className="input-sand"
+                      value={songTitleInput}
+                      onChange={(e) => setSongTitleInput(e.target.value)}
+                      placeholder="Title"
+                      style={{ width: 92, fontSize: 11 }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!songUrlInput.trim()) return;
+                        sendWs({
+                          type: 'room_music_update',
+                          action: 'start',
+                          audioUrl: songUrlInput.trim(),
+                          title: songTitleInput.trim() || 'Shared Audio Stream',
+                        });
+                        setSongUrlInput('');
+                        setSongTitleInput('');
+                      }}
+                      className="emerald-btn"
+                      style={{ padding: '6px 10px', fontSize: 11 }}
+                    >
+                      Play
+                    </button>
+                  </div>
+
+                  {phoneSongs.length > 0 ? (
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+                      {phoneSongs.slice(-5).map((ps) => (
+                        <button
+                          key={ps.id}
+                          type="button"
+                          onClick={() =>
+                            sendWs({
+                              type: 'room_music_update',
+                              action: 'start',
+                              audioUrl: ps.url,
+                              title: ps.name,
+                            })
+                          }
+                          style={{
+                            padding: '4px 9px',
+                            borderRadius: 999,
+                            border: '1px solid rgba(52,211,153,0.45)',
+                            background: 'rgba(16,185,129,0.16)',
+                            color: '#a7f3d0',
+                            fontSize: 10,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          🎵 {ps.name}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (roomMusic?.audioUrl === '/assets/audio/ambient_party.wav') {
+                        sendWs({ type: 'room_music_update', action: 'stop', active: false });
+                      } else {
+                        if (musicOn) setMusicOn(toggleAmbientMusic());
+                        sendWs({
+                          type: 'room_music_update',
+                          action: 'start',
+                          audioUrl: '/assets/audio/ambient_party.wav',
+                          title: 'AuraParty Lounge Beat (Sync)',
+                        });
+                      }
+                    }}
+                    className="gold-btn"
+                    style={{ width: '100%', padding: '9px 14px', fontSize: 12 }}
+                  >
+                    {roomMusic?.audioUrl === '/assets/audio/ambient_party.wav'
+                      ? '🔇 Stop Party Lounge Beat'
+                      : '🎶 Play Party Lounge Beat (All Listeners)'}
+                  </button>
+                </>
+              ) : (
+                <div style={{ fontSize: 11.5, color: '#cbd5e1', textAlign: 'center', padding: '6px 4px' }}>
+                  {hasActiveRoomTrack
+                    ? `🎵 ${roomMusic?.djName || 'Host'} is managing room music right now.`
+                    : '🎙️ Take a mic seat or ask the Room Host/Admin to start music for everyone.'}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      ) : null}
+        );
+      })() : null}
 
       {/* Room Synced Cinema Mode Modal (Host/Admin Only: YouTube, Vimeo, Dailymotion, Drive, MP4 Links & Phone Videos) */}
       {isHostOrAdmin && videoModalVisible ? (

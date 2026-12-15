@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Router } from 'express';
 import { z } from 'zod';
-import { saveMediaDataUrl } from '../mediaStore.mjs';
+import { saveAudioDataUrl, saveMediaDataUrl } from '../mediaStore.mjs';
 import { ROCKET_LEVEL_THRESHOLDS, ROOM_LEVEL_THRESHOLDS, ROOM_LOGOS, ROOM_THEMES } from '../config.mjs';
 import { adjustBalance, queryRoomTopGifters, recomputeRoomLevel, runInTransaction } from '../db.mjs';
 
@@ -145,7 +145,7 @@ function getRoomModerationLists(db, roomId) {
 /**
  * Creates room discovery, live mic seats, room theme, moderation, and ranking endpoints.
  */
-export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser, uploadsDir, isRoomPkActive, getRoomPkSnapshot }) {
+export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser, uploadsDir, isRoomPkActive, getRoomPkSnapshot, getRoomMusicSnapshot }) {
   const router = Router();
 
   router.get('/', requireAuth, (req, res) => {
@@ -480,7 +480,52 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
       activeLuckyBag: activeLuckyBag || null,
       topGifters: queryRoomTopGifters(db, roomId, 3),
       roomPk: getRoomPkSnapshot?.(roomId) || { active: false, title: 'Masti PK Battle', endsAt: 0, redScore: 0, blueScore: 0 },
+      roomMusic: getRoomMusicSnapshot?.(roomId) || { active: false },
     });
+  });
+
+  // Upload a phone audio track for synchronized room-wide playback by everyone
+  router.post('/:roomId/music', requireAuth, (req, res) => {
+    const { roomId } = req.params;
+    const room = db.prepare('SELECT id, host_id, room_level FROM rooms WHERE id = ?').get(roomId);
+    if (!room) return res.status(404).json({ error: 'Room not found' });
+
+    const effectiveLevel = req.user.role === 'super_admin' ? 5 : recomputeRoomLevel(db, roomId);
+    if (effectiveLevel < 2) {
+      return res.status(403).json({ error: 'Room Music unlocks at Room Level 2 (500+ Score)' });
+    }
+
+    const controller = isRoomController(db, room, req.user);
+    const isSeated = Boolean(
+      db.prepare('SELECT 1 FROM room_seats WHERE room_id = ? AND user_id = ?').get(roomId, req.user.id)
+    );
+    const curMusic = getRoomMusicSnapshot?.(roomId);
+    if (curMusic?.active) {
+      if (!controller && curMusic.djId !== req.user.id) {
+        return res.status(403).json({
+          error: `🎵 ${curMusic.djName || 'DJ'} is currently playing music — ask Host/DJ to change track`,
+        });
+      }
+    } else if (!controller && !isSeated) {
+      return res.status(403).json({ error: 'Take a mic seat or ask Host/Admin to start Room Music' });
+    }
+
+    const audioDataUrl = String(req.body?.audioDataUrl || '');
+    const title = String(req.body?.title || 'Room Audio').trim().slice(0, 64) || 'Room Audio';
+    try {
+      const url = saveAudioDataUrl({
+        db,
+        uploadsDir,
+        dataUrl: audioDataUrl,
+        prefix: 'song',
+        suffix: `${roomId.slice(-6)}_${req.user.id.slice(-6)}`,
+        maxBytes: 10_500_000,
+        errorLabel: 'Room audio track',
+      });
+      res.status(201).json({ ok: true, url, title });
+    } catch (err) {
+      res.status(err.statusCode || 400).json({ error: err.message });
+    }
   });
 
   // Explicit Room Leave: clears user's own chat messages for privacy & frees mic seat

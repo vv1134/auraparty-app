@@ -10,8 +10,8 @@ android {
         applicationId "com.auraparty.live"
         minSdk 24
         targetSdk 35
-        versionCode 43
-        versionName "12.1.0"
+        versionCode 44
+        versionName "12.2.0"
     }
 
     sourceSets {

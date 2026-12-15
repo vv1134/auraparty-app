@@ -39,6 +39,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
   const roomVisitedUsers = new Map(); // roomId -> Set<userId> for fair per-visitor heat boosts
   const roomRecentEntrances = new Map(); // `${roomId}:${userId}` -> timestampMs to stop duplicate vehicle replays
   const roomVideoStates = new Map(); // roomId -> { active, videoId, title, updatedBy, updatedAt }
+  const roomMusicStates = new Map(); // roomId -> { active, audioUrl, title, isPlaying, basePositionSec, updatedAtMs, djId, djName }
 
   function parseRoomVideoSource(raw) {
     const rawStr = String(raw || '').trim();
@@ -103,6 +104,29 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
       currentPositionSec,
       serverNowMs: now,
     };
+  }
+
+  function serializeMusicState(music) {
+    if (!music || !music.active) return { active: false };
+    const now = Date.now();
+    const elapsed = music.isPlaying ? Math.max(0, (now - (music.updatedAtMs || now)) / 1000) : 0;
+    const currentPositionSec = Math.max(0, Math.floor((music.basePositionSec || 0) + elapsed));
+    return {
+      ...music,
+      currentPositionSec,
+      serverNowMs: now,
+    };
+  }
+
+  function parseRoomAudioUrl(raw) {
+    const str = String(raw || '').trim();
+    if (!str || str.length > 500) return '';
+    if (str.startsWith('/uploads/') || str.startsWith('/assets/audio/')) return str;
+    try {
+      const u = new URL(str);
+      if (u.protocol === 'https:') return u.toString();
+    } catch {}
+    return '';
   }
 
   function attachUpgradeServer(httpOrHttpsServer) {
@@ -403,6 +427,10 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
         const activeVideo = roomVideoStates.get(room.id);
         if (activeVideo && activeVideo.active) {
           ws.send(JSON.stringify({ type: 'room_video_state', roomId: room.id, video: serializeVideoState(activeVideo) }));
+        }
+        const activeMusic = roomMusicStates.get(room.id);
+        if (activeMusic && activeMusic.active) {
+          ws.send(JSON.stringify({ type: 'room_music_state', roomId: room.id, music: serializeMusicState(activeMusic) }));
         }
 
         const existingPeers = [];
@@ -995,6 +1023,113 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
       }
 
       // Live Voice Chat (WebRTC Signaling Relay)
+      if (msg.type === 'room_music_sync_req') {
+        const existing = roomMusicStates.get(roomId);
+        sendJson(ws, {
+          type: 'room_music_state',
+          roomId,
+          music: existing ? serializeMusicState(existing) : { active: false },
+        });
+        return;
+      }
+
+      if (msg.type === 'room_music_update') {
+        const room = db.prepare('SELECT id, host_id FROM rooms WHERE id = ?').get(roomId);
+        const isOwnerOrAdmin = isRoomControllerWs(room, user);
+        const isSeated = Boolean(
+          db.prepare('SELECT 1 FROM room_seats WHERE room_id = ? AND user_id = ?').get(roomId, user.id)
+        );
+        const existing = roomMusicStates.get(roomId);
+        const djStillPresent = existing?.active
+          ? getRoomVisitors(roomId).some((v) => v.id === existing.djId)
+          : false;
+
+        if (existing && existing.active) {
+          if (!isOwnerOrAdmin && existing.djId !== user.id && djStillPresent) {
+            sendJson(ws, {
+              type: 'error_notice',
+              error: `🎵 ${existing.djName || 'Host/DJ'} is already playing music in this room!`,
+            });
+            return;
+          }
+        } else if (!isOwnerOrAdmin && !isSeated) {
+          sendJson(ws, {
+            type: 'error_notice',
+            error: 'Take a mic seat or ask Host/Admin to start Room Music',
+          });
+          return;
+        }
+
+        const action = String(msg.action || (msg.active === false ? 'stop' : 'start'));
+        if (action === 'stop' || msg.active === false) {
+          roomMusicStates.delete(roomId);
+          broadcastToRoom(roomId, {
+            type: 'room_music_state',
+            roomId,
+            music: { active: false, djName: ws.user?.name || user.name },
+          });
+          return;
+        }
+
+        const now = Date.now();
+        if (existing && existing.active && ['pause', 'play', 'seek', 'sync'].includes(action)) {
+          const live = serializeMusicState(existing);
+          const requestedPos = Number.isFinite(Number(msg.positionSec))
+            ? Math.max(0, Number(msg.positionSec))
+            : live.currentPositionSec;
+          const nextPlaying =
+            action === 'pause' ? false : action === 'play' ? true : typeof msg.isPlaying === 'boolean' ? msg.isPlaying : existing.isPlaying;
+          const updated = {
+            ...existing,
+            isPlaying: nextPlaying,
+            basePositionSec: requestedPos,
+            updatedAtMs: now,
+          };
+          roomMusicStates.set(roomId, updated);
+          broadcastToRoom(roomId, {
+            type: 'room_music_state',
+            roomId,
+            music: serializeMusicState(updated),
+          });
+          return;
+        }
+
+        const effectiveRoomLevel = user.role === 'super_admin' ? 5 : recomputeRoomLevel(db, roomId);
+        if (effectiveRoomLevel < 2) {
+          sendJson(ws, {
+            type: 'error_notice',
+            error: `Room Music unlocks at Room Level 2 (500+ Score). Current Level: Lv.${effectiveRoomLevel}`,
+          });
+          return;
+        }
+
+        const safeUrl = parseRoomAudioUrl(msg.audioUrl);
+        if (!safeUrl) {
+          sendJson(ws, { type: 'error_notice', error: 'Invalid room audio source.' });
+          return;
+        }
+
+        const cleanTitle = String(msg.title || 'Room Music').trim().slice(0, 64) || 'Room Music';
+        const musicState = {
+          active: true,
+          trackId: `trk_${crypto.randomUUID().slice(0, 8)}`,
+          audioUrl: safeUrl,
+          title: cleanTitle,
+          isPlaying: true,
+          basePositionSec: Math.max(0, Number(msg.positionSec || 0)),
+          updatedAtMs: now,
+          djId: user.id,
+          djName: ws.user?.name || user.name,
+        };
+        roomMusicStates.set(roomId, musicState);
+        broadcastToRoom(roomId, {
+          type: 'room_music_state',
+          roomId,
+          music: serializeMusicState(musicState),
+        });
+        return;
+      }
+
       if (msg.type === 'room_video_sync_req') {
         const existing = roomVideoStates.get(roomId);
         sendJson(ws, {
@@ -1194,6 +1329,11 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
     return pk;
   }
 
+  function getRoomMusicSnapshot(roomId) {
+    const music = roomMusicStates.get(roomId);
+    return music ? serializeMusicState(music) : { active: false };
+  }
+
   return {
     wss,
     broadcastToRoom,
@@ -1204,6 +1344,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
     recordPkGiftScore,
     isRoomPkActive,
     getRoomPkSnapshot,
+    getRoomMusicSnapshot,
   };
 }
 

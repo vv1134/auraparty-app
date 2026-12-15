@@ -230,7 +230,7 @@ public class MainActivity extends Activity {
         footer.addView(track, trackParams);
 
         TextView ver = new TextView(this);
-        ver.setText("VIP EDITION • v12.1.0");
+        ver.setText("VIP EDITION • v12.2.0");
         ver.setTextColor(Color.parseColor("#70fef0b8"));
         ver.setTextSize(9.5f);
         ver.setTypeface(Typeface.DEFAULT_BOLD);

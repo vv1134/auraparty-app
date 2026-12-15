@@ -1830,4 +1830,98 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
     assert.ok(roulTbl.state.lastSpin && roulTbl.state.lastSpin.winNum >= 0 && roulTbl.state.lastSpin.winNum <= 36);
   }
   assert.equal(roulTbl.status, 'finished');
+
+  // v12.2.0: Shared Synchronized Room Music (Upload + Range 206 + WS room_music_state Broadcast + DJ Lock + Stop)
+  const sampleMp3B64 = Buffer.from('ID3\x03\x00\x00\x00\x00\x00\x00AuraPartyBeat').toString('base64');
+  const musicUploadRes = await api(srv.baseUrl, `/api/rooms/${pkRoomId}/music`, {
+    method: 'POST',
+    token: superAdminToken,
+    body: { audioDataUrl: `data:audio/mpeg;base64,${sampleMp3B64}`, title: 'Party Test Beat' },
+  });
+  assert.equal(musicUploadRes.status, 201);
+  assert.match(musicUploadRes.data.url, /^\/uploads\/song_.*\.mp3$/);
+  const uploadedSongUrl = musicUploadRes.data.url;
+
+  const audioFullRes = await fetch(`${srv.baseUrl}${uploadedSongUrl}`);
+  assert.equal(audioFullRes.status, 200);
+  assert.equal(audioFullRes.headers.get('content-type'), 'audio/mpeg');
+  const audioRangeRes = await fetch(`${srv.baseUrl}${uploadedSongUrl}`, { headers: { Range: 'bytes=0-3' } });
+  assert.equal(audioRangeRes.status, 206);
+  const rangeBuf = Buffer.from(await audioRangeRes.arrayBuffer());
+  assert.equal(rangeBuf.length, 4);
+  assert.equal(rangeBuf.subarray(0, 3).toString('utf8'), 'ID3');
+
+  const musicHostWs = new WebSocket(`${srv.baseUrl.replace('http://', 'ws://')}/ws?token=${encodeURIComponent(superAdminToken)}`);
+  const musicFanWs = new WebSocket(`${srv.baseUrl.replace('http://', 'ws://')}/ws?token=${encodeURIComponent(mastiFanToken)}`);
+  t.after(() => {
+    try { musicHostWs.terminate(); } catch {}
+    try { musicFanWs.terminate(); } catch {}
+  });
+  await Promise.all([
+    new Promise((res, rej) => { musicHostWs.once('open', res); musicHostWs.once('error', rej); }),
+    new Promise((res, rej) => { musicFanWs.once('open', res); musicFanWs.once('error', rej); }),
+  ]);
+  musicHostWs.send(JSON.stringify({ type: 'join_room', roomId: pkRoomId }));
+  musicFanWs.send(JSON.stringify({ type: 'join_room', roomId: pkRoomId }));
+  await new Promise((r) => setTimeout(r, 80));
+
+  const fanMusicStartedP = new Promise((resolve, reject) => {
+    const tm = setTimeout(() => reject(new Error('Timeout waiting for room_music_state start')), 2000);
+    musicFanWs.on('message', (raw) => {
+      const ev = JSON.parse(String(raw));
+      if (ev.type === 'room_music_state' && ev.music?.active) {
+        clearTimeout(tm);
+        resolve(ev.music);
+      }
+    });
+  });
+  musicHostWs.send(JSON.stringify({ type: 'room_music_update', action: 'start', audioUrl: uploadedSongUrl, title: 'Party Test Beat' }));
+  const startedMusic = await fanMusicStartedP;
+  assert.equal(startedMusic.active, true);
+  assert.equal(startedMusic.audioUrl, uploadedSongUrl);
+  assert.equal(startedMusic.title, 'Party Test Beat');
+
+  const fanHijackErrP = new Promise((resolve, reject) => {
+    const tm = setTimeout(() => reject(new Error('Timeout waiting for DJ lock error_notice')), 2000);
+    musicFanWs.on('message', (raw) => {
+      const ev = JSON.parse(String(raw));
+      if (ev.type === 'error_notice' && ev.error?.includes('playing music')) {
+        clearTimeout(tm);
+        resolve(ev);
+      }
+    });
+  });
+  musicFanWs.send(JSON.stringify({ type: 'room_music_update', action: 'start', audioUrl: '/assets/audio/ambient_party.wav', title: 'Hijack Try' }));
+  const fanHijackErr = await fanHijackErrP;
+  assert.ok(fanHijackErr.error.includes('playing music'));
+
+  const fanUploadWhileActiveRes = await api(srv.baseUrl, `/api/rooms/${pkRoomId}/music`, {
+    method: 'POST',
+    token: mastiFanToken,
+    body: { audioDataUrl: `data:audio/mpeg;base64,${sampleMp3B64}`, title: 'Blocked Upload' },
+  });
+  assert.equal(fanUploadWhileActiveRes.status, 403);
+
+  const roomSnapAfterMusic = await api(srv.baseUrl, `/api/rooms/${pkRoomId}`, { token: mastiFanToken });
+  assert.equal(roomSnapAfterMusic.status, 200);
+  assert.equal(roomSnapAfterMusic.data.roomMusic?.active, true);
+  assert.equal(roomSnapAfterMusic.data.roomMusic?.audioUrl, uploadedSongUrl);
+
+  const fanMusicStoppedP = new Promise((resolve, reject) => {
+    const tm = setTimeout(() => reject(new Error('Timeout waiting for room_music_state stop')), 2000);
+    musicFanWs.on('message', (raw) => {
+      const ev = JSON.parse(String(raw));
+      if (ev.type === 'room_music_state' && ev.music?.active === false) {
+        clearTimeout(tm);
+        resolve(ev.music);
+      }
+    });
+  });
+  musicHostWs.send(JSON.stringify({ type: 'room_music_update', action: 'stop' }));
+  const stoppedMusic = await fanMusicStoppedP;
+  assert.equal(stoppedMusic.active, false);
+
+  musicHostWs.terminate();
+  musicFanWs.terminate();
+  await new Promise((r) => setTimeout(r, 60));
 });
