@@ -209,7 +209,33 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
     return Array.from(seen.values());
   }
 
-  function leaveCurrentRoom(ws) {
+  const pendingExitTimers = new Map();
+
+  function isRoomControllerWs(room, userObj) {
+    if (!room || !userObj) return false;
+    if (room.host_id === userObj.id || userObj.role === 'admin' || userObj.role === 'super_admin') {
+      return true;
+    }
+    return Boolean(
+      db.prepare('SELECT 1 FROM room_admins WHERE room_id = ? AND user_id = ?').get(room.id, userObj.id)
+    );
+  }
+
+  function clearUserRoomChat(roomId, userId) {
+    try {
+      if (!roomId || !userId || db.isOpen === false) return;
+      const del = db
+        .prepare("DELETE FROM room_messages WHERE room_id = ? AND user_id = ? AND type = 'chat'")
+        .run(roomId, userId);
+      if (del.changes > 0) {
+        broadcastToRoom(roomId, { type: 'user_messages_cleared', roomId, userId });
+      }
+    } catch {
+      // Ignore if DB closed during server teardown
+    }
+  }
+
+  function leaveCurrentRoom(ws, { explicitExit = false } = {}) {
     if (!ws.roomId) return;
     const prevRoomId = ws.roomId;
     const set = roomSockets.get(prevRoomId);
@@ -218,12 +244,37 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
       if (set.size === 0) roomSockets.delete(prevRoomId);
     }
     if (ws.user?.id) {
+      const exitingUserId = ws.user.id;
+      const timerKey = `${prevRoomId}:${exitingUserId}`;
+      const prevTimer = pendingExitTimers.get(timerKey);
+      if (prevTimer) {
+        clearTimeout(prevTimer);
+        pendingExitTimers.delete(timerKey);
+      }
       broadcastToRoom(prevRoomId, {
         type: 'rtc_peer_stopped',
         roomId: prevRoomId,
-        fromUserId: ws.user.id,
+        fromUserId: exitingUserId,
       });
       const remVisitors = getRoomVisitors(prevRoomId);
+      const stillInRoom = remVisitors.some((v) => v.id === exitingUserId);
+      if (!stillInRoom) {
+        if (explicitExit) {
+          clearUserRoomChat(prevRoomId, exitingUserId);
+        } else {
+          // Allow 6s reconnect grace on network drop before wiping private chat messages
+          const cleanupTimer = setTimeout(() => {
+            pendingExitTimers.delete(timerKey);
+            if (db.isOpen === false) return;
+            const backInRoom = getRoomVisitors(prevRoomId).some((v) => v.id === exitingUserId);
+            if (!backInRoom) {
+              clearUserRoomChat(prevRoomId, exitingUserId);
+            }
+          }, 6000);
+          if (typeof cleanupTimer.unref === 'function') cleanupTimer.unref();
+          pendingExitTimers.set(timerKey, cleanupTimer);
+        }
+      }
       const nextMembers = Math.max(1, remVisitors.length);
       db.prepare('UPDATE rooms SET member_count = ? WHERE id = ?').run(nextMembers, prevRoomId);
       const statsRow = db.prepare('SELECT heat_score, member_count, peak_visitors FROM rooms WHERE id = ?').get(prevRoomId);
@@ -286,7 +337,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
 
       if (msg.type === 'leave_room') {
         const prevRoomId = ws.roomId;
-        leaveCurrentRoom(ws);
+        leaveCurrentRoom(ws, { explicitExit: true });
         if (prevRoomId) {
           roomRecentEntrances.delete(`${prevRoomId}:${user.id}`);
           broadcastToRoom(prevRoomId, { type: 'user_left_room', roomId: prevRoomId, userId: user.id });
@@ -295,11 +346,15 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
       }
 
       if (msg.type === 'join_room' && msg.roomId) {
-        const room = db.prepare('SELECT id, host_id FROM rooms WHERE id = ?').get(msg.roomId);
+        const room = db.prepare('SELECT id, host_id, passcode FROM rooms WHERE id = ?').get(msg.roomId);
         if (!room) return;
         const isBanned = db.prepare('SELECT 1 FROM room_bans WHERE room_id = ? AND user_id = ?').get(room.id, user.id);
-        if (isBanned && room.host_id !== user.id && user.role !== 'admin' && user.role !== 'super_admin' && Number(user.vip_level || 0) < 10) {
+        if (isBanned && !isRoomControllerWs(room, user) && Number(user.vip_level || 0) < 10) {
           ws.send(JSON.stringify({ type: 'kicked_from_room', roomId: room.id, targetUserId: user.id, banned: true }));
+          return;
+        }
+        if (room.passcode && !isRoomControllerWs(room, user) && String(msg.passcode || '') !== room.passcode) {
+          ws.send(JSON.stringify({ type: 'passcode_required', roomId: room.id }));
           return;
         }
         const wasAlreadyInSameRoom =
@@ -316,6 +371,11 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
         }
         ws.roomId = room.id;
         ws.hasMic = false;
+        const tKey = `${room.id}:${user.id}`;
+        if (pendingExitTimers.has(tKey)) {
+          clearTimeout(pendingExitTimers.get(tKey));
+          pendingExitTimers.delete(tKey);
+        }
         if (!roomSockets.has(room.id)) roomSockets.set(room.id, new Set());
         roomSockets.get(room.id).add(ws);
 
@@ -472,6 +532,21 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
         if (!freshPerms || freshPerms.is_banned || !freshPerms.can_chat) {
           sendJson(ws, { type: 'error_notice', error: 'Chat permission restricted by Admin' });
           return;
+        }
+        const roomRow = db.prepare('SELECT id, host_id, public_chat_enabled FROM rooms WHERE id = ?').get(roomId);
+        const controller = isRoomControllerWs(roomRow, user);
+        if (roomRow && !roomRow.public_chat_enabled && !controller) {
+          sendJson(ws, { type: 'error_notice', error: 'Public Chat is disabled by Room Owner/Admin' });
+          return;
+        }
+        if (!controller) {
+          const isChatBanned = db
+            .prepare('SELECT 1 FROM room_chat_bans WHERE room_id = ? AND user_id = ?')
+            .get(roomId, user.id);
+          if (isChatBanned) {
+            sendJson(ws, { type: 'error_notice', error: 'You are Chat Banned in this room by Owner/Admin' });
+            return;
+          }
         }
         const text = String(msg.content || '').trim().slice(0, 240);
         if (!text) return;
@@ -905,6 +980,11 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
         if (uSet.size === 0) userSockets.delete(user.id);
       }
     });
+  });
+
+  wss.on('close', () => {
+    for (const t of pendingExitTimers.values()) clearTimeout(t);
+    pendingExitTimers.clear();
   });
 
   return { wss, broadcastToRoom, notifyUser, broadcastGlobal, attachUpgradeServer };

@@ -89,7 +89,7 @@ export function initDatabase(dbPath, config = {}) {
 
     CREATE TABLE IF NOT EXISTS room_seats (
       room_id TEXT NOT NULL,
-      seat_number INTEGER NOT NULL CHECK (seat_number BETWEEN 1 AND 8),
+      seat_number INTEGER NOT NULL CHECK (seat_number BETWEEN 1 AND 13),
       user_id TEXT DEFAULT NULL,
       charm_in_room INTEGER NOT NULL DEFAULT 0,
       is_muted INTEGER NOT NULL DEFAULT 0,
@@ -414,6 +414,29 @@ export function initDatabase(dbPath, config = {}) {
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
 
+    CREATE TABLE IF NOT EXISTS room_chat_bans (
+      room_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      banned_by TEXT NOT NULL,
+      reason TEXT DEFAULT '',
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (room_id, user_id),
+      FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS room_kick_history (
+      id TEXT PRIMARY KEY,
+      room_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      kicked_by TEXT NOT NULL,
+      action_type TEXT NOT NULL DEFAULT 'kick',
+      reason TEXT DEFAULT '',
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
     CREATE TABLE IF NOT EXISTS admin_payouts (
       id TEXT PRIMARY KEY,
       transfer_id TEXT UNIQUE NOT NULL,
@@ -529,6 +552,21 @@ function ensureRoleColumnAndAdmin(db, config) {
   if (!roomCols.some((c) => c.name === 'celebrity_seat_enabled')) {
     db.exec('ALTER TABLE rooms ADD COLUMN celebrity_seat_enabled INTEGER NOT NULL DEFAULT 0;');
   }
+  if (!roomCols.some((c) => c.name === 'public_chat_enabled')) {
+    db.exec('ALTER TABLE rooms ADD COLUMN public_chat_enabled INTEGER NOT NULL DEFAULT 1;');
+  }
+  if (!roomCols.some((c) => c.name === 'passcode')) {
+    db.exec("ALTER TABLE rooms ADD COLUMN passcode TEXT NOT NULL DEFAULT '';");
+  }
+  if (!roomCols.some((c) => c.name === 'mic_mode')) {
+    db.exec('ALTER TABLE rooms ADD COLUMN mic_mode INTEGER NOT NULL DEFAULT 8;');
+  }
+  if (!roomCols.some((c) => c.name === 'super_mic_enabled')) {
+    db.exec('ALTER TABLE rooms ADD COLUMN super_mic_enabled INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!roomCols.some((c) => c.name === 'mic_access')) {
+    db.exec("ALTER TABLE rooms ADD COLUMN mic_access TEXT NOT NULL DEFAULT 'anyone';");
+  }
 
   const dmCols = db.prepare('PRAGMA table_info(direct_messages)').all();
   if (!dmCols.some((c) => c.name === 'image_url')) {
@@ -551,6 +589,28 @@ function ensureRoleColumnAndAdmin(db, config) {
   const seatCols = db.prepare('PRAGMA table_info(room_seats)').all();
   if (!seatCols.some((c) => c.name === 'is_locked')) {
     db.exec('ALTER TABLE room_seats ADD COLUMN is_locked INTEGER NOT NULL DEFAULT 0;');
+  }
+  const seatTableInfo = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'room_seats'").get();
+  if (seatTableInfo?.sql && seatTableInfo.sql.includes('BETWEEN 1 AND 8')) {
+    db.exec(`
+      PRAGMA foreign_keys = OFF;
+      CREATE TABLE room_seats_v2 (
+        room_id TEXT NOT NULL,
+        seat_number INTEGER NOT NULL CHECK (seat_number BETWEEN 1 AND 13),
+        user_id TEXT DEFAULT NULL,
+        charm_in_room INTEGER NOT NULL DEFAULT 0,
+        is_muted INTEGER NOT NULL DEFAULT 0,
+        is_locked INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (room_id, seat_number),
+        FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+      );
+      INSERT INTO room_seats_v2 (room_id, seat_number, user_id, charm_in_room, is_muted, is_locked)
+      SELECT room_id, seat_number, user_id, charm_in_room, is_muted, COALESCE(is_locked, 0) FROM room_seats;
+      DROP TABLE room_seats;
+      ALTER TABLE room_seats_v2 RENAME TO room_seats;
+      PRAGMA foreign_keys = ON;
+    `);
   }
 
   ensureAgencyAndRocketSeed(db);

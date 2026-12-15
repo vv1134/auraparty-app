@@ -925,6 +925,175 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   const dmFetch = await fetch(`${srv.baseUrl}${dmPhotoRes.data.message.image_url}`);
   assert.equal(dmFetch.status, 200);
 
+  // Room Settings Screenshot Features, Privacy Auto-Delete on Exit, Message Delete, Seat Mute/Lock & Blocklist/Kick History
+  const hostModToken = hostRes.data.token;
+  const fanModId = fanRes.data.user.id;
+
+  // 1) Host promotes fan briefly to verify non-host admin powers too, or tests host powers + chat privacy
+  // Fan connects & sends 2 chat messages, then exits via leave_room -> messages must auto-delete
+  const privacyRoom = await api(srv.baseUrl, '/api/rooms', {
+    method: 'POST',
+    token: hostModToken,
+    body: { title: 'Privacy & Control Lounge', announcement: 'Welcome!', rules: 'Respect everyone' },
+  });
+  assert.equal(privacyRoom.status, 201);
+  const pRoomId = privacyRoom.data.room.id;
+
+  const openTestWs = async (tk) => {
+    const sock = new WebSocket(`${srv.baseUrl.replace('http://', 'ws://')}/ws?token=${encodeURIComponent(tk)}`);
+    await new Promise((res, rej) => {
+      sock.once('open', res);
+      sock.once('error', rej);
+    });
+    return sock;
+  };
+  const waitForWsMsg = (sock, pred, timeoutMs = 4000) =>
+    new Promise((res, rej) => {
+      const timer = setTimeout(() => {
+        sock.off('message', onMsg);
+        rej(new Error('Timeout waiting for WS message'));
+      }, timeoutMs);
+      function onMsg(raw) {
+        const parsed = JSON.parse(String(raw));
+        if (pred(parsed)) {
+          clearTimeout(timer);
+          sock.off('message', onMsg);
+          res(parsed);
+        }
+      }
+      sock.on('message', onMsg);
+    });
+
+  const hostCtlWs = await openTestWs(hostModToken);
+  const fanChatWs = await openTestWs(fanToken);
+  try {
+    hostCtlWs.send(JSON.stringify({ type: 'join_room', roomId: pRoomId }));
+    await new Promise((r) => setTimeout(r, 80));
+
+    fanChatWs.send(JSON.stringify({ type: 'join_room', roomId: pRoomId }));
+    const msgPromise1 = waitForWsMsg(hostCtlWs, (m) => m.type === 'chat_message' && m.message?.user_id === fanModId && m.message?.type === 'chat');
+    await new Promise((r) => setTimeout(r, 80));
+    fanChatWs.send(JSON.stringify({ type: 'chat', content: 'Private test chat line 1' }));
+    const received1 = await msgPromise1;
+    assert.equal(received1.message.content, 'Private test chat line 1');
+
+    // Verify Room Admin / Host can delete a specific chat message directly
+    const delSingleMsg = await api(srv.baseUrl, `/api/rooms/${pRoomId}/messages/${received1.message.id}`, {
+      method: 'DELETE',
+      token: hostModToken,
+    });
+    assert.equal(delSingleMsg.status, 200);
+
+    // Send second message and exit -> auto-wipe user's chat messages for privacy
+    const msgPromise2 = waitForWsMsg(hostCtlWs, (m) => m.type === 'chat_message' && m.message?.user_id === fanModId && m.message?.type === 'chat');
+    fanChatWs.send(JSON.stringify({ type: 'chat', content: 'Auto delete on exit line 2' }));
+    await msgPromise2;
+    const wipedEvtPromise = waitForWsMsg(hostCtlWs, (m) => m.type === 'user_messages_cleared' && m.userId === fanModId);
+    fanChatWs.send(JSON.stringify({ type: 'leave_room' }));
+    await wipedEvtPromise;
+    const afterLeaveRoom = await api(srv.baseUrl, `/api/rooms/${pRoomId}`, { token: hostModToken });
+    assert.equal(
+      afterLeaveRoom.data.messages.some((m) => m.user_id === fanModId && m.type === 'chat'),
+      false,
+      'Expected fan chat messages to auto-delete upon exit'
+    );
+
+    // 2) Mic Mode 12, Passcode, Super Mic, Public Chat Off, Mic Access Control
+    const patchSettings = await api(srv.baseUrl, `/api/rooms/${pRoomId}/settings`, {
+      method: 'PATCH',
+      token: hostModToken,
+      body: {
+        micMode: 12,
+        passcode: '4321',
+        publicChatEnabled: false,
+        superMicEnabled: true,
+        micAccess: 'invite_only',
+      },
+    });
+    assert.equal(patchSettings.status, 200);
+    assert.equal(patchSettings.data.room.mic_mode, 12);
+    assert.equal(patchSettings.data.seats.length, 12);
+
+    const lockedEnterNoPass = await api(srv.baseUrl, `/api/rooms/${pRoomId}`, { token: fanToken });
+    assert.equal(lockedEnterNoPass.status, 403);
+    const lockedEnterWithPass = await api(srv.baseUrl, `/api/rooms/${pRoomId}?passcode=4321`, { token: fanToken });
+    assert.equal(lockedEnterWithPass.status, 200);
+
+    // Invite-only mic blocks direct seat take by regular guest
+    const blockedSeat = await api(srv.baseUrl, `/api/rooms/${pRoomId}/seats`, {
+      method: 'POST',
+      token: fanToken,
+      body: { seatNumber: 4, action: 'take' },
+    });
+    assert.equal(blockedSeat.status, 403);
+
+    // Open mic access & pre-mute empty seat #9, then fan sits down -> preserves muted state!
+    await api(srv.baseUrl, `/api/rooms/${pRoomId}/settings`, {
+      method: 'PATCH',
+      token: hostModToken,
+      body: { micAccess: 'anyone', publicChatEnabled: true, passcode: '' },
+    });
+    const muteEmptyRes = await api(srv.baseUrl, `/api/rooms/${pRoomId}/seat-control`, {
+      method: 'POST',
+      token: hostModToken,
+      body: { seatNumber: 9, action: 'mute_seat' },
+    });
+    assert.equal(muteEmptyRes.status, 200);
+    assert.equal(muteEmptyRes.data.seats.find((s) => s.seat_number === 9).is_muted, 1);
+
+    const sitPreMuted = await api(srv.baseUrl, `/api/rooms/${pRoomId}/seats`, {
+      method: 'POST',
+      token: fanToken,
+      body: { seatNumber: 9, action: 'take' },
+    });
+    assert.equal(sitPreMuted.status, 200);
+    assert.equal(sitPreMuted.data.seats.find((s) => s.seat_number === 9).is_muted, 1);
+
+    // 3) Chat-Ban & Unban Chat + Kick History & Permanent Ban / Unban (use adminToken in case fan reached VIP 10 earlier in test)
+    const chatBanRes = await api(srv.baseUrl, `/api/rooms/${pRoomId}/moderate`, {
+      method: 'POST',
+      token: adminToken,
+      body: { action: 'ban_chat', targetUserId: fanModId, reason: 'Abusive text' },
+    });
+    assert.equal(chatBanRes.status, 200);
+    assert.equal(chatBanRes.data.chatBannedUsers.some((u) => u.user_id === fanModId), true);
+
+    fanChatWs.send(JSON.stringify({ type: 'join_room', roomId: pRoomId }));
+    await new Promise((r) => setTimeout(r, 80));
+    const blockedChatPromise = waitForWsMsg(fanChatWs, (m) => m.type === 'error_notice');
+    fanChatWs.send(JSON.stringify({ type: 'chat', content: 'Should be blocked while chat banned' }));
+    const chatErr = await blockedChatPromise;
+    assert.ok(chatErr.error.toLowerCase().includes('chat banned'));
+
+    const kickResMod = await api(srv.baseUrl, `/api/rooms/${pRoomId}/moderate`, {
+      method: 'POST',
+      token: adminToken,
+      body: { action: 'kick_room', targetUserId: fanModId, reason: 'Testing kick history' },
+    });
+    assert.equal(kickResMod.status, 200);
+    assert.ok(kickResMod.data.kickHistory.some((h) => h.user_id === fanModId && h.action_type === 'kick'));
+
+    const banResMod = await api(srv.baseUrl, `/api/rooms/${pRoomId}/moderate`, {
+      method: 'POST',
+      token: adminToken,
+      body: { action: 'ban_room', targetUserId: fanModId, reason: 'Testing blocklist' },
+    });
+    assert.equal(banResMod.status, 200);
+    assert.equal(banResMod.data.bannedUsers.some((b) => b.user_id === fanModId), true);
+
+    const unbanResMod = await api(srv.baseUrl, `/api/rooms/${pRoomId}/moderate`, {
+      method: 'POST',
+      token: adminToken,
+      body: { action: 'unban_room', targetUserId: fanModId },
+    });
+    assert.equal(unbanResMod.status, 200);
+    assert.equal(unbanResMod.data.bannedUsers.some((b) => b.user_id === fanModId), false);
+    assert.equal(unbanResMod.data.chatBannedUsers.some((b) => b.user_id === fanModId), false);
+  } finally {
+    hostCtlWs.close();
+    fanChatWs.close();
+  }
+
   // Play Store Legal Routes + Self-Service Permanent Account Deletion
   const privRes = await fetch(`${srv.baseUrl}/privacy`);
   assert.equal(privRes.status, 200);

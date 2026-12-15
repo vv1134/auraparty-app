@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Hand, Lock, Mic, MicOff, Minimize2, Music, Pause, Play, Power, RefreshCw, Rocket, Send, Settings, Shield, Smile, Tv, Unlock, Upload, Users, Volume2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Hand, Lock, Mic, MicOff, Minimize2, Music, Pause, Play, Power, RefreshCw, Rocket, Send, Settings, Shield, Smile, Trash2, Tv, Unlock, Upload, Users, Volume2 } from 'lucide-react';
 import { apiRequest, getServerBaseUrl, getWsUrl, isNativeAndroidApk, nativeVibrate, resolveMediaUrl } from '../api';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { VipName } from '../components/VipName';
@@ -11,6 +11,7 @@ import { LuxuryGiftArt } from '../components/gifts/LuxuryGiftArt';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
 import { BadgeChip } from '../components/badges/BadgeChip';
 import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
+import { KickHistoryItem, ModListUser, RoomSettingsModal } from '../components/RoomSettingsModal';
 import { resizeImageToDataUrl } from '../utils/imageResize';
 import { AppThemeId, getAppTheme } from '../utils/appTheme';
 import { computeRoomLevel, ROOM_LEVEL_SPECS } from '../utils/vipTiers';
@@ -81,6 +82,12 @@ interface RoomDetail {
   peak_visitors?: number;
   room_level?: number;
   celebrity_seat_enabled?: number | boolean;
+  public_chat_enabled?: number | boolean;
+  has_passcode?: boolean;
+  passcode?: string;
+  mic_mode?: number;
+  super_mic_enabled?: number | boolean;
+  mic_access?: 'anyone' | 'invite_only' | 'admin_only';
 }
 
 interface VisitorMember {
@@ -188,6 +195,8 @@ export function RoomView({
   const [checkinVisible, setCheckinVisible] = useState(false);
   const [selectedOwnSeat, setSelectedOwnSeat] = useState<SeatMember | null>(null);
   const [selectedSpeakerSeat, setSelectedSpeakerSeat] = useState<SeatMember | null>(null);
+  const [selectedEmptySeat, setSelectedEmptySeat] = useState<SeatMember | null>(null);
+  const [selectedChatMessage, setSelectedChatMessage] = useState<RoomMessage | null>(null);
   const [announcementModalVisible, setAnnouncementModalVisible] = useState(false);
   const [announcementInput, setAnnouncementInput] = useState('');
   const [settingsModalVisible, setSettingsModalVisible] = useState(false);
@@ -195,13 +204,16 @@ export function RoomView({
   const [visitorsModalVisible, setVisitorsModalVisible] = useState(false);
   const [visitors, setVisitors] = useState<VisitorMember[]>([]);
   const [micRequests, setMicRequests] = useState<MicRequestMember[]>([]);
-  const [roomAdmins, setRoomAdmins] = useState<Array<{ user_id: string; name: string; uid: string; avatar_url: string }>>([]);
+  const [roomAdmins, setRoomAdmins] = useState<ModListUser[]>([]);
+  const [bannedUsers, setBannedUsers] = useState<ModListUser[]>([]);
+  const [chatBannedUsers, setChatBannedUsers] = useState<ModListUser[]>([]);
+  const [kickHistory, setKickHistory] = useState<KickHistoryItem[]>([]);
+  const [isChatBanned, setIsChatBanned] = useState(false);
+  const [passcodePromptVisible, setPasscodePromptVisible] = useState(false);
+  const [passcodeInput, setPasscodeInput] = useState('');
+  const verifiedPasscodeRef = useRef('');
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
   const [giftTargetUser, setGiftTargetUser] = useState<{ id: string; name: string; avatar_url?: string; user_level?: number } | null>(null);
-  const [editTitle, setEditTitle] = useState('');
-  const [editLogoUrl, setEditLogoUrl] = useState('crown_emerald');
-  const [editRules, setEditRules] = useState('');
-  const [editAnn, setEditAnn] = useState('');
   const [floatingReaction, setFloatingReaction] = useState('');
   const [gamesState, setGamesState] = useState<RoomGamesState | null>(null);
   const [roomToolsOpen, setRoomToolsOpen] = useState(false);
@@ -741,32 +753,51 @@ export function RoomView({
     };
   }, [exitConfirmVisible, gamesVisible, giftModalVisible, roomLevelModalVisible, settingsModalVisible, themeModalVisible, visitorsModalVisible]);
 
-  const loadRoom = useCallback(async () => {
-    const [roomRes, giftsRes] = await Promise.all([
-      apiRequest<{
-        room: RoomDetail;
-        seats: SeatMember[];
-        messages: RoomMessage[];
-        themes: RoomTheme[];
-        roomAdmins?: Array<{ user_id: string; name: string; uid: string; avatar_url: string }>;
-        rocket?: RoomRocket;
-        rocketLevels?: any[];
-        activeLuckyBag?: LuckyBag | null;
-      }>(`/api/rooms/${roomId}`),
-      apiRequest<{ gifts: GiftItem[] }>('/api/gifts'),
-    ]);
-    setRoom(roomRes.room);
-    setSeats(roomRes.seats);
-    setMessages(roomRes.messages);
-    setThemes(roomRes.themes);
-    if (roomRes.roomAdmins) setRoomAdmins(roomRes.roomAdmins);
-    if (roomRes.rocket) setRocket(roomRes.rocket);
-    if (roomRes.rocketLevels) setRocketLevels(roomRes.rocketLevels);
-    if (roomRes.activeLuckyBag && !roomRes.activeLuckyBag.claimed_by_me) {
-      callbacksRef.current.onLuckyBagEvent(roomRes.activeLuckyBag);
+  const loadRoom = useCallback(async (passOverride?: string) => {
+    const code = passOverride !== undefined ? passOverride : verifiedPasscodeRef.current;
+    const qs = code ? `?passcode=${encodeURIComponent(code)}` : '';
+    try {
+      const [roomRes, giftsRes] = await Promise.all([
+        apiRequest<{
+          room: RoomDetail;
+          seats: SeatMember[];
+          messages: RoomMessage[];
+          themes: RoomTheme[];
+          roomAdmins?: ModListUser[];
+          bannedUsers?: ModListUser[];
+          chatBannedUsers?: ModListUser[];
+          kickHistory?: KickHistoryItem[];
+          isChatBanned?: boolean;
+          rocket?: RoomRocket;
+          rocketLevels?: any[];
+          activeLuckyBag?: LuckyBag | null;
+        }>(`/api/rooms/${roomId}${qs}`),
+        apiRequest<{ gifts: GiftItem[] }>('/api/gifts'),
+      ]);
+      setPasscodePromptVisible(false);
+      setRoom(roomRes.room);
+      setSeats(roomRes.seats);
+      setMessages(roomRes.messages);
+      setThemes(roomRes.themes);
+      if (roomRes.roomAdmins) setRoomAdmins(roomRes.roomAdmins);
+      if (roomRes.bannedUsers) setBannedUsers(roomRes.bannedUsers);
+      if (roomRes.chatBannedUsers) setChatBannedUsers(roomRes.chatBannedUsers);
+      if (roomRes.kickHistory) setKickHistory(roomRes.kickHistory);
+      if (roomRes.isChatBanned !== undefined) setIsChatBanned(Boolean(roomRes.isChatBanned));
+      if (roomRes.rocket) setRocket(roomRes.rocket);
+      if (roomRes.rocketLevels) setRocketLevels(roomRes.rocketLevels);
+      if (roomRes.activeLuckyBag && !roomRes.activeLuckyBag.claimed_by_me) {
+        callbacksRef.current.onLuckyBagEvent(roomRes.activeLuckyBag);
+      }
+      setGifts(giftsRes.gifts);
+      refreshRoomMpBanner();
+    } catch (err: any) {
+      if (String(err?.message || '').toLowerCase().includes('passcode')) {
+        setPasscodePromptVisible(true);
+      } else {
+        throw err;
+      }
     }
-    setGifts(giftsRes.gifts);
-    refreshRoomMpBanner();
   }, [refreshRoomMpBanner, roomId]);
 
   useEffect(() => {
@@ -782,7 +813,7 @@ export function RoomView({
     wsRef.current = ws;
 
     ws.onopen = () => {
-      ws.send(JSON.stringify({ type: 'join_room', roomId }));
+      ws.send(JSON.stringify({ type: 'join_room', roomId, passcode: verifiedPasscodeRef.current || undefined }));
     };
 
     const pingTimer = window.setInterval(() => {
@@ -796,6 +827,28 @@ export function RoomView({
         const data = JSON.parse(evt.data);
         if (data.type === 'chat_message' && data.message) {
           setMessages((prev) => [...prev.slice(-79), data.message]);
+        } else if (data.type === 'message_deleted' && data.messageId) {
+          setMessages((prev) => prev.filter((m) => m.id !== data.messageId));
+        } else if (data.type === 'chat_cleared') {
+          setMessages((prev) => prev.filter((m) => m.type !== 'chat'));
+        } else if (data.type === 'user_messages_cleared' && data.userId) {
+          setMessages((prev) => prev.filter((m) => !(m.user_id === data.userId && m.type === 'chat')));
+        } else if (data.type === 'passcode_required') {
+          setPasscodePromptVisible(true);
+        } else if (data.type === 'room_moderation_updated') {
+          if (Array.isArray(data.roomAdmins)) setRoomAdmins(data.roomAdmins);
+          if (Array.isArray(data.bannedUsers)) setBannedUsers(data.bannedUsers);
+          if (Array.isArray(data.chatBannedUsers)) {
+            setChatBannedUsers(data.chatBannedUsers);
+            setIsChatBanned(data.chatBannedUsers.some((c: any) => c.user_id === user.id));
+          }
+          if (Array.isArray(data.kickHistory)) setKickHistory(data.kickHistory);
+        } else if (data.type === 'room_chat_banned') {
+          const nextBan = Boolean(data.banned);
+          setIsChatBanned(nextBan);
+          callbacksRef.current.onToast(
+            nextBan ? 'You were Chat Banned in this room by Owner/Admin.' : 'Your room chat permission was restored.'
+          );
         } else if (data.type === 'seats_updated' && data.seats) {
           setSeats(data.seats);
           if (Array.isArray(data.roomAdmins)) setRoomAdmins(data.roomAdmins);
@@ -924,6 +977,7 @@ export function RoomView({
           callbacksRef.current.onRefreshUser();
         } else if (data.type === 'user_left_room' && data.userId) {
           lastEntranceShownRef.current.delete(String(data.userId));
+          setMessages((prev) => prev.filter((m) => !(m.user_id === data.userId && m.type === 'chat')));
         } else if (data.type === 'room_entrance') {
           if (isEffectsEnabled()) {
             const enterUid = String(data.userId || '');
@@ -1008,7 +1062,8 @@ export function RoomView({
         } else if (data.type === 'theme_updated') {
           setRoom((prev) => (prev ? { ...prev, theme_id: data.themeId } : prev));
         } else if (data.type === 'room_settings_updated' && data.room) {
-          setRoom(data.room);
+          setRoom((prev) => (prev ? { ...prev, ...data.room, passcode: prev.passcode ?? data.room.passcode } : data.room));
+          if (Array.isArray(data.seats)) setSeats(data.seats);
         } else if (data.type === 'room_stats_updated') {
           setRoom((prev) =>
             prev
@@ -1140,13 +1195,30 @@ export function RoomView({
 
   const mySeat = seats.find((s) => s.user_id === user.id);
 
+  // Force-sync WebRTC local mic when Host/Admin mutes your seat remotely
+  useEffect(() => {
+    if (mySeat?.is_muted && localStreamRef.current) {
+      let mutedNow = false;
+      for (const track of localStreamRef.current.getAudioTracks()) {
+        if (track.enabled) {
+          track.enabled = false;
+          mutedNow = true;
+        }
+      }
+      if (mutedNow) {
+        setMicStatus('muted');
+        onToast('Your mic seat was muted by Room Owner/Admin.');
+      }
+    }
+  }, [mySeat?.is_muted, onToast]);
+
   const handleQuickMicToggle = async () => {
     if (!mySeat) {
       const openSeat = seats.find(
-        (s) => !s.user_id && (s.seat_number !== 1 || room?.host_id === user.id)
+        (s) => !s.user_id && !s.is_locked && (s.seat_number !== 1 || room?.host_id === user.id)
       );
       if (!openSeat) {
-        onToast('All mic seats are currently occupied.');
+        onToast('All open mic seats are occupied or locked.');
         return;
       }
       await handleSeatAction(openSeat.seat_number, 'take');
@@ -1165,12 +1237,12 @@ export function RoomView({
         onToast('Top Crown Throne is reserved exclusively for the Room Owner.');
         return;
       }
-      if (seat.is_locked && !isHostOrAdmin) {
-        onToast('Seat is locked by Host. Raise Hand to request a mic seat.');
+      if (isHostOrAdmin && seat.seat_number >= 2) {
+        setSelectedEmptySeat(seat);
         return;
       }
-      if (seat.is_locked && isHostOrAdmin) {
-        handleSeatControl(seat.seat_number, 'unlock');
+      if (seat.is_locked && !isHostOrAdmin) {
+        onToast('Seat is locked by Host. Raise Hand to request a mic seat.');
         return;
       }
       handleSeatAction(seat.seat_number, 'take');
@@ -1184,29 +1256,85 @@ export function RoomView({
   };
 
   const handleRoomModerate = async (
-    targetUserId: string,
-    action: 'promote_admin' | 'demote_admin' | 'kick_room' | 'ban_room' | 'unban_room'
+    action: string,
+    opts?: { targetUserId?: string; targetUid?: string; historyId?: string; reason?: string }
   ) => {
     try {
-      const res = await apiRequest<{ seats: SeatMember[]; roomAdmins: any[] }>(`/api/rooms/${roomId}/moderate`, {
+      const res = await apiRequest<{
+        seats?: SeatMember[];
+        roomAdmins?: ModListUser[];
+        bannedUsers?: ModListUser[];
+        chatBannedUsers?: ModListUser[];
+        kickHistory?: KickHistoryItem[];
+      }>(`/api/rooms/${roomId}/moderate`, {
         method: 'POST',
-        body: { targetUserId, action },
+        body: {
+          action,
+          targetUserId: opts?.targetUserId,
+          targetUid: opts?.targetUid,
+          historyId: opts?.historyId,
+          reason: opts?.reason,
+        },
       });
       if (res.seats) setSeats(res.seats);
       if (res.roomAdmins) setRoomAdmins(res.roomAdmins);
+      if (res.bannedUsers) setBannedUsers(res.bannedUsers);
+      if (res.chatBannedUsers) setChatBannedUsers(res.chatBannedUsers);
+      if (res.kickHistory) setKickHistory(res.kickHistory);
       setSelectedSpeakerSeat(null);
+      setSelectedChatMessage(null);
       if (action === 'promote_admin') onToast('Promoted to Room Admin!');
       else if (action === 'demote_admin') onToast('Removed Room Admin role');
       else if (action === 'kick_room') onToast('Kicked user from room');
       else if (action === 'ban_room') onToast('Banned user from room');
+      else if (action === 'unban_room') onToast('Unbanned user cleanly');
+      else if (action === 'ban_chat') onToast('User Chat Banned in this room');
+      else if (action === 'unban_chat') onToast('User Chat Permission Restored');
+      else if (action === 'clear_kick_history') onToast('Kick history updated');
     } catch (err: any) {
       onToast(err.message || 'Moderation failed');
     }
   };
 
+  const handleDeleteChatMessage = async (messageId: string) => {
+    try {
+      await apiRequest(`/api/rooms/${roomId}/messages/${messageId}`, { method: 'DELETE' });
+      setMessages((prev) => prev.filter((m) => m.id !== messageId));
+      setSelectedChatMessage(null);
+      onToast('Message deleted');
+    } catch (err: any) {
+      onToast(err.message || 'Could not delete message');
+    }
+  };
+
+  const handleClearAllRoomChat = async () => {
+    try {
+      await apiRequest(`/api/rooms/${roomId}/messages`, { method: 'DELETE' });
+      setMessages((prev) => prev.filter((m) => m.type !== 'chat'));
+      onToast('All public chat cleared');
+    } catch (err: any) {
+      onToast(err.message || 'Could not clear chat');
+    }
+  };
+
+  const handleUpdateRoomSettingsPatch = async (patch: Record<string, any>) => {
+    try {
+      const res = await apiRequest<{ room: RoomDetail; seats?: SeatMember[] }>(`/api/rooms/${roomId}/settings`, {
+        method: 'PATCH',
+        body: patch,
+      });
+      setRoom(res.room);
+      if (Array.isArray(res.seats)) setSeats(res.seats);
+      onToast('Room settings updated!');
+    } catch (err: any) {
+      onToast(err.message || 'Could not update settings');
+      throw err;
+    }
+  };
+
   const handleSeatControl = async (
     seatNumber: number,
-    action: 'lock' | 'unlock' | 'mute_all' | 'unmute_all' | 'assign_user' | 'toggle_celebrity',
+    action: 'lock' | 'unlock' | 'mute_seat' | 'unmute_seat' | 'mute_all' | 'unmute_all' | 'assign_user' | 'toggle_celebrity',
     targetUserId?: string
   ) => {
     try {
@@ -1219,8 +1347,11 @@ export function RoomView({
       );
       if (res.seats) setSeats(res.seats);
       if (res.room) setRoom(res.room);
+      setSelectedEmptySeat(null);
       if (action === 'lock') onToast(`Seat #${seatNumber} locked`);
       else if (action === 'unlock') onToast(`Seat #${seatNumber} unlocked`);
+      else if (action === 'mute_seat') onToast(`Seat #${seatNumber} muted`);
+      else if (action === 'unmute_seat') onToast(`Seat #${seatNumber} unmuted`);
       else if (action === 'mute_all') onToast('All guest mics muted');
       else if (action === 'unmute_all') onToast('All guest mics unmuted');
       else if (action === 'assign_user') onToast(`Assigned seat #${seatNumber}`);
@@ -1248,7 +1379,6 @@ export function RoomView({
         body: { logoUrl: dataUrl },
       });
       setRoom(res.room);
-      setEditLogoUrl(res.room.logo_url || dataUrl);
       onToast('Room cover photo updated!');
     } catch (err: any) {
       onToast(err.message || 'Could not upload room photo');
@@ -1288,25 +1418,15 @@ export function RoomView({
     }
   };
 
-  const handleSaveRoomSettings = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      const res = await apiRequest<{ room: RoomDetail }>(`/api/rooms/${roomId}/settings`, {
-        method: 'PATCH',
-        body: {
-          title: editTitle.trim(),
-          logoUrl: editLogoUrl,
-          rules: editRules.trim(),
-          announcement: editAnn.trim(),
-        },
-      });
-      setRoom(res.room);
-      setSettingsModalVisible(false);
-      onToast('Room Logo, Rules & Settings saved!');
-    } catch (err: any) {
-      onToast(err.message);
+  const performExitRoom = useCallback(() => {
+    sendWs({ type: 'leave_room' });
+    apiRequest(`/api/rooms/${roomId}/leave`, { method: 'POST' }).catch(() => {});
+    stopLocalMic();
+    for (const peerId of Array.from(peersRef.current.keys())) {
+      closePeer(peerId);
     }
-  };
+    onBack();
+  }, [closePeer, onBack, roomId, sendWs, stopLocalMic]);
 
   const handleSendChat = (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -1556,6 +1676,16 @@ export function RoomView({
           <button onClick={() => loadRoom()} style={ctrlBtnStyle} title="Refresh">
             <RefreshCw size={15} />
           </button>
+          {isHostOrAdmin ? (
+            <button
+              type="button"
+              onClick={() => setSettingsModalVisible(true)}
+              style={ctrlBtnStyle}
+              title="Room Settings"
+            >
+              <Settings size={15} />
+            </button>
+          ) : null}
           {onMinimize && room ? (
             <button
               type="button"
@@ -1577,9 +1707,7 @@ export function RoomView({
               if (onMinimize && room) {
                 setExitConfirmVisible(true);
               } else {
-                sendWs({ type: 'leave_room' });
-                stopLocalMic();
-                onBack();
+                performExitRoom();
               }
             }}
             style={ctrlBtnStyle}
@@ -2067,7 +2195,7 @@ export function RoomView({
                 display: 'flex',
                 flexWrap: 'wrap',
                 justifyContent: 'center',
-                rowGap: 18,
+                rowGap: guestSeats.length > 8 ? 10 : 18,
                 columnGap: 8,
                 paddingTop: 6,
               }}
@@ -2178,13 +2306,14 @@ export function RoomView({
                           CELEB
                         </span>
                       ) : null}
-                      {occupied && seat.is_muted ? (
+                      {seat.is_muted ? (
                         <span
                           style={{
                             position: 'absolute',
                             bottom: 0,
                             right: 0,
                             background: '#111',
+                            border: '1px solid rgba(248,113,113,0.6)',
                             borderRadius: 8,
                             padding: 2,
                             display: 'inline-flex',
@@ -2423,10 +2552,6 @@ export function RoomView({
             </button>
             <button
               onClick={() => {
-                setEditTitle(room?.title || '');
-                setEditLogoUrl(room?.logo_url || 'crown_emerald');
-                setEditRules(room?.rules || '1. Respect all guests. 2. Clean audio. 3. Have fun!');
-                setEditAnn(room?.announcement || '');
                 setSettingsModalVisible(true);
                 setRoomToolsOpen(false);
               }}
@@ -2444,7 +2569,7 @@ export function RoomView({
                 flexShrink: 0,
               }}
             >
-              ⚙ Photo & Rules
+              ⚙ Room Settings
             </button>
             <button
               onClick={() => {
@@ -2631,55 +2756,98 @@ export function RoomView({
                   lineHeight: 1.4,
                   maxWidth: '94%',
                   boxShadow: meta.chatBubble ? '0 3px 12px rgba(0,0,0,0.45)' : undefined,
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  justifyContent: 'space-between',
+                  gap: 6,
                 }}
               >
-                <button
-                  type="button"
-                  onClick={() => m.user_id && onOpenProfile?.(m.user_id)}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    padding: 0,
-                    marginRight: 4,
-                    color: 'var(--gold-light)',
-                    fontWeight: 800,
-                    fontSize: 12,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 4,
-                    flexWrap: 'wrap',
-                    cursor: m.user_id ? 'pointer' : 'default',
+                <div
+                  onClick={() => {
+                    if (isHostOrAdmin && m.type === 'chat') {
+                      setSelectedChatMessage(m);
+                    }
                   }}
+                  style={{ flex: 1, minWidth: 0, cursor: isHostOrAdmin && m.type === 'chat' ? 'pointer' : 'default' }}
                 >
-                  {meta.chatBubble && ['bubble_hayi_cyan', 'bubble_royal_gold', 'bubble_love_heart', 'bubble_emerald_vip'].includes(String(meta.chatBubble)) ? (
-                    <img
-                      src={`/assets/store/${meta.chatBubble}.png`}
-                      alt=""
-                      style={{ width: 17, height: 17, objectFit: 'contain', flexShrink: 0 }}
-                    />
-                  ) : null}
-                  {meta.userLevel ? `[Lv.${meta.userLevel}]` : ''}
-                  {m.sender_badge ? <BadgeChip badgeId={m.sender_badge} compact /> : null}
-                  <span><VipName name={m.sender_name} vipLevel={m.sender_vip} role={m.sender_role} />:</span>
-                </button>
-                {m.content}
-                {meta.tableId ? (
                   <button
                     type="button"
-                    onClick={() => joinAndOpenRoomTable(String(meta.tableId))}
+                    onClick={(ev) => {
+                      ev.stopPropagation();
+                      if (m.user_id) onOpenProfile?.(m.user_id);
+                    }}
                     style={{
-                      marginLeft: 8,
-                      padding: '2px 9px',
-                      borderRadius: 999,
-                      border: '1px solid #fde047',
-                      background: 'rgba(250,204,21,0.22)',
-                      color: '#fde047',
-                      fontSize: 10,
-                      fontWeight: 900,
-                      cursor: 'pointer',
+                      background: 'none',
+                      border: 'none',
+                      padding: 0,
+                      marginRight: 4,
+                      color: 'var(--gold-light)',
+                      fontWeight: 800,
+                      fontSize: 12,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
+                      flexWrap: 'wrap',
+                      cursor: m.user_id ? 'pointer' : 'default',
                     }}
                   >
-                    Tap to Join ›
+                    {meta.chatBubble && ['bubble_hayi_cyan', 'bubble_royal_gold', 'bubble_love_heart', 'bubble_emerald_vip'].includes(String(meta.chatBubble)) ? (
+                      <img
+                        src={`/assets/store/${meta.chatBubble}.png`}
+                        alt=""
+                        style={{ width: 17, height: 17, objectFit: 'contain', flexShrink: 0 }}
+                      />
+                    ) : null}
+                    {meta.userLevel ? `[Lv.${meta.userLevel}]` : ''}
+                    {m.sender_badge ? <BadgeChip badgeId={m.sender_badge} compact /> : null}
+                    <span><VipName name={m.sender_name} vipLevel={m.sender_vip} role={m.sender_role} />:</span>
+                  </button>
+                  {m.content}
+                  {meta.tableId ? (
+                    <button
+                      type="button"
+                      onClick={(ev) => {
+                        ev.stopPropagation();
+                        joinAndOpenRoomTable(String(meta.tableId));
+                      }}
+                      style={{
+                        marginLeft: 8,
+                        padding: '2px 9px',
+                        borderRadius: 999,
+                        border: '1px solid #fde047',
+                        background: 'rgba(250,204,21,0.22)',
+                        color: '#fde047',
+                        fontSize: 10,
+                        fontWeight: 900,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Tap to Join ›
+                    </button>
+                  ) : null}
+                </div>
+                {isHostOrAdmin && m.type !== 'system' ? (
+                  <button
+                    type="button"
+                    onClick={(ev) => {
+                      ev.stopPropagation();
+                      handleDeleteChatMessage(m.id);
+                    }}
+                    title="Delete Message (Admin)"
+                    style={{
+                      background: 'rgba(239,68,68,0.18)',
+                      border: 'none',
+                      borderRadius: 6,
+                      padding: '3px 4px',
+                      color: '#fca5a5',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Trash2 size={11} />
                   </button>
                 ) : null}
               </div>
@@ -2904,7 +3072,14 @@ export function RoomView({
         <input
           value={chatText}
           onChange={(e) => setChatText(e.target.value)}
-          placeholder="Say hi..."
+          disabled={!isHostOrAdmin && (room?.public_chat_enabled === 0 || isChatBanned)}
+          placeholder={
+            !isHostOrAdmin && isChatBanned
+              ? 'Chat muted by Admin'
+              : !isHostOrAdmin && room?.public_chat_enabled === 0
+              ? 'Public chat paused...'
+              : 'Say hi...'
+          }
           style={{
             flex: 1,
             minWidth: 0,
@@ -3266,8 +3441,8 @@ export function RoomView({
                   onClick={() => {
                     const alreadyAdm = roomAdmins.some((a) => a.user_id === selectedSpeakerSeat.user_id);
                     handleRoomModerate(
-                      selectedSpeakerSeat.user_id!,
-                      alreadyAdm ? 'demote_admin' : 'promote_admin'
+                      alreadyAdm ? 'demote_admin' : 'promote_admin',
+                      { targetUserId: selectedSpeakerSeat.user_id! }
                     );
                   }}
                   style={{
@@ -3295,29 +3470,79 @@ export function RoomView({
 
               {isHostOrAdmin && selectedSpeakerSeat.seat_number >= 2 && selectedSpeakerSeat.user_id !== room?.host_id ? (
                 <>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                    <button
+                      onClick={async () => {
+                        const sn = selectedSpeakerSeat.seat_number;
+                        const nextAct = selectedSpeakerSeat.is_muted ? 'unmute_seat' : 'mute_seat';
+                        setSelectedSpeakerSeat(null);
+                        await handleSeatControl(sn, nextAct);
+                      }}
+                      style={{
+                        borderRadius: 999,
+                        padding: '9px 10px',
+                        border: '1px solid rgba(56,189,248,0.6)',
+                        background: 'rgba(2,132,199,0.22)',
+                        color: '#bae6fd',
+                        fontWeight: 800,
+                        fontSize: 11,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 5,
+                      }}
+                    >
+                      {selectedSpeakerSeat.is_muted ? <Mic size={13} /> : <MicOff size={13} />}
+                      <span>{selectedSpeakerSeat.is_muted ? 'Unmute Mic' : 'Mute Mic'}</span>
+                    </button>
+                    <button
+                      onClick={async () => {
+                        const sn = selectedSpeakerSeat.seat_number;
+                        const nextAction = selectedSpeakerSeat.is_locked ? 'unlock' : 'lock';
+                        setSelectedSpeakerSeat(null);
+                        await handleSeatControl(sn, nextAction);
+                      }}
+                      style={{
+                        borderRadius: 999,
+                        padding: '9px 10px',
+                        border: '1px solid #f5c242',
+                        background: 'rgba(245,194,66,0.16)',
+                        color: '#fde047',
+                        fontWeight: 800,
+                        fontSize: 11,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 5,
+                      }}
+                    >
+                      {selectedSpeakerSeat.is_locked ? <Unlock size={13} /> : <Lock size={13} />}
+                      <span>{selectedSpeakerSeat.is_locked ? 'Unlock Seat' : 'Lock Seat'}</span>
+                    </button>
+                  </div>
                   <button
-                    onClick={async () => {
-                      const sn = selectedSpeakerSeat.seat_number;
-                      const nextAction = selectedSpeakerSeat.is_locked ? 'unlock' : 'lock';
-                      setSelectedSpeakerSeat(null);
-                      await handleSeatControl(sn, nextAction);
+                    onClick={() => {
+                      const uid = selectedSpeakerSeat.user_id;
+                      if (!uid) return;
+                      const alreadyChatBanned = chatBannedUsers.some((c) => c.user_id === uid);
+                      handleRoomModerate(alreadyChatBanned ? 'unban_chat' : 'ban_chat', { targetUserId: uid });
                     }}
                     style={{
                       borderRadius: 999,
                       padding: '9px 14px',
-                      border: '1px solid #f5c242',
-                      background: 'rgba(245,194,66,0.16)',
-                      color: '#fde047',
+                      border: '1px solid rgba(251,146,60,0.55)',
+                      background: 'rgba(234,88,12,0.2)',
+                      color: '#fed7aa',
                       fontWeight: 800,
+                      fontSize: 11.5,
                       cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 6,
                     }}
                   >
-                    {selectedSpeakerSeat.is_locked ? <Unlock size={14} /> : <Lock size={14} />}
-                    <span>{selectedSpeakerSeat.is_locked ? 'Unlock Seat' : 'Lock Seat After Kick'}</span>
+                    {chatBannedUsers.some((c) => c.user_id === selectedSpeakerSeat.user_id)
+                      ? 'Allow Public Chat for User'
+                      : 'Ban Public Chat (Mute Text)'}
                   </button>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
                     <button
@@ -3336,7 +3561,7 @@ export function RoomView({
                       Kick Seat
                     </button>
                     <button
-                      onClick={() => selectedSpeakerSeat.user_id && handleRoomModerate(selectedSpeakerSeat.user_id, 'kick_room')}
+                      onClick={() => selectedSpeakerSeat.user_id && handleRoomModerate('kick_room', { targetUserId: selectedSpeakerSeat.user_id })}
                       style={{
                         borderRadius: 999,
                         padding: '9px 10px',
@@ -3352,7 +3577,7 @@ export function RoomView({
                     </button>
                   </div>
                   <button
-                    onClick={() => selectedSpeakerSeat.user_id && handleRoomModerate(selectedSpeakerSeat.user_id, 'ban_room')}
+                    onClick={() => selectedSpeakerSeat.user_id && handleRoomModerate('ban_room', { targetUserId: selectedSpeakerSeat.user_id })}
                     style={{
                       borderRadius: 999,
                       padding: '9px 14px',
@@ -3460,92 +3685,209 @@ export function RoomView({
         </div>
       ) : null}
 
-      {/* Room Owner Full Settings Modal (Logo, Title, Rules, Announcement) */}
-      {settingsModalVisible ? (
-        <div className="modal-backdrop" onClick={() => setSettingsModalVisible(false)}>
-          <form className="modal-card" onSubmit={handleSaveRoomSettings} onClick={(e) => e.stopPropagation()} style={{ maxHeight: '80vh', overflowY: 'auto' }}>
-            <h3 style={{ margin: '0 0 10px' }}>⚙ Room Logo, Rules & Settings</h3>
-            <label style={{ fontSize: 11, fontWeight: 800 }}>Room Title</label>
-            <input className="input-sand" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} style={{ margin: '4px 0 8px' }} required />
-
-            <label style={{ fontSize: 11, fontWeight: 800 }}>Room Logo</label>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '4px 0 8px' }}>
-              {ROOM_LOGO_PRESETS.map((preset) => (
-                <button
-                  type="button"
-                  key={preset.id}
-                  onClick={() => setEditLogoUrl(preset.id)}
-                  style={{
-                    padding: '5px 8px',
-                    borderRadius: 10,
-                    border: `1.5px solid ${editLogoUrl === preset.id ? '#34d399' : 'rgba(255,255,255,0.2)'}`,
-                    background: editLogoUrl === preset.id ? 'rgba(16,185,129,0.25)' : 'rgba(255,255,255,0.06)',
-                    color: '#fff',
-                    fontSize: 10,
-                    fontWeight: 800,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 4,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <AuraIcon name={preset.icon} size={15} />
-                  {preset.label}
-                </button>
-              ))}
-              <label
-                onClick={(e) => {
-                  if (roomLevel < 4) {
-                    e.preventDefault();
-                    setRoomLevelModalVisible(true);
-                    onToast('🔒 Custom Cover Photo unlocks at Room Level 4 (10,000+ Score)!');
-                  }
+      {/* Empty Seat Admin Control Sheet (Lock / Unlock & Mute / Unmute Even When Empty) */}
+      {selectedEmptySeat && isHostOrAdmin ? (
+        <div className="modal-backdrop" onClick={() => setSelectedEmptySeat(null)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ margin: '0 0 6px', fontSize: 16 }}>
+              Mic Seat #{selectedEmptySeat.seat_number}
+            </h3>
+            <p style={{ margin: '0 0 12px', fontSize: 12, color: '#cbd5e1' }}>
+              Status: {selectedEmptySeat.is_locked ? '🔒 Locked' : '🔓 Open'} •{' '}
+              {selectedEmptySeat.is_muted ? '🔇 Pre-Muted' : '🎙️ Live Mic Ready'}
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <button
+                type="button"
+                className="emerald-btn"
+                onClick={async () => {
+                  const sn = selectedEmptySeat.seat_number;
+                  setSelectedEmptySeat(null);
+                  await handleSeatAction(sn, 'take');
                 }}
+              >
+                Take Mic Seat #{selectedEmptySeat.seat_number}
+              </button>
+              <button
+                type="button"
+                className="gold-btn"
+                onClick={() =>
+                  handleSeatControl(
+                    selectedEmptySeat.seat_number,
+                    selectedEmptySeat.is_muted ? 'unmute_seat' : 'mute_seat'
+                  )
+                }
+              >
+                {selectedEmptySeat.is_muted ? 'Unmute This Seat 🎙️' : 'Mute This Seat 🔇'}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  handleSeatControl(
+                    selectedEmptySeat.seat_number,
+                    selectedEmptySeat.is_locked ? 'unlock' : 'lock'
+                  )
+                }
                 style={{
-                  padding: '5px 8px',
-                  borderRadius: 10,
-                  border: `1px dashed ${roomLevel < 4 ? 'rgba(255,255,255,0.35)' : 'var(--gold-primary)'}`,
-                  fontSize: 10,
+                  borderRadius: 999,
+                  padding: '10px 14px',
+                  border: '1px solid #f5c242',
+                  background: 'rgba(245,194,66,0.16)',
+                  color: '#fde047',
                   fontWeight: 800,
-                  color: roomLevel < 4 ? '#cbd5e1' : '#fde047',
                   cursor: 'pointer',
                 }}
               >
-                {roomLevel < 4 ? '🔒 Cover Image (Lv.4)' : '📷 Custom Image'}
-                <input
-                  type="file"
-                  accept="image/*"
-                  style={{ display: 'none' }}
-                  disabled={roomLevel < 4}
-                  onChange={async (ev) => {
-                    const f = ev.target.files?.[0];
-                    if (f) {
-                      try {
-                        setEditLogoUrl(await resizeImageToDataUrl(f));
-                        onToast('Logo ready to save!');
-                      } catch (err: any) {
-                        onToast(err.message);
-                      }
-                    }
-                  }}
-                />
-              </label>
-            </div>
-
-            <label style={{ fontSize: 11, fontWeight: 800 }}>Room Rules</label>
-            <textarea className="input-sand" rows={3} value={editRules} onChange={(e) => setEditRules(e.target.value)} style={{ margin: '4px 0 8px' }} />
-
-            <label style={{ fontSize: 11, fontWeight: 800 }}>Notice Banner</label>
-            <input className="input-sand" value={editAnn} onChange={(e) => setEditAnn(e.target.value)} style={{ margin: '4px 0 10px' }} />
-
-            <div style={{ display: 'flex', gap: 10 }}>
-              <button type="button" onClick={() => setSettingsModalVisible(false)} style={{ padding: '10px 16px', borderRadius: 18, border: 'none', background: 'rgba(255,255,255,0.14)', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>
-                Cancel
+                {selectedEmptySeat.is_locked ? 'Unlock Seat 🔓' : 'Lock Seat 🔒'}
               </button>
-              <button type="submit" className="emerald-btn" style={{ flex: 1 }}>Save Settings</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Admin Message Moderation Sheet */}
+      {selectedChatMessage && isHostOrAdmin ? (
+        <div className="modal-backdrop" onClick={() => setSelectedChatMessage(null)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ margin: '0 0 4px', fontSize: 15 }}>Message Moderation</h3>
+            <div style={{ fontSize: 12, color: '#cbd5e1', marginBottom: 10, padding: 8, borderRadius: 10, background: 'rgba(255,255,255,0.06)' }}>
+              <strong>{selectedChatMessage.sender_name}:</strong> {selectedChatMessage.content}
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <button
+                type="button"
+                onClick={() => handleDeleteChatMessage(selectedChatMessage.id)}
+                style={{
+                  borderRadius: 999,
+                  padding: '10px 14px',
+                  border: 'none',
+                  background: '#dc2626',
+                  color: '#fff',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                Delete This Message
+              </button>
+              {selectedChatMessage.user_id !== room?.host_id && selectedChatMessage.user_id !== user.id ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const already = chatBannedUsers.some((c) => c.user_id === selectedChatMessage.user_id);
+                      handleRoomModerate(already ? 'unban_chat' : 'ban_chat', {
+                        targetUserId: selectedChatMessage.user_id,
+                      });
+                    }}
+                    style={{
+                      borderRadius: 999,
+                      padding: '10px 14px',
+                      border: '1px solid #fb923c',
+                      background: 'rgba(234,88,12,0.22)',
+                      color: '#fed7aa',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {chatBannedUsers.some((c) => c.user_id === selectedChatMessage.user_id)
+                      ? 'Allow Public Chat for User'
+                      : 'Ban Public Chat (Mute Text)'}
+                  </button>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                    <button
+                      type="button"
+                      onClick={() => handleRoomModerate('kick_room', { targetUserId: selectedChatMessage.user_id })}
+                      style={{ borderRadius: 999, padding: '9px', border: '1px solid rgba(248,113,113,0.5)', background: 'rgba(220,38,38,0.24)', color: '#fecaca', fontWeight: 800, cursor: 'pointer' }}
+                    >
+                      Kick Room
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRoomModerate('ban_room', { targetUserId: selectedChatMessage.user_id })}
+                      style={{ borderRadius: 999, padding: '9px', border: 'none', background: '#7f1d1d', color: '#fecaca', fontWeight: 800, cursor: 'pointer' }}
+                    >
+                      Ban Room
+                    </button>
+                  </div>
+                </>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Passcode Entry Gate Modal */}
+      {passcodePromptVisible ? (
+        <div className="modal-backdrop">
+          <form
+            className="modal-card"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const cleanCode = passcodeInput.trim();
+              verifiedPasscodeRef.current = cleanCode;
+              try {
+                await loadRoom(cleanCode);
+                if (wsRef.current?.readyState === WebSocket.OPEN) {
+                  wsRef.current.send(JSON.stringify({ type: 'join_room', roomId, passcode: cleanCode }));
+                }
+              } catch (err: any) {
+                onToast(err.message || 'Incorrect passcode');
+              }
+            }}
+          >
+            <h3 style={{ margin: '0 0 8px' }}>🔒 Room Password Required</h3>
+            <p style={{ margin: '0 0 10px', fontSize: 12, color: '#cbd5e1' }}>
+              Enter the room passcode set by the Owner to enter.
+            </p>
+            <input
+              className="input-sand"
+              type="password"
+              value={passcodeInput}
+              onChange={(e) => setPasscodeInput(e.target.value)}
+              placeholder="Enter passcode..."
+              required
+              autoFocus
+              style={{ marginBottom: 12 }}
+            />
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setPasscodePromptVisible(false);
+                  onBack();
+                }}
+                style={{ padding: '10px 16px', borderRadius: 16, border: 'none', background: 'rgba(255,255,255,0.14)', color: '#fff', fontWeight: 700, cursor: 'pointer' }}
+              >
+                Back
+              </button>
+              <button type="submit" className="emerald-btn" style={{ flex: 1 }}>
+                Enter Room
+              </button>
             </div>
           </form>
         </div>
+      ) : null}
+
+      {/* Full Screenshot-Matched Room Settings Screen */}
+      {room ? (
+        <RoomSettingsModal
+          visible={settingsModalVisible}
+          room={room}
+          roomLevel={roomLevel}
+          isRoomOwner={isRoomOwner}
+          logoPresets={ROOM_LOGO_PRESETS}
+          roomAdmins={roomAdmins}
+          bannedUsers={bannedUsers}
+          chatBannedUsers={chatBannedUsers}
+          kickHistory={kickHistory}
+          visitors={visitors}
+          onClose={() => setSettingsModalVisible(false)}
+          onUpdateSettings={handleUpdateRoomSettingsPatch}
+          onOpenThemePicker={() => setThemeModalVisible(true)}
+          onModerate={handleRoomModerate}
+          onClearRoomChat={handleClearAllRoomChat}
+          onToast={onToast}
+        />
       ) : null}
 
       {/* Online Visitors & Mic Request Stage Drawer */}
@@ -4139,12 +4481,7 @@ export function RoomView({
                 type="button"
                 onClick={() => {
                   setExitConfirmVisible(false);
-                  sendWs({ type: 'leave_room' });
-                  stopLocalMic();
-                  for (const peerId of Array.from(peersRef.current.keys())) {
-                    closePeer(peerId);
-                  }
-                  onBack();
+                  performExitRoom();
                 }}
                 style={{
                   width: '100%',
