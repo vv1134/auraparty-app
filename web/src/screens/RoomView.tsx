@@ -99,11 +99,33 @@ interface RoomDetail {
 
 interface VisitorMember {
   userId: string;
+  id?: string;
+  uid?: string;
+  custom_uid?: string;
   name: string;
   avatarUrl?: string;
+  avatar_url?: string;
   userLevel?: number;
   vipLevel?: number;
   equippedBadge?: string;
+}
+
+const SHERU_UIDS = new Set(['58731334']);
+
+function isSheruMatch(info: {
+  enterEffectId?: string;
+  name?: string | null;
+  uid?: string | number | null;
+  customUid?: string | number | null;
+  userUid?: string | number | null;
+}): boolean {
+  if (String(info.enterEffectId || '') === 'enter_sheru_bhai') return true;
+  for (const candidate of [info.uid, info.customUid, info.userUid]) {
+    const val = String(candidate ?? '').trim();
+    if (val && (SHERU_UIDS.has(val) || val.toLowerCase() === 'sheru')) return true;
+  }
+  const nm = String(info.name || '').trim().toLowerCase();
+  return /\bsheru\b/i.test(nm) || nm.includes('sheru');
 }
 
 interface MicRequestMember {
@@ -324,6 +346,54 @@ export function RoomView({
   const sheruVideoRef = useRef<HTMLVideoElement | null>(null);
   const sheruTimerRef = useRef<number | null>(null);
   const sheruActiveRef = useRef(false);
+  const sheruTriggerTsRef = useRef<Map<string, number>>(new Map());
+  const prevVisitorIdsRef = useRef<Set<string> | null>(null);
+
+  const triggerSheruEntrance = useCallback(
+    (payload: {
+      userId?: string;
+      userName?: string;
+      userAvatar?: string;
+      role?: string;
+      equippedFrame?: string;
+      vipLevel?: number;
+      userLevel?: number;
+    }) => {
+      const uidKey = String(payload.userId || '58731334');
+      const nowTs = Date.now();
+      const prevTs = sheruTriggerTsRef.current.get(uidKey) || 0;
+      if (nowTs - prevTs < 15000) return;
+      sheruTriggerTsRef.current.set(uidKey, nowTs);
+
+      if (entranceTimerRef.current) {
+        window.clearTimeout(entranceTimerRef.current);
+        entranceTimerRef.current = null;
+      }
+      setEntranceAnim(null);
+      if (sheruTimerRef.current) {
+        window.clearTimeout(sheruTimerRef.current);
+        sheruTimerRef.current = null;
+      }
+      sheruActiveRef.current = true;
+      setExternalAudioDucked(true);
+      setSheruVideoAudioMuted(false);
+      setSheruEntrance({
+        id: `${nowTs}_${uidKey}`,
+        userName: payload.userName || 'Sheru Bhai',
+        userAvatar: payload.userAvatar,
+        role: payload.role,
+        equippedFrame: payload.equippedFrame,
+        vipLevel: Number(payload.vipLevel || 0),
+        userLevel: Number(payload.userLevel || 1),
+        enterEffectId: 'enter_sheru_bhai',
+      });
+      sheruTimerRef.current = window.setTimeout(() => {
+        setSheruEntrance(null);
+        sheruTimerRef.current = null;
+      }, 16000);
+    },
+    []
+  );
   const [chatFilter, setChatFilter] = useState<'all' | 'chat'>('all');
   const [chatText, setChatText] = useState('');
   const [giftModalVisible, setGiftModalVisible] = useState(false);
@@ -1105,11 +1175,23 @@ export function RoomView({
   }, [messages.length]);
 
   useEffect(() => {
+    prevVisitorIdsRef.current = null;
     const ws = new WebSocket(getWsUrl());
     wsRef.current = ws;
 
     ws.onopen = () => {
       ws.send(JSON.stringify({ type: 'join_room', roomId, passcode: verifiedPasscodeRef.current || undefined }));
+      if (isSheruMatch({ name: user.name, uid: user.uid, customUid: user.customUid })) {
+        triggerSheruEntrance({
+          userId: user.id,
+          userName: user.name,
+          userAvatar: user.avatarUrl,
+          role: user.role,
+          equippedFrame: user.equippedFrame,
+          vipLevel: user.vipLevel,
+          userLevel: user.userLevel,
+        });
+      }
     };
 
     const pingTimer = window.setInterval(() => {
@@ -1302,52 +1384,39 @@ export function RoomView({
           callbacksRef.current.onRefreshUser();
         } else if (data.type === 'user_left_room' && data.userId) {
           lastEntranceShownRef.current.delete(String(data.userId));
+          sheruTriggerTsRef.current.delete(String(data.userId));
           setMessages((prev) => prev.filter((m) => !(m.user_id === data.userId && m.type === 'chat')));
         } else if (data.type === 'room_entrance') {
+          const enterUid = String(data.userId || '');
+          const enterId = data.enterEffectId || 'welcome_aura_carpet';
+          if (
+            isSheruMatch({
+              enterEffectId: enterId,
+              name: data.userName,
+              uid: data.rawUid || data.uid,
+              customUid: data.customUid,
+              userUid: data.userUid,
+            })
+          ) {
+            triggerSheruEntrance({
+              userId: enterUid || String(data.userUid || '58731334'),
+              userName: data.userName,
+              userAvatar: data.userAvatar,
+              role: data.role,
+              equippedFrame: data.equippedFrame,
+              vipLevel: Number(data.vipLevel || 0),
+              userLevel: Number(data.userLevel || 1),
+            });
+            return;
+          }
           if (isEffectsEnabled()) {
-            const enterUid = String(data.userId || '');
             const nowTs = Date.now();
             const prevShown = lastEntranceShownRef.current.get(enterUid) || 0;
-            if (enterUid && nowTs - prevShown < 10 * 60 * 1000) {
+            if (enterUid && nowTs - prevShown < 10 * 1000) {
               return;
             }
             if (enterUid) {
               lastEntranceShownRef.current.set(enterUid, nowTs);
-            }
-            const enterId = data.enterEffectId || 'welcome_aura_carpet';
-            const isSheruBhai =
-              enterId === 'enter_sheru_bhai' ||
-              /\bsheru\b/i.test(String(data.userName || '')) ||
-              String(data.userName || '').toLowerCase().includes('sheru');
-
-            if (isSheruBhai) {
-              // No car/vehicle ride and mute room sounds cleanly while Sheru's entrance video plays
-              if (entranceTimerRef.current) {
-                window.clearTimeout(entranceTimerRef.current);
-                entranceTimerRef.current = null;
-              }
-              setEntranceAnim(null);
-              if (sheruTimerRef.current) {
-                window.clearTimeout(sheruTimerRef.current);
-                sheruTimerRef.current = null;
-              }
-              setExternalAudioDucked(true);
-              setSheruVideoAudioMuted(false);
-              setSheruEntrance({
-                id: `${nowTs}_${enterUid}`,
-                userName: data.userName,
-                userAvatar: data.userAvatar,
-                role: data.role,
-                equippedFrame: data.equippedFrame,
-                vipLevel: Number(data.vipLevel || 0),
-                userLevel: Number(data.userLevel || 1),
-                enterEffectId: 'enter_sheru_bhai',
-              });
-              sheruTimerRef.current = window.setTimeout(() => {
-                setSheruEntrance(null);
-                sheruTimerRef.current = null;
-              }, 16000);
-              return;
             }
 
             playEntranceFanfare(enterId);
@@ -1445,7 +1514,35 @@ export function RoomView({
               : prev
           );
         } else if (data.type === 'room_visitors' && Array.isArray(data.visitors)) {
-          setVisitors(data.visitors);
+          const normalizedVisitors: VisitorMember[] = (data.visitors as any[]).map((v) => ({
+            ...v,
+            userId: String(v.userId || v.id || ''),
+            avatarUrl: v.avatarUrl || v.avatar_url || '',
+            userLevel: Number(v.userLevel ?? v.user_level ?? 1),
+            vipLevel: Number(v.vipLevel ?? v.vip_level ?? 0),
+          }));
+          setVisitors(normalizedVisitors);
+          const nextIds = new Set<string>();
+          for (const v of normalizedVisitors) {
+            const vid = v.userId;
+            if (!vid) continue;
+            nextIds.add(vid);
+            if (
+              prevVisitorIdsRef.current &&
+              !prevVisitorIdsRef.current.has(vid) &&
+              vid !== user.id &&
+              isSheruMatch({ name: v.name, uid: v.uid, customUid: v.custom_uid })
+            ) {
+              triggerSheruEntrance({
+                userId: vid,
+                userName: v.name,
+                userAvatar: v.avatarUrl,
+                vipLevel: v.vipLevel,
+                userLevel: v.userLevel,
+              });
+            }
+          }
+          prevVisitorIdsRef.current = nextIds;
         } else if (data.type === 'ai_voice_line' && data.text) {
           if (aiVoiceEnabledRef.current && isEffectsEnabled() && !sheruActiveRef.current) {
             const spoken = String(data.text)
@@ -1948,6 +2045,16 @@ export function RoomView({
                 sheruTimerRef.current = null;
               }
               setSheruEntrance(null);
+            }}
+            onCanPlay={(e) => {
+              const v = e.currentTarget;
+              if (v.paused) {
+                v.play().catch(() => {
+                  v.muted = true;
+                  setSheruVideoAudioMuted(true);
+                  v.play().catch(() => setSheruEntrance(null));
+                });
+              }
             }}
             onLoadedMetadata={(e) => {
               const v = e.currentTarget;
@@ -2457,7 +2564,17 @@ export function RoomView({
                 controls={isHostOrAdmin}
                 autoPlay={roomVideo.isPlaying !== false}
                 playsInline
-                onLoadedMetadata={(e) => {
+                onCanPlay={(e) => {
+              const v = e.currentTarget;
+              if (v.paused) {
+                v.play().catch(() => {
+                  v.muted = true;
+                  setSheruVideoAudioMuted(true);
+                  v.play().catch(() => setSheruEntrance(null));
+                });
+              }
+            }}
+            onLoadedMetadata={(e) => {
                   const vid = e.currentTarget;
                   if (mountedStartSecRef.current > 1 && Math.abs(vid.currentTime - mountedStartSecRef.current) > 1.5) {
                     vid.currentTime = mountedStartSecRef.current;
@@ -5202,12 +5319,14 @@ export function RoomView({
                 </div>
               ) : null}
 
-              {visitors.map((v) => (
+              {visitors.map((v) => {
+                const vid = String(v.userId || v.id || '');
+                return (
                 <button
-                  key={v.userId}
+                  key={vid || v.name}
                   onClick={() => {
                     setVisitorsModalVisible(false);
-                    onOpenProfile?.(v.userId);
+                    if (vid) onOpenProfile?.(vid);
                   }}
                   style={{
                     display: 'flex',
@@ -5222,7 +5341,7 @@ export function RoomView({
                     cursor: 'pointer',
                   }}
                 >
-                  <AvatarDisplay avatarUrl={v.avatarUrl} size={38} userLevel={v.userLevel} />
+                  <AvatarDisplay avatarUrl={v.avatarUrl || v.avatar_url} size={38} userLevel={v.userLevel} />
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
                       <span>{v.name}</span>
@@ -5234,7 +5353,8 @@ export function RoomView({
                   </div>
                   <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--gold-light)' }}>Profile ›</span>
                 </button>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>

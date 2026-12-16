@@ -24,6 +24,18 @@ function checkTttWinner(board) {
   return board.every(Boolean) ? 'DRAW' : null;
 }
 
+const SHERU_UIDS = new Set(['58731334']);
+
+function isSheruBhaiUser(u) {
+  if (!u) return false;
+  const uid = String(u.uid || '').trim();
+  const customUid = String(u.custom_uid || '').trim();
+  const name = String(u.name || '').trim().toLowerCase();
+  if (SHERU_UIDS.has(uid) || SHERU_UIDS.has(customUid)) return true;
+  if (uid.toLowerCase() === 'sheru' || customUid.toLowerCase() === 'sheru') return true;
+  return /\bsheru\b/i.test(name) || name.includes('sheru');
+}
+
 /**
  * Attaches a real-time WebSocket server for room chats, live seat/gift sync, and safe mini-games.
  */
@@ -225,6 +237,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
         seen.set(client.user.id, {
           id: client.user.id,
           uid: client.user.uid,
+          custom_uid: client.user.custom_uid || '',
           role: client.user.role || 'user',
           name: client.user.name,
           avatar_url: client.user.avatar_url,
@@ -295,6 +308,8 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
       const stillInRoom = remVisitors.some((v) => v.id === exitingUserId);
       if (!stillInRoom) {
         if (explicitExit) {
+          roomRecentEntrances.delete(`${prevRoomId}:${exitingUserId}`);
+          broadcastToRoom(prevRoomId, { type: 'user_left_room', roomId: prevRoomId, userId: exitingUserId });
           clearUserRoomChat(prevRoomId, exitingUserId);
         } else {
           // Allow 6s reconnect grace on network drop before wiping private chat messages
@@ -347,7 +362,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
     }
     const user = db
       .prepare(
-        `SELECT id, uid, role, name, avatar_url, vip_level, user_level, is_banned, can_chat, can_speak,
+        `SELECT id, uid, custom_uid, role, name, avatar_url, vip_level, user_level, is_banned, can_chat, can_speak,
                 equipped_frame, equipped_enter_effect, equipped_chat_bubble, equipped_mic_wave, equipped_badge
          FROM users WHERE id = ?`
       )
@@ -403,7 +418,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
           (roomSockets.has(room.id) &&
             Array.from(roomSockets.get(room.id)).some((c) => c !== ws && c.user?.id === user.id));
         if (ws.roomId && ws.roomId !== room.id) {
-          leaveCurrentRoom(ws);
+          leaveCurrentRoom(ws, { explicitExit: true });
         } else if (ws.roomId === room.id) {
           // Already joined on this exact socket — just re-sync video/games state without re-triggering entrance
           const games = getOrInitGameState(room.id);
@@ -458,7 +473,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
 
         const freshJoinUser = db
           .prepare(
-            `SELECT role, name, avatar_url, vip_level, user_level, equipped_enter_effect, equipped_chat_bubble, equipped_frame, equipped_badge
+            `SELECT uid, custom_uid, role, name, avatar_url, vip_level, user_level, equipped_enter_effect, equipped_chat_bubble, equipped_frame, equipped_badge
              FROM users WHERE id = ?`
           )
           .get(user.id) || user;
@@ -500,9 +515,11 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
           });
         }
 
+        const isSheruBhai = isSheruBhaiUser(ws.user);
         const entKey = `${room.id}:${user.id}`;
         const lastEntMs = roomRecentEntrances.get(entKey) || 0;
-        const shouldBroadcastEntrance = !wasAlreadyInSameRoom && Date.now() - lastEntMs > 30 * 60 * 1000;
+        const entranceCooldownMs = isSheruBhai ? 5000 : 60 * 1000;
+        const shouldBroadcastEntrance = !wasAlreadyInSameRoom && Date.now() - lastEntMs > entranceCooldownMs;
         if (shouldBroadcastEntrance) {
           roomRecentEntrances.set(entKey, Date.now());
           const sysMsg = {
@@ -522,15 +539,6 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
           };
           broadcastToRoom(room.id, { type: 'chat_message', roomId: room.id, message: sysMsg });
 
-          const rawName = String(ws.user.name || '').trim().toLowerCase();
-          const rawUid = String(ws.user.uid || '').trim().toLowerCase();
-          const rawCustomUid = String(ws.user.custom_uid || '').trim().toLowerCase();
-          const isSheruBhai =
-            /\bsheru\b/i.test(rawName) ||
-            rawName.includes('sheru') ||
-            rawUid === 'sheru' ||
-            rawCustomUid === 'sheru';
-
           const enterEffectId = isSheruBhai
             ? 'enter_sheru_bhai'
             : ws.user.equipped_enter_effect ||
@@ -543,6 +551,9 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
             type: 'room_entrance',
             roomId: room.id,
             userId: user.id,
+            userUid: String(ws.user.custom_uid || ws.user.uid || ''),
+            rawUid: String(ws.user.uid || ''),
+            customUid: String(ws.user.custom_uid || ''),
             role: ws.user.role || 'user',
             userName: ws.user.name,
             userAvatar: ws.user.avatar_url,

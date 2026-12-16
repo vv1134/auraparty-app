@@ -276,7 +276,7 @@ public class MainActivity extends Activity {
         footer.addView(track, trackParams);
 
         TextView ver = new TextView(this);
-        ver.setText("VIP EDITION • v12.3.2");
+        ver.setText("VIP EDITION • v12.3.3");
         ver.setTextColor(Color.parseColor("#70fef0b8"));
         ver.setTextSize(9.5f);
         ver.setTypeface(Typeface.DEFAULT_BOLD);

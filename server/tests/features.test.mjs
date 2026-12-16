@@ -2076,6 +2076,44 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   const sheruEntranceEv = await sheruEntranceP;
   assert.equal(sheruEntranceEv.enterEffectId, 'enter_sheru_bhai');
   assert.equal(sheruEntranceEv.userName, 'Sheru Bhai');
+
+  // v12.3.3: Specific UID 58731334 triggers 'enter_sheru_bhai' regardless of display name
+  const sheruUidReg = await api(srv.baseUrl, '/api/auth/register', {
+    method: 'POST',
+    body: {
+      name: 'Royal Lion Crown',
+      email: 'sheru.uid58731334@example.com',
+      phone: '+919877771234',
+      password: 'password123',
+      gender: 'male',
+      age: 27,
+    },
+  });
+  assert.equal(sheruUidReg.status, 201);
+  srv.db.prepare("UPDATE users SET uid = '58731334', vip_level = 9, equipped_enter_effect = 'vip_enter_9' WHERE id = ?").run(sheruUidReg.data.user.id);
+  const uidSheruWs = new WebSocket(
+    `${srv.baseUrl.replace('http://', 'ws://')}/ws?token=${encodeURIComponent(sheruUidReg.data.token)}`
+  );
+  t.after(() => {
+    try { uidSheruWs.terminate(); } catch {}
+  });
+  await new Promise((res, rej) => { uidSheruWs.once('open', res); uidSheruWs.once('error', rej); });
+  const uidSheruP = new Promise((resolve, reject) => {
+    const tm = setTimeout(() => reject(new Error('Timeout waiting for UID 58731334 room_entrance')), 2500);
+    watcherWs.on('message', (raw) => {
+      const ev = JSON.parse(String(raw));
+      if (ev.type === 'room_entrance' && ev.userId === sheruUidReg.data.user.id) {
+        clearTimeout(tm);
+        resolve(ev);
+      }
+    });
+  });
+  uidSheruWs.send(JSON.stringify({ type: 'join_room', roomId: pkRoomId }));
+  const uidSheruEv = await uidSheruP;
+  assert.equal(uidSheruEv.enterEffectId, 'enter_sheru_bhai');
+  assert.equal(uidSheruEv.userUid, '58731334');
+
+  uidSheruWs.terminate();
   watcherWs.terminate();
   sheruWs.terminate();
   await new Promise((r) => setTimeout(r, 50));
