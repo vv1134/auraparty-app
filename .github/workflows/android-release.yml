@@ -71,7 +71,7 @@ jobs:
           AURAPARTY_KEY_PASS: ${{ secrets.AURAPARTY_KEY_PASS }}
         run: |
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          gradle assembleRelease bundleRelease
+          gradle assembleRelease bundleRelease --max-workers=4
           ls -lh app/build/outputs/apk/release/ app/build/outputs/bundle/release/
 
       - name: Verify APK Signature & Prepare Release Files
