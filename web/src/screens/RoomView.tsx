@@ -68,6 +68,7 @@ import {
   isEffectsEnabled,
   playEntranceFanfare,
   playGiftFanfare,
+  setExternalAudioDucked,
   toggleAmbientMusic,
 } from '../utils/soundFx';
 
@@ -318,6 +319,11 @@ export function RoomView({
   const [musicOn, setMusicOn] = useState(isAmbientMusicPlaying());
   const [giftAnim, setGiftAnim] = useState<GiftAnimEvent | null>(null);
   const [entranceAnim, setEntranceAnim] = useState<EntranceEvent | null>(null);
+  const [sheruEntrance, setSheruEntrance] = useState<EntranceEvent | null>(null);
+  const [sheruVideoAudioMuted, setSheruVideoAudioMuted] = useState(false);
+  const sheruVideoRef = useRef<HTMLVideoElement | null>(null);
+  const sheruTimerRef = useRef<number | null>(null);
+  const sheruActiveRef = useRef(false);
   const [chatFilter, setChatFilter] = useState<'all' | 'chat'>('all');
   const [chatText, setChatText] = useState('');
   const [giftModalVisible, setGiftModalVisible] = useState(false);
@@ -587,8 +593,67 @@ export function RoomView({
   useEffect(() => {
     const el = phoneAudioRef.current;
     if (!el) return;
-    el.volume = musicMutedLocal ? 0 : songVolume;
-  }, [songVolume, musicMutedLocal]);
+    el.muted = Boolean(sheruEntrance);
+    el.volume = sheruEntrance || musicMutedLocal ? 0 : songVolume;
+  }, [songVolume, musicMutedLocal, sheruEntrance]);
+
+  // Mute every room sound source while Sheru Bhai's entrance dialogue plays, then restore cleanly
+  useEffect(() => {
+    const active = Boolean(sheruEntrance);
+    sheruActiveRef.current = active;
+    setExternalAudioDucked(active);
+
+    for (const audio of audioElemsRef.current.values()) {
+      audio.muted = active;
+    }
+    if (directVideoRef.current) {
+      directVideoRef.current.muted = active;
+    }
+    if (videoIframeRef.current?.contentWindow && roomVideo?.active) {
+      try {
+        videoIframeRef.current.contentWindow.postMessage(
+          { type: 'ap_video_cmd', isPlaying: active ? false : roomVideo.isPlaying !== false },
+          '*'
+        );
+      } catch {}
+    }
+    const songEl = phoneAudioRef.current;
+    if (songEl) {
+      songEl.muted = active;
+      songEl.volume = active || musicMutedLocal ? 0 : songVolume;
+      if (active) {
+        if (!songEl.paused) songEl.pause();
+      } else if (roomMusic?.active && roomMusic.isPlaying !== false && songEl.src) {
+        songEl.play().catch(() => {});
+      }
+    }
+    if (active) {
+      try {
+        (window as any).AuraNative?.stopSpeech?.();
+        window.speechSynthesis?.cancel();
+      } catch {}
+    }
+  }, [sheruEntrance, musicMutedLocal, songVolume, roomMusic?.active, roomMusic?.isPlaying]);
+
+  useEffect(() => {
+    return () => {
+      if (sheruTimerRef.current) {
+        window.clearTimeout(sheruTimerRef.current);
+        sheruTimerRef.current = null;
+      }
+      sheruActiveRef.current = false;
+      setExternalAudioDucked(false);
+      for (const audio of audioElemsRef.current.values()) {
+        audio.muted = false;
+      }
+      if (phoneAudioRef.current) {
+        phoneAudioRef.current.muted = false;
+      }
+      if (directVideoRef.current) {
+        directVideoRef.current.muted = false;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const el = phoneAudioRef.current;
@@ -609,7 +674,8 @@ export function RoomView({
       el.src = fullSrc;
       el.loop = true;
     }
-    el.volume = musicMutedLocal ? 0 : songVolume;
+    el.muted = Boolean(sheruEntrance);
+    el.volume = sheruEntrance || musicMutedLocal ? 0 : songVolume;
 
     const targetPos = Math.max(0, Number(roomMusic.currentPositionSec || 0));
     if (Number.isFinite(el.duration) && el.duration > 15) {
@@ -621,7 +687,7 @@ export function RoomView({
       }
     }
 
-    if (roomMusic.isPlaying !== false) {
+    if (roomMusic.isPlaying !== false && !sheruEntrance) {
       el.play()
         .then(() => {
           setSongPlaying(true);
@@ -632,9 +698,9 @@ export function RoomView({
         });
     } else {
       el.pause();
-      setSongPlaying(false);
+      if (!sheruEntrance) setSongPlaying(false);
     }
-  }, [roomMusic, musicMutedLocal, songVolume]);
+  }, [roomMusic, musicMutedLocal, songVolume, sheruEntrance]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -744,6 +810,7 @@ export function RoomView({
         if (!audio) {
           audio = document.createElement('audio');
           audio.autoplay = true;
+          audio.muted = sheruActiveRef.current;
           audio.setAttribute('playsinline', 'true');
           audio.style.display = 'none';
           document.body.appendChild(audio);
@@ -1248,6 +1315,41 @@ export function RoomView({
               lastEntranceShownRef.current.set(enterUid, nowTs);
             }
             const enterId = data.enterEffectId || 'welcome_aura_carpet';
+            const isSheruBhai =
+              enterId === 'enter_sheru_bhai' ||
+              /\bsheru\b/i.test(String(data.userName || '')) ||
+              String(data.userName || '').toLowerCase().includes('sheru');
+
+            if (isSheruBhai) {
+              // No car/vehicle ride and mute room sounds cleanly while Sheru's entrance video plays
+              if (entranceTimerRef.current) {
+                window.clearTimeout(entranceTimerRef.current);
+                entranceTimerRef.current = null;
+              }
+              setEntranceAnim(null);
+              if (sheruTimerRef.current) {
+                window.clearTimeout(sheruTimerRef.current);
+                sheruTimerRef.current = null;
+              }
+              setExternalAudioDucked(true);
+              setSheruVideoAudioMuted(false);
+              setSheruEntrance({
+                id: `${nowTs}_${enterUid}`,
+                userName: data.userName,
+                userAvatar: data.userAvatar,
+                role: data.role,
+                equippedFrame: data.equippedFrame,
+                vipLevel: Number(data.vipLevel || 0),
+                userLevel: Number(data.userLevel || 1),
+                enterEffectId: 'enter_sheru_bhai',
+              });
+              sheruTimerRef.current = window.setTimeout(() => {
+                setSheruEntrance(null);
+                sheruTimerRef.current = null;
+              }, 16000);
+              return;
+            }
+
             playEntranceFanfare(enterId);
             nativeVibrate(enterId === 'welcome_aura_carpet' ? 28 : 60);
             if (entranceTimerRef.current) {
@@ -1345,7 +1447,7 @@ export function RoomView({
         } else if (data.type === 'room_visitors' && Array.isArray(data.visitors)) {
           setVisitors(data.visitors);
         } else if (data.type === 'ai_voice_line' && data.text) {
-          if (aiVoiceEnabledRef.current && isEffectsEnabled()) {
+          if (aiVoiceEnabledRef.current && isEffectsEnabled() && !sheruActiveRef.current) {
             const spoken = String(data.text)
               .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
               .replace(/\s+/g, ' ')
@@ -1730,6 +1832,8 @@ export function RoomView({
   };
 
   const performExitRoom = useCallback(() => {
+    setSheruEntrance(null);
+    setExternalAudioDucked(false);
     sendWs({ type: 'leave_room' });
     apiRequest(`/api/rooms/${roomId}/leave`, { method: 'POST' }).catch(() => {});
     stopLocalMic();
@@ -1806,9 +1910,79 @@ export function RoomView({
       }}
     >
       <LiveStageCanvas variant="room" density={26} />
+      {sheruEntrance ? (
+        <div
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: 0,
+            top: '20%',
+            zIndex: 2,
+            pointerEvents: 'none',
+            overflow: 'hidden',
+            WebkitMaskImage:
+              'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.22) 12%, rgba(0,0,0,0.72) 28%, rgba(0,0,0,0.96) 44%, #000 58%, #000 100%)',
+            maskImage:
+              'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.22) 12%, rgba(0,0,0,0.72) 28%, rgba(0,0,0,0.96) 44%, #000 58%, #000 100%)',
+          }}
+        >
+          <video
+            key={sheruEntrance.id}
+            ref={sheruVideoRef}
+            src="/assets/media/sheru_entrance.mp4"
+            autoPlay
+            playsInline
+            muted={sheruVideoAudioMuted}
+            preload="auto"
+            onEnded={() => {
+              if (sheruTimerRef.current) {
+                window.clearTimeout(sheruTimerRef.current);
+                sheruTimerRef.current = null;
+              }
+              setSheruEntrance(null);
+            }}
+            onError={() => {
+              if (sheruTimerRef.current) {
+                window.clearTimeout(sheruTimerRef.current);
+                sheruTimerRef.current = null;
+              }
+              setSheruEntrance(null);
+            }}
+            onLoadedMetadata={(e) => {
+              const v = e.currentTarget;
+              v.play().catch(() => {
+                v.muted = true;
+                setSheruVideoAudioMuted(true);
+                v.play().catch(() => setSheruEntrance(null));
+              });
+            }}
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              objectPosition: 'center bottom',
+              display: 'block',
+              filter: 'contrast(1.04) saturate(1.08)',
+            }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background:
+                'linear-gradient(to bottom, rgba(8,4,18,0.52) 0%, rgba(8,4,18,0.2) 34%, transparent 56%, rgba(0,0,0,0.18) 100%)',
+              pointerEvents: 'none',
+            }}
+          />
+        </div>
+      ) : null}
+
       {/* Top Room Header */}
       <div
         style={{
+          position: 'relative',
+          zIndex: 6,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -2035,7 +2209,7 @@ export function RoomView({
         const curLevelSpec = ROOM_LEVEL_SPECS.find((s) => s.level === roomLevel) || ROOM_LEVEL_SPECS[0];
         const nextLevelSpec = ROOM_LEVEL_SPECS.find((s) => s.level === roomLevel + 1);
         return (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '2px 10px 4px', flexWrap: 'nowrap', overflowX: 'auto', flexShrink: 0 }}>
+          <div style={{ position: 'relative', zIndex: 6, display: 'flex', alignItems: 'center', gap: 5, padding: '2px 10px 4px', flexWrap: 'nowrap', overflowX: 'auto', flexShrink: 0 }}>
             <button
               type="button"
               onClick={() => setRoomLevelModalVisible(true)}
@@ -2443,7 +2617,7 @@ export function RoomView({
       ) : null}
 
       {/* Masti Top 1/2/3 Supporter Podium + Treasure Shortcut + Live PK Arena HUD */}
-      <div style={{ padding: '0 10px 4px', display: 'flex', flexDirection: 'column', gap: 4, flexShrink: 0 }}>
+      <div style={{ position: 'relative', zIndex: 6, padding: '0 10px 4px', display: 'flex', flexDirection: 'column', gap: 4, flexShrink: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 5, overflowX: 'auto', scrollbarWidth: 'none' }}>
           <span
             style={{
@@ -2633,7 +2807,7 @@ export function RoomView({
           };
 
           return (
-            <div style={{ padding: '6px 12px 6px', flexShrink: 0 }}>
+            <div style={{ position: 'relative', zIndex: 6, padding: '6px 12px 6px', flexShrink: 0 }}>
               <div
                 style={{
                   borderRadius: 22,
@@ -2776,7 +2950,7 @@ export function RoomView({
         roomThroneLevelRef.current = throneTier.level;
 
         return (
-          <div style={{ padding: '2px 8px 4px', flexShrink: 0 }}>
+          <div style={{ position: 'relative', zIndex: 6, padding: '2px 8px 4px', flexShrink: 0 }}>
             {throneSeat ? (
               <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 6 }}>
                 <button
@@ -3153,7 +3327,7 @@ export function RoomView({
       ) : null}
 
       {/* Chat Area */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '0 10px', minHeight: 0, overflow: 'hidden', position: 'relative' }}>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '0 10px', minHeight: 0, overflow: 'hidden', position: 'relative', zIndex: 6 }}>
         {/* Single Compact Utility Bar (Chat filter + Daily + Settings Drawer Toggle) */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexShrink: 0, overflowX: 'auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
@@ -3518,7 +3692,61 @@ export function RoomView({
           </div>
         ) : null}
 
-        <div className="scroll-area" style={{ paddingRight: promoVisible ? 110 : 2, paddingBottom: 6 }}>
+        {sheruEntrance ? (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+              background: 'linear-gradient(90deg, rgba(180,83,9,0.78), rgba(88,28,135,0.72))',
+              border: '1px solid rgba(253,224,71,0.65)',
+              borderRadius: 999,
+              padding: '3px 10px',
+              marginBottom: 4,
+              flexShrink: 0,
+            }}
+          >
+            <span style={{ fontSize: 10.5, fontWeight: 900, color: '#fef08a' }}>
+              🦁 {sheruEntrance.userName || 'Sheru Bhai'} entered • Room audio muted
+            </span>
+            {sheruVideoAudioMuted ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const v = sheruVideoRef.current;
+                  if (v) {
+                    v.muted = false;
+                    v.play().catch(() => {});
+                  }
+                  setSheruVideoAudioMuted(false);
+                }}
+                style={{
+                  background: '#f59e0b',
+                  border: 'none',
+                  borderRadius: 999,
+                  padding: '2px 8px',
+                  color: '#1f1204',
+                  fontSize: 9.5,
+                  fontWeight: 900,
+                  cursor: 'pointer',
+                }}
+              >
+                🔊 Unmute Audio
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
+        <div
+          className="scroll-area"
+          style={{
+            paddingRight: promoVisible ? 110 : 2,
+            paddingBottom: 6,
+            opacity: sheruEntrance ? 0.25 : 1,
+            transition: 'opacity 0.35s ease',
+          }}
+        >
           {displayedMessages.map((m) => {
             let meta: any = {};
             try {
@@ -3910,6 +4138,8 @@ export function RoomView({
       <form
         onSubmit={handleSendChat}
         style={{
+          position: 'relative',
+          zIndex: 7,
           display: 'flex',
           alignItems: 'center',
           gap: 5,

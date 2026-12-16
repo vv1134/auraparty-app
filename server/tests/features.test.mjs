@@ -2026,4 +2026,57 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
     }
   }
   assert.ok(minesRevealedSafe);
+
+  // v12.3.2: Sheru Bhai custom room entrance suppresses car/vehicle ride and emits 'enter_sheru_bhai'
+  const sheruRegRes = await api(srv.baseUrl, '/api/auth/register', {
+    method: 'POST',
+    body: {
+      name: 'Sheru Bhai',
+      email: 'sheru.bhai@example.com',
+      phone: '+919866661234',
+      password: 'password123',
+      gender: 'male',
+      age: 26,
+    },
+  });
+  assert.equal(sheruRegRes.status, 201);
+  const sheruToken = sheruRegRes.data.token;
+  srv.db
+    .prepare("UPDATE users SET vip_level = 10, equipped_enter_effect = 'vip_enter_10' WHERE id = ?")
+    .run(sheruRegRes.data.user.id);
+
+  const watcherWs = new WebSocket(
+    `${srv.baseUrl.replace('http://', 'ws://')}/ws?token=${encodeURIComponent(superAdminToken)}`
+  );
+  const sheruWs = new WebSocket(
+    `${srv.baseUrl.replace('http://', 'ws://')}/ws?token=${encodeURIComponent(sheruToken)}`
+  );
+  t.after(() => {
+    try { watcherWs.terminate(); } catch {}
+    try { sheruWs.terminate(); } catch {}
+  });
+  await Promise.all([
+    new Promise((res, rej) => { watcherWs.once('open', res); watcherWs.once('error', rej); }),
+    new Promise((res, rej) => { sheruWs.once('open', res); sheruWs.once('error', rej); }),
+  ]);
+  watcherWs.send(JSON.stringify({ type: 'join_room', roomId: pkRoomId }));
+  await new Promise((r) => setTimeout(r, 80));
+
+  const sheruEntranceP = new Promise((resolve, reject) => {
+    const tm = setTimeout(() => reject(new Error('Timeout waiting for Sheru room_entrance')), 2500);
+    watcherWs.on('message', (raw) => {
+      const ev = JSON.parse(String(raw));
+      if (ev.type === 'room_entrance' && ev.userId === sheruRegRes.data.user.id) {
+        clearTimeout(tm);
+        resolve(ev);
+      }
+    });
+  });
+  sheruWs.send(JSON.stringify({ type: 'join_room', roomId: pkRoomId }));
+  const sheruEntranceEv = await sheruEntranceP;
+  assert.equal(sheruEntranceEv.enterEffectId, 'enter_sheru_bhai');
+  assert.equal(sheruEntranceEv.userName, 'Sheru Bhai');
+  watcherWs.terminate();
+  sheruWs.terminate();
+  await new Promise((r) => setTimeout(r, 50));
 });

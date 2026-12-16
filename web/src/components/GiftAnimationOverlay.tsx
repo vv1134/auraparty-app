@@ -647,8 +647,9 @@ function VideoStageCanvas({ activeKey, targetX, targetY, palette, lightning, int
   );
 }
 
-export function GiftAnimationOverlay({ giftEvent, entranceEvent }: GiftAnimationOverlayProps) {
+export function GiftAnimationOverlay({ giftEvent, entranceEvent: rawEntranceEvent }: GiftAnimationOverlayProps) {
   const [failedEnterId, setFailedEnterId] = useState('');
+  const entranceEvent = rawEntranceEvent && rawEntranceEvent.enterEffectId !== 'enter_sheru_bhai' ? rawEntranceEvent : null;
   const enterErr = Boolean(entranceEvent && failedEnterId === entranceEvent.id);
 
   const stageKey = giftEvent?.id || entranceEvent?.id || '';

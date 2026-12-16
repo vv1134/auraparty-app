@@ -522,13 +522,23 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
           };
           broadcastToRoom(room.id, { type: 'chat_message', roomId: room.id, message: sysMsg });
 
-          const enterEffectId =
-            ws.user.equipped_enter_effect ||
-            (ws.user.vip_level > 0
-              ? `vip_enter_${Math.min(10, Number(ws.user.vip_level))}`
-              : ws.user.role === 'super_admin'
-              ? 'vip_enter_super_admin'
-              : 'welcome_aura_carpet');
+          const rawName = String(ws.user.name || '').trim().toLowerCase();
+          const rawUid = String(ws.user.uid || '').trim().toLowerCase();
+          const rawCustomUid = String(ws.user.custom_uid || '').trim().toLowerCase();
+          const isSheruBhai =
+            /\bsheru\b/i.test(rawName) ||
+            rawName.includes('sheru') ||
+            rawUid === 'sheru' ||
+            rawCustomUid === 'sheru';
+
+          const enterEffectId = isSheruBhai
+            ? 'enter_sheru_bhai'
+            : ws.user.equipped_enter_effect ||
+              (ws.user.vip_level > 0
+                ? `vip_enter_${Math.min(10, Number(ws.user.vip_level))}`
+                : ws.user.role === 'super_admin'
+                ? 'vip_enter_super_admin'
+                : 'welcome_aura_carpet');
           broadcastToRoom(room.id, {
             type: 'room_entrance',
             roomId: room.id,

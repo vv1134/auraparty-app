@@ -4,8 +4,11 @@ const EFFECTS_KEY = 'auraparty_effects_enabled';
 const NOTIFY_PREF_KEY = 'auraparty_notify_prefs';
 
 let sharedAudioCtx: AudioContext | null = null;
+let masterGainNode: GainNode | null = null;
 let ambientAudio: HTMLAudioElement | null = null;
 let musicPlaying = false;
+let externalAudioDucked = false;
+let ambientPausedByDuck = false;
 let audioUnlockInstalled = false;
 let clickSfxInstalled = false;
 let lastUiClickAt = 0;
@@ -73,7 +76,7 @@ function installAudioUnlock() {
 }
 
 export function playUiClick() {
-  if (!isSoundEnabled() || !isClickSoundEnabled()) return;
+  if (!isSoundEnabled() || !isClickSoundEnabled() || externalAudioDucked) return;
   const now = Date.now();
   if (now - lastUiClickAt < 45) return;
   lastUiClickAt = now;
@@ -89,7 +92,7 @@ export function playUiClick() {
     gain.gain.setValueAtTime(0.06, startAt);
     gain.gain.exponentialRampToValueAtTime(0.001, startAt + 0.036);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(getMasterGain(ctx));
     osc.start(startAt);
     osc.stop(startAt + 0.04);
   } catch {
@@ -135,6 +138,43 @@ function getCtx(): AudioContext | null {
     return sharedAudioCtx;
   } catch {
     return null;
+  }
+}
+
+function getMasterGain(ctx: AudioContext): AudioNode {
+  if (!masterGainNode || masterGainNode.context !== ctx) {
+    masterGainNode = ctx.createGain();
+    masterGainNode.gain.value = externalAudioDucked ? 0 : 1;
+    masterGainNode.connect(ctx.destination);
+  }
+  return masterGainNode;
+}
+
+export function isExternalAudioDucked(): boolean {
+  return externalAudioDucked;
+}
+
+export function setExternalAudioDucked(ducked: boolean) {
+  externalAudioDucked = Boolean(ducked);
+  try {
+    if (sharedAudioCtx && masterGainNode) {
+      masterGainNode.gain.setValueAtTime(externalAudioDucked ? 0 : 1, sharedAudioCtx.currentTime);
+    }
+  } catch {
+    // ignore WebAudio gain failures
+  }
+  if (ambientAudio) {
+    if (externalAudioDucked) {
+      if (musicPlaying && !ambientAudio.paused) {
+        ambientPausedByDuck = true;
+        ambientAudio.pause();
+      }
+    } else if (ambientPausedByDuck) {
+      ambientPausedByDuck = false;
+      if (musicPlaying && isSoundEnabled()) {
+        ambientAudio.play().catch(() => {});
+      }
+    }
   }
 }
 
@@ -233,18 +273,19 @@ function playSynthCarRoar(volume = 0.85) {
 }
 
 function playBundledWav(src: string, volume = 0.82): boolean {
-  if (!isSoundEnabled()) return false;
+  if (!isSoundEnabled() || externalAudioDucked) return false;
   const ctx = getCtx();
   if (ctx) {
     const cached = decodedSfxCache.get(src);
     if (cached) {
       const playBuf = () => {
+        if (externalAudioDucked) return;
         const source = ctx.createBufferSource();
         source.buffer = cached;
         const gain = ctx.createGain();
         gain.gain.value = Math.min(1, Math.max(0.05, volume));
         source.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(getMasterGain(ctx));
         source.start(0);
       };
       if (ctx.state === 'suspended') {
@@ -261,14 +302,15 @@ function playBundledWav(src: string, volume = 0.82): boolean {
       playSynthCarRoar(volume);
     }
     loadAudioBuffer(src, ctx).then((decoded) => {
-      if (!decoded || isCarRoar) return;
+      if (!decoded || isCarRoar || externalAudioDucked) return;
       const runBuf = () => {
+        if (externalAudioDucked) return;
         const source = ctx.createBufferSource();
         source.buffer = decoded;
         const gain = ctx.createGain();
         gain.gain.value = Math.min(1, Math.max(0.05, volume));
         source.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(getMasterGain(ctx));
         source.start(0);
       };
       if (ctx.state === 'suspended') {
@@ -320,11 +362,12 @@ function playTone(
   vol = 0.16,
   endFreq?: number
 ) {
-  if (!isSoundEnabled()) return;
+  if (!isSoundEnabled() || externalAudioDucked) return;
   const ctx = getCtx();
   if (!ctx) return;
 
   const trigger = () => {
+    if (externalAudioDucked) return;
     const t0 = ctx.currentTime + delaySec;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -337,7 +380,7 @@ function playTone(
     gain.gain.exponentialRampToValueAtTime(Math.min(0.45, vol), t0 + Math.min(0.03, durationSec * 0.25));
     gain.gain.exponentialRampToValueAtTime(0.001, t0 + durationSec);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(getMasterGain(ctx));
     osc.start(t0);
     osc.stop(t0 + durationSec + 0.03);
   };
@@ -350,11 +393,12 @@ function playTone(
 }
 
 function playNoiseSweep(delaySec: number, durationSec: number, startHz: number, endHz: number, vol = 0.18) {
-  if (!isSoundEnabled()) return;
+  if (!isSoundEnabled() || externalAudioDucked) return;
   const ctx = getCtx();
   if (!ctx) return;
 
   const trigger = () => {
+    if (externalAudioDucked) return;
     const t0 = ctx.currentTime + delaySec;
     const frames = Math.max(256, Math.floor(ctx.sampleRate * durationSec));
     const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
@@ -378,7 +422,7 @@ function playNoiseSweep(delaySec: number, durationSec: number, startHz: number, 
 
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(getMasterGain(ctx));
     src.start(t0);
     src.stop(t0 + durationSec + 0.03);
   };
@@ -497,7 +541,8 @@ const GIFT_SFX_MAP: Record<string, string> = {
  * Plays authentic DSP sound effects matched to VIP entrance vehicles & guardians (car V8 roar, lion roar, frost wolf howl).
  */
 export function playEntranceFanfare(enterEffectId = 'enter_hypercar') {
-  if (!isSoundEnabled() || !isEffectsEnabled()) return;
+  if (!isSoundEnabled() || !isEffectsEnabled() || externalAudioDucked) return;
+  if (enterEffectId === 'enter_sheru_bhai') return;
 
   const wav = ENTRANCE_SFX_MAP[enterEffectId] || '/assets/audio/sfx_royal_imperial.wav';
   playBundledWav(wav, 0.92);
@@ -517,7 +562,7 @@ export function playEntranceFanfare(enterEffectId = 'enter_hypercar') {
  * Plays bespoke sound effects matching each gift (car roar, lion roar, chopper rotor, yacht horn, splash, prank slap, flower bloom, dholak beat, royal fanfare).
  */
 export function playGiftFanfare(tier: string, vipLevel = 0, giftId = '') {
-  if (!isSoundEnabled()) return;
+  if (!isSoundEnabled() || externalAudioDucked) return;
 
   const matchedWav = GIFT_SFX_MAP[giftId];
   if (matchedWav) {
@@ -540,7 +585,7 @@ export function playGiftFanfare(tier: string, vipLevel = 0, giftId = '') {
 }
 
 export function playNotificationChime(kind: 'lucky_bag' | 'big_win' | 'general' = 'general') {
-  if (!isSoundEnabled()) return;
+  if (!isSoundEnabled() || externalAudioDucked) return;
   if (kind === 'lucky_bag') {
     playBundledWav('/assets/audio/sfx_lucky_bag.wav', 0.75);
     playTone(659, 0, 0.16, 'triangle', 0.16);
@@ -555,7 +600,7 @@ export function playNotificationChime(kind: 'lucky_bag' | 'big_win' | 'general' 
 }
 
 export function playGameFx(kind: 'spin' | 'win' | 'lose' | 'dice') {
-  if (!isSoundEnabled()) return;
+  if (!isSoundEnabled() || externalAudioDucked) return;
   if (kind === 'win') {
     playBundledWav('/assets/audio/sfx_jackpot.wav', 0.78);
     [523, 659, 784, 1046].forEach((f, i) => playTone(f, i * 0.07, 0.24, 'triangle', 0.18));

@@ -276,7 +276,7 @@ public class MainActivity extends Activity {
         footer.addView(track, trackParams);
 
         TextView ver = new TextView(this);
-        ver.setText("VIP EDITION • v12.3.1");
+        ver.setText("VIP EDITION • v12.3.2");
         ver.setTextColor(Color.parseColor("#70fef0b8"));
         ver.setTextSize(9.5f);
         ver.setTypeface(Typeface.DEFAULT_BOLD);
@@ -750,7 +750,13 @@ public class MainActivity extends Activity {
             if (p.endsWith(".webp")) return "image/webp";
             if (p.endsWith(".gif")) return "image/gif";
             if (p.endsWith(".svg")) return "image/svg+xml";
+            if (p.endsWith(".mp4") || p.endsWith(".m4v")) return "video/mp4";
+            if (p.endsWith(".webm")) return "video/webm";
+            if (p.endsWith(".mp3")) return "audio/mpeg";
+            if (p.endsWith(".m4a")) return "audio/mp4";
+            if (p.endsWith(".ogg")) return "audio/ogg";
             if (p.endsWith(".wav")) return "audio/wav";
+            if (p.endsWith(".woff2")) return "font/woff2";
             if (p.endsWith(".wasm")) return "application/wasm";
             return "application/octet-stream";
         }
