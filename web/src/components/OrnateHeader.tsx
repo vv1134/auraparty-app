@@ -29,7 +29,7 @@ export function OrnateHeader({
   return (
     <header className={`ornate-header ${variant === 'emerald' ? 'emerald' : ''}`}>
       <div className="header-row">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 }}>
           {onBack ? (
             <button className="back-btn" onClick={onBack} aria-label="Back">
               <ChevronLeft size={24} />
@@ -62,7 +62,7 @@ export function OrnateHeader({
           ) : null}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
           {rightElement}
         </div>
       </div>

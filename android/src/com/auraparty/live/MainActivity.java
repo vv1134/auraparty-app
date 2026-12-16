@@ -25,6 +25,8 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
@@ -75,7 +77,8 @@ public class MainActivity extends Activity {
         launchTimeMs = System.currentTimeMillis();
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            getWindow().setStatusBarColor(Color.parseColor("#04120e"));
+            getWindow().setStatusBarColor(Color.parseColor("#16082e"));
+            getWindow().setNavigationBarColor(Color.parseColor("#07040e"));
         }
 
         createNotificationChannel();
@@ -83,7 +86,39 @@ public class MainActivity extends Activity {
         initTextToSpeech();
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.parseColor("#04120e"));
+        GradientDrawable rootBg = new GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[] {
+                Color.parseColor("#16082e"),
+                Color.parseColor("#0a0317"),
+                Color.parseColor("#07040e")
+            }
+        );
+        root.setBackground(rootBg);
+
+        // Enforce proper WindowInsets padding on Android 15 (SDK 35 edge-to-edge) & older devices
+        // so status bar, navigation bar, notch cutout & IME keyboard never overlap WebView UI.
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    android.graphics.Insets bars = insets.getInsets(
+                        WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()
+                    );
+                    android.graphics.Insets ime = insets.getInsets(WindowInsets.Type.ime());
+                    v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
+                    return WindowInsets.CONSUMED;
+                } else {
+                    v.setPadding(
+                        insets.getSystemWindowInsetLeft(),
+                        insets.getSystemWindowInsetTop(),
+                        insets.getSystemWindowInsetRight(),
+                        insets.getSystemWindowInsetBottom()
+                    );
+                    return insets.consumeSystemWindowInsets();
+                }
+            }
+        });
 
         // Never enable remote WebView inspector in release builds
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
@@ -91,7 +126,7 @@ public class MainActivity extends Activity {
         }
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#04120e"));
+        webView.setBackgroundColor(Color.parseColor("#0a0317"));
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -125,6 +160,17 @@ public class MainActivity extends Activity {
         ));
 
         setContentView(root);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowInsetsController ctrl = getWindow().getInsetsController();
+            if (ctrl != null) {
+                ctrl.setSystemBarsAppearance(
+                    0,
+                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                );
+            }
+        }
+        root.requestApplyInsets();
         webView.loadUrl("https://" + VIRTUAL_HOST + "/index.html");
         requestRuntimePermissions();
     }
@@ -230,7 +276,7 @@ public class MainActivity extends Activity {
         footer.addView(track, trackParams);
 
         TextView ver = new TextView(this);
-        ver.setText("VIP EDITION • v12.3.0");
+        ver.setText("VIP EDITION • v12.3.1");
         ver.setTextColor(Color.parseColor("#70fef0b8"));
         ver.setTextSize(9.5f);
         ver.setTypeface(Typeface.DEFAULT_BOLD);
