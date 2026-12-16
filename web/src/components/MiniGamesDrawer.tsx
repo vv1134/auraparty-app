@@ -184,7 +184,7 @@ export function MiniGamesDrawer({
                   { svg: 'trophy', label: 'Super winner', action: () => onSendWs({ type: 'super_winner_spin' }) },
                   { svg: 'bell', label: 'Vote', action: () => setVoteModal(true) },
                   { svg: 'cat', label: 'Greedy Cat', action: () => { onClose(); onOpenGameCenter('greedy_cat'); } },
-                  { svg: 'ludo_dice', label: 'All 9 Games', action: () => { onClose(); onOpenGameCenter(); } },
+                  { svg: 'ludo_dice', label: 'All 11 Games', action: () => { onClose(); onOpenGameCenter(); } },
                 ] as { svg: AuraIconName; label: string; action: () => void }[]).map((item) => (
                   <button key={item.label} onClick={item.action} style={tileBtn}>
                     <AuraIcon name={item.svg} size={28} />

@@ -6,6 +6,8 @@ import { AuraIcon } from '../icons/AuraSvgIcons';
 import { LiveStageCanvas } from '../LiveStageCanvas';
 import { GreedyCatGame } from './GreedyCatGame';
 import { ArcadeGameShell } from './ArcadeGames';
+import { MinesGame } from './MinesGame';
+import { SingleRouletteGame } from './SingleRouletteGame';
 import { MultiplayerLobby, MultiplayerGameType } from './multiplayer/MultiplayerLobby';
 import { GameCoverArt } from './multiplayer/MultiplayerGameArt';
 
@@ -106,6 +108,8 @@ interface GameSummaryResponse {
 }
 
 const GAME_ART_MAP: Record<string, string> = {
+  royal_roulette: '/assets/art/game_roulette.jpg',
+  mines: '/assets/art/game_mines.svg',
   lucky_olympus: '/assets/art/game_olympus.jpg',
   greedy_cat: '/assets/art/game_greedy_cat.jpg',
   lion_tiger: '/assets/art/game_lion_tiger.jpg',
@@ -179,12 +183,8 @@ export function GameCenterView({
   onToast,
 }: GameCenterViewProps) {
   const [summary, setSummary] = useState<GameSummaryResponse | null>(null);
-  const [activeGameId, setActiveGameId] = useState<string>(
-    initialGameId === 'royal_roulette' ? '' : initialGameId || ''
-  );
-  const [multiplayerGame, setMultiplayerGame] = useState<MultiplayerGameType | null>(
-    initialGameId === 'royal_roulette' ? 'roulette' : null
-  );
+  const [activeGameId, setActiveGameId] = useState<string>(initialGameId || '');
+  const [multiplayerGame, setMultiplayerGame] = useState<MultiplayerGameType | null>(null);
 
   const loadSummary = useCallback(async () => {
     const res = await apiRequest<GameSummaryResponse>('/api/games/summary');
@@ -248,6 +248,34 @@ export function GameCenterView({
             onBack={() => setMultiplayerGame(null)}
           />
         </div>
+      </GameBoundary>
+    );
+  }
+
+  if (activeGameId === 'royal_roulette') {
+    return (
+      <GameBoundary onBack={() => setActiveGameId('')} onToast={onToast}>
+        <SingleRouletteGame
+          user={user}
+          onRefreshUser={onRefreshUser}
+          onRefreshSummary={loadSummary}
+          onToast={onToast}
+          onBack={() => setActiveGameId('')}
+        />
+      </GameBoundary>
+    );
+  }
+
+  if (activeGameId === 'mines') {
+    return (
+      <GameBoundary onBack={() => setActiveGameId('')} onToast={onToast}>
+        <MinesGame
+          user={user}
+          onRefreshUser={onRefreshUser}
+          onRefreshSummary={loadSummary}
+          onToast={onToast}
+          onBack={() => setActiveGameId('')}
+        />
       </GameBoundary>
     );
   }
@@ -439,7 +467,7 @@ export function GameCenterView({
           </div>
         </div>
 
-        {/* 9 Illustrated Game Cover Cards Grid (Screenshot #16 + Ludo) */}
+        {/* Illustrated Game Cover Cards Grid (Solo Arcade + Roulette + Mines) */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 }}>
           {games.map((g) => {
             const imgSrc = GAME_ART_MAP[g.id];

@@ -5,9 +5,17 @@ import { GAMES_CATALOG, GREEDY_CAT_ITEMS } from '../config.mjs';
 import { adjustBalance, applyUserProgression, getUserBadges, runInTransaction } from '../db.mjs';
 import { recordEventProgress } from '../eventsEngine.mjs';
 import { sanitizeUser } from '../auth.mjs';
+import {
+  computeRouletteBetReturn,
+  generateRoyalLuckyNumbers,
+  getRouletteColor,
+  isValidRouletteTarget,
+} from './gameAiEngine.mjs';
 
 const playSchema = z.object({
   gameId: z.enum([
+    'royal_roulette',
+    'mines',
     'greedy_cat',
     'lucky_olympus',
     'lion_tiger',
@@ -22,6 +30,21 @@ const playSchema = z.object({
   currency: z.enum(['COIN', 'DIAMOND', 'FUN']).optional().default('COIN'),
   practice: z.boolean().optional().default(false),
   choice: z.any().optional(),
+});
+
+const minesStartSchema = z.object({
+  betAmount: z.number().int().min(30000).max(50000000),
+  minesCount: z.number().int().min(1).max(24).optional().default(3),
+  currency: z.enum(['COIN', 'FUN']).optional().default('COIN'),
+});
+
+const minesRevealSchema = z.object({
+  roundId: z.string().min(4),
+  tileIndex: z.number().int().min(0).max(24),
+});
+
+const minesCashoutSchema = z.object({
+  roundId: z.string().min(4),
 });
 
 function randFloat() {
@@ -315,7 +338,101 @@ function resolveLudo(choice) {
   };
 }
 
+function resolveRoyalRoulette(choice, totalBet) {
+  const luckyNumbers = generateRoyalLuckyNumbers();
+  const winNum = crypto.randomInt(37);
+  const winColor = getRouletteColor(winNum);
+
+  const normalizedBets = [];
+  if (Array.isArray(choice?.bets) && choice.bets.length > 0) {
+    const valid = choice.bets
+      .filter((b) => isValidRouletteTarget(b?.target) && Number(b?.amount) > 0)
+      .slice(0, 64);
+    const rawSum = valid.reduce((sum, b) => sum + Number(b.amount), 0);
+    if (rawSum > 0) {
+      let allocated = 0;
+      valid.forEach((b, idx) => {
+        const amt =
+          idx === valid.length - 1
+            ? Math.max(0, totalBet - allocated)
+            : Math.floor((Number(b.amount) / rawSum) * totalBet);
+        allocated += amt;
+        if (amt > 0) normalizedBets.push({ target: String(b.target), amount: amt });
+      });
+    }
+  }
+
+  if (normalizedBets.length === 0) {
+    const fallbackTarget = isValidRouletteTarget(choice?.target) ? String(choice.target) : 'red';
+    normalizedBets.push({ target: fallbackTarget, amount: totalBet });
+  }
+
+  let exactPayout = 0;
+  for (const b of normalizedBets) {
+    exactPayout += computeRouletteBetReturn(b.target, b.amount, winNum, luckyNumbers);
+  }
+  const luckyHit = luckyNumbers.find((ln) => ln.num === winNum)?.mult || null;
+  const multiplier = totalBet > 0 ? Number((exactPayout / totalBet).toFixed(2)) : 0;
+
+  return {
+    multiplier,
+    exactPayout,
+    detail: {
+      winNum,
+      winColor,
+      luckyNumbers,
+      luckyMult: luckyHit,
+      bets: normalizedBets,
+      exactPayout,
+    },
+  };
+}
+
+export function computeMinesMultiplier(minesCount, safeReveals) {
+  const k = Math.floor(Number(safeReveals || 0));
+  if (k <= 0) return 1;
+  const m = Math.max(1, Math.min(24, Math.floor(Number(minesCount || 3))));
+  const maxSafe = 25 - m;
+  const clampedK = Math.min(k, maxSafe);
+  let prob = 1;
+  for (let i = 0; i < clampedK; i++) {
+    prob *= (25 - m - i) / (25 - i);
+  }
+  return Math.max(1.01, Number((0.97 / prob).toFixed(2)));
+}
+
+function generateMinePositions(minesCount) {
+  const m = Math.max(1, Math.min(24, Math.floor(Number(minesCount || 3))));
+  const indices = Array.from({ length: 25 }, (_, i) => i);
+  for (let i = indices.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    [indices[i], indices[j]] = [indices[j], indices[i]];
+  }
+  return indices.slice(0, m).sort((a, b) => a - b);
+}
+
+function resolveMinesQuick(choice) {
+  const minesCount = Math.max(1, Math.min(24, Math.floor(Number(choice?.minesCount || 3))));
+  const safeTarget = Math.max(1, Math.min(25 - minesCount, Math.floor(Number(choice?.picks || 2))));
+  const mines = new Set(generateMinePositions(minesCount));
+  const pool = Array.from({ length: 25 }, (_, i) => i);
+  const picked = [];
+  for (let i = 0; i < safeTarget; i++) {
+    const j = crypto.randomInt(i, pool.length);
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+    picked.push(pool[i]);
+  }
+  const hitMine = picked.some((idx) => mines.has(idx));
+  const multiplier = hitMine ? 0 : computeMinesMultiplier(minesCount, safeTarget);
+  return {
+    multiplier,
+    detail: { minesCount, picked, mines: [...mines], won: !hitMine },
+  };
+}
+
 const GAME_RESOLVERS = {
+  royal_roulette: resolveRoyalRoulette,
+  mines: resolveMinesQuick,
   greedy_cat: resolveGreedyCat,
   lucky_olympus: resolveLuckyOlympus,
   lion_tiger: resolveLionTiger,
@@ -326,6 +443,99 @@ const GAME_RESOLVERS = {
   teen_patti: resolveTeenPatti,
   ludo: resolveLudo,
 };
+
+function recordRealRoundEffects(db, { userId, roundId, gameId, currency, betAmount, payoutAmount, multiplier, detail, now }) {
+  const gainedXp = Math.max(500, Math.min(250000, Math.floor(betAmount / 10)));
+  applyUserProgression(db, userId, {
+    addedXp: gainedXp,
+    wageredCoins: currency === 'COIN' ? betAmount : 0,
+    now,
+  });
+
+  db.prepare(
+    `INSERT INTO game_rounds (id, user_id, game_id, currency, bet_amount, payout_amount, multiplier, result_json, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(roundId, userId, gameId, currency, betAmount, payoutAmount, multiplier, JSON.stringify(detail), now);
+
+  if (currency === 'COIN') {
+    recordEventProgress(db, {
+      userId,
+      metrics: {
+        game_wager: betAmount,
+        combined_spend: betAmount,
+      },
+    });
+  }
+
+  if (payoutAmount >= 500000) {
+    db.prepare(
+      `INSERT INTO notices (id, user_id, title, body, category, action_route, meta_json, is_read, created_at)
+       VALUES (?, ?, ?, ?, 'game_reward', 'games', ?, 0, ?)`
+    ).run(
+      `ntc_${crypto.randomUUID()}`,
+      userId,
+      `🏆 Big Win in ${gameId.toUpperCase()}!`,
+      `You won ${payoutAmount.toLocaleString()} ${currency} (${multiplier}x)!`,
+      JSON.stringify({ gameId, payoutAmount, currency }),
+      now
+    );
+  }
+  return gainedXp;
+}
+
+function maybeBroadcastBigWin(broadcastGlobal, { roundId, gameId, user, payoutAmount, currency, multiplier, now }) {
+  if (currency === 'FUN') return;
+  if (payoutAmount < 500 && multiplier < 5) return;
+  const gameMeta = GAMES_CATALOG.find((g) => g.id === gameId);
+  broadcastGlobal?.({
+    type: 'global_banner',
+    banner: {
+      id: roundId,
+      kind: 'big_win',
+      gameId,
+      gameName: gameMeta?.name || gameId,
+      userName: user.name,
+      userAvatar: user.avatar_url,
+      vipLevel: user.vip_level,
+      amount: payoutAmount,
+      currency,
+      multiplier,
+      createdAt: now,
+    },
+  });
+}
+
+function serializeMinesRound(row, includeMines = false) {
+  if (!row) return null;
+  const revealed = JSON.parse(row.revealed_json || '[]');
+  const nextReveals = revealed.length + 1;
+  const maxSafe = 25 - row.mines_count;
+  const mult = row.status === 'busted' ? 0 : computeMinesMultiplier(row.mines_count, revealed.length);
+  const nextMultiplier =
+    row.status === 'active' && nextReveals <= maxSafe
+      ? computeMinesMultiplier(row.mines_count, nextReveals)
+      : mult;
+  const currentPayout = row.status === 'busted' ? 0 : Math.floor(row.bet_amount * mult);
+  const nextPayout = Math.floor(row.bet_amount * nextMultiplier);
+  const out = {
+    id: row.id,
+    currency: row.currency,
+    betAmount: row.bet_amount,
+    minesCount: row.mines_count,
+    revealed,
+    status: row.status,
+    multiplier: mult,
+    currentPayout,
+    nextMultiplier,
+    nextPayout,
+    payoutAmount: row.payout_amount,
+    createdAt: row.created_at,
+  };
+  if (includeMines || row.status !== 'active') {
+    out.mines = JSON.parse(row.mines_json || '[]');
+  }
+  return out;
+}
 
 /**
  * Creates Game Center routes: 9 interactive games, Daily King & Lucky Star leaderboards, and global big-win broadcasts.
@@ -447,43 +657,18 @@ export function createGamesRouter({ db, requireAuth, broadcastGlobal }) {
 
         // Only Real Coin / Diamond play earns XP, progressive levels, Gamer Badges & public winner broadcasts
         let gainedXp = 0;
-        let progression = null;
         if (!isFunWallet) {
-          gainedXp = Math.max(500, Math.min(250000, Math.floor(betAmount / 10)));
-          progression = applyUserProgression(db, req.user.id, {
-            addedXp: gainedXp,
-            wageredCoins: currency === 'COIN' ? betAmount : 0,
+          gainedXp = recordRealRoundEffects(db, {
+            userId: req.user.id,
+            roundId,
+            gameId,
+            currency,
+            betAmount,
+            payoutAmount,
+            multiplier: outcome.multiplier,
+            detail: outcome.detail,
             now,
           });
-
-          db.prepare(
-            `INSERT INTO game_rounds (id, user_id, game_id, currency, bet_amount, payout_amount, multiplier, result_json, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-          ).run(roundId, req.user.id, gameId, currency, betAmount, payoutAmount, outcome.multiplier, JSON.stringify(outcome.detail), now);
-
-          if (currency === 'COIN') {
-            recordEventProgress(db, {
-              userId: req.user.id,
-              metrics: {
-                game_wager: betAmount,
-                combined_spend: betAmount,
-              },
-            });
-          }
-
-          if (payoutAmount >= 500000) {
-            db.prepare(
-              `INSERT INTO notices (id, user_id, title, body, category, action_route, meta_json, is_read, created_at)
-               VALUES (?, ?, ?, ?, 'game_reward', 'games', ?, 0, ?)`
-            ).run(
-              `ntc_${crypto.randomUUID()}`,
-              req.user.id,
-              `🏆 Big Win in ${gameId.toUpperCase()}!`,
-              `You won ${payoutAmount.toLocaleString()} ${currency} (${outcome.multiplier}x)!`,
-              JSON.stringify({ gameId, payoutAmount, currency }),
-              now
-            );
-          }
         }
 
         return { balanceAfter: bal, gainedXp };
@@ -492,25 +677,15 @@ export function createGamesRouter({ db, requireAuth, broadcastGlobal }) {
       return res.status(err.statusCode || 400).json({ error: err.message });
     }
 
-    if (!isFunWallet && (payoutAmount >= 500 || outcome.multiplier >= 5)) {
-      const gameMeta = GAMES_CATALOG.find((g) => g.id === gameId);
-      broadcastGlobal?.({
-        type: 'global_banner',
-        banner: {
-          id: roundId,
-          kind: 'big_win',
-          gameId,
-          gameName: gameMeta?.name || gameId,
-          userName: req.user.name,
-          userAvatar: req.user.avatar_url,
-          vipLevel: req.user.vip_level,
-          amount: payoutAmount,
-          currency,
-          multiplier: outcome.multiplier,
-          createdAt: now,
-        },
-      });
-    }
+    maybeBroadcastBigWin(broadcastGlobal, {
+      roundId,
+      gameId,
+      user: req.user,
+      payoutAmount,
+      currency,
+      multiplier: outcome.multiplier,
+      now,
+    });
 
     const updatedUser = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
     const badges = getUserBadges(db, req.user.id);
@@ -524,6 +699,341 @@ export function createGamesRouter({ db, requireAuth, broadcastGlobal }) {
       multiplier: outcome.multiplier,
       detail: outcome.detail,
       ...updatedBalances,
+      user: sanitizeUser(updatedUser, true, badges),
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // Interactive Single-Player Royal Mines (5x5 Grid, 1-24 Mines, Cashout Anytime)
+  // -------------------------------------------------------------------------
+  router.get('/mines/active', requireAuth, (req, res) => {
+    const row = db
+      .prepare(
+        `SELECT * FROM mines_rounds WHERE user_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 1`
+      )
+      .get(req.user.id);
+    res.json({ round: serializeMinesRound(row, false) });
+  });
+
+  router.post('/mines/start', requireAuth, (req, res) => {
+    const parsed = minesStartSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0].message });
+    }
+    const { betAmount, minesCount, currency } = parsed.data;
+    const existing = db
+      .prepare(
+        `SELECT * FROM mines_rounds WHERE user_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 1`
+      )
+      .get(req.user.id);
+    if (existing) {
+      return res.status(409).json({
+        error: 'Finish or cash out your active Mines round first.',
+        round: serializeMinesRound(existing, false),
+      });
+    }
+
+    const roundId = `mr_${crypto.randomUUID()}`;
+    const now = new Date().toISOString();
+    const isFunWallet = currency === 'FUN';
+    const mines = generateMinePositions(minesCount);
+
+    let updatedBalances;
+    let roundRow;
+    try {
+      const txOut = runInTransaction(db, () => {
+        const bal = adjustBalance(db, {
+          userId: req.user.id,
+          currency,
+          delta: -betAmount,
+          txType: isFunWallet ? 'FUN_GAME_WAGER' : 'GAME_WAGER',
+          referenceId: roundId,
+          note: `Started Royal Mines (${minesCount} mines, ${betAmount} ${currency})`,
+        });
+
+        db.prepare(
+          `INSERT INTO mines_rounds (id, user_id, currency, bet_amount, mines_count, mines_json, revealed_json, status, multiplier, payout_amount, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, '[]', 'active', 1, 0, ?, ?)`
+        ).run(roundId, req.user.id, currency, betAmount, minesCount, JSON.stringify(mines), now, now);
+
+        const inserted = db.prepare('SELECT * FROM mines_rounds WHERE id = ?').get(roundId);
+        return { bal, inserted };
+      });
+      updatedBalances = txOut.bal;
+      roundRow = txOut.inserted;
+    } catch (err) {
+      return res.status(err.statusCode || 400).json({ error: err.message });
+    }
+
+    const updatedUser = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    const badges = getUserBadges(db, req.user.id);
+    res.status(201).json({
+      round: serializeMinesRound(roundRow, false),
+      ...updatedBalances,
+      user: sanitizeUser(updatedUser, true, badges),
+    });
+  });
+
+  router.post('/mines/reveal', requireAuth, (req, res) => {
+    const parsed = minesRevealSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0].message });
+    }
+    const { roundId, tileIndex } = parsed.data;
+    const now = new Date().toISOString();
+
+    let result;
+    try {
+      result = runInTransaction(db, () => {
+        const row = db
+          .prepare('SELECT * FROM mines_rounds WHERE id = ? AND user_id = ?')
+          .get(roundId, req.user.id);
+        if (!row) {
+          const e = new Error('Mines round not found');
+          e.statusCode = 404;
+          throw e;
+        }
+        if (row.status !== 'active') {
+          const e = new Error('This Mines round is already finished');
+          e.statusCode = 400;
+          throw e;
+        }
+        const revealed = JSON.parse(row.revealed_json || '[]');
+        if (revealed.includes(tileIndex)) {
+          const e = new Error('Tile already revealed');
+          e.statusCode = 400;
+          throw e;
+        }
+
+        const mines = JSON.parse(row.mines_json || '[]');
+        const nextRevealed = [...revealed, tileIndex];
+        const isFunWallet = row.currency === 'FUN';
+
+        if (mines.includes(tileIndex)) {
+          const upd = db
+            .prepare(
+              `UPDATE mines_rounds
+               SET revealed_json = ?, status = 'busted', multiplier = 0, payout_amount = 0, updated_at = ?
+               WHERE id = ? AND status = 'active'`
+            )
+            .run(JSON.stringify(nextRevealed), now, roundId);
+          if (upd.changes !== 1) {
+            throw new Error('Round state changed concurrently');
+          }
+
+          if (!isFunWallet) {
+            recordRealRoundEffects(db, {
+              userId: req.user.id,
+              roundId,
+              gameId: 'mines',
+              currency: row.currency,
+              betAmount: row.bet_amount,
+              payoutAmount: 0,
+              multiplier: 0,
+              detail: { minesCount: row.mines_count, revealed: nextRevealed, mines, bustedAt: tileIndex },
+              now,
+            });
+          }
+
+          const updated = db.prepare('SELECT * FROM mines_rounds WHERE id = ?').get(roundId);
+          return {
+            busted: true,
+            autoCashout: false,
+            tileIndex,
+            round: serializeMinesRound(updated, true),
+            balances: null,
+          };
+        }
+
+        const newMult = computeMinesMultiplier(row.mines_count, nextRevealed.length);
+        const payoutAmount = Math.floor(row.bet_amount * newMult);
+        const maxSafe = 25 - row.mines_count;
+
+        if (nextRevealed.length >= maxSafe) {
+          const upd = db
+            .prepare(
+              `UPDATE mines_rounds
+               SET revealed_json = ?, status = 'cashed_out', multiplier = ?, payout_amount = ?, updated_at = ?
+               WHERE id = ? AND status = 'active'`
+            )
+            .run(JSON.stringify(nextRevealed), newMult, payoutAmount, now, roundId);
+          if (upd.changes !== 1) {
+            throw new Error('Round state changed concurrently');
+          }
+
+          const bal = adjustBalance(db, {
+            userId: req.user.id,
+            currency: row.currency,
+            delta: payoutAmount,
+            txType: isFunWallet ? 'FUN_GAME_WIN' : 'GAME_WIN',
+            referenceId: roundId,
+            note: `Cleared board in Royal Mines (${newMult}x)`,
+          });
+
+          if (!isFunWallet) {
+            recordRealRoundEffects(db, {
+              userId: req.user.id,
+              roundId,
+              gameId: 'mines',
+              currency: row.currency,
+              betAmount: row.bet_amount,
+              payoutAmount,
+              multiplier: newMult,
+              detail: { minesCount: row.mines_count, revealed: nextRevealed, mines, cleared: true },
+              now,
+            });
+          }
+
+          const updated = db.prepare('SELECT * FROM mines_rounds WHERE id = ?').get(roundId);
+          return {
+            busted: false,
+            autoCashout: true,
+            tileIndex,
+            round: serializeMinesRound(updated, true),
+            balances: bal,
+          };
+        }
+
+        const upd = db
+          .prepare(
+            `UPDATE mines_rounds
+             SET revealed_json = ?, multiplier = ?, updated_at = ?
+             WHERE id = ? AND status = 'active'`
+          )
+          .run(JSON.stringify(nextRevealed), newMult, now, roundId);
+        if (upd.changes !== 1) {
+          throw new Error('Round state changed concurrently');
+        }
+        const updated = db.prepare('SELECT * FROM mines_rounds WHERE id = ?').get(roundId);
+        return {
+          busted: false,
+          autoCashout: false,
+          tileIndex,
+          round: serializeMinesRound(updated, false),
+          balances: null,
+        };
+      });
+    } catch (err) {
+      return res.status(err.statusCode || 400).json({ error: err.message });
+    }
+
+    if (result.autoCashout) {
+      maybeBroadcastBigWin(broadcastGlobal, {
+        roundId,
+        gameId: 'mines',
+        user: req.user,
+        payoutAmount: result.round.payoutAmount,
+        currency: result.round.currency,
+        multiplier: result.round.multiplier,
+        now,
+      });
+    }
+
+    const updatedUser = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    const badges = getUserBadges(db, req.user.id);
+    res.json({
+      busted: result.busted,
+      autoCashout: result.autoCashout,
+      tileIndex: result.tileIndex,
+      round: result.round,
+      ...(result.balances || {}),
+      user: sanitizeUser(updatedUser, true, badges),
+    });
+  });
+
+  router.post('/mines/cashout', requireAuth, (req, res) => {
+    const parsed = minesCashoutSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0].message });
+    }
+    const { roundId } = parsed.data;
+    const now = new Date().toISOString();
+
+    let result;
+    try {
+      result = runInTransaction(db, () => {
+        const row = db
+          .prepare('SELECT * FROM mines_rounds WHERE id = ? AND user_id = ?')
+          .get(roundId, req.user.id);
+        if (!row) {
+          const e = new Error('Mines round not found');
+          e.statusCode = 404;
+          throw e;
+        }
+        if (row.status !== 'active') {
+          const e = new Error('This Mines round is already finished');
+          e.statusCode = 400;
+          throw e;
+        }
+        const revealed = JSON.parse(row.revealed_json || '[]');
+        if (revealed.length < 1) {
+          const e = new Error('Reveal at least 1 safe gem before cashing out');
+          e.statusCode = 400;
+          throw e;
+        }
+
+        const mines = JSON.parse(row.mines_json || '[]');
+        const mult = computeMinesMultiplier(row.mines_count, revealed.length);
+        const payoutAmount = Math.floor(row.bet_amount * mult);
+        const isFunWallet = row.currency === 'FUN';
+
+        const upd = db
+          .prepare(
+            `UPDATE mines_rounds
+             SET status = 'cashed_out', multiplier = ?, payout_amount = ?, updated_at = ?
+             WHERE id = ? AND status = 'active'`
+          )
+          .run(mult, payoutAmount, now, roundId);
+        if (upd.changes !== 1) {
+          throw new Error('Round already settled');
+        }
+
+        const bal = adjustBalance(db, {
+          userId: req.user.id,
+          currency: row.currency,
+          delta: payoutAmount,
+          txType: isFunWallet ? 'FUN_GAME_WIN' : 'GAME_WIN',
+          referenceId: roundId,
+          note: `Cashed out ${payoutAmount} ${row.currency} (${mult}x) in Royal Mines`,
+        });
+
+        if (!isFunWallet) {
+          recordRealRoundEffects(db, {
+            userId: req.user.id,
+            roundId,
+            gameId: 'mines',
+            currency: row.currency,
+            betAmount: row.bet_amount,
+            payoutAmount,
+            multiplier: mult,
+            detail: { minesCount: row.mines_count, revealed, mines, cashedOut: true },
+            now,
+          });
+        }
+
+        const updated = db.prepare('SELECT * FROM mines_rounds WHERE id = ?').get(roundId);
+        return { round: serializeMinesRound(updated, true), balances: bal };
+      });
+    } catch (err) {
+      return res.status(err.statusCode || 400).json({ error: err.message });
+    }
+
+    maybeBroadcastBigWin(broadcastGlobal, {
+      roundId,
+      gameId: 'mines',
+      user: req.user,
+      payoutAmount: result.round.payoutAmount,
+      currency: result.round.currency,
+      multiplier: result.round.multiplier,
+      now,
+    });
+
+    const updatedUser = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    const badges = getUserBadges(db, req.user.id);
+    res.json({
+      cashedOut: true,
+      round: result.round,
+      ...result.balances,
       user: sanitizeUser(updatedUser, true, badges),
     });
   });

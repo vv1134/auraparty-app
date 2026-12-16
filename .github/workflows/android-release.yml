@@ -1,49 +1,115 @@
-name: Build Google Play Store AAB
+name: Build Signed Android APK & AAB
 
 on:
+  push:
+    tags:
+      - 'v*'
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional release tag (defaults to Android versionName, e.g. v12.3.0)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
 
 jobs:
-  build-aab:
+  build-android:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
+
       - uses: pnpm/action-setup@v4
-        with:
-          version: 9
+
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
+      - name: Install & Test Server
+        run: |
+          pnpm --dir server install
+          pnpm --dir server test
+
       - name: Build Production Web Bundle
         run: |
-          pnpm --dir web install --frozen-lockfile
+          pnpm --dir web install
           NODE_ENV=production pnpm --dir web build
           mkdir -p android/app/src/main/assets/www
           cp -r web/dist/* android/app/src/main/assets/www/
 
-      - name: Decode Release Keystore (if configured in Repo Secrets)
-        if: ${{ secrets.AURAPARTY_KEYSTORE_BASE64 != '' }}
+      - name: Decode Release Keystore (from Repo Secrets)
+        env:
+          AURAPARTY_KEYSTORE_BASE64: ${{ secrets.AURAPARTY_KEYSTORE_BASE64 }}
         run: |
-          echo "${{ secrets.AURAPARTY_KEYSTORE_BASE64 }}" | base64 -d > android/auraparty-release.jks
+          if [ -z "$AURAPARTY_KEYSTORE_BASE64" ]; then
+            echo "ERROR: AURAPARTY_KEYSTORE_BASE64 secret is missing!" >&2
+            exit 1
+          fi
+          printf '%s' "$AURAPARTY_KEYSTORE_BASE64" | base64 -di > android/auraparty-release.jks
 
-      - name: Build Play Store Android App Bundle (.aab)
+      - name: Build Signed Release APK & Play Store AAB
         working-directory: android
         env:
           AURAPARTY_KS_PASS: ${{ secrets.AURAPARTY_KS_PASS }}
           AURAPARTY_KEY_ALIAS: ${{ secrets.AURAPARTY_KEY_ALIAS }}
           AURAPARTY_KEY_PASS: ${{ secrets.AURAPARTY_KEY_PASS }}
-        run: gradle bundleRelease
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          gradle assembleRelease bundleRelease
+          ls -lh app/build/outputs/apk/release/ app/build/outputs/bundle/release/
+
+      - name: Verify APK Signature & Prepare Release Files
+        run: |
+          mkdir -p release-dist
+          APK_SRC="$(ls android/app/build/outputs/apk/release/*.apk | head -n 1)"
+          AAB_SRC="$(ls android/app/build/outputs/bundle/release/*.aab | head -n 1)"
+          cp "$APK_SRC" release-dist/auraparty-app.apk
+          cp "$AAB_SRC" release-dist/auraparty-app-release.aab
+          APKSIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name apksigner | sort -V | tail -n 1)"
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --verbose --print-certs release-dist/auraparty-app.apk
+          fi
+          VER_NAME="$(node -e "console.log(require('./android/india-store-metadata/metadata.json').versionName)")"
+          INPUT_TAG="${{ inputs.release_tag }}"
+          if [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          elif [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="v${VER_NAME}"
+          fi
+          echo "RELEASE_TAG=${TAG}" >> "$GITHUB_ENV"
+
+      - name: Upload Signed APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: auraparty-release-apk
+          path: release-dist/auraparty-app.apk
 
       - name: Upload Play Store AAB Artifact
         uses: actions/upload-artifact@v4
         with:
           name: auraparty-playstore-aab
-          path: android/app/build/outputs/bundle/release/*.aab
+          path: release-dist/auraparty-app-release.aab
+
+      - name: Publish GitHub Release with Signed APK & AAB
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: "AuraParty ${{ env.RELEASE_TAG }}"
+          generate_release_notes: true
+          files: |
+            release-dist/auraparty-app.apk
+            release-dist/auraparty-app-release.aab

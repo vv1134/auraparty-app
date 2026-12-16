@@ -21,6 +21,13 @@ import { resizeImageToDataUrl } from '../utils/imageResize';
 import { computeAuraProfile } from '../utils/profileTier';
 import { AppThemeId, getAppTheme, setAppTheme } from '../utils/appTheme';
 import { AppLanguage, clearAppCacheSafe, setAppLanguage, tr, useAppLanguage } from '../utils/i18n';
+import {
+  isClickSoundEnabled,
+  isSoundEnabled,
+  playUiClick,
+  setClickSoundEnabled,
+  setSoundEnabled,
+} from '../utils/soundFx';
 import { COVER_PRESETS, SUPER_ADMIN_COVER_URL, VIP_TIERS } from '../utils/vipTiers';
 
 interface ProfileViewProps {
@@ -78,6 +85,8 @@ export function ProfileView({
   const [previewSvipTier, setPreviewSvipTier] = useState(Math.max(1, user.vipLevel || 1));
   const [vipBuyBusy, setVipBuyBusy] = useState(false);
   const [privacyBusy, setPrivacyBusy] = useState(false);
+  const [clickSfxOn, setClickSfxOn] = useState(() => isClickSoundEnabled());
+  const [masterSfxOn, setMasterSfxOn] = useState(() => isSoundEnabled());
   const [cacheNotice, setCacheNotice] = useState('');
   const [serverUrlInput, setServerUrlInput] = useState(getServerBaseUrl() || DEFAULT_CLOUD_SERVER);
   const [relData, setRelData] = useState<{ active: any[]; incoming: any[] }>({ active: [], incoming: [] });
@@ -1237,6 +1246,65 @@ export function ProfileView({
                       {opt.label}
                     </button>
                   ))}
+                </div>
+
+                {/* 1.5 Sound & Tactile Click Feedback */}
+                <div style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(56,189,248,0.35)', borderRadius: 12, padding: 10, marginBottom: 12 }}>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: '#7dd3fc', marginBottom: 6 }}>
+                    🔊 Audio & Tactile Click Sounds
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = !clickSfxOn;
+                        setClickSoundEnabled(next);
+                        setClickSfxOn(next);
+                        if (next && masterSfxOn) playUiClick();
+                        onToast(next ? '🔘 Button Click Sounds ON!' : '🔇 Button Click Sounds OFF');
+                      }}
+                      style={{
+                        padding: '7px 10px',
+                        borderRadius: 10,
+                        border: '1px solid rgba(255,255,255,0.18)',
+                        background: clickSfxOn && masterSfxOn ? 'rgba(56,189,248,0.22)' : 'rgba(0,0,0,0.28)',
+                        color: '#fff',
+                        fontSize: 11,
+                        fontWeight: 800,
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <span>Button & Tab Click Sounds</span>
+                      <span>{clickSfxOn ? 'ON ✓' : 'OFF'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = !masterSfxOn;
+                        setSoundEnabled(next);
+                        setMasterSfxOn(next);
+                        if (next && clickSfxOn) playUiClick();
+                        onToast(next ? '🔊 Master App & Game SFX ON!' : '🔇 Master App & Game SFX Muted');
+                      }}
+                      style={{
+                        padding: '7px 10px',
+                        borderRadius: 10,
+                        border: '1px solid rgba(255,255,255,0.18)',
+                        background: masterSfxOn ? 'rgba(16,185,129,0.22)' : 'rgba(0,0,0,0.28)',
+                        color: '#fff',
+                        fontSize: 11,
+                        fontWeight: 800,
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <span>Master Sound & Game SFX</span>
+                      <span>{masterSfxOn ? 'ON ✓' : 'OFF'}</span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* 2. VIP 3+ & VIP 10 Privacy Toggles */}

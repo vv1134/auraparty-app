@@ -631,6 +631,8 @@ export const GREEDY_CAT_ITEMS = [
 ];
 
 export const GAMES_CATALOG = [
+  { id: 'royal_roulette', name: 'ROYAL ROULETTE', badge: 'Hot', icon: '🎡', accent: '#f59e0b', bg: 'linear-gradient(135deg,#064e3b,#022c22)' },
+  { id: 'mines', name: 'ROYAL MINES', badge: 'New', icon: '💎', accent: '#10b981', bg: 'linear-gradient(135deg,#0f766e,#042f2e)' },
   { id: 'lucky_olympus', name: 'LUCKY OLYMPUS', badge: 'New', icon: '⚡', accent: '#f59e0b', bg: 'linear-gradient(135deg,#1d4ed8,#0f172a)' },
   { id: 'greedy_cat', name: 'GREEDY CAT', badge: 'Hot', icon: '🐱', accent: '#38bdf8', bg: 'linear-gradient(135deg,#0284c7,#1e3a8a)' },
   { id: 'lion_tiger', name: 'LION OR TIGER', badge: 'Hot', icon: '🦁', accent: '#ef4444', bg: 'linear-gradient(135deg,#7c2d12,#31102f)' },

@@ -23,8 +23,13 @@ const ROOM_LOGO_PRESETS: Array<{ id: string; label: string; icon: AuraIconName }
   { id: 'palace_royal', label: 'Palace', icon: 'palace' },
 ];
 
-export function renderRoomLogo(logoUrl: string | undefined, fallbackAvatar: string | undefined, size = 44) {
-  const radius = Math.max(8, Math.round(size * 0.22));
+export function renderRoomLogo(
+  logoUrl: string | undefined,
+  fallbackAvatar: string | undefined,
+  size = 44,
+  shape: 'circle' | 'square' = 'square'
+) {
+  const radius = shape === 'circle' ? '50%' : Math.max(8, Math.round(size * 0.22));
   const preset = ROOM_LOGO_PRESETS.find((p) => p.id === logoUrl);
   if (preset) {
     return (
@@ -45,7 +50,7 @@ export function renderRoomLogo(logoUrl: string | undefined, fallbackAvatar: stri
       </div>
     );
   }
-  return <AvatarDisplay avatarUrl={logoUrl || fallbackAvatar} size={size} shape="square" />;
+  return <AvatarDisplay avatarUrl={logoUrl || fallbackAvatar} size={size} shape={shape} />;
 }
 
 interface PartyViewProps {

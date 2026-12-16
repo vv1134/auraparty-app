@@ -559,6 +559,24 @@ export function initDatabase(dbPath, config = {}) {
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
 
+    CREATE TABLE IF NOT EXISTS mines_rounds (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      currency TEXT NOT NULL DEFAULT 'COIN',
+      bet_amount INTEGER NOT NULL,
+      mines_count INTEGER NOT NULL,
+      mines_json TEXT NOT NULL,
+      revealed_json TEXT NOT NULL DEFAULT '[]',
+      status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'busted', 'cashed_out')),
+      multiplier REAL NOT NULL DEFAULT 1,
+      payout_amount INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_mines_user_status ON mines_rounds(user_id, status, created_at DESC);
+
     CREATE TABLE IF NOT EXISTS event_winners (
       id TEXT PRIMARY KEY,
       event_id TEXT NOT NULL,

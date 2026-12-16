@@ -73,6 +73,13 @@ html, body, #root {
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  transform: translateZ(0);
+}
+
+button,
+[role="button"] {
+  touch-action: manipulation;
 }
 
 /* Refined Velvet Cosmic Violet & Frosted Glass Headers */
@@ -1107,4 +1114,39 @@ html, body, #root {
   animation: seatReactionRing 1.2s ease-out infinite;
 }
 
+@keyframes roomOrbSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.minimized-room-spin {
+  animation: roomOrbSpin 14s linear infinite;
+  will-change: transform;
+}
+
+.minimized-room-spin img,
+.minimized-room-spin > div {
+  border-radius: 50% !important;
+}
+
+@keyframes roomOrbPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.14);
+    opacity: 0.12;
+  }
+}
+
+.minimized-room-ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid rgba(52, 211, 153, 0.75);
+  pointer-events: none;
+  animation: roomOrbPulse 1.8s ease-out infinite;
+  will-change: transform, opacity;
+}
 

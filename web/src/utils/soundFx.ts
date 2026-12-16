@@ -1,4 +1,5 @@
 const SOUND_KEY = 'auraparty_sound_enabled';
+const CLICK_SOUND_KEY = 'auraparty_click_sound_enabled';
 const EFFECTS_KEY = 'auraparty_effects_enabled';
 const NOTIFY_PREF_KEY = 'auraparty_notify_prefs';
 
@@ -6,6 +7,8 @@ let sharedAudioCtx: AudioContext | null = null;
 let ambientAudio: HTMLAudioElement | null = null;
 let musicPlaying = false;
 let audioUnlockInstalled = false;
+let clickSfxInstalled = false;
+let lastUiClickAt = 0;
 const decodedSfxCache = new Map<string, AudioBuffer>();
 const pendingDecodeMap = new Map<string, Promise<AudioBuffer | null>>();
 
@@ -69,8 +72,54 @@ function installAudioUnlock() {
   window.addEventListener('keydown', unlock, { passive: true });
 }
 
+export function playUiClick() {
+  if (!isSoundEnabled() || !isClickSoundEnabled()) return;
+  const now = Date.now();
+  if (now - lastUiClickAt < 45) return;
+  lastUiClickAt = now;
+  const ctx = getCtx();
+  if (!ctx) return;
+  try {
+    const startAt = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(920, startAt);
+    osc.frequency.exponentialRampToValueAtTime(520, startAt + 0.032);
+    gain.gain.setValueAtTime(0.06, startAt);
+    gain.gain.exponentialRampToValueAtTime(0.001, startAt + 0.036);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(startAt);
+    osc.stop(startAt + 0.04);
+  } catch {
+    // Ignore audio errors outside gesture context
+  }
+}
+
+export function installGlobalClickSfx() {
+  if (clickSfxInstalled || typeof document === 'undefined') return;
+  clickSfxInstalled = true;
+  document.addEventListener(
+    'click',
+    (e) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      const actionable = target.closest(
+        'button, [role="button"], .clickable, input[type="button"], input[type="submit"], a[href]'
+      ) as HTMLElement | null;
+      if (!actionable) return;
+      if ((actionable as HTMLButtonElement).disabled) return;
+      if (actionable.dataset?.noClickSfx === '1') return;
+      playUiClick();
+    },
+    { capture: true, passive: true }
+  );
+}
+
 if (typeof window !== 'undefined') {
   installAudioUnlock();
+  installGlobalClickSfx();
 }
 
 function getCtx(): AudioContext | null {
@@ -102,12 +151,38 @@ export function setSoundEnabled(enabled: boolean) {
     if (typeof localStorage !== 'undefined' && localStorage) {
       localStorage.setItem(SOUND_KEY, enabled ? 'true' : 'false');
     }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('auraparty_sound_prefs_change'));
+    }
   } catch {
     // Ignore storage quota / security errors
   }
   if (!enabled && ambientAudio) {
     ambientAudio.pause();
     musicPlaying = false;
+  }
+}
+
+export function isClickSoundEnabled(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage
+      ? localStorage.getItem(CLICK_SOUND_KEY) !== 'false'
+      : true;
+  } catch {
+    return true;
+  }
+}
+
+export function setClickSoundEnabled(enabled: boolean) {
+  try {
+    if (typeof localStorage !== 'undefined' && localStorage) {
+      localStorage.setItem(CLICK_SOUND_KEY, enabled ? 'true' : 'false');
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('auraparty_sound_prefs_change'));
+    }
+  } catch {
+    // Ignore storage quota / security errors
   }
 }
 

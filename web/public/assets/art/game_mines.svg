@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#0f766e" />
+      <stop offset="55%" stop-color="#042f2e" />
+      <stop offset="100%" stop-color="#020b12" />
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef08a" />
+      <stop offset="50%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#b45309" />
+    </linearGradient>
+    <linearGradient id="gem" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#a7f3d0" />
+      <stop offset="45%" stop-color="#10b981" />
+      <stop offset="100%" stop-color="#047857" />
+    </linearGradient>
+    <radialGradient id="bombGlow" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#64748b" />
+      <stop offset="50%" stop-color="#1e293b" />
+      <stop offset="100%" stop-color="#020617" />
+    </radialGradient>
+  </defs>
+
+  <rect width="240" height="240" fill="url(#bg)" />
+  <circle cx="120" cy="96" r="88" fill="#10b981" opacity="0.16" />
+
+  <!-- Subtle 3x3 vault tile showcase -->
+  <g transform="translate(26, 26)">
+    <rect x="0" y="0" width="58" height="58" rx="12" fill="#064e3b" stroke="url(#gold)" stroke-width="2" />
+    <rect x="65" y="0" width="58" height="58" rx="12" fill="#065f46" stroke="url(#gold)" stroke-width="2" />
+    <rect x="130" y="0" width="58" height="58" rx="12" fill="#450a0a" stroke="#ef4444" stroke-width="2" />
+    <rect x="0" y="65" width="58" height="58" rx="12" fill="#065f46" stroke="url(#gold)" stroke-width="2" />
+    <rect x="65" y="65" width="58" height="58" rx="12" fill="#0d9488" stroke="#fef08a" stroke-width="2.5" />
+    <rect x="130" y="65" width="58" height="58" rx="12" fill="#064e3b" stroke="url(#gold)" stroke-width="2" />
+
+    <!-- Diamonds in safe tiles -->
+    <polygon points="94,10 112,26 94,48 76,26" fill="url(#gem)" stroke="#ecfdf5" stroke-width="1.6" />
+    <polygon points="29,76 47,92 29,112 11,92" fill="url(#gem)" stroke="#ecfdf5" stroke-width="1.6" />
+    <polygon points="94,73 115,91 94,116 73,91" fill="url(#gem)" stroke="#fef08a" stroke-width="2" />
+
+    <!-- Bomb in top-right tile -->
+    <circle cx="159" cy="31" r="15" fill="url(#bombGlow)" stroke="#f87171" stroke-width="1.5" />
+    <path d="M167,18 C171,12 176,13 178,10" stroke="#fde047" stroke-width="2.5" fill="none" stroke-linecap="round" />
+    <circle cx="179" cy="9" r="4" fill="#facc15" />
+
+    <!-- Shimmer sparkles -->
+    <path d="M29,22 L32,29 L39,32 L32,35 L29,42 L26,35 L19,32 L26,29 Z" fill="#fef08a" opacity="0.9" />
+    <path d="M159,84 L162,91 L169,94 L162,97 L159,104 L156,97 L149,94 L156,91 Z" fill="#6ee7b7" opacity="0.85" />
+  </g>
+
+  <!-- Multiplier Ribbon -->
+  <rect x="44" y="164" width="152" height="28" rx="14" fill="rgba(2, 6, 23, 0.86)" stroke="url(#gold)" stroke-width="1.8" />
+  <text x="120" y="182" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="900" fill="#fde047">UP TO 500x GEMS</text>
+</svg>

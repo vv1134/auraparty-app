@@ -695,45 +695,41 @@ export default function App() {
               if (!d) return;
               const dx = e.clientX - d.startX;
               const dy = e.clientY - d.startY;
-              if (Math.hypot(dx, dy) >= 6) {
+              if (Math.hypot(dx, dy) >= 5) {
                 wasDraggedRef.current = true;
+                const parentEl = e.currentTarget.parentElement;
+                const maxR = Math.max(8, (parentEl?.clientWidth || window.innerWidth) - 70);
+                const maxB = Math.max(12, (parentEl?.clientHeight || window.innerHeight) - 74);
                 setMinBubblePos({
-                  right: Math.max(8, Math.min(260, d.startRight - dx)),
-                  bottom: Math.max(66, Math.min(window.innerHeight - 90, d.startBottom - dy)),
+                  right: Math.max(8, Math.min(maxR, d.startRight - dx)),
+                  bottom: Math.max(12, Math.min(maxB, d.startBottom - dy)),
                 });
               }
             }}
             onPointerUp={() => {
               dragRef.current = null;
             }}
-              style={{
-                position: 'absolute',
-                right: minBubblePos.right,
-                bottom: minBubblePos.bottom,
-                zIndex: 165,
-                touchAction: 'none',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                background:
-                  appTheme === 'damask'
-                    ? 'linear-gradient(150deg, #5e0c1f, #2b040c)'
-                    : appTheme === 'emerald'
-                    ? 'rgba(11, 16, 30, 0.94)'
-                    : 'rgba(26, 9, 48, 0.92)',
-                backdropFilter: 'blur(16px)',
-                border: appTheme === 'cosmic' ? '1.5px solid rgba(192, 132, 252, 0.52)' : '1.5px solid #dfb04c',
-                borderRadius: 999,
-                padding: '6px 10px 6px 6px',
-                boxShadow:
-                  appTheme === 'cosmic'
-                    ? '0 8px 24px rgba(12, 4, 28, 0.72)'
-                    : 'inset 0 0 0 1px rgba(255,224,140,0.22), 0 8px 24px rgba(0,0,0,0.65)',
-                cursor: 'grab',
-              }}
+            onPointerCancel={() => {
+              dragRef.current = null;
+            }}
+            style={{
+              position: 'absolute',
+              right: minBubblePos.right,
+              bottom: minBubblePos.bottom,
+              zIndex: 165,
+              width: 62,
+              height: 62,
+              borderRadius: '50%',
+              touchAction: 'none',
+              userSelect: 'none',
+              willChange: 'right, bottom',
+              cursor: 'grab',
+            }}
           >
+            <div className="minimized-room-ring" />
             <button
               type="button"
+              aria-label={`Return to ${activeRoom.title}`}
               onClick={() => {
                 if (wasDraggedRef.current) {
                   wasDraggedRef.current = false;
@@ -742,45 +738,88 @@ export default function App() {
                 setRoomMinimized(false);
               }}
               style={{
+                position: 'relative',
+                width: 62,
+                height: 62,
+                borderRadius: '50%',
+                border: appTheme === 'cosmic' ? '2px solid rgba(216, 180, 254, 0.9)' : '2px solid #fde047',
+                background:
+                  appTheme === 'damask'
+                    ? 'linear-gradient(150deg, #5e0c1f, #2b040c)'
+                    : appTheme === 'emerald'
+                    ? '#062c22'
+                    : '#1f0b3d',
+                padding: 3,
+                overflow: 'hidden',
                 display: 'flex',
                 alignItems: 'center',
-                gap: 8,
-                background: 'none',
-                border: 'none',
-                color: '#fff',
-                padding: 0,
+                justifyContent: 'center',
+                boxShadow: '0 8px 24px rgba(0, 0, 0, 0.72), 0 0 18px rgba(168, 85, 247, 0.45)',
                 cursor: 'pointer',
               }}
             >
-              <div style={{ flexShrink: 0 }}>
-                {renderRoomLogo(activeRoom.avatar, undefined, 34)}
+              <div
+                className="minimized-room-spin"
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  borderRadius: '50%',
+                  overflow: 'hidden',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                {renderRoomLogo(activeRoom.avatar, undefined, 54, 'circle')}
               </div>
-              <div style={{ textAlign: 'left' }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: '#fef0b8', maxWidth: 105, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {activeRoom.title}
-                </div>
-                <div style={{ fontSize: 9.5, color: '#6ee7b7', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                  <AuraIcon name="mic" size={11} />
-                  <span>Live Voice</span>
-                </div>
-              </div>
+              <span
+                style={{
+                  position: 'absolute',
+                  bottom: 2,
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  background: 'rgba(6, 78, 59, 0.92)',
+                  color: '#6ee7b7',
+                  border: '1px solid rgba(52, 211, 153, 0.7)',
+                  borderRadius: 999,
+                  fontSize: 7.5,
+                  fontWeight: 900,
+                  padding: '0 5px',
+                  lineHeight: '12px',
+                  letterSpacing: 0.4,
+                }}
+              >
+                LIVE
+              </span>
             </button>
+
             <button
               type="button"
-              onClick={() => {
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
                 setActiveRoom(null);
                 setRoomMinimized(false);
               }}
               style={{
-                width: 24,
-                height: 24,
+                position: 'absolute',
+                top: -4,
+                right: -4,
+                width: 21,
+                height: 21,
                 borderRadius: '50%',
-                border: 'none',
-                background: 'rgba(239,68,68,0.28)',
-                color: '#fca5a5',
-                fontSize: 12,
+                border: '1.5px solid #fecaca',
+                background: 'linear-gradient(135deg, #ef4444, #991b1b)',
+                color: '#fff',
+                fontSize: 11,
                 fontWeight: 900,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: 0,
+                boxShadow: '0 2px 8px rgba(0,0,0,0.6)',
                 cursor: 'pointer',
+                zIndex: 4,
               }}
               title="Leave Minimized Room"
             >

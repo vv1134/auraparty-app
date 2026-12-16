@@ -3,11 +3,11 @@ import path from 'node:path';
 import { Router } from 'express';
 import { SERVER_ROOT } from '../config.mjs';
 
-export const GITHUB_APK_RAW_URL = 'https://github.com/vv1134/auraparty-app/raw/main/auraparty-app.apk';
+export const GITHUB_APK_RAW_URL = 'https://github.com/vv1134/auraparty-app/releases/latest/download/auraparty-app.apk';
 
 export function readReleaseMetadata(repoRoot) {
-  let versionName = '11.5.0';
-  let versionCode = 38;
+  let versionName = '12.3.0';
+  let versionCode = 45;
   let sizeMb = '18.8';
   const metaPath = path.join(repoRoot, 'android', 'india-store-metadata', 'metadata.json');
   try {

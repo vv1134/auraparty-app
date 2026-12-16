@@ -97,8 +97,8 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.equal(cidRes.status, 200);
   assert.equal(cidRes.data.user.customUid, '10000001');
 
-  // 2. All 9 games work in practice mode AND real coin mode (min bet 30,000 Coins)
-  const gameIds = ['greedy_cat', 'lucky_olympus', 'lion_tiger', 'crash', 'fishing', 'slot_frenzy', 'chicken_cross', 'teen_patti', 'ludo'];
+  // 2. All 11 games work in practice mode AND real coin mode (min bet 30,000 Coins)
+  const gameIds = ['royal_roulette', 'mines', 'greedy_cat', 'lucky_olympus', 'lion_tiger', 'crash', 'fishing', 'slot_frenzy', 'chicken_cross', 'teen_patti', 'ludo'];
   for (const gameId of gameIds) {
     const pRes = await api(srv.baseUrl, '/api/games/play', {
       method: 'POST',
@@ -137,7 +137,7 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
 
   const gamesSummary = await api(srv.baseUrl, '/api/games/summary', { token: fanToken });
   assert.equal(gamesSummary.status, 200);
-  assert.equal(gamesSummary.data.games.length, 9);
+  assert.equal(gamesSummary.data.games.length, 11);
 
   // 3. Room Levels (Lv.1 locks -> Lv.3 Celebrity Seat & Lucky Bag -> Lv.5 Cinema) + Tiered Gift + Rocket progression
   const roomRes = await api(srv.baseUrl, '/api/rooms', {
@@ -1924,4 +1924,106 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   musicHostWs.terminate();
   musicFanWs.terminate();
   await new Promise((r) => setTimeout(r, 60));
+
+  // v12.3.0: Single-Player Royal Roulette + Interactive Royal Mines (5x5 Grid, Secret Safety, Cashout & Double-Cashout Guard)
+  const claimFun = await api(srv.baseUrl, '/api/wallet/claim-fun-coins', {
+    method: 'POST',
+    token: mastiFanToken,
+  });
+  assert.ok([200, 201, 409].includes(claimFun.status));
+  srv.db.prepare('UPDATE users SET fun_coins = 5000000, coin_balance = 5000000 WHERE id = ?').run(mastiFanId);
+
+  const soloRouletteRes = await api(srv.baseUrl, '/api/games/play', {
+    method: 'POST',
+    token: mastiFanToken,
+    body: {
+      gameId: 'royal_roulette',
+      betAmount: 30000,
+      currency: 'COIN',
+      practice: false,
+      choice: {
+        bets: [
+          { target: 'red', amount: 20000 },
+          { target: 'n:17', amount: 10000 },
+        ],
+      },
+    },
+  });
+  assert.equal(soloRouletteRes.status, 201);
+  assert.equal(soloRouletteRes.data.gameId, 'royal_roulette');
+  assert.ok(soloRouletteRes.data.detail.winNum >= 0 && soloRouletteRes.data.detail.winNum <= 36);
+  assert.equal(soloRouletteRes.data.detail.luckyNumbers.length, 3);
+
+  // Interactive Mines in Fun Wallet with 1 mine (24 safe tiles) -> reveal 1 tile & cash out cleanly
+  const minesLowBetRes = await api(srv.baseUrl, '/api/games/mines/start', {
+    method: 'POST',
+    token: mastiFanToken,
+    body: { betAmount: 5000, minesCount: 1, currency: 'FUN' },
+  });
+  assert.equal(minesLowBetRes.status, 400);
+
+  const minesStartRes = await api(srv.baseUrl, '/api/games/mines/start', {
+    method: 'POST',
+    token: mastiFanToken,
+    body: { betAmount: 30000, minesCount: 1, currency: 'FUN' },
+  });
+  assert.equal(minesStartRes.status, 201);
+  const minesRoundId = minesStartRes.data.round.id;
+  assert.equal(minesStartRes.data.round.status, 'active');
+  assert.equal(minesStartRes.data.round.mines, undefined);
+
+  // Concurrent start must return 409 while round is active
+  const minesDupStart = await api(srv.baseUrl, '/api/games/mines/start', {
+    method: 'POST',
+    token: mastiFanToken,
+    body: { betAmount: 30000, minesCount: 1, currency: 'FUN' },
+  });
+  assert.equal(minesDupStart.status, 409);
+
+  // Reveal tiles until we get either a safe tile or a bust (with 1 mine in 25 tiles, pick tile 0; if busted pick fresh round)
+  let activeRoundId = minesRoundId;
+  let minesRevealedSafe = false;
+  let attempts = 0;
+  while (!minesRevealedSafe && attempts < 4) {
+    attempts += 1;
+    const rev = await api(srv.baseUrl, '/api/games/mines/reveal', {
+      method: 'POST',
+      token: mastiFanToken,
+      body: { roundId: activeRoundId, tileIndex: 0 },
+    });
+    assert.equal(rev.status, 200);
+    if (!rev.data.busted) {
+      minesRevealedSafe = true;
+      assert.ok(rev.data.round.multiplier > 1);
+      assert.equal(rev.data.round.mines, undefined);
+      const cashout = await api(srv.baseUrl, '/api/games/mines/cashout', {
+        method: 'POST',
+        token: mastiFanToken,
+        body: { roundId: activeRoundId },
+      });
+      assert.equal(cashout.status, 200);
+      assert.equal(cashout.data.cashedOut, true);
+      assert.ok(cashout.data.round.payoutAmount > 30000);
+      assert.equal(cashout.data.round.mines.length, 1);
+
+      // Double cashout must fail cleanly
+      const cashoutAgain = await api(srv.baseUrl, '/api/games/mines/cashout', {
+        method: 'POST',
+        token: mastiFanToken,
+        body: { roundId: activeRoundId },
+      });
+      assert.equal(cashoutAgain.status, 400);
+    } else {
+      assert.equal(rev.data.round.status, 'busted');
+      assert.equal(rev.data.round.mines.length, 1);
+      const retry = await api(srv.baseUrl, '/api/games/mines/start', {
+        method: 'POST',
+        token: mastiFanToken,
+        body: { betAmount: 30000, minesCount: 1, currency: 'FUN' },
+      });
+      assert.equal(retry.status, 201);
+      activeRoundId = retry.data.round.id;
+    }
+  }
+  assert.ok(minesRevealedSafe);
 });
