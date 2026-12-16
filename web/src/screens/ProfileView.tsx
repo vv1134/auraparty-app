@@ -29,6 +29,9 @@ import {
   setSoundEnabled,
 } from '../utils/soundFx';
 import { COVER_PRESETS, SUPER_ADMIN_COVER_URL, VIP_TIERS } from '../utils/vipTiers';
+import { DiamondExchangeModal } from '../components/DiamondExchangeModal';
+import { GopGopCardBanner } from '../components/GopGopCardBanner';
+import { hasGopGopCard } from '../utils/sheruUtils';
 
 interface ProfileViewProps {
   user: UserProfile;
@@ -81,6 +84,7 @@ export function ProfileView({
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [auraModalVisible, setAuraModalVisible] = useState(false);
+  const [exchangeOpen, setExchangeOpen] = useState(false);
   const lang = useAppLanguage();
   const [previewSvipTier, setPreviewSvipTier] = useState(Math.max(1, user.vipLevel || 1));
   const [vipBuyBusy, setVipBuyBusy] = useState(false);
@@ -280,6 +284,7 @@ export function ProfileView({
 
   const auraTier = computeAuraProfile(user);
   const isSuperAdmin = user.role === 'super_admin' || String(user.uid) === '100';
+  const isSheruDon = hasGopGopCard(user);
   const activeFrameId = user.equippedFrame || (isSuperAdmin ? 'vip_frame_super_admin' : undefined);
   const activeCoverUrl = user.coverUrl
     ? resolveMediaUrl(user.coverUrl)
@@ -601,7 +606,7 @@ export function ProfileView({
           </div>
 
           {/* Twin Real Coins & Fun Play Coin Cards */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
             <button
               type="button"
               onClick={onOpenWallet}
@@ -621,8 +626,12 @@ export function ProfileView({
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
                 <AuraIcon name="coin" size={30} />
                 <div style={{ textAlign: 'left' }}>
-                  <div style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.1 }}>{user.coinBalance.toLocaleString()}</div>
-                  <div style={{ fontSize: 10, color: '#a7f3d0', fontWeight: 500, marginTop: 2 }}>Real Coins</div>
+                  <div style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.1 }}>
+                    {isSheruDon ? '∞' : user.coinBalance.toLocaleString()}
+                  </div>
+                  <div style={{ fontSize: 10, color: '#a7f3d0', fontWeight: 500, marginTop: 2 }}>
+                    {isSheruDon ? 'Gop Gop Wealth' : 'Real Coins'}
+                  </div>
                 </div>
               </div>
               <span style={{ fontSize: 16, color: '#d1fae5' }}>›</span>
@@ -654,6 +663,63 @@ export function ProfileView({
               <span style={{ fontSize: 16, color: '#e0f2fe' }}>›</span>
             </button>
           </div>
+
+          {/* Creator Diamonds Balance & Instant Exchange Card (5 💎 = 1 Coin | 1 💎 = 5 Fun) */}
+          <button
+            type="button"
+            onClick={() => setExchangeOpen(true)}
+            style={{
+              width: '100%',
+              background: 'linear-gradient(90deg, rgba(8, 145, 178, 0.42) 0%, rgba(14, 116, 144, 0.36) 55%, rgba(30, 58, 138, 0.45) 100%)',
+              borderRadius: 16,
+              padding: '11px 14px',
+              border: '1px solid rgba(34, 211, 238, 0.45)',
+              color: '#fff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              marginBottom: 12,
+              cursor: 'pointer',
+              boxShadow: '0 6px 18px rgba(8, 145, 178, 0.25)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+              <AuraIcon name="diamond" size={28} />
+              <div style={{ textAlign: 'left', minWidth: 0 }}>
+                <div style={{ fontSize: 16, fontWeight: 800, lineHeight: 1.1, color: '#ecfeff' }}>
+                  {(user.diamondBalance || 0).toLocaleString()} <span style={{ fontSize: 11, fontWeight: 600, color: '#a5f3fc' }}>Diamonds</span>
+                </div>
+                <div style={{ fontSize: 10, color: '#cffafe', marginTop: 2 }}>
+                  5 💎 = 1 Real Coin • 1 💎 = 5 Fun Coins
+                </div>
+              </div>
+            </div>
+            <span
+              style={{
+                background: 'linear-gradient(135deg, #22d3ee, #0284c7)',
+                borderRadius: 999,
+                padding: '6px 12px',
+                fontSize: 11,
+                fontWeight: 800,
+                color: '#042f2e',
+                flexShrink: 0,
+              }}
+            >
+              Exchange ⇄
+            </span>
+          </button>
+
+          {isSheruDon ? (
+            <GopGopCardBanner
+              uid={user.customUid || user.uid || '58731334'}
+              onOpenStore={() => onOpenStore('store')}
+              onOpenVip={() => {
+                setPreviewSvipTier(10);
+                setInfoModal('vip');
+              }}
+            />
+          ) : null}
 
           {/* Open 4-Column Feature App Icon Grid (Matches Reference Layout — Clean Unboxed Grid) */}
           <div
@@ -1084,6 +1150,8 @@ export function ProfileView({
                         >
                           {vipBuyBusy
                             ? 'Unlocking...'
+                            : isSheruDon
+                            ? `👑 Unlock VIP ${cur.level} Free (Gop Gop Card ∞)`
                             : `👑 Unlock VIP ${cur.level} Now (${cur.coinThreshold.toLocaleString()} Coins)`}
                         </button>
                         <button
@@ -1708,6 +1776,16 @@ export function ProfileView({
           setAuraModalVisible(false);
           onOpenGames();
         }}
+        onToast={onToast}
+      />
+
+      <DiamondExchangeModal
+        visible={exchangeOpen}
+        onClose={() => setExchangeOpen(false)}
+        diamondBalance={user.diamondBalance || 0}
+        coinBalance={user.coinBalance || 0}
+        funCoins={user.funCoins || 0}
+        onSuccess={onRefreshUser}
         onToast={onToast}
       />
     </div>

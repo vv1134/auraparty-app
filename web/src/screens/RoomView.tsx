@@ -17,6 +17,8 @@ import { ANIMATED_STICKERS, resolveStickerSpec } from '../utils/animatedStickers
 import { AppThemeId, getAppTheme } from '../utils/appTheme';
 import { computeRoomLevel, ROOM_LEVEL_SPECS } from '../utils/vipTiers';
 import { getRoomThroneTier } from '../utils/profileTier';
+import { hasGopGopCard } from '../utils/sheruUtils';
+import { createSheruVoiceProcessor, SheruVoiceHandle } from '../utils/sheruVoiceFx';
 
 const ROOM_LOGO_PRESETS: Array<{ id: string; label: string; icon: AuraIconName }> = [
   { id: 'crown_emerald', label: 'Crown', icon: 'crown' },
@@ -797,11 +799,18 @@ export function RoomView({
   const [audioBlocked, setAudioBlocked] = useState(false);
   const [speakingUsers, setSpeakingUsers] = useState<Record<string, boolean>>({});
   const [connectedPeersCount, setConnectedPeersCount] = useState(0);
+  const isSheruVoiceHolder = hasGopGopCard(user);
+  const [sheruVoiceOn, setSheruVoiceOn] = useState(true);
+  const [sheruVoiceUsers, setSheruVoiceUsers] = useState<Record<string, boolean>>({});
 
   const wsRef = useRef<WebSocket | null>(null);
   const roomThroneLevelRef = useRef<number>(0);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
+  const rawMicStreamRef = useRef<MediaStream | null>(null);
+  const sheruVoiceProcRef = useRef<SheruVoiceHandle | null>(null);
+  const sheruVoiceOnRef = useRef(true);
+  sheruVoiceOnRef.current = sheruVoiceOn;
   const hasRealMicRef = useRef(false);
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const peerMicRef = useRef<Map<string, boolean>>(new Map());
@@ -983,11 +992,25 @@ export function RoomView({
   const stopLocalMic = useCallback(() => {
     stopVoiceMeter();
     hasRealMicRef.current = false;
+    if (sheruVoiceProcRef.current) {
+      sheruVoiceProcRef.current.destroy();
+      sheruVoiceProcRef.current = null;
+    }
+    if (rawMicStreamRef.current) {
+      for (const track of rawMicStreamRef.current.getTracks()) {
+        track.stop();
+      }
+      rawMicStreamRef.current = null;
+    }
     if (localStreamRef.current) {
       for (const track of localStreamRef.current.getTracks()) {
         track.stop();
       }
       localStreamRef.current = null;
+    }
+    if (isSheruVoiceHolder) {
+      sendWs({ type: 'rtc_sheru_voice', enabled: false });
+      setSheruVoiceUsers((prev) => ({ ...prev, [user.id]: false }));
     }
     sendWs({ type: 'rtc_stopped' });
     setMicStatus('idle');
@@ -996,10 +1019,24 @@ export function RoomView({
         closePeer(peerId);
       }
     }
-  }, [closePeer, sendWs, stopVoiceMeter]);
+  }, [closePeer, isSheruVoiceHolder, sendWs, stopVoiceMeter, user.id]);
+
+  const toggleSheruVoice = useCallback(() => {
+    if (!isSheruVoiceHolder) return;
+    const next = !sheruVoiceOnRef.current;
+    sheruVoiceOnRef.current = next;
+    setSheruVoiceOn(next);
+    sheruVoiceProcRef.current?.setEnabled(next);
+    sendWs({ type: 'rtc_sheru_voice', enabled: next });
+    setSheruVoiceUsers((prev) => ({ ...prev, [user.id]: next }));
+    onToast(next ? '🔥 Sheru Heavy Voice Effect: ON' : 'Sheru Voice Effect: OFF (Normal mic)');
+  }, [isSheruVoiceHolder, onToast, sendWs, user.id]);
 
   const startLocalMic = useCallback(async () => {
     if (hasRealMicRef.current && localStreamRef.current) {
+      for (const track of rawMicStreamRef.current?.getAudioTracks() || []) {
+        track.enabled = true;
+      }
       const track = localStreamRef.current.getAudioTracks()[0];
       if (track) track.enabled = true;
       setMicStatus('live');
@@ -1013,7 +1050,7 @@ export function RoomView({
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
+      const rawStream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,
           noiseSuppression: true,
@@ -1021,11 +1058,26 @@ export function RoomView({
         },
         video: false,
       });
+      rawMicStreamRef.current = rawStream;
+      let outboundStream = rawStream;
+      if (isSheruVoiceHolder) {
+        try {
+          const proc = await createSheruVoiceProcessor(rawStream, sheruVoiceOnRef.current);
+          sheruVoiceProcRef.current = proc;
+          outboundStream = proc.processedStream;
+        } catch {
+          outboundStream = rawStream;
+        }
+      }
       hasRealMicRef.current = true;
-      localStreamRef.current = stream;
+      localStreamRef.current = outboundStream;
       setMicStatus('live');
-      startVoiceMeter(stream);
+      startVoiceMeter(outboundStream);
       sendWs({ type: 'rtc_hello', hasMic: true });
+      if (isSheruVoiceHolder) {
+        sendWs({ type: 'rtc_sheru_voice', enabled: sheruVoiceOnRef.current });
+        setSheruVoiceUsers((prev) => ({ ...prev, [user.id]: sheruVoiceOnRef.current }));
+      }
 
       // Initiate WebRTC offers cleanly using deterministic ID tie-breaker for speaker<->speaker
       for (const [peerId, peerHasMic] of peerMicRef.current.entries()) {
@@ -1039,7 +1091,7 @@ export function RoomView({
       onToast('Microphone permission denied. Allow mic in browser site settings.');
       return false;
     }
-  }, [initiateOfferTo, onToast, sendWs, startVoiceMeter, user.id]);
+  }, [initiateOfferTo, isSheruVoiceHolder, onToast, sendWs, startVoiceMeter, user.id]);
 
   const refreshRoomMpBanner = useCallback(async () => {
     try {
@@ -1582,6 +1634,11 @@ export function RoomView({
             ...prev,
             [data.userId]: Boolean(data.isSpeaking),
           }));
+        } else if (data.type === 'rtc_sheru_voice' && data.userId) {
+          setSheruVoiceUsers((prev) => ({
+            ...prev,
+            [data.userId]: Boolean(data.enabled),
+          }));
         } else if (data.type === 'rtc_room_peers' && Array.isArray(data.peers)) {
           for (const p of data.peers) {
             peerMicRef.current.set(p.userId, Boolean(p.hasMic));
@@ -1600,6 +1657,7 @@ export function RoomView({
           const peerId = String(data.fromUserId);
           peerMicRef.current.set(peerId, false);
           setSpeakingUsers((prev) => ({ ...prev, [peerId]: false }));
+          setSheruVoiceUsers((prev) => ({ ...prev, [peerId]: false }));
           if (!localStreamRef.current) {
             closePeer(peerId);
           }
@@ -1681,8 +1739,12 @@ export function RoomView({
         } else {
           const track = localStreamRef.current.getAudioTracks()[0];
           if (track) {
-            track.enabled = !track.enabled;
-            setMicStatus(track.enabled ? 'live' : 'muted');
+            const nextEnabled = !track.enabled;
+            track.enabled = nextEnabled;
+            for (const rt of rawMicStreamRef.current?.getAudioTracks() || []) {
+              rt.enabled = nextEnabled;
+            }
+            setMicStatus(nextEnabled ? 'live' : 'muted');
           }
         }
       }
@@ -1706,6 +1768,9 @@ export function RoomView({
           track.enabled = false;
           mutedNow = true;
         }
+      }
+      for (const track of rawMicStreamRef.current?.getAudioTracks() || []) {
+        track.enabled = false;
       }
       if (mutedNow) {
         setMicStatus('muted');
@@ -3002,7 +3067,26 @@ export function RoomView({
                               <Mic size={22} color="#f9a8d4" />
                             </div>
                           )}
-                          {seat.is_muted ? (
+                          {occupied && seat.user_id && sheruVoiceUsers[seat.user_id] ? (
+                        <span
+                          style={{
+                            position: 'absolute',
+                            top: -6,
+                            right: -6,
+                            background: 'linear-gradient(135deg, #f59e0b, #b91c1c)',
+                            color: '#fffbeb',
+                            borderRadius: 8,
+                            fontSize: 7.5,
+                            fontWeight: 900,
+                            padding: '1px 4px',
+                            border: '1px solid #fde047',
+                            boxShadow: '0 2px 6px rgba(0,0,0,0.55)',
+                          }}
+                        >
+                          🔥 VOICE
+                        </span>
+                      ) : null}
+                      {seat.is_muted ? (
                             <span style={{ position: 'absolute', bottom: 0, right: 0, background: '#111', borderRadius: 8, padding: 3, border: '1px solid #f87171' }}>
                               <MicOff size={11} color="#f87171" />
                             </span>
@@ -3146,7 +3230,11 @@ export function RoomView({
                       />
                     </div>
                     <div style={{ fontSize: 10, color: '#6ee7b7', fontWeight: 600 }}>
-                      {throneOccupied ? `Mic Active • ${throneSeat.charm_in_room}` : 'Tap (Host Only)'}
+                      {throneOccupied
+                        ? sheruVoiceUsers[throneSeat.user_id!]
+                          ? `🔥 Boss Voice • ${throneSeat.charm_in_room}`
+                          : `Mic Active • ${throneSeat.charm_in_room}`
+                        : 'Tap (Host Only)'}
                     </div>
                   </div>
                 </button>
@@ -3268,6 +3356,25 @@ export function RoomView({
                           }}
                         >
                           CELEB
+                        </span>
+                      ) : null}
+                      {occupied && seat.user_id && sheruVoiceUsers[seat.user_id] ? (
+                        <span
+                          style={{
+                            position: 'absolute',
+                            top: -6,
+                            right: -6,
+                            background: 'linear-gradient(135deg, #f59e0b, #b91c1c)',
+                            color: '#fffbeb',
+                            borderRadius: 8,
+                            fontSize: 7.5,
+                            fontWeight: 900,
+                            padding: '1px 4px',
+                            border: '1px solid #fde047',
+                            boxShadow: '0 2px 6px rgba(0,0,0,0.55)',
+                          }}
+                        >
+                          🔥 VOICE
                         </span>
                       ) : null}
                       {seat.is_muted ? (
@@ -4355,6 +4462,35 @@ export function RoomView({
         >
           {micStatus === 'live' ? <Mic size={16} /> : <MicOff size={16} />}
         </button>
+        {isSheruVoiceHolder && mySeat ? (
+          <button
+            type="button"
+            onClick={toggleSheruVoice}
+            style={{
+              ...actionCircleStyle,
+              width: 'auto',
+              height: 32,
+              padding: '0 9px',
+              borderRadius: 999,
+              flexShrink: 0,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 3,
+              fontSize: 10,
+              fontWeight: 900,
+              background: sheruVoiceOn
+                ? 'linear-gradient(135deg, #f59e0b, #b45309)'
+                : 'rgba(255,255,255,0.12)',
+              border: sheruVoiceOn ? '1.5px solid #fde047' : '1px solid rgba(255,255,255,0.22)',
+              color: sheruVoiceOn ? '#fffbeb' : '#cbd5e1',
+              boxShadow: sheruVoiceOn ? '0 0 12px rgba(245,158,11,0.55)' : undefined,
+            }}
+            title="Sheru Bhai Heavy Deep Voice FX"
+          >
+            <span>{sheruVoiceOn ? '🔥 Boss' : '🎙️ Norm'}</span>
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={() => {
@@ -4401,6 +4537,7 @@ export function RoomView({
         seats={seats}
         currentUserId={user.id}
         coinBalance={user.coinBalance}
+        hasGopGopCard={isSheruVoiceHolder}
         directRecipient={giftTargetUser}
         onOpenWallet={() => {
           setGiftModalVisible(false);
@@ -4572,6 +4709,25 @@ export function RoomView({
               }}
             />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {isSheruVoiceHolder ? (
+                <button
+                  type="button"
+                  onClick={toggleSheruVoice}
+                  style={{
+                    borderRadius: 999,
+                    padding: '10px 16px',
+                    border: '1px solid rgba(253, 224, 71, 0.7)',
+                    background: sheruVoiceOn
+                      ? 'linear-gradient(135deg, #d97706, #991b1b)'
+                      : 'rgba(255,255,255,0.12)',
+                    color: '#fff',
+                    fontWeight: 900,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {sheruVoiceOn ? '🔥 Sheru Heavy Voice: ON' : '🎙️ Sheru Heavy Voice: OFF'}
+                </button>
+              ) : null}
               <button
                 className="gold-btn"
                 onClick={() => handleSeatAction(selectedOwnSeat.seat_number, 'toggle_mute')}

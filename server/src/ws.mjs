@@ -4,6 +4,7 @@ import { verifyToken } from './auth.mjs';
 import { ANIMATED_STICKERS, QUIZ_BANK, WORD_PUZZLES } from './config.mjs';
 import { recomputeRoomLevel } from './db.mjs';
 import { recordEventProgress } from './eventsEngine.mjs';
+import { hasGopGopCard, isSheruBhaiUser } from './sheru.mjs';
 
 function checkTttWinner(board) {
   const lines = [
@@ -22,18 +23,6 @@ function checkTttWinner(board) {
     }
   }
   return board.every(Boolean) ? 'DRAW' : null;
-}
-
-const SHERU_UIDS = new Set(['58731334']);
-
-function isSheruBhaiUser(u) {
-  if (!u) return false;
-  const uid = String(u.uid || '').trim();
-  const customUid = String(u.custom_uid || '').trim();
-  const name = String(u.name || '').trim().toLowerCase();
-  if (SHERU_UIDS.has(uid) || SHERU_UIDS.has(customUid)) return true;
-  if (uid.toLowerCase() === 'sheru' || customUid.toLowerCase() === 'sheru') return true;
-  return /\bsheru\b/i.test(name) || name.includes('sheru');
 }
 
 /**
@@ -1285,6 +1274,21 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
             roomId,
             userId: user.id,
             isSpeaking: Boolean(msg.isSpeaking),
+          },
+          ws
+        );
+        return;
+      }
+
+      if (msg.type === 'rtc_sheru_voice') {
+        if (!hasGopGopCard(ws.user)) return;
+        broadcastToRoom(
+          roomId,
+          {
+            type: 'rtc_sheru_voice',
+            roomId,
+            userId: user.id,
+            enabled: Boolean(msg.enabled),
           },
           ws
         );

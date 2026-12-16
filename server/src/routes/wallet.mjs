@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { AGENCY_SALARY_TIERS, COIN_PACKAGES, ECONOMY, VIP_TIERS } from '../config.mjs';
 import { adjustBalance, getUserBadges, runInTransaction, syncUserVipAndFrames } from '../db.mjs';
 import { sanitizeUser } from '../auth.mjs';
+import { hasGopGopCard } from '../sheru.mjs';
 import {
   createCashfreeOrder,
   initiateCashfreePayout,
@@ -25,7 +26,8 @@ const payoutSchema = z.object({
 });
 
 const exchangeDiamondsSchema = z.object({
-  diamonds: z.number().int().min(ECONOMY.DIAMONDS_PER_EXCHANGE_COIN).max(50_000_000),
+  diamonds: z.number().int().min(1).max(50_000_000),
+  target: z.enum(['coin', 'fun']).optional().default('coin'),
 });
 
 /**
@@ -125,6 +127,7 @@ export function createWalletRouter({ db, config, requireAuth }) {
       funCoinsClaimed: Boolean(req.user.fun_coins_claimed),
       diamondBalance: req.user.diamond_balance,
       gemBalance: req.user.gem_balance,
+      hasGopGopCard: hasGopGopCard(req.user),
       kycStatus: req.user.kyc_status,
       kycUpiId: req.user.kyc_upi_id,
       isAgencyOwner,
@@ -505,19 +508,59 @@ export function createWalletRouter({ db, config, requireAuth }) {
     }
   });
 
-  // Convert Creator Diamonds into Real Coins at high exchange rate (5 Diamonds = 1 Real Coin)
+  // Convert Creator Diamonds into Real Coins (5 Diamonds = 1 Coin) OR Fun Coins (1 Diamond = 5 Fun Coins)
   router.post('/exchange-diamonds', requireAuth, (req, res) => {
     const parsed = exchangeDiamondsSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0].message });
     }
+    const target = parsed.data.target === 'fun' ? 'fun' : 'coin';
+    const refId = `d2${target === 'fun' ? 'f' : 'c'}_${crypto.randomUUID()}`;
+
+    if (target === 'fun') {
+      const rate = ECONOMY.FUN_COINS_PER_EXCHANGE_DIAMOND || 5;
+      const diamondsSpent = parsed.data.diamonds;
+      const funAdded = diamondsSpent * rate;
+      try {
+        const result = runInTransaction(db, () => {
+          const diamondBalance = adjustBalance(db, {
+            userId: req.user.id,
+            currency: 'DIAMOND',
+            delta: -diamondsSpent,
+            txType: 'DIAMOND_TO_FUN_DEBIT',
+            referenceId: refId,
+            note: `Converted ${diamondsSpent.toLocaleString()} Diamonds into ${funAdded.toLocaleString()} Fun Coins (1:${rate})`,
+          });
+          const funCoins = adjustBalance(db, {
+            userId: req.user.id,
+            currency: 'FUN',
+            delta: funAdded,
+            txType: 'DIAMOND_TO_FUN_CREDIT',
+            referenceId: refId,
+            note: `Received ${funAdded.toLocaleString()} Fun Coins from Diamonds`,
+          });
+          return { diamondBalance, funCoins, coinBalance: req.user.coin_balance };
+        });
+
+        return res.status(201).json({
+          target,
+          diamondsSpent,
+          coinsAdded: 0,
+          funAdded,
+          rate,
+          ...result,
+        });
+      } catch (err) {
+        return res.status(err.statusCode || 400).json({ error: err.message });
+      }
+    }
+
     const rate = ECONOMY.DIAMONDS_PER_EXCHANGE_COIN || 5;
     const coinsAdded = Math.floor(parsed.data.diamonds / rate);
     if (coinsAdded < 1) {
       return res.status(400).json({ error: `Minimum ${rate} Diamonds required to convert to 1 Real Coin` });
     }
     const diamondsSpent = coinsAdded * rate;
-    const refId = `d2c_${crypto.randomUUID()}`;
 
     try {
       const result = runInTransaction(db, () => {
@@ -537,12 +580,14 @@ export function createWalletRouter({ db, config, requireAuth }) {
           referenceId: refId,
           note: `Received ${coinsAdded.toLocaleString()} Real Coins from Diamonds`,
         });
-        return { diamondBalance, coinBalance };
+        return { diamondBalance, coinBalance, funCoins: req.user.fun_coins || 0 };
       });
 
       res.status(201).json({
+        target,
         diamondsSpent,
         coinsAdded,
+        funAdded: 0,
         rate,
         ...result,
       });
@@ -551,7 +596,7 @@ export function createWalletRouter({ db, config, requireAuth }) {
     }
   });
 
-  // Direct VIP 1-10 Purchase using Real Coins (unlocks VIP level + corresponding VIP frame)
+  // Direct VIP 1-10 Purchase using Real Coins (or 0 Coins via Sheru Bhai Gop Gop Card)
   router.post('/buy-vip', requireAuth, (req, res) => {
     const targetLevel = Number(req.body?.level || 0);
     const tier = VIP_TIERS.find((t) => t.level === targetLevel);
@@ -561,6 +606,8 @@ export function createWalletRouter({ db, config, requireAuth }) {
     if ((req.user.vip_level || 0) >= tier.level) {
       return res.status(409).json({ error: `You already hold VIP ${req.user.vip_level}` });
     }
+    const usingGopGopCard = hasGopGopCard(req.user);
+    const vipCost = usingGopGopCard ? 0 : tier.coinThreshold;
     const now = new Date().toISOString();
     const refId = `vip_${tier.level}_${Date.now()}`;
 
@@ -569,10 +616,12 @@ export function createWalletRouter({ db, config, requireAuth }) {
         const coinBalance = adjustBalance(db, {
           userId: req.user.id,
           currency: 'COIN',
-          delta: -tier.coinThreshold,
-          txType: 'VIP_PURCHASE',
+          delta: -vipCost,
+          txType: usingGopGopCard ? 'GOP_GOP_VIP_UNLOCK' : 'VIP_PURCHASE',
           referenceId: refId,
-          note: `Unlocked ${tier.name} directly with ${tier.coinThreshold.toLocaleString()} Real Coins`,
+          note: usingGopGopCard
+            ? `👑 Gop Gop Card ∞ Unlocked ${tier.name} (0 Coins charged)`
+            : `Unlocked ${tier.name} directly with ${tier.coinThreshold.toLocaleString()} Real Coins`,
         });
         const pointsNeeded = Math.max(0, tier.coinThreshold - Number(req.user.vip_points || 0));
         const vipState = syncUserVipAndFrames(db, req.user.id, pointsNeeded, tier.level, now);
@@ -588,11 +637,13 @@ export function createWalletRouter({ db, config, requireAuth }) {
           `ntc_${crypto.randomUUID()}`,
           req.user.id,
           `👑 Unlocked ${tier.name}!`,
-          `Exclusive ${tier.frameId} & VIP ${tier.level} perks activated and equipped.`,
-          JSON.stringify({ vipLevel: tier.level, frameId: tier.frameId }),
+          usingGopGopCard
+            ? `Gop Gop Card activated VIP ${tier.level} & exclusive frame at 0 Coins!`
+            : `Exclusive ${tier.frameId} & VIP ${tier.level} perks activated and equipped.`,
+          JSON.stringify({ vipLevel: tier.level, frameId: tier.frameId, gopGopCard: usingGopGopCard }),
           now
         );
-        return { coinBalance, ...vipState };
+        return { coinBalance, gopGopCardUsed: usingGopGopCard, ...vipState };
       });
       const updatedUser = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
       return res.status(201).json({

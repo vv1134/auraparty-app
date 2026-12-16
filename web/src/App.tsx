@@ -38,6 +38,7 @@ import { GiftModal } from './components/GiftModal';
 import { AuraIcon } from './components/icons/AuraSvgIcons';
 import { getNotifyPrefs, playNotificationChime } from './utils/soundFx';
 import { AppThemeId, getAppTheme } from './utils/appTheme';
+import { hasGopGopCard } from './utils/sheruUtils';
 import { setAppLanguage, tr, useAppLanguage } from './utils/i18n';
 
 type MainTab = 'party' | 'discover' | 'rewards' | 'message' | 'my';
@@ -601,6 +602,7 @@ export default function App() {
             seats={[]}
             currentUserId={user.id}
             coinBalance={user.coinBalance}
+            hasGopGopCard={hasGopGopCard(user)}
             directRecipient={directGiftRecipient}
             onOpenWallet={() => {
               setDirectGiftRecipient(null);

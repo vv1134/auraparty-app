@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { STORE_CATALOG } from '../config.mjs';
 import { adjustBalance, getUserBadges, runInTransaction } from '../db.mjs';
 import { sanitizeUser } from '../auth.mjs';
+import { hasGopGopCard, isProtectedSheruUid } from '../sheru.mjs';
 
 const buySchema = z.object({
   itemId: z.string().min(1),
@@ -70,6 +71,7 @@ export function createStoreRouter({ db, requireAuth, notifyUser }) {
       catalog: visibleCatalog,
       inventory,
       friends,
+      hasGopGopCard: hasGopGopCard(req.user),
       equipped: {
         frames: req.user.equipped_frame || '',
         enter_effect: req.user.equipped_enter_effect || '',
@@ -102,6 +104,8 @@ export function createStoreRouter({ db, requireAuth, notifyUser }) {
     const now = new Date(nowMs).toISOString();
     const expiresAt = new Date(nowMs + item.days * 86400000).toISOString();
     const refId = `store_${crypto.randomUUID()}`;
+    const usingGopGopCard = hasGopGopCard(req.user);
+    const chargeCoins = usingGopGopCard ? 0 : item.coinCost;
 
     let result;
     try {
@@ -109,13 +113,17 @@ export function createStoreRouter({ db, requireAuth, notifyUser }) {
         const coinBalance = adjustBalance(db, {
           userId: req.user.id,
           currency: 'COIN',
-          delta: -item.coinCost,
-          txType: targetUserId === req.user.id ? 'STORE_BUY' : 'STORE_GIFT',
+          delta: -chargeCoins,
+          txType: usingGopGopCard
+            ? 'GOP_GOP_STORE'
+            : targetUserId === req.user.id
+            ? 'STORE_BUY'
+            : 'STORE_GIFT',
           referenceId: refId,
           note:
             targetUserId === req.user.id
-              ? `Purchased ${item.name} (${item.days}d)`
-              : `Sent ${item.name} (${item.days}d) to ${targetUser.name}`,
+              ? `${usingGopGopCard ? '👑 Gop Gop Card ' : ''}Purchased ${item.name} (${item.days}d)`
+              : `${usingGopGopCard ? '👑 Gop Gop Card ' : ''}Sent ${item.name} (${item.days}d) to ${targetUser.name}`,
         });
 
         const existing = db
@@ -208,12 +216,15 @@ export function createStoreRouter({ db, requireAuth, notifyUser }) {
       return res.status(400).json({ error: parsed.error.issues[0].message });
     }
     const { customUid, renew } = parsed.data;
+    if (isProtectedSheruUid(customUid) && req.user.role !== 'super_admin' && !hasGopGopCard(req.user)) {
+      return res.status(403).json({ error: 'Reserved Sovereign / Sheru Bhai UID cannot be claimed' });
+    }
     const dup = db
       .prepare('SELECT id FROM users WHERE (uid = ? OR custom_uid = ?) AND id != ?')
       .get(customUid, customUid, req.user.id);
     if (dup) return res.status(409).json({ error: 'That Custom ID is already claimed' });
 
-    const cost = req.user.role === 'super_admin' ? 0 : renew ? 3000000 : 5000000;
+    const cost = req.user.role === 'super_admin' || hasGopGopCard(req.user) ? 0 : renew ? 3000000 : 5000000;
     try {
       const coinBalance = runInTransaction(db, () => {
         const bal =

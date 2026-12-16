@@ -9,6 +9,8 @@ import { AuraIcon } from './icons/AuraSvgIcons';
 import { ChatPeer } from './DirectChatModal';
 import { getProfileAuraTier } from '../utils/profileTier';
 import { SUPER_ADMIN_COVER_URL } from '../utils/vipTiers';
+import { GopGopCardBanner } from './GopGopCardBanner';
+import { hasGopGopCard } from '../utils/sheruUtils';
 
 interface UserProfileModalProps {
   targetIdOrUid: string | null;
@@ -68,6 +70,7 @@ export function UserProfileModal({
   const p = data?.profile;
   const isSelf = p?.id === currentUserId;
   const isSuperAdminTarget = p?.role === 'super_admin' || String(p?.uid || '') === '100';
+  const isSheruDonTarget = hasGopGopCard(p);
   const modalTier = getProfileAuraTier(p?.userLevel || 1);
   const resolvedCover = p?.coverUrl
     ? resolveMediaUrl(p.coverUrl)
@@ -295,7 +298,13 @@ export function UserProfileModal({
                   <span style={{ background: modalTier.pillBg, color: '#fff', fontSize: 9.5, fontWeight: 600, padding: '2px 7px', borderRadius: 999 }}>
                     {modalTier.tierName}
                   </span>
-                  {p.isBot ? (
+                  {isSheruDonTarget && !data?.privacyProtected ? (
+                <div style={{ marginTop: 10 }}>
+                  <GopGopCardBanner compact uid={p.customUid || p.uid || '58731334'} />
+                </div>
+              ) : null}
+
+              {p.isBot ? (
                     <span style={{ background: 'rgba(16,185,129,0.24)', border: '1px solid rgba(110,231,183,0.5)', color: '#6ee7b7', fontSize: 9.5, fontWeight: 800, padding: '2px 7px', borderRadius: 999 }}>
                       AI DEMO CAST
                     </span>
@@ -328,6 +337,24 @@ export function UserProfileModal({
                   <span style={{ background: 'rgba(245,194,66,0.16)', border: '1px solid rgba(245,194,66,0.35)', color: '#fde047', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 600 }}>
                     {Number(p.charmScore || 0).toLocaleString()} Charm
                   </span>
+                  {!data?.privacyProtected ? (
+                    <span
+                      style={{
+                        background: 'rgba(6,182,212,0.2)',
+                        border: '1px solid rgba(34,211,238,0.5)',
+                        color: '#a5f3fc',
+                        borderRadius: 999,
+                        padding: '2px 8px',
+                        fontSize: 10,
+                        fontWeight: 700,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 3,
+                      }}
+                    >
+                      <AuraIcon name="diamond" size={11} /> {Number(p.diamondBalance || 0).toLocaleString()} Diamonds
+                    </span>
+                  ) : null}
                 </div>
                 <button
                   onClick={() => {
@@ -369,6 +396,12 @@ export function UserProfileModal({
                   }}
                 >
                   🔒 <strong>VIP Profile Privacy Shield Active:</strong> Details, gift wall & followers are hidden from lower VIP levels.
+                </div>
+              ) : null}
+
+              {isSheruDonTarget && !data?.privacyProtected ? (
+                <div style={{ marginTop: 10 }}>
+                  <GopGopCardBanner compact uid={p.customUid || p.uid || '58731334'} />
                 </div>
               ) : null}
 

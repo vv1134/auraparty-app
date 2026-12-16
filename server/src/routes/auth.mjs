@@ -829,7 +829,10 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir, verifyGo
 
     res.json({
       privacyProtected: false,
-      profile: sanitizeUser(target, target.id === req.user.id, badges),
+      profile: {
+        ...sanitizeUser(target, target.id === req.user.id, badges),
+        diamondBalance: Number(target.diamond_balance || 0),
+      },
       agency,
       family,
       relationships: relationships.active,

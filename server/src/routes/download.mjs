@@ -6,8 +6,8 @@ import { SERVER_ROOT } from '../config.mjs';
 export const GITHUB_APK_RAW_URL = 'https://github.com/vv1134/auraparty-app/releases/latest/download/auraparty-app.apk';
 
 export function readReleaseMetadata(repoRoot) {
-  let versionName = '12.3.3';
-  let versionCode = 48;
+  let versionName = '12.4.0';
+  let versionCode = 49;
   let sizeMb = '18.8';
   const metaPath = path.join(repoRoot, 'android', 'india-store-metadata', 'metadata.json');
   try {

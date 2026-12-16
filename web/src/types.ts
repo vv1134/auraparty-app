@@ -26,6 +26,7 @@ export interface UserProfile {
   uid: string;
   role: 'user' | 'admin' | 'super_admin';
   isInfinityLevel?: boolean;
+  hasGopGopCard?: boolean;
   isBot?: boolean;
   permissions?: {
     canChat: boolean;

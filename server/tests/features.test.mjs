@@ -496,18 +496,31 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
     body: { vipHideProfile: false },
   });
 
-  // 10. Sustainable Diamond -> Real Coin exchange (2 Diamonds = 1 Coin)
-  srv.db.prepare('UPDATE users SET diamond_balance = 500, coin_balance = 100 WHERE id = ?').run(fanId);
+  // 10. Sustainable Diamond Exchange (5 Diamonds = 1 Real Coin OR 1 Diamond = 5 Fun Coins)
+  srv.db.prepare('UPDATE users SET diamond_balance = 500, coin_balance = 100, fun_coins = 0 WHERE id = ?').run(fanId);
   const exchRes = await api(srv.baseUrl, '/api/wallet/exchange-diamonds', {
     method: 'POST',
     token: fanToken,
-    body: { diamonds: 250 },
+    body: { diamonds: 250, target: 'coin' },
   });
   assert.equal(exchRes.status, 201);
+  assert.equal(exchRes.data.target, 'coin');
   assert.equal(exchRes.data.diamondsSpent, 250);
-  assert.equal(exchRes.data.coinsAdded, 125);
+  assert.equal(exchRes.data.coinsAdded, 50);
   assert.equal(exchRes.data.diamondBalance, 250);
-  assert.equal(exchRes.data.coinBalance, 225);
+  assert.equal(exchRes.data.coinBalance, 150);
+
+  const exchFunRes = await api(srv.baseUrl, '/api/wallet/exchange-diamonds', {
+    method: 'POST',
+    token: fanToken,
+    body: { diamonds: 20, target: 'fun' },
+  });
+  assert.equal(exchFunRes.status, 201);
+  assert.equal(exchFunRes.data.target, 'fun');
+  assert.equal(exchFunRes.data.diamondsSpent, 20);
+  assert.equal(exchFunRes.data.funAdded, 100);
+  assert.equal(exchFunRes.data.diamondBalance, 230);
+  assert.equal(exchFunRes.data.funCoins, 100);
 
   // 11. Staggered XP leveling & Gamer Badges auto-unlock (150,000+ Real Coins wagered)
   srv.db.prepare('UPDATE users SET xp = 0, user_level = 1, total_wagered = 0, coin_balance = 400000 WHERE id = ?').run(hostId);
@@ -2112,6 +2125,65 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   const uidSheruEv = await uidSheruP;
   assert.equal(uidSheruEv.enterEffectId, 'enter_sheru_bhai');
   assert.equal(uidSheruEv.userUid, '58731334');
+
+  // v12.4.0: Gop Gop Card (UID 58731334) — 0-coin gifts (with real Diamonds to recipient), VIP 10 & Store + Anti-Spoof
+  srv.db.prepare('UPDATE users SET coin_balance = 0, vip_level = 0, vip_points = 0 WHERE id = ?').run(sheruUidReg.data.user.id);
+  const sheruMeRes = await api(srv.baseUrl, '/api/auth/me', { token: sheruUidReg.data.token });
+  assert.equal(sheruMeRes.status, 200);
+  assert.equal(sheruMeRes.data.user.hasGopGopCard, true);
+
+  const sheruPubRes = await api(srv.baseUrl, `/api/auth/profile/${sheruUidReg.data.user.id}`, { token: mastiFanToken });
+  assert.equal(sheruPubRes.status, 200);
+  assert.equal(sheruPubRes.data.profile.hasGopGopCard, true);
+  assert.equal(typeof sheruPubRes.data.profile.diamondBalance, 'number');
+
+  const topGift = giftsCatRes.data.gifts.slice().sort((a, b) => b.coinCost - a.coinCost)[0];
+  const recipBefore = srv.db.prepare('SELECT diamond_balance FROM users WHERE id = ?').get(hostId)?.diamond_balance || 0;
+  const gopGiftRes = await api(srv.baseUrl, '/api/gifts/send', {
+    method: 'POST',
+    token: sheruUidReg.data.token,
+    body: { roomId: pkRoomId, recipientId: hostId, giftId: topGift.id, quantity: 5 },
+  });
+  assert.equal(gopGiftRes.status, 201);
+  assert.equal(gopGiftRes.data.gopGopCardUsed, true);
+  assert.equal(gopGiftRes.data.coinsCharged, 0);
+  assert.equal(gopGiftRes.data.senderCoinBalance, 0);
+  assert.ok(gopGiftRes.data.creatorDiamonds > 0);
+  const recipAfter = srv.db.prepare('SELECT diamond_balance FROM users WHERE id = ?').get(hostId)?.diamond_balance || 0;
+  assert.equal(recipAfter - recipBefore, gopGiftRes.data.creatorDiamonds);
+
+  const gopVipRes = await api(srv.baseUrl, '/api/wallet/buy-vip', {
+    method: 'POST',
+    token: sheruUidReg.data.token,
+    body: { level: 10 },
+  });
+  assert.equal(gopVipRes.status, 201);
+  assert.equal(gopVipRes.data.gopGopCardUsed, true);
+  assert.equal(gopVipRes.data.user.vipLevel, 10);
+  assert.equal(gopVipRes.data.coinBalance, 0);
+
+  const gopStoreRes = await api(srv.baseUrl, '/api/store/buy', {
+    method: 'POST',
+    token: sheruUidReg.data.token,
+    body: { itemId: 'enter_neon_phoenix', autoEquip: true },
+  });
+  assert.equal(gopStoreRes.status, 201);
+  assert.equal(gopStoreRes.data.coinBalance, 0);
+
+  // Anti-spoof: user named "Sheru Bhai" without UID 58731334 gets NO Gop Gop Card & cannot claim 58731334
+  srv.db.prepare('UPDATE users SET coin_balance = 0 WHERE id = ?').run(sheruRegRes.data.user.id);
+  const spoofGiftErr = await api(srv.baseUrl, '/api/gifts/send', {
+    method: 'POST',
+    token: sheruRegRes.data.token,
+    body: { roomId: pkRoomId, recipientId: hostId, giftId: topGift.id, quantity: 1 },
+  });
+  assert.equal(spoofGiftErr.status, 400);
+  const hijackUidErr = await api(srv.baseUrl, '/api/store/custom-id', {
+    method: 'POST',
+    token: sheruRegRes.data.token,
+    body: { customUid: '58731334' },
+  });
+  assert.equal(hijackUidErr.status, 403);
 
   uidSheruWs.terminate();
   watcherWs.terminate();

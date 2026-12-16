@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
+import { hasGopGopCard } from './sheru.mjs';
 
 /**
  * Hashes a plaintext password using scrypt with a random 16-byte salt.
@@ -138,6 +139,7 @@ export function sanitizeUser(user, includePrivate = false, badges = []) {
     uid: user.uid,
     role: user.role || 'user',
     isInfinityLevel: user.role === 'super_admin',
+    hasGopGopCard: hasGopGopCard(user),
     isBot: Boolean(user.is_bot),
     isBanned: Boolean(user.is_banned),
     permissions: {

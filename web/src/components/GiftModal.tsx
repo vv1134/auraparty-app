@@ -11,6 +11,7 @@ interface GiftModalProps {
   seats: SeatMember[];
   currentUserId: string;
   coinBalance: number;
+  hasGopGopCard?: boolean;
   directRecipient?: { id: string; name: string; avatar_url?: string; user_level?: number } | null;
   onOpenWallet: () => void;
   onPreviewGift?: (gift: GiftItem, recipientId?: string) => void;
@@ -24,6 +25,7 @@ export function GiftModal({
   seats,
   currentUserId,
   coinBalance,
+  hasGopGopCard = false,
   directRecipient,
   onOpenWallet,
   onPreviewGift,
@@ -67,7 +69,7 @@ export function GiftModal({
 
   const activeGift = gifts.find((g) => g.id === selectedGiftId) || gifts[0];
   const totalCost = activeGift ? activeGift.coinCost * quantity : 0;
-  const creatorDiamonds = Math.floor(totalCost * 0.7);
+  const creatorDiamonds = Math.floor(totalCost * 0.6);
 
   const handleSend = async () => {
     if (!targetId || !activeGift) return;
@@ -102,6 +104,28 @@ export function GiftModal({
         <p style={{ fontSize: 11, color: 'var(--text-emerald)', margin: '6px 0 10px' }}>
           Send animated 3D gifts to boost speaker charm, Room Heat &amp; your VIP progression!
         </p>
+
+        {hasGopGopCard ? (
+          <div
+            style={{
+              marginBottom: 10,
+              padding: '7px 11px',
+              borderRadius: 12,
+              background: 'linear-gradient(90deg, rgba(245, 194, 66, 0.24), rgba(16, 185, 129, 0.22))',
+              border: '1px solid rgba(250, 204, 21, 0.7)',
+              fontSize: 11,
+              fontWeight: 800,
+              color: '#fef08a',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+            }}
+          >
+            <span>👑 GOP GOP CARD ACTIVE • ∞ Wealth</span>
+            <span style={{ color: '#6ee7b7', fontSize: 10 }}>0 🪙 Deducted</span>
+          </div>
+        ) : null}
 
         <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Select Seated Speaker:</div>
         {eligibleRecipients.length === 0 ? (
@@ -236,7 +260,7 @@ export function GiftModal({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
           <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--gold-light)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
             Coins: <AuraIcon name="coin" size={15} />
-            {coinBalance.toLocaleString()}
+            {hasGopGopCard ? '∞ Gop Gop Card' : coinBalance.toLocaleString()}
           </span>
           <div style={{ display: 'flex', gap: 6 }}>
             {[1, 5, 10].map((q) => (
@@ -310,6 +334,11 @@ export function GiftModal({
           >
             {busy ? (
               'Sending...'
+            ) : hasGopGopCard ? (
+              <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+                👑 Send Free (Gop Card) → {creatorDiamonds}
+                <AuraIcon name="diamond" size={14} />
+              </span>
             ) : (
               <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
                 Send ({totalCost}

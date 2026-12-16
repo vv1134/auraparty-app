@@ -6,6 +6,7 @@ import { LiveStageCanvas } from '../components/LiveStageCanvas';
 import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
 import { StorePropArtwork } from '../components/StorePropArtwork';
 import { playEntranceFanfare } from '../utils/soundFx';
+import { hasGopGopCard } from '../utils/sheruUtils';
 
 interface StoreViewProps {
   user: UserProfile;
@@ -133,6 +134,7 @@ export function StoreView({
   };
 
   const isInfinityOwner = user.role === 'super_admin' || String(user.uid) === '100';
+  const isSheruGopHolder = hasGopGopCard(user);
   const ownedSet = new Set(inventory.map((i) => i.item_id));
   const filteredCatalog = catalog.filter((item) => {
     if (storeTab === 'backpack') {
@@ -233,7 +235,7 @@ export function StoreView({
       <div style={{ padding: '0 14px 8px', display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--gold-light)', fontWeight: 800 }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
           <AuraIcon name="coin" size={15} />
-          Coins: {user.coinBalance.toLocaleString()}
+          Coins: {isSheruGopHolder ? '∞ Gop Gop Card (0 🪙)' : user.coinBalance.toLocaleString()}
         </span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
           <AuraIcon name="backpack" size={15} />
@@ -283,7 +285,7 @@ export function StoreView({
                 }}
               >
                 <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-                  {isInfinityOwner ? 'Change ID (Free ∞)' : <>Change (<AuraIcon name="coin" size={13} />5,000,000)</>}
+                  {isInfinityOwner || isSheruGopHolder ? 'Change ID (Free ∞)' : <>Change (<AuraIcon name="coin" size={13} />5,000,000)</>}
                 </span>
               </button>
               <button
@@ -292,7 +294,7 @@ export function StoreView({
                 className="emerald-btn"
               >
                 <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-                  {isInfinityOwner ? 'Renew (Free ∞)' : <>Renew (<AuraIcon name="coin" size={13} />3,000,000)</>}
+                  {isInfinityOwner || isSheruGopHolder ? 'Renew (Free ∞)' : <>Renew (<AuraIcon name="coin" size={13} />3,000,000)</>}
                 </span>
               </button>
             </div>
@@ -379,7 +381,7 @@ export function StoreView({
                   </div>
                   <div style={{ fontSize: 11, color: '#fde047', fontWeight: 800, textAlign: 'center', marginBottom: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
                     <AuraIcon name="coin" size={13} />
-                    {item.coinCost.toLocaleString()} / {item.days}d
+                    {isSheruGopHolder ? `0 🪙 (Gop Card) / ${item.days}d` : `${item.coinCost.toLocaleString()} / ${item.days}d`}
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: item.vipRequired ? '1fr' : '1fr 1fr', gap: 6 }}>

@@ -4,6 +4,7 @@ import { OrnateHeader } from '../components/OrnateHeader';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { BadgeChip } from '../components/badges/BadgeChip';
 import { AuraIcon } from '../components/icons/AuraSvgIcons';
+import { DiamondExchangeModal } from '../components/DiamondExchangeModal';
 
 interface PayoutRecord {
   id: string;
@@ -44,11 +45,12 @@ interface WalletViewProps {
   onToast: (msg: string) => void;
 }
 
-export function WalletView({ onBack, onOpenIntegrationModal, onOpenBadges, onToast }: WalletViewProps) {
+export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOpenBadges, onToast }: WalletViewProps) {
   const [tab, setTab] = useState<'coin' | 'fun'>('coin');
   const [wallet, setWallet] = useState<WalletSummary | null>(null);
   const [recordsVisible, setRecordsVisible] = useState(false);
   const [ledgerRecords, setLedgerRecords] = useState<any[]>([]);
+  const [exchangeVisible, setExchangeVisible] = useState(false);
 
   const loadWallet = useCallback(async () => {
     const res = await apiRequest<WalletSummary>('/api/wallet');
@@ -111,6 +113,41 @@ export function WalletView({ onBack, onOpenIntegrationModal, onOpenBadges, onToa
       </div>
 
       <div className="scroll-area" style={{ padding: 14, background: 'var(--bg-light)', color: '#fff' }}>
+        <div
+          style={{
+            borderRadius: 16,
+            padding: '12px 14px',
+            background: 'linear-gradient(90deg, rgba(8,145,178,0.42), rgba(30,58,138,0.45))',
+            border: '1px solid rgba(34,211,238,0.45)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            marginBottom: 12,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+            <AuraIcon name="diamond" size={28} />
+            <div>
+              <div style={{ fontSize: 16, fontWeight: 900, color: '#ecfeff' }}>
+                {(wallet?.diamondBalance ?? 0).toLocaleString()}{' '}
+                <span style={{ fontSize: 11, fontWeight: 600, color: '#a5f3fc' }}>Creator Diamonds</span>
+              </div>
+              <div style={{ fontSize: 10, color: '#cffafe' }}>
+                5 💎 = 1 Real Coin • 1 💎 = 5 Fun Coins
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setExchangeVisible(true)}
+            className="gold-btn"
+            style={{ padding: '7px 12px', fontSize: 11, flexShrink: 0 }}
+          >
+            Exchange ⇄
+          </button>
+        </div>
+
         {tab === 'coin' ? (
           <>
             <div
@@ -283,6 +320,20 @@ export function WalletView({ onBack, onOpenIntegrationModal, onOpenBadges, onToa
           </div>
         </div>
       ) : null}
+
+      <DiamondExchangeModal
+        visible={exchangeVisible}
+        onClose={() => setExchangeVisible(false)}
+        diamondBalance={wallet?.diamondBalance ?? 0}
+        coinBalance={wallet?.coinBalance ?? 0}
+        funCoins={wallet?.funCoins ?? 0}
+        initialTarget={tab}
+        onSuccess={() => {
+          loadWallet().catch(() => {});
+          onRefreshUser();
+        }}
+        onToast={onToast}
+      />
     </div>
   );
 }

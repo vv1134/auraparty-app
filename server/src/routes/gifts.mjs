@@ -12,6 +12,7 @@ import {
 } from '../config.mjs';
 import { adjustBalance, applyFamilyXp, applyUserProgression, queryRoomTopGifters, recomputeRoomLevel, runInTransaction } from '../db.mjs';
 import { recordEventProgress } from '../eventsEngine.mjs';
+import { hasGopGopCard } from '../sheru.mjs';
 
 const sendGiftSchema = z.object({
   roomId: z.string().optional().default('direct'),
@@ -73,9 +74,11 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     const routedToAgencyOwner = Boolean(agencyRow && agencyRow.owner_id && agencyRow.owner_id !== recipient.id);
     const cycleMonth = currentCycleMonth();
 
+    const usingGopGopCard = hasGopGopCard(req.user);
     const totalCoins = gift.coinCost * quantity;
+    const coinsCharged = usingGopGopCard ? 0 : totalCoins;
     const creatorDiamonds = Math.floor(totalCoins * ECONOMY.CREATOR_SHARE_RATIO);
-    const platformCommissionCoins = totalCoins - creatorDiamonds;
+    const platformCommissionCoins = usingGopGopCard ? 0 : totalCoins - creatorDiamonds;
     const platformCommissionInr = Number(
       (platformCommissionCoins / ECONOMY.COINS_PER_INR).toFixed(2)
     );
@@ -88,10 +91,12 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
         const senderCoinBalance = adjustBalance(db, {
           userId: req.user.id,
           currency: 'COIN',
-          delta: -totalCoins,
-          txType: 'GIFT_SENT',
+          delta: -coinsCharged,
+          txType: usingGopGopCard ? 'GOP_GOP_GIFT' : 'GIFT_SENT',
           referenceId: refId,
-          note: `Sent ${quantity}x ${gift.name} to ${recipient.name}`,
+          note: usingGopGopCard
+            ? `👑 Gop Gop Card ∞: Sent ${quantity}x ${gift.name} (${totalCoins.toLocaleString()} Coins value) to ${recipient.name}`
+            : `Sent ${quantity}x ${gift.name} to ${recipient.name}`,
         });
 
         const recipientDiamondBalance = adjustBalance(db, {
@@ -244,7 +249,9 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
 
         const giftTier = getGiftAnimationTier(gift.coinCost, quantity);
         const msgId = `msg_${crypto.randomUUID()}`;
-        const msgText = `sent ${quantity}x ${gift.name} to ${recipient.name} (+${creatorDiamonds} Diamonds)`;
+        const msgText = usingGopGopCard
+          ? `sent ${quantity}x ${gift.name} to ${recipient.name} via 👑 Gop Gop Card (+${creatorDiamonds} Diamonds)`
+          : `sent ${quantity}x ${gift.name} to ${recipient.name} (+${creatorDiamonds} Diamonds)`;
         const meta = JSON.stringify({
           giftId: gift.id,
           giftName: gift.name,
@@ -252,6 +259,8 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
           giftTier,
           quantity,
           totalCoins,
+          coinsCharged,
+          gopGopCardUsed: usingGopGopCard,
           creatorDiamonds,
           senderLevel: nextLevel,
           senderVip: Math.max(req.user.vip_level, nextVip),
@@ -297,6 +306,8 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
 
         return {
           senderCoinBalance,
+          coinsCharged,
+          gopGopCardUsed: usingGopGopCard,
           recipientDiamondBalance,
           diamondRecipientId,
           routedToAgencyOwner,
@@ -376,6 +387,7 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
           recipientName: recipient.name,
           recipientAvatar: recipient.avatar_url,
           creatorDiamonds: txResult.creatorDiamonds,
+          gopGopCardUsed: usingGopGopCard,
         },
       });
     }
