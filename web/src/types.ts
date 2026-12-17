@@ -193,6 +193,9 @@ export interface StoreItem {
   previewEmoji: string;
   primaryColor: string;
   secondaryColor: string;
+  videoUrl?: string;
+  posterUrl?: string;
+  durationMs?: number;
 }
 
 export interface RoomRocket {

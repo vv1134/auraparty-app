@@ -1,3 +1,5 @@
+import { isVideoEntranceEffect } from './sheruUtils';
+
 const SOUND_KEY = 'auraparty_sound_enabled';
 const CLICK_SOUND_KEY = 'auraparty_click_sound_enabled';
 const EFFECTS_KEY = 'auraparty_effects_enabled';
@@ -542,7 +544,7 @@ const GIFT_SFX_MAP: Record<string, string> = {
  */
 export function playEntranceFanfare(enterEffectId = 'enter_hypercar') {
   if (!isSoundEnabled() || !isEffectsEnabled() || externalAudioDucked) return;
-  if (enterEffectId === 'enter_sheru_bhai') return;
+  if (isVideoEntranceEffect(enterEffectId)) return;
 
   const wav = ENTRANCE_SFX_MAP[enterEffectId] || '/assets/audio/sfx_royal_imperial.wav';
   playBundledWav(wav, 0.92);

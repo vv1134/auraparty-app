@@ -233,6 +233,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
           vip_level: client.user.vip_level || 0,
           user_level: client.user.user_level || 1,
           equipped_frame: client.user.equipped_frame || '',
+          equipped_enter_effect: client.user.equipped_enter_effect || '',
           equipped_badge: client.user.equipped_badge || '',
         });
       }
@@ -505,12 +506,28 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
         }
 
         const isSheruBhai = isSheruBhaiUser(ws.user);
+        const equippedEnter = String(ws.user.equipped_enter_effect || '').trim();
+        const isPremiumVideoEquipped = equippedEnter.startsWith('pventry_');
+        const enterEffectId = isPremiumVideoEquipped
+          ? equippedEnter
+          : isSheruBhai
+          ? 'enter_sheru_bhai'
+          : equippedEnter ||
+            (ws.user.vip_level > 0
+              ? `vip_enter_${Math.min(10, Number(ws.user.vip_level))}`
+              : ws.user.role === 'super_admin'
+              ? 'vip_enter_super_admin'
+              : 'welcome_aura_carpet');
         const entKey = `${room.id}:${user.id}`;
-        const lastEntMs = roomRecentEntrances.get(entKey) || 0;
-        const entranceCooldownMs = isSheruBhai ? 5000 : 60 * 1000;
-        const shouldBroadcastEntrance = !wasAlreadyInSameRoom && Date.now() - lastEntMs > entranceCooldownMs;
+        const prevEnt = roomRecentEntrances.get(entKey);
+        const lastEntMs = typeof prevEnt === 'number' ? prevEnt : prevEnt?.ts || 0;
+        const prevEffectId = typeof prevEnt === 'object' ? prevEnt?.effectId || '' : '';
+        const effectChanged = Boolean(prevEffectId && prevEffectId !== enterEffectId);
+        const entranceCooldownMs = isSheruBhai || isPremiumVideoEquipped ? 5000 : 60 * 1000;
+        const shouldBroadcastEntrance =
+          !wasAlreadyInSameRoom && (effectChanged || Date.now() - lastEntMs > entranceCooldownMs);
         if (shouldBroadcastEntrance) {
-          roomRecentEntrances.set(entKey, Date.now());
+          roomRecentEntrances.set(entKey, { ts: Date.now(), effectId: enterEffectId });
           const sysMsg = {
             id: `sys_${crypto.randomUUID()}`,
             room_id: room.id,
@@ -527,15 +544,6 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
             created_at: new Date().toISOString(),
           };
           broadcastToRoom(room.id, { type: 'chat_message', roomId: room.id, message: sysMsg });
-
-          const enterEffectId = isSheruBhai
-            ? 'enter_sheru_bhai'
-            : ws.user.equipped_enter_effect ||
-              (ws.user.vip_level > 0
-                ? `vip_enter_${Math.min(10, Number(ws.user.vip_level))}`
-                : ws.user.role === 'super_admin'
-                ? 'vip_enter_super_admin'
-                : 'welcome_aura_carpet');
           broadcastToRoom(room.id, {
             type: 'room_entrance',
             roomId: room.id,

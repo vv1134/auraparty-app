@@ -6,7 +6,7 @@ import { LiveStageCanvas } from '../components/LiveStageCanvas';
 import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
 import { StorePropArtwork } from '../components/StorePropArtwork';
 import { playEntranceFanfare } from '../utils/soundFx';
-import { hasGopGopCard } from '../utils/sheruUtils';
+import { formatMillionCoins, hasGopGopCard } from '../utils/sheruUtils';
 
 interface StoreViewProps {
   user: UserProfile;
@@ -19,6 +19,7 @@ interface StoreViewProps {
 
 const CATEGORIES: { id: string; label: string; icon: AuraIconName }[] = [
   { id: 'frames', label: 'Frames', icon: 'crown' },
+  { id: 'premium_entry', label: 'Premium Entry', icon: 'sparkles' },
   { id: 'enter_effect', label: 'Enter Effect', icon: 'sportscar' },
   { id: 'chat_card', label: 'Chat Information', icon: 'vip' },
   { id: 'chat_bubble', label: 'Chat Bubble', icon: 'message' },
@@ -71,27 +72,37 @@ export function StoreView({
     }
   }, [previewItem]);
 
-  const handleBuy = async (item: StoreItem, recipientId?: string) => {
+  const handleBuy = async (item: StoreItem, recipientId?: string, paymentMode: 'coins' | 'gop_card' = 'coins') => {
     setBusyId(item.id);
     try {
       if (item.vipRequired && !recipientId) {
         await apiRequest('/api/wallet/buy-vip', {
           method: 'POST',
-          body: { level: item.vipRequired },
+          body: { level: item.vipRequired, paymentMode },
         });
         await loadStore();
         onRefreshUser();
-        onToast(`👑 VIP ${item.vipRequired} & ${item.name} unlocked and equipped!`);
+        onToast(
+          paymentMode === 'gop_card'
+            ? `👑 Gop Gop Card unlocked VIP ${item.vipRequired} & ${item.name} (0 🪙)!`
+            : `👑 VIP ${item.vipRequired} & ${item.name} unlocked with Coins!`
+        );
         return;
       }
       await apiRequest('/api/store/buy', {
         method: 'POST',
-        body: { itemId: item.id, recipientId, autoEquip: !recipientId },
+        body: { itemId: item.id, recipientId, autoEquip: !recipientId, paymentMode },
       });
       await loadStore();
       onRefreshUser();
       setSendTargetItem(null);
-      onToast(recipientId ? `🎁 Sent ${item.name} to friend!` : `✅ Purchased & equipped ${item.name}!`);
+      onToast(
+        recipientId
+          ? `🎁 Sent ${item.name} to friend${paymentMode === 'gop_card' ? ' (Gop Card 0 🪙)' : ''}!`
+          : paymentMode === 'gop_card'
+          ? `👑 Gop Gop Card unlocked & equipped ${item.name} (0 🪙)!`
+          : `✅ Purchased & equipped ${item.name}!`
+      );
     } catch (err: any) {
       onToast(err.message || 'Purchase failed');
     } finally {
@@ -116,12 +127,12 @@ export function StoreView({
     }
   };
 
-  const handleCustomId = async (renew: boolean) => {
+  const handleCustomId = async (renew: boolean, paymentMode: 'coins' | 'gop_card' = 'coins') => {
     setBusyId('custom_id');
     try {
       await apiRequest('/api/store/custom-id', {
         method: 'POST',
-        body: { customUid: customUidInput.trim(), renew },
+        body: { customUid: customUidInput.trim(), renew, paymentMode },
       });
       await loadStore();
       onRefreshUser();
@@ -235,13 +246,65 @@ export function StoreView({
       <div style={{ padding: '0 14px 8px', display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--gold-light)', fontWeight: 800 }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
           <AuraIcon name="coin" size={15} />
-          Coins: {isSheruGopHolder ? '∞ Gop Gop Card (0 🪙)' : user.coinBalance.toLocaleString()}
+          Coins: {user.coinBalance.toLocaleString()}
+          {isSheruGopHolder ? ' • 👑 Gop Card ∞' : ''}
         </span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
           <AuraIcon name="backpack" size={15} />
           Owned Props: {inventory.length}
         </span>
       </div>
+
+      {category === 'premium_entry' ? (
+        <div
+          style={{
+            margin: '0 12px 10px',
+            padding: '10px 12px',
+            borderRadius: 14,
+            background: 'linear-gradient(135deg, rgba(147,51,234,0.28), rgba(217,119,6,0.24))',
+            border: '1px solid rgba(250, 204, 21, 0.55)',
+            fontSize: 11,
+            color: '#fef08a',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 4,
+          }}
+        >
+          <div style={{ fontWeight: 900, fontSize: 12.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <span>🎬 PREMIUM FULL-STAGE VIDEO ENTRIES</span>
+            <span style={{ fontSize: 10, color: '#a7f3d0' }}>50M • 100M • 150M 🪙</span>
+          </div>
+          <div style={{ color: '#e2e8f0', lineHeight: 1.35 }}>
+            Full-screen bottom stage video entry with top fade &amp; dialogue audio while room seats stay clearly visible!
+            {isSheruGopHolder
+              ? ' Choose Earned Coins OR your unlimited Gop Gop Card (0 🪙). Unequip anytime to use default Sheru Dialogue!'
+              : ''}
+          </div>
+          {isSheruGopHolder && equipped.premium_entry ? (
+            <button
+              type="button"
+              onClick={() => {
+                const activeItem = catalog.find((x) => x.id === equipped.premium_entry);
+                if (activeItem) handleEquip(activeItem, true);
+              }}
+              style={{
+                alignSelf: 'flex-start',
+                marginTop: 4,
+                padding: '4px 10px',
+                borderRadius: 999,
+                border: '1px solid #fde047',
+                background: 'rgba(15, 23, 42, 0.78)',
+                color: '#fde047',
+                fontSize: 10,
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              ↩ Switch Back to Sheru Default Dialogue
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="scroll-area" style={{ padding: '4px 12px 24px' }}>
         {/* Custom VIP ID Tab (Screenshot #9) */}
@@ -270,33 +333,46 @@ export function StoreView({
               placeholder="Enter 6-10 digits (e.g. 10000001)"
               style={{ textAlign: 'center', marginBottom: 12, fontWeight: 800 }}
             />
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <button
-                disabled={busyId === 'custom_id'}
-                onClick={() => handleCustomId(false)}
-                style={{
-                  background: '#fff',
-                  color: '#111',
-                  border: 'none',
-                  borderRadius: 999,
-                  padding: '10px',
-                  fontWeight: 900,
-                  cursor: 'pointer',
-                }}
-              >
-                <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-                  {isInfinityOwner || isSheruGopHolder ? 'Change ID (Free ∞)' : <>Change (<AuraIcon name="coin" size={13} />5,000,000)</>}
-                </span>
-              </button>
-              <button
-                disabled={busyId === 'custom_id'}
-                onClick={() => handleCustomId(true)}
-                className="emerald-btn"
-              >
-                <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-                  {isInfinityOwner || isSheruGopHolder ? 'Renew (Free ∞)' : <>Renew (<AuraIcon name="coin" size={13} />3,000,000)</>}
-                </span>
-              </button>
+            <div style={{ display: 'grid', gridTemplateColumns: isSheruGopHolder ? '1fr' : '1fr 1fr', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <button
+                  disabled={busyId === 'custom_id'}
+                  onClick={() => handleCustomId(false, 'coins')}
+                  style={{
+                    background: '#fff',
+                    color: '#111',
+                    border: 'none',
+                    borderRadius: 999,
+                    padding: '10px',
+                    fontWeight: 900,
+                    cursor: 'pointer',
+                    fontSize: 12,
+                  }}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+                    {isInfinityOwner ? 'Change ID (Free ∞)' : <>Change (<AuraIcon name="coin" size={13} />5M)</>}
+                  </span>
+                </button>
+                <button
+                  disabled={busyId === 'custom_id'}
+                  onClick={() => handleCustomId(true, 'coins')}
+                  className="emerald-btn"
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+                    {isInfinityOwner ? 'Renew (Free ∞)' : <>Renew (<AuraIcon name="coin" size={13} />3M)</>}
+                  </span>
+                </button>
+              </div>
+              {isSheruGopHolder ? (
+                <button
+                  disabled={busyId === 'custom_id'}
+                  onClick={() => handleCustomId(false, 'gop_card')}
+                  className="gold-btn"
+                  style={{ padding: '10px', fontSize: 12 }}
+                >
+                  👑 Claim / Change ID with Gop Gop Card (0 🪙 ∞)
+                </button>
+              ) : null}
             </div>
           </div>
         ) : filteredCatalog.length === 0 ? (
@@ -381,28 +457,28 @@ export function StoreView({
                   </div>
                   <div style={{ fontSize: 11, color: '#fde047', fontWeight: 800, textAlign: 'center', marginBottom: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
                     <AuraIcon name="coin" size={13} />
-                    {isSheruGopHolder ? `0 🪙 (Gop Card) / ${item.days}d` : `${item.coinCost.toLocaleString()} / ${item.days}d`}
+                    {`${formatMillionCoins(item.coinCost)} / ${item.days}d`}
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: item.vipRequired ? '1fr' : '1fr 1fr', gap: 6 }}>
-                    {!item.vipRequired ? (
-                      <button
-                        onClick={() => setSendTargetItem(item)}
-                        style={{
-                          background: 'rgba(255,255,255,0.12)',
-                          border: 'none',
-                          borderRadius: 999,
-                          padding: '7px 4px',
-                          color: '#fff',
-                          fontSize: 11,
-                          fontWeight: 800,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        Send
-                      </button>
-                    ) : null}
-                    {isOwned ? (
+                  {isOwned ? (
+                    <div style={{ display: 'grid', gridTemplateColumns: item.vipRequired ? '1fr' : '1fr 1fr', gap: 6 }}>
+                      {!item.vipRequired ? (
+                        <button
+                          onClick={() => setSendTargetItem(item)}
+                          style={{
+                            background: 'rgba(255,255,255,0.12)',
+                            border: 'none',
+                            borderRadius: 999,
+                            padding: '7px 4px',
+                            color: '#fff',
+                            fontSize: 11,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Send
+                        </button>
+                      ) : null}
                       <button
                         disabled={busyId === item.id}
                         onClick={() => handleEquip(item, isEquipped)}
@@ -419,10 +495,83 @@ export function StoreView({
                       >
                         {isEquipped ? 'Equipped ✓' : 'Equip'}
                       </button>
-                    ) : (
+                    </div>
+                  ) : isSheruGopHolder ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
+                        <button
+                          disabled={busyId === item.id}
+                          onClick={() => handleBuy(item, undefined, 'coins')}
+                          style={{
+                            background: 'linear-gradient(135deg, #22c55e, #059669)',
+                            border: 'none',
+                            borderRadius: 999,
+                            padding: '6px 4px',
+                            color: '#fff',
+                            fontSize: 10,
+                            fontWeight: 900,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {busyId === item.id ? '...' : `🪙 ${formatMillionCoins(item.coinCost)}`}
+                        </button>
+                        <button
+                          disabled={busyId === item.id}
+                          onClick={() => handleBuy(item, undefined, 'gop_card')}
+                          style={{
+                            background: 'linear-gradient(135deg, #fde047, #d97706)',
+                            border: 'none',
+                            borderRadius: 999,
+                            padding: '6px 4px',
+                            color: '#1c1003',
+                            fontSize: 10,
+                            fontWeight: 900,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {busyId === item.id ? '...' : '👑 Gop (0 🪙)'}
+                        </button>
+                      </div>
+                      {!item.vipRequired ? (
+                        <button
+                          onClick={() => setSendTargetItem(item)}
+                          style={{
+                            background: 'rgba(255,255,255,0.1)',
+                            border: '1px solid rgba(255,255,255,0.14)',
+                            borderRadius: 999,
+                            padding: '5px 4px',
+                            color: '#e2e8f0',
+                            fontSize: 10,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Send to Friend
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <div style={{ display: 'grid', gridTemplateColumns: item.vipRequired ? '1fr' : '1fr 1fr', gap: 6 }}>
+                      {!item.vipRequired ? (
+                        <button
+                          onClick={() => setSendTargetItem(item)}
+                          style={{
+                            background: 'rgba(255,255,255,0.12)',
+                            border: 'none',
+                            borderRadius: 999,
+                            padding: '7px 4px',
+                            color: '#fff',
+                            fontSize: 11,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Send
+                        </button>
+                      ) : null}
                       <button
                         disabled={busyId === item.id}
-                        onClick={() => handleBuy(item)}
+                        onClick={() => handleBuy(item, undefined, 'coins')}
                         style={{
                           background: 'linear-gradient(135deg, #fde047, #2ec96b)',
                           border: 'none',
@@ -436,8 +585,8 @@ export function StoreView({
                       >
                         {busyId === item.id ? '...' : 'Buy'}
                       </button>
-                    )}
-                  </div>
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -481,7 +630,7 @@ export function StoreView({
             <h3 style={{ margin: '6px 0 4px', fontSize: 18, color: '#fef08a' }}>{previewItem.name}</h3>
             <p style={{ fontSize: 12, color: '#cbd5e1', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, marginBottom: 14 }}>
               Tier <strong style={{ color: '#fde047' }}>{previewItem.tier}</strong> • {previewItem.days} Days • <AuraIcon name="coin" size={14} />
-              <strong>{previewItem.coinCost}</strong>
+              <strong>{previewItem.coinCost.toLocaleString()}</strong>
             </p>
             {previewItem.category === 'enter_effect' ? (
               <button
@@ -508,7 +657,7 @@ export function StoreView({
             <h3 style={{ margin: '0 0 10px', display: 'flex', alignItems: 'center', gap: 6 }}>
               <AuraIcon name="gift" size={18} />
               Send {sendTargetItem.name} (<AuraIcon name="coin" size={14} />
-              {sendTargetItem.coinCost})
+              {sendTargetItem.coinCost.toLocaleString()})
             </h3>
             {friends.map((f) => (
               <div
@@ -517,14 +666,32 @@ export function StoreView({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
+                  gap: 6,
                   padding: '8px 0',
                   borderBottom: '1px solid rgba(255,255,255,0.1)',
                 }}
               >
-                <span style={{ fontSize: 13, fontWeight: 700 }}>{f.name} (UID: {f.uid})</span>
-                <button onClick={() => handleBuy(sendTargetItem, f.id)} className="gold-btn" style={{ padding: '6px 12px', fontSize: 11 }}>
-                  Send
-                </button>
+                <span style={{ fontSize: 13, fontWeight: 700, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {f.name} (UID: {f.uid})
+                </span>
+                <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
+                  <button
+                    onClick={() => handleBuy(sendTargetItem, f.id, 'coins')}
+                    className="emerald-btn"
+                    style={{ padding: '6px 10px', fontSize: 11 }}
+                  >
+                    🪙 {formatMillionCoins(sendTargetItem.coinCost)}
+                  </button>
+                  {isSheruGopHolder ? (
+                    <button
+                      onClick={() => handleBuy(sendTargetItem, f.id, 'gop_card')}
+                      className="gold-btn"
+                      style={{ padding: '6px 10px', fontSize: 11 }}
+                    >
+                      👑 0 🪙
+                    </button>
+                  ) : null}
+                </div>
               </div>
             ))}
           </div>

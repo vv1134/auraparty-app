@@ -15,7 +15,12 @@ interface GiftModalProps {
   directRecipient?: { id: string; name: string; avatar_url?: string; user_level?: number } | null;
   onOpenWallet: () => void;
   onPreviewGift?: (gift: GiftItem, recipientId?: string) => void;
-  onSendGift: (payload: { recipientId: string; giftId: string; quantity: number }) => Promise<void>;
+  onSendGift: (payload: {
+    recipientId: string;
+    giftId: string;
+    quantity: number;
+    paymentMode?: 'coins' | 'gop_card';
+  }) => Promise<void>;
 }
 
 export function GiftModal({
@@ -51,6 +56,7 @@ export function GiftModal({
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedGiftId, setSelectedGiftId] = useState(gifts[0]?.id || 'gift_rose');
   const [quantity, setQuantity] = useState(1);
+  const [gopPayMode, setGopPayMode] = useState<'gop_card' | 'coins'>('gop_card');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -70,13 +76,19 @@ export function GiftModal({
   const activeGift = gifts.find((g) => g.id === selectedGiftId) || gifts[0];
   const totalCost = activeGift ? activeGift.coinCost * quantity : 0;
   const creatorDiamonds = Math.floor(totalCost * 0.6);
+  const effectiveGopMode = hasGopGopCard && gopPayMode === 'gop_card';
 
   const handleSend = async () => {
     if (!targetId || !activeGift) return;
     setBusy(true);
     setError('');
     try {
-      await onSendGift({ recipientId: targetId, giftId: activeGift.id, quantity });
+      await onSendGift({
+        recipientId: targetId,
+        giftId: activeGift.id,
+        quantity,
+        paymentMode: effectiveGopMode ? 'gop_card' : 'coins',
+      });
       onClose();
     } catch (err: any) {
       setError(err.message || 'Could not send gift');
@@ -109,21 +121,55 @@ export function GiftModal({
           <div
             style={{
               marginBottom: 10,
-              padding: '7px 11px',
+              padding: '8px 10px',
               borderRadius: 12,
-              background: 'linear-gradient(90deg, rgba(245, 194, 66, 0.24), rgba(16, 185, 129, 0.22))',
-              border: '1px solid rgba(250, 204, 21, 0.7)',
-              fontSize: 11,
-              fontWeight: 800,
-              color: '#fef08a',
+              background: 'linear-gradient(90deg, rgba(245, 194, 66, 0.2), rgba(16, 185, 129, 0.18))',
+              border: '1px solid rgba(250, 204, 21, 0.65)',
               display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 8,
+              flexDirection: 'column',
+              gap: 6,
             }}
           >
-            <span>👑 GOP GOP CARD ACTIVE • ∞ Wealth</span>
-            <span style={{ color: '#6ee7b7', fontSize: 10 }}>0 🪙 Deducted</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10.5, fontWeight: 800, color: '#fef08a' }}>
+              <span>👑 SHERU PAYMENT METHOD</span>
+              <span style={{ color: '#6ee7b7' }}>
+                {effectiveGopMode ? '0 🪙 (Unlimited)' : `Earned: ${coinBalance.toLocaleString()} 🪙`}
+              </span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+              <button
+                type="button"
+                onClick={() => setGopPayMode('gop_card')}
+                style={{
+                  padding: '6px 8px',
+                  borderRadius: 10,
+                  border: effectiveGopMode ? '1.5px solid #fde047' : '1px solid rgba(255,255,255,0.16)',
+                  background: effectiveGopMode ? 'rgba(245, 194, 66, 0.32)' : 'rgba(15, 23, 42, 0.5)',
+                  color: '#fff',
+                  fontSize: 11,
+                  fontWeight: 900,
+                  cursor: 'pointer',
+                }}
+              >
+                👑 Gop Card (0 🪙)
+              </button>
+              <button
+                type="button"
+                onClick={() => setGopPayMode('coins')}
+                style={{
+                  padding: '6px 8px',
+                  borderRadius: 10,
+                  border: !effectiveGopMode ? '1.5px solid #34d399' : '1px solid rgba(255,255,255,0.16)',
+                  background: !effectiveGopMode ? 'rgba(16, 185, 129, 0.3)' : 'rgba(15, 23, 42, 0.5)',
+                  color: '#fff',
+                  fontSize: 11,
+                  fontWeight: 900,
+                  cursor: 'pointer',
+                }}
+              >
+                🪙 Earned Coins
+              </button>
+            </div>
           </div>
         ) : null}
 
@@ -260,7 +306,7 @@ export function GiftModal({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
           <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--gold-light)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
             Coins: <AuraIcon name="coin" size={15} />
-            {hasGopGopCard ? '∞ Gop Gop Card' : coinBalance.toLocaleString()}
+            {effectiveGopMode ? '∞ Gop Card' : coinBalance.toLocaleString()}
           </span>
           <div style={{ display: 'flex', gap: 6 }}>
             {[1, 5, 10].map((q) => (
@@ -334,7 +380,7 @@ export function GiftModal({
           >
             {busy ? (
               'Sending...'
-            ) : hasGopGopCard ? (
+            ) : effectiveGopMode ? (
               <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
                 👑 Send Free (Gop Card) → {creatorDiamonds}
                 <AuraIcon name="diamond" size={14} />

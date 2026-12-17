@@ -4,6 +4,7 @@ import { AvatarDisplay } from './AvatarDisplay';
 import { formatUserLevelBadge, VipName } from './VipName';
 import { AuraIcon, AuraIconName } from './icons/AuraSvgIcons';
 import { LuxuryGiftArt } from './gifts/LuxuryGiftArt';
+import { isVideoEntranceEffect } from '../utils/sheruUtils';
 
 interface GiftAnimationOverlayProps {
   giftEvent: GiftAnimEvent | null;
@@ -649,7 +650,8 @@ function VideoStageCanvas({ activeKey, targetX, targetY, palette, lightning, int
 
 export function GiftAnimationOverlay({ giftEvent, entranceEvent: rawEntranceEvent }: GiftAnimationOverlayProps) {
   const [failedEnterId, setFailedEnterId] = useState('');
-  const entranceEvent = rawEntranceEvent && rawEntranceEvent.enterEffectId !== 'enter_sheru_bhai' ? rawEntranceEvent : null;
+  const entranceEvent =
+    rawEntranceEvent && !isVideoEntranceEffect(rawEntranceEvent.enterEffectId) ? rawEntranceEvent : null;
   const enterErr = Boolean(entranceEvent && failedEnterId === entranceEvent.id);
 
   const stageKey = giftEvent?.id || entranceEvent?.id || '';

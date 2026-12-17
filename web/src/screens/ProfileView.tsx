@@ -627,10 +627,10 @@ export function ProfileView({
                 <AuraIcon name="coin" size={30} />
                 <div style={{ textAlign: 'left' }}>
                   <div style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.1 }}>
-                    {isSheruDon ? '∞' : user.coinBalance.toLocaleString()}
+                    {user.coinBalance.toLocaleString()}
                   </div>
                   <div style={{ fontSize: 10, color: '#a7f3d0', fontWeight: 500, marginTop: 2 }}>
-                    {isSheruDon ? 'Gop Gop Wealth' : 'Real Coins'}
+                    {isSheruDon ? 'Earned Coins (∞ Gop Card)' : 'Real Coins'}
                   </div>
                 </div>
               </div>
@@ -1127,33 +1127,82 @@ export function ProfileView({
                       </button>
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                        <button
-                          type="button"
-                          disabled={vipBuyBusy}
-                          onClick={async () => {
-                            setVipBuyBusy(true);
-                            try {
-                              await apiRequest('/api/wallet/buy-vip', {
-                                method: 'POST',
-                                body: { level: cur.level },
-                              });
-                              onRefreshUser();
-                              onToast(`👑 Unlocked ${cur.name} & equipped VIP ${cur.level} Frame!`);
-                            } catch (err: any) {
-                              onToast(err.message || 'Not enough Real Coins for direct unlock');
-                            } finally {
-                              setVipBuyBusy(false);
-                            }
-                          }}
-                          className="gold-btn"
-                          style={{ width: '100%' }}
-                        >
-                          {vipBuyBusy
-                            ? 'Unlocking...'
-                            : isSheruDon
-                            ? `👑 Unlock VIP ${cur.level} Free (Gop Gop Card ∞)`
-                            : `👑 Unlock VIP ${cur.level} Now (${cur.coinThreshold.toLocaleString()} Coins)`}
-                        </button>
+                        {isSheruDon ? (
+                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                            <button
+                              type="button"
+                              disabled={vipBuyBusy}
+                              onClick={async () => {
+                                setVipBuyBusy(true);
+                                try {
+                                  await apiRequest('/api/wallet/buy-vip', {
+                                    method: 'POST',
+                                    body: { level: cur.level, paymentMode: 'coins' },
+                                  });
+                                  onRefreshUser();
+                                  onToast(`👑 Unlocked ${cur.name} with Earned Coins!`);
+                                } catch (err: any) {
+                                  onToast(err.message || 'Not enough Real Coins');
+                                } finally {
+                                  setVipBuyBusy(false);
+                                }
+                              }}
+                              className="emerald-btn"
+                              style={{ fontSize: 11, padding: '9px 6px' }}
+                            >
+                              {vipBuyBusy ? '...' : `🪙 ${(cur.coinThreshold / 1000000).toFixed(0)}M Coins`}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={vipBuyBusy}
+                              onClick={async () => {
+                                setVipBuyBusy(true);
+                                try {
+                                  await apiRequest('/api/wallet/buy-vip', {
+                                    method: 'POST',
+                                    body: { level: cur.level, paymentMode: 'gop_card' },
+                                  });
+                                  onRefreshUser();
+                                  onToast(`👑 Gop Gop Card unlocked VIP ${cur.level} (0 🪙)!`);
+                                } catch (err: any) {
+                                  onToast(err.message || 'Could not unlock VIP');
+                                } finally {
+                                  setVipBuyBusy(false);
+                                }
+                              }}
+                              className="gold-btn"
+                              style={{ fontSize: 11, padding: '9px 6px' }}
+                            >
+                              {vipBuyBusy ? '...' : `👑 Gop Card (0 🪙)`}
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={vipBuyBusy}
+                            onClick={async () => {
+                              setVipBuyBusy(true);
+                              try {
+                                await apiRequest('/api/wallet/buy-vip', {
+                                  method: 'POST',
+                                  body: { level: cur.level, paymentMode: 'coins' },
+                                });
+                                onRefreshUser();
+                                onToast(`👑 Unlocked ${cur.name} & equipped VIP ${cur.level} Frame!`);
+                              } catch (err: any) {
+                                onToast(err.message || 'Not enough Real Coins for direct unlock');
+                              } finally {
+                                setVipBuyBusy(false);
+                              }
+                            }}
+                            className="gold-btn"
+                            style={{ width: '100%' }}
+                          >
+                            {vipBuyBusy
+                              ? 'Unlocking...'
+                              : `👑 Unlock VIP ${cur.level} Now (${cur.coinThreshold.toLocaleString()} Coins)`}
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {

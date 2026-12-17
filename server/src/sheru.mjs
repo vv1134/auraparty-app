@@ -17,6 +17,26 @@ export function hasGopGopCard(user) {
 }
 
 /**
+ * Resolves whether an authenticated request is explicitly paying via Gop Gop Card (0 Coins)
+ * or Earned Real Coins, rejecting spoofs with HTTP 403.
+ */
+export function resolveSheruPaymentMode(user, requestedMode) {
+  const isGopHolder = hasGopGopCard(user);
+  if (requestedMode === 'gop_card') {
+    if (!isGopHolder) {
+      const err = new Error('Gop Gop Card is exclusive to Sheru Bhai (UID 58731334)');
+      err.statusCode = 403;
+      throw err;
+    }
+    return true;
+  }
+  if (requestedMode === 'coins') {
+    return false;
+  }
+  return isGopHolder;
+}
+
+/**
  * Checks whether a user should trigger Sheru Bhai's room entrance video overlay.
  */
 export function isSheruBhaiUser(user) {

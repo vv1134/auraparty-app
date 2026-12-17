@@ -12,13 +12,14 @@ import {
 } from '../config.mjs';
 import { adjustBalance, applyFamilyXp, applyUserProgression, queryRoomTopGifters, recomputeRoomLevel, runInTransaction } from '../db.mjs';
 import { recordEventProgress } from '../eventsEngine.mjs';
-import { hasGopGopCard } from '../sheru.mjs';
+import { resolveSheruPaymentMode } from '../sheru.mjs';
 
 const sendGiftSchema = z.object({
   roomId: z.string().optional().default('direct'),
   recipientId: z.string().min(1),
   giftId: z.string().min(1),
   quantity: z.number().int().min(1).max(99).optional().default(1),
+  paymentMode: z.enum(['coins', 'gop_card']).optional(),
 });
 
 /**
@@ -74,7 +75,12 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     const routedToAgencyOwner = Boolean(agencyRow && agencyRow.owner_id && agencyRow.owner_id !== recipient.id);
     const cycleMonth = currentCycleMonth();
 
-    const usingGopGopCard = hasGopGopCard(req.user);
+    let usingGopGopCard = false;
+    try {
+      usingGopGopCard = resolveSheruPaymentMode(req.user, parsed.data.paymentMode);
+    } catch (err) {
+      return res.status(err.statusCode || 403).json({ error: err.message });
+    }
     const totalCoins = gift.coinCost * quantity;
     const coinsCharged = usingGopGopCard ? 0 : totalCoins;
     const creatorDiamonds = Math.floor(totalCoins * ECONOMY.CREATOR_SHARE_RATIO);

@@ -608,10 +608,10 @@ export default function App() {
               setDirectGiftRecipient(null);
               setRoute({ name: 'wallet' });
             }}
-            onSendGift={async ({ recipientId, giftId, quantity }) => {
+            onSendGift={async ({ recipientId, giftId, quantity, paymentMode }) => {
               await apiRequest('/api/gifts/send', {
                 method: 'POST',
-                body: { roomId: 'direct', recipientId, giftId, quantity },
+                body: { roomId: 'direct', recipientId, giftId, quantity, paymentMode },
               });
               await refreshUser();
               showToast(`Sent gift to ${directGiftRecipient.name}!`);

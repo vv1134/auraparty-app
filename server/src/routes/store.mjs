@@ -4,12 +4,13 @@ import { z } from 'zod';
 import { STORE_CATALOG } from '../config.mjs';
 import { adjustBalance, getUserBadges, runInTransaction } from '../db.mjs';
 import { sanitizeUser } from '../auth.mjs';
-import { hasGopGopCard, isProtectedSheruUid } from '../sheru.mjs';
+import { hasGopGopCard, isProtectedSheruUid, resolveSheruPaymentMode } from '../sheru.mjs';
 
 const buySchema = z.object({
   itemId: z.string().min(1),
   recipientId: z.string().optional(),
   autoEquip: z.boolean().optional().default(true),
+  paymentMode: z.enum(['coins', 'gop_card']).optional(),
 });
 
 const equipSchema = z.object({
@@ -21,11 +22,13 @@ const equipSchema = z.object({
 const customIdSchema = z.object({
   customUid: z.string().trim().regex(/^[0-9]{6,10}$/, 'Custom ID must be 6 to 10 digits'),
   renew: z.boolean().optional().default(false),
+  paymentMode: z.enum(['coins', 'gop_card']).optional(),
 });
 
 const CATEGORY_COLUMN_MAP = {
   frames: 'equipped_frame',
   enter_effect: 'equipped_enter_effect',
+  premium_entry: 'equipped_enter_effect',
   chat_bubble: 'equipped_chat_bubble',
   mic_voice: 'equipped_mic_wave',
   chat_card: 'equipped_chat_card',
@@ -75,6 +78,9 @@ export function createStoreRouter({ db, requireAuth, notifyUser }) {
       equipped: {
         frames: req.user.equipped_frame || '',
         enter_effect: req.user.equipped_enter_effect || '',
+        premium_entry: String(req.user.equipped_enter_effect || '').startsWith('pventry_')
+          ? req.user.equipped_enter_effect
+          : '',
         chat_bubble: req.user.equipped_chat_bubble || '',
         mic_voice: req.user.equipped_mic_wave || '',
         chat_card: req.user.equipped_chat_card || '',
@@ -104,7 +110,12 @@ export function createStoreRouter({ db, requireAuth, notifyUser }) {
     const now = new Date(nowMs).toISOString();
     const expiresAt = new Date(nowMs + item.days * 86400000).toISOString();
     const refId = `store_${crypto.randomUUID()}`;
-    const usingGopGopCard = hasGopGopCard(req.user);
+    let usingGopGopCard = false;
+    try {
+      usingGopGopCard = resolveSheruPaymentMode(req.user, parsed.data.paymentMode);
+    } catch (err) {
+      return res.status(err.statusCode || 403).json({ error: err.message });
+    }
     const chargeCoins = usingGopGopCard ? 0 : item.coinCost;
 
     let result;
@@ -215,16 +226,22 @@ export function createStoreRouter({ db, requireAuth, notifyUser }) {
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0].message });
     }
-    const { customUid, renew } = parsed.data;
+    const { customUid, renew, paymentMode } = parsed.data;
     if (isProtectedSheruUid(customUid) && req.user.role !== 'super_admin' && !hasGopGopCard(req.user)) {
       return res.status(403).json({ error: 'Reserved Sovereign / Sheru Bhai UID cannot be claimed' });
+    }
+    let usingGopGopCard = false;
+    try {
+      usingGopGopCard = resolveSheruPaymentMode(req.user, paymentMode);
+    } catch (err) {
+      return res.status(err.statusCode || 403).json({ error: err.message });
     }
     const dup = db
       .prepare('SELECT id FROM users WHERE (uid = ? OR custom_uid = ?) AND id != ?')
       .get(customUid, customUid, req.user.id);
     if (dup) return res.status(409).json({ error: 'That Custom ID is already claimed' });
 
-    const cost = req.user.role === 'super_admin' || hasGopGopCard(req.user) ? 0 : renew ? 3000000 : 5000000;
+    const cost = req.user.role === 'super_admin' || usingGopGopCard ? 0 : renew ? 3000000 : 5000000;
     try {
       const coinBalance = runInTransaction(db, () => {
         const bal =

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { AGENCY_SALARY_TIERS, COIN_PACKAGES, ECONOMY, VIP_TIERS } from '../config.mjs';
 import { adjustBalance, getUserBadges, runInTransaction, syncUserVipAndFrames } from '../db.mjs';
 import { sanitizeUser } from '../auth.mjs';
-import { hasGopGopCard } from '../sheru.mjs';
+import { hasGopGopCard, resolveSheruPaymentMode } from '../sheru.mjs';
 import {
   createCashfreeOrder,
   initiateCashfreePayout,
@@ -606,7 +606,12 @@ export function createWalletRouter({ db, config, requireAuth }) {
     if ((req.user.vip_level || 0) >= tier.level) {
       return res.status(409).json({ error: `You already hold VIP ${req.user.vip_level}` });
     }
-    const usingGopGopCard = hasGopGopCard(req.user);
+    let usingGopGopCard = false;
+    try {
+      usingGopGopCard = resolveSheruPaymentMode(req.user, req.body?.paymentMode);
+    } catch (err) {
+      return res.status(err.statusCode || 403).json({ error: err.message });
+    }
     const vipCost = usingGopGopCard ? 0 : tier.coinThreshold;
     const now = new Date().toISOString();
     const refId = `vip_${tier.level}_${Date.now()}`;
@@ -625,9 +630,13 @@ export function createWalletRouter({ db, config, requireAuth }) {
         });
         const pointsNeeded = Math.max(0, tier.coinThreshold - Number(req.user.vip_points || 0));
         const vipState = syncUserVipAndFrames(db, req.user.id, pointsNeeded, tier.level, now);
+        const curEnter = String(req.user.equipped_enter_effect || '');
+        const nextEnter = curEnter.startsWith('pventry_')
+          ? curEnter
+          : tier.enterEffectId || `vip_enter_${tier.level}`;
         db.prepare('UPDATE users SET equipped_frame = ?, equipped_enter_effect = ? WHERE id = ?').run(
           tier.frameId,
-          tier.enterEffectId || `vip_enter_${tier.level}`,
+          nextEnter,
           req.user.id
         );
         db.prepare(

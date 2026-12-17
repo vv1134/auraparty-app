@@ -2185,6 +2185,150 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   });
   assert.equal(hijackUidErr.status, 403);
 
+  // v12.5.0: Premium Video Entries (50M / 100M / 150M) + Sheru dual payment mode (Coins vs Gop Gop Card) + entry switch
+  const pvStoreCat = await api(srv.baseUrl, '/api/store', { token: sheruUidReg.data.token });
+  assert.equal(pvStoreCat.status, 200);
+  const pvModi = pvStoreCat.data.catalog.find((x) => x.id === 'pventry_modi');
+  const pvGandhi = pvStoreCat.data.catalog.find((x) => x.id === 'pventry_gandhi');
+  const pvJack = pvStoreCat.data.catalog.find((x) => x.id === 'pventry_jack');
+  assert.equal(pvModi?.coinCost, 50000000);
+  assert.equal(pvGandhi?.coinCost, 100000000);
+  assert.equal(pvJack?.coinCost, 150000000);
+
+  // Regular user cannot spoof paymentMode: 'gop_card'
+  const spoofGopStore = await api(srv.baseUrl, '/api/store/buy', {
+    method: 'POST',
+    token: mastiFanToken,
+    body: { itemId: 'pventry_modi', paymentMode: 'gop_card' },
+  });
+  assert.equal(spoofGopStore.status, 403);
+  const spoofGopGift = await api(srv.baseUrl, '/api/gifts/send', {
+    method: 'POST',
+    token: mastiFanToken,
+    body: { roomId: pkRoomId, recipientId: hostId, giftId: 'gift_rose', quantity: 1, paymentMode: 'gop_card' },
+  });
+  assert.equal(spoofGopGift.status, 403);
+
+  // Sheru trying paymentMode: 'coins' at 0 Coins fails safely (must earn coins for coin mode)
+  const sheruZeroCoinTry = await api(srv.baseUrl, '/api/store/buy', {
+    method: 'POST',
+    token: sheruUidReg.data.token,
+    body: { itemId: 'pventry_modi', paymentMode: 'coins' },
+  });
+  assert.equal(sheruZeroCoinTry.status, 400);
+
+  // Seed 100M earned Coins for Sheru -> Coins purchase deducts 50M; Gop Card purchase deducts 0; Coins gift deducts gift cost
+  srv.db.prepare('UPDATE users SET coin_balance = 100000000 WHERE id = ?').run(sheruUidReg.data.user.id);
+  const sheruCoinBuy = await api(srv.baseUrl, '/api/store/buy', {
+    method: 'POST',
+    token: sheruUidReg.data.token,
+    body: { itemId: 'pventry_modi', paymentMode: 'coins', autoEquip: true },
+  });
+  assert.equal(sheruCoinBuy.status, 201);
+  assert.equal(sheruCoinBuy.data.coinBalance, 50000000);
+
+  const sheruCoinGift = await api(srv.baseUrl, '/api/gifts/send', {
+    method: 'POST',
+    token: sheruUidReg.data.token,
+    body: { roomId: pkRoomId, recipientId: hostId, giftId: 'gift_rose', quantity: 1, paymentMode: 'coins' },
+  });
+  assert.equal(sheruCoinGift.status, 201);
+  assert.equal(sheruCoinGift.data.gopGopCardUsed, false);
+  assert.ok(sheruCoinGift.data.senderCoinBalance < 50000000);
+  const balanceBeforeGopJack = sheruCoinGift.data.senderCoinBalance;
+
+  const sheruGopBuyJack = await api(srv.baseUrl, '/api/store/buy', {
+    method: 'POST',
+    token: sheruUidReg.data.token,
+    body: { itemId: 'pventry_jack', paymentMode: 'gop_card', autoEquip: true },
+  });
+  assert.equal(sheruGopBuyJack.status, 201);
+  assert.equal(sheruGopBuyJack.data.coinBalance, balanceBeforeGopJack);
+  assert.equal(sheruGopBuyJack.data.user.equippedEnterEffect, 'pventry_jack');
+
+  // Leave room explicitly (like navigating back to Store and re-entering room)
+  uidSheruWs.send(JSON.stringify({ type: 'leave_room' }));
+  await new Promise((r) => setTimeout(r, 60));
+  uidSheruWs.terminate();
+
+  // When Sheru equips pventry_jack -> WS emits 'pventry_jack'
+  const sheruJackWs = new WebSocket(
+    `${srv.baseUrl.replace('http://', 'ws://')}/ws?token=${encodeURIComponent(sheruUidReg.data.token)}`
+  );
+  t.after(() => {
+    try { sheruJackWs.terminate(); } catch {}
+  });
+  await new Promise((res, rej) => { sheruJackWs.once('open', res); sheruJackWs.once('error', rej); });
+  const jackEntranceP = new Promise((resolve, reject) => {
+    const tm = setTimeout(() => reject(new Error('Timeout waiting for pventry_jack room_entrance')), 2500);
+    watcherWs.on('message', (raw) => {
+      const ev = JSON.parse(String(raw));
+      if (ev.type === 'room_entrance' && ev.userId === sheruUidReg.data.user.id && ev.enterEffectId === 'pventry_jack') {
+        clearTimeout(tm);
+        resolve(ev);
+      }
+    });
+  });
+  sheruJackWs.send(JSON.stringify({ type: 'join_room', roomId: pkRoomId }));
+  const jackEv = await jackEntranceP;
+  assert.equal(jackEv.enterEffectId, 'pventry_jack');
+
+  // Unequip pventry_jack & re-enter -> falls back to default Sheru Dialogue ('enter_sheru_bhai')
+  const sheruUnequip = await api(srv.baseUrl, '/api/store/equip', {
+    method: 'POST',
+    token: sheruUidReg.data.token,
+    body: { itemId: 'pventry_jack', unequip: true },
+  });
+  assert.equal(sheruUnequip.status, 200);
+  assert.equal(sheruUnequip.data.user.equippedEnterEffect, '');
+  sheruJackWs.send(JSON.stringify({ type: 'leave_room' }));
+  await new Promise((r) => setTimeout(r, 60));
+  const fallbackSheruP = new Promise((resolve, reject) => {
+    const tm = setTimeout(() => reject(new Error('Timeout waiting for enter_sheru_bhai fallback')), 2500);
+    watcherWs.on('message', (raw) => {
+      const ev = JSON.parse(String(raw));
+      if (ev.type === 'room_entrance' && ev.userId === sheruUidReg.data.user.id && ev.enterEffectId === 'enter_sheru_bhai') {
+        clearTimeout(tm);
+        resolve(ev);
+      }
+    });
+  });
+  sheruJackWs.send(JSON.stringify({ type: 'join_room', roomId: pkRoomId }));
+  const fallbackEv = await fallbackSheruP;
+  assert.equal(fallbackEv.enterEffectId, 'enter_sheru_bhai');
+
+  // Regular user buys & equips pventry_gandhi -> WS emits 'pventry_gandhi'
+  srv.db.prepare('UPDATE users SET coin_balance = 150000000 WHERE id = ?').run(mastiFanId);
+  const fanBuyGandhi = await api(srv.baseUrl, '/api/store/buy', {
+    method: 'POST',
+    token: mastiFanToken,
+    body: { itemId: 'pventry_gandhi', autoEquip: true },
+  });
+  assert.equal(fanBuyGandhi.status, 201);
+  assert.equal(fanBuyGandhi.data.coinBalance, 50000000);
+  const fanGandhiWs = new WebSocket(
+    `${srv.baseUrl.replace('http://', 'ws://')}/ws?token=${encodeURIComponent(mastiFanToken)}`
+  );
+  t.after(() => {
+    try { fanGandhiWs.terminate(); } catch {}
+  });
+  await new Promise((res, rej) => { fanGandhiWs.once('open', res); fanGandhiWs.once('error', rej); });
+  const gandhiEntranceP = new Promise((resolve, reject) => {
+    const tm = setTimeout(() => reject(new Error('Timeout waiting for pventry_gandhi room_entrance')), 2500);
+    watcherWs.on('message', (raw) => {
+      const ev = JSON.parse(String(raw));
+      if (ev.type === 'room_entrance' && ev.userId === mastiFanId && ev.enterEffectId === 'pventry_gandhi') {
+        clearTimeout(tm);
+        resolve(ev);
+      }
+    });
+  });
+  fanGandhiWs.send(JSON.stringify({ type: 'join_room', roomId: pkRoomId }));
+  const gandhiEv = await gandhiEntranceP;
+  assert.equal(gandhiEv.enterEffectId, 'pventry_gandhi');
+
+  sheruJackWs.terminate();
+  fanGandhiWs.terminate();
   uidSheruWs.terminate();
   watcherWs.terminate();
   sheruWs.terminate();

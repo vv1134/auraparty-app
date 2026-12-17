@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StoreItem, UserProfile } from '../types';
 import { AvatarDisplay } from './AvatarDisplay';
 import { AuraIcon } from './icons/AuraSvgIcons';
+import { resolveVideoEntrance } from '../utils/sheruUtils';
 
 const STORE_PNG_ITEMS = new Set([
   'frame_royal_wings',
@@ -89,6 +90,80 @@ export function StorePropArtwork({ item, user, large = false }: StorePropArtwork
     return (
       <div style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <AvatarDisplay avatarUrl={user.avatarUrl} size={large ? 76 : 42} frameId={item.id} reserveFrameSpace={false} />
+      </div>
+    );
+  }
+
+  // 1b. Premium Full-Stage Video Entrances -> Poster Thumbnail in Grid + Real Video Playback on Stage Preview
+  if (item.category === 'premium_entry') {
+    const spec = resolveVideoEntrance(item.id);
+    if (large) {
+      return (
+        <div
+          style={{
+            position: 'relative',
+            zIndex: 2,
+            width: '100%',
+            height: 150,
+            borderRadius: 12,
+            overflow: 'hidden',
+            border: `1.5px solid ${item.secondaryColor || '#fde047'}`,
+            background: '#050814',
+          }}
+        >
+          <video
+            src={item.videoUrl || spec.videoUrl}
+            poster={item.posterUrl || spec.posterUrl}
+            autoPlay
+            loop
+            playsInline
+            controls
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              objectPosition: spec.objectPosition || 'center center',
+            }}
+          />
+        </div>
+      );
+    }
+    return (
+      <div
+        style={{
+          position: 'relative',
+          zIndex: 2,
+          width: '100%',
+          height: '100%',
+          overflow: 'hidden',
+        }}
+      >
+        <img
+          src={item.posterUrl || spec.posterUrl}
+          alt={item.name}
+          style={{
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            objectPosition: spec.objectPosition || 'center center',
+          }}
+        />
+        <span
+          style={{
+            position: 'absolute',
+            bottom: 4,
+            right: 4,
+            padding: '1px 6px',
+            borderRadius: 999,
+            background: 'rgba(15, 23, 42, 0.86)',
+            border: '1px solid #fde047',
+            color: '#fef08a',
+            fontSize: 8.5,
+            fontWeight: 900,
+          }}
+        >
+          🎬 VIDEO
+        </span>
       </div>
     );
   }
