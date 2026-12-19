@@ -1,5 +1,6 @@
 declare global {
   const __AURAPARTY_BUILD_ID__: string;
+  const __AURAPARTY_CLOUD_SERVER__: string;
 }
 
 export interface UserBadge {

@@ -51,7 +51,25 @@ Render provides a **Free Web Service** with automatic trusted **HTTPS (`https://
 
 ---
 
-## Option 3: Instant Local Wi-Fi HTTPS Testing (Right Now on Same Wi-Fi)
+## Option 3: Netlify CDN Frontend + Render Backend (Recommended Split Setup)
+
+Because Netlify hosts static/CDN frontends and does not run long-lived `ws` WebSocket rooms or SQLite, AuraParty uses **`netlify.toml`** at the repository root so the **Web Client (`web/dist`)** deploys on Netlify while real-time WebSockets (`wss://auraparty-app.onrender.com/ws`), REST APIs (`/api/*`), Postgres DB, and `/uploads` connect automatically to your live Render backend.
+
+### 1-Click GitHub Deploy on Netlify:
+1. Go to **https://app.netlify.com** → **Add new site** → **Import an existing project**.
+2. Choose **GitHub** and select **`vv1134/auraparty-app`**.
+3. Netlify automatically reads **`netlify.toml`** — leave all build fields as auto-detected:
+   - **Base directory**: *(blank / repo root)*
+   - **Build command**: `(command -v pnpm >/dev/null || npm install -g pnpm@12.22.0) && pnpm --dir web install --prod=false && pnpm --dir web run build`
+   - **Publish directory**: `web/dist`
+   - **Environment variables** (pre-filled via `netlify.toml`, change only if you move your backend):
+     - `NODE_VERSION` = `22`
+     - `VITE_CLOUD_SERVER_URL` = `https://auraparty-app.onrender.com`
+4. Click **Deploy site**. Once live, `https://<your-site>.netlify.app` automatically connects to Render (`https://auraparty-app.onrender.com`) with HTTPS + live Mic/WebRTC + WebSocket chatrooms.
+
+---
+
+## Option 4: Instant Local Wi-Fi HTTPS Testing (Right Now on Same Wi-Fi)
 
 Your running server already opens **both**:
 - Local Host Phone (no SSL warning): `http://localhost:4000`

@@ -1,7 +1,9 @@
 const TOKEN_KEY = 'auraparty_web_jwt';
 const RECOVERY_KEY = 'auraparty_recovery_blob';
 const SERVER_URL_KEY = 'auraparty_server_url';
-export const DEFAULT_CLOUD_SERVER = 'https://auraparty-app.onrender.com';
+const BAKED_CLOUD_SERVER =
+  typeof __AURAPARTY_CLOUD_SERVER__ !== 'undefined' ? __AURAPARTY_CLOUD_SERVER__.trim().replace(/\/+$/, '') : '';
+export const DEFAULT_CLOUD_SERVER = BAKED_CLOUD_SERVER || 'https://auraparty-app.onrender.com';
 
 declare global {
   interface Window {
@@ -72,10 +74,23 @@ export function isNativeAndroidApk(): boolean {
   );
 }
 
+export function isExternalStaticHost(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = (window.location.hostname || '').toLowerCase();
+  return (
+    host.endsWith('.netlify.app') ||
+    host.endsWith('.netlify.live') ||
+    host.endsWith('.vercel.app') ||
+    host.endsWith('.pages.dev') ||
+    host.endsWith('.github.io')
+  );
+}
+
 export function getServerBaseUrl(): string {
   const saved = readPersistent(SERVER_URL_KEY).trim().replace(/\/+$/, '');
   if (saved) return saved;
   if (isNativeAndroidApk()) return DEFAULT_CLOUD_SERVER;
+  if (BAKED_CLOUD_SERVER || isExternalStaticHost()) return DEFAULT_CLOUD_SERVER;
   return '';
 }
 

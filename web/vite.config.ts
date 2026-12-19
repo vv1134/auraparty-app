@@ -4,6 +4,13 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 const WEB_BUILD_ID = `ap_${Date.now()}`;
+const CLOUD_SERVER_OVERRIDE = (
+  process.env.VITE_CLOUD_SERVER_URL ||
+  process.env.VITE_API_BASE_URL ||
+  (process.env.NETLIFY === 'true' ? 'https://auraparty-app.onrender.com' : '')
+)
+  .trim()
+  .replace(/\/+$/, '');
 
 function writeBuildMetaPlugin() {
   let outDir = 'dist';
@@ -27,6 +34,7 @@ export default defineConfig({
   plugins: [react(), writeBuildMetaPlugin()],
   define: {
     __AURAPARTY_BUILD_ID__: JSON.stringify(WEB_BUILD_ID),
+    __AURAPARTY_CLOUD_SERVER__: JSON.stringify(CLOUD_SERVER_OVERRIDE),
   },
   server: {
     port: 5173,
