@@ -537,7 +537,25 @@ const GIFT_SFX_MAP: Record<string, string> = {
   gift_treasure_chest: '/assets/audio/sfx_jackpot.wav',
   gift_pegasus_wings: '/assets/audio/sfx_flower_bloom.wav',
   gift_golden_dragon: '/assets/audio/sfx_lion_roar.wav',
+  // Yari Royal Collection (Extracted MP3 / OGG SFX)
+  gift_yari_red_bag: '/assets/yari/audio/combo_nor.ogg',
+  gift_yari_gift_box: '/assets/yari/audio/combo_spec.ogg',
+  gift_yari_lucky_bag: '/assets/yari/audio/combo_spec.ogg',
+  gift_yari_treasure: '/assets/audio/sfx_jackpot.wav',
+  gift_yari_cp_ring: '/assets/yari/audio/become_cp_voice.mp3',
+  gift_yari_money_tree: '/assets/yari/audio/combo_spec.ogg',
 };
+
+export function playYariSfx(kind: 'cp' | 'pk' | 'combo' | 'combo_spec') {
+  if (!isSoundEnabled() || !isEffectsEnabled() || externalAudioDucked) return;
+  const map: Record<string, string> = {
+    cp: '/assets/yari/audio/become_cp_voice.mp3',
+    pk: '/assets/yari/audio/pk_start_voice.mp3',
+    combo: '/assets/yari/audio/combo_nor.ogg',
+    combo_spec: '/assets/yari/audio/combo_spec.ogg',
+  };
+  playBundledWav(map[kind], 0.85);
+}
 
 /**
  * Plays authentic DSP sound effects matched to VIP entrance vehicles & guardians (car V8 roar, lion roar, frost wolf howl).

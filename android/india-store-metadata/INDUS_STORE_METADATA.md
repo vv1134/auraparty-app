@@ -7,7 +7,7 @@ Ready-to-paste store listing metadata for **PhonePe Indus Appstore**, **Samsung 
 ## 1. App Identity & Technical Details
 - **App Name / Title:** `AuraParty - Voice Party & Games`
 - **Package Name (`applicationId`):** `com.auraparty.live`
-- **Current Version Name:** `12.5.0`
+- **Current Version Name:** `12.6.0`
 - **Current Version Code:** `50`
 - **Min Android SDK:** `24` (Android 7.0+)
 - **Target Android SDK:** `34` (APK) / `35` (Gradle `.aab`)

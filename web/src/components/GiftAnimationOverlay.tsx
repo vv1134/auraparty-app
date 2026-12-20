@@ -443,12 +443,20 @@ function resolveGiftChoreography(
       particleMode: 'rose_petal_bloom',
     };
   }
-  if (giftId === 'gift_golden_dragon' || giftId === 'gift_treasure_chest') {
+  if (giftId === 'gift_golden_dragon' || giftId === 'gift_treasure_chest' || giftId === 'gift_yari_treasure' || giftId === 'gift_yari_money_tree') {
     return {
       anim: 'royalCrownDescend',
       duration: giftId === 'gift_golden_dragon' ? '4.8s' : '4.2s',
-      motifLabel: giftId === 'gift_golden_dragon' ? 'GOLDEN DRAGON THUNDER!' : 'ROYAL TREASURE JACKPOT!',
+      motifLabel: giftId === 'gift_golden_dragon' ? 'GOLDEN DRAGON THUNDER!' : giftId === 'gift_yari_money_tree' ? 'YARI MONEY TREE JACKPOT!' : 'ROYAL TREASURE JACKPOT!',
       particleMode: 'royal_shower',
+    };
+  }
+  if (giftId === 'gift_yari_cp_ring') {
+    return {
+      anim: 'flowerBloom',
+      duration: '4.4s',
+      motifLabel: 'YARI ETERNAL CP RING!',
+      particleMode: 'rose_petal_bloom',
     };
   }
   if (['gift_crown', 'gift_palace', 'gift_castle', 'gift_villa', 'gift_gem', 'gift_ring', 'gift_necklace', 'gift_lion', 'gift_tiger', 'gift_peacock', 'gift_trophy', 'gift_medal', 'gift_diya', 'gift_lantern', 'gift_crescent'].includes(giftId)) {
@@ -466,6 +474,15 @@ function resolveGiftChoreography(
     particleMode: 'gift_rain',
   };
 }
+
+const YARI_GIFT_VIDEO_MAP: Record<string, string> = {
+  gift_yari_red_bag: '/assets/yari/effects/money_open_1.mp4',
+  gift_yari_lucky_bag: '/assets/yari/effects/money_open_2.mp4',
+  gift_yari_gift_box: '/assets/yari/effects/money_open_3.mp4',
+  gift_yari_treasure: '/assets/yari/effects/treasure_open_3.mp4',
+  gift_yari_cp_ring: '/assets/yari/effects/bg_cpring_dialog.mp4',
+  gift_yari_money_tree: '/assets/yari/effects/money_tree_level_3.mp4',
+};
 
 interface VideoStageFxProps {
   activeKey: string;
@@ -1144,6 +1161,27 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent: rawEntranceEven
               >
                 <LuxuryGiftArt giftId={giftEvent.giftId} size={heroSize} />
               </div>
+
+              {/* Yari Extracted MP4 Effect Layer (blended transparently over the stage) */}
+              {YARI_GIFT_VIDEO_MAP[giftEvent.giftId] ? (
+                <video
+                  src={YARI_GIFT_VIDEO_MAP[giftEvent.giftId]}
+                  autoPlay
+                  muted
+                  playsInline
+                  style={{
+                    position: 'absolute',
+                    inset: '10% 4%',
+                    width: '92%',
+                    height: '78%',
+                    objectFit: 'contain',
+                    mixBlendMode: 'screen',
+                    opacity: 0.94,
+                    pointerEvents: 'none',
+                    zIndex: 3,
+                  }}
+                />
+              ) : null}
 
               {/* Grand S / SS Showcase Hero (Kept for Hypercars, Dragons, Castles) */}
               {isGrand ? (

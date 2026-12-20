@@ -17,7 +17,7 @@ export const VIDEO_ENTRANCE_SPECS: Record<string, VideoEntranceSpec> = {
     title: 'Sheru Bhai Dialogue Entry',
     badgeLabel: '🦁 Sheru Bhai Entered',
     videoUrl: '/assets/media/sheru_entrance.mp4',
-    posterUrl: '/assets/art/gop_gop_card.jpg',
+    posterUrl: '/assets/art/ghop_card_front.jpg',
     durationMs: 16000,
     accentColor: '#fde047',
     objectPosition: 'center center',

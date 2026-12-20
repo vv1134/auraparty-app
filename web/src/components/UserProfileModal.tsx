@@ -298,13 +298,7 @@ export function UserProfileModal({
                   <span style={{ background: modalTier.pillBg, color: '#fff', fontSize: 9.5, fontWeight: 600, padding: '2px 7px', borderRadius: 999 }}>
                     {modalTier.tierName}
                   </span>
-                  {isSheruDonTarget && !data?.privacyProtected ? (
-                <div style={{ marginTop: 10 }}>
-                  <GopGopCardBanner compact uid={p.customUid || p.uid || '58731334'} />
-                </div>
-              ) : null}
-
-              {p.isBot ? (
+                  {p.isBot ? (
                     <span style={{ background: 'rgba(16,185,129,0.24)', border: '1px solid rgba(110,231,183,0.5)', color: '#6ee7b7', fontSize: 9.5, fontWeight: 800, padding: '2px 7px', borderRadius: 999 }}>
                       AI DEMO CAST
                     </span>

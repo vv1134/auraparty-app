@@ -2090,6 +2090,37 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.equal(sheruEntranceEv.enterEffectId, 'enter_sheru_bhai');
   assert.equal(sheruEntranceEv.userName, 'Sheru Bhai');
 
+  // v12.6.0: Verify auto-restored Sheru Bhai (UID 58731334) + Yari catalog & exclusive Gop Gop Card
+  const restoredSheruLogin = await api(srv.baseUrl, '/api/auth/login', {
+    method: 'POST',
+    body: { email: 'sheru@auraparty.app', password: process.env.SHERU_DEFAULT_PASSWORD || 'Sheru@58731334' },
+  });
+  assert.equal(restoredSheruLogin.status, 200);
+  assert.equal(restoredSheruLogin.data.user.uid, '58731334');
+  assert.equal(restoredSheruLogin.data.user.hasGopGopCard, true);
+  assert.equal(restoredSheruLogin.data.user.vipLevel, 10);
+  assert.equal(restoredSheruLogin.data.user.equippedEnterEffect, 'enter_sheru_bhai');
+
+  // Verify Yari Collection items exist in Store & Gift catalogs and can be equipped/sent
+  const yariStoreRes = await api(srv.baseUrl, '/api/store', { token: restoredSheruLogin.data.token });
+  assert.equal(yariStoreRes.status, 200);
+  assert.ok(yariStoreRes.data.catalog.some((x) => x.id === 'yari_rank_gold'));
+  assert.ok(yariStoreRes.data.catalog.some((x) => x.id === 'yari_card_black_gold'));
+  assert.ok(yariStoreRes.data.catalog.some((x) => x.id === 'theme_yari_palace'));
+  assert.ok(giftsCatRes.data.gifts.some((g) => g.id === 'gift_yari_treasure'));
+  assert.ok(giftsCatRes.data.gifts.some((g) => g.id === 'gift_yari_cp_ring'));
+
+  const yariEquipRes = await api(srv.baseUrl, '/api/store/equip', {
+    method: 'POST',
+    token: restoredSheruLogin.data.token,
+    body: { itemId: 'yari_card_black_gold' },
+  });
+  assert.equal(yariEquipRes.status, 200);
+  assert.equal(yariEquipRes.data.user.equippedChatCard, 'yari_card_black_gold');
+
+  // Free uid '58731334' from auto-seed so legacy test user sheruUidReg below can verify dynamic UID assignment
+  srv.db.prepare("DELETE FROM users WHERE id = 'usr_sheru_58731334'").run();
+
   // v12.3.3: Specific UID 58731334 triggers 'enter_sheru_bhai' regardless of display name
   const sheruUidReg = await api(srv.baseUrl, '/api/auth/register', {
     method: 'POST',

@@ -994,6 +994,71 @@ function ensureRoleColumnAndAdmin(db, config) {
       db.prepare("UPDATE users SET family_id = 'family_8888' WHERE id = ? AND (family_id IS NULL OR family_id = '')").run(adminId);
     }
   }
+
+  // Idempotent restore of Sheru Bhai (UID 58731334 — Exclusive GHOP GHOP BANK VIP Card holder)
+  {
+    const nowSheru = new Date().toISOString();
+    const farExpirySheru = '2099-12-31T23:59:59.000Z';
+    const existingSheru = db
+      .prepare("SELECT * FROM users WHERE uid = '58731334' OR custom_uid = '58731334' OR LOWER(email) = 'sheru@auraparty.app' LIMIT 1")
+      .get();
+
+    let sheruId = existingSheru?.id || null;
+    if (!existingSheru) {
+      sheruId = 'usr_sheru_58731334';
+      const sheruPassword = process.env.SHERU_DEFAULT_PASSWORD || 'Sheru@58731334';
+      db.prepare(
+        `INSERT INTO users (
+          id, uid, custom_uid, role, name, email, phone, password_hash, avatar_url, cover_url, country_code,
+          gender, age, bio, coin_balance, diamond_balance, gem_balance, fun_coins, fun_coins_claimed,
+          charm_score, vip_level, vip_points, user_level, xp, total_wagered, kyc_status, invite_code,
+          equipped_frame, equipped_enter_effect, equipped_badge, equipped_chat_card, equipped_theme, created_at
+        ) VALUES (?, '58731334', '', 'user', 'Sheru Bhai', 'sheru@auraparty.app', '+919873133400', ?, '/assets/avatars/avatar_overlord.jpg', '/assets/art/ghop_card_front.jpg', 'IN', 'male', 27, 'King of AuraParty • Exclusive GHOP GHOP BANK VIP Card Owner', 0, 0, 0, 0, 0, 0, 10, 400000000, 50, 240100000, 0, 'verified', 'SHERU1', 'vip_frame_10', 'enter_sheru_bhai', 'yari_svip_9', 'yari_card_black_gold', 'theme_yari_palace', ?)`
+      ).run(sheruId, hashPassword(sheruPassword), nowSheru);
+    } else {
+      // Ensure UID 58731334 stays locked to Sheru Bhai without resetting his live balances or profile edits
+      if (existingSheru.uid !== '58731334' && existingSheru.custom_uid !== '58731334') {
+        const clash = db.prepare("SELECT id FROM users WHERE uid = '58731334' AND id != ?").get(existingSheru.id);
+        if (clash) db.prepare('UPDATE users SET uid = ? WHERE id = ?').run(generateUid(db), clash.id);
+        db.prepare("UPDATE users SET uid = '58731334' WHERE id = ?").run(existingSheru.id);
+      }
+      if (Number(existingSheru.vip_level || 0) < 10) {
+        db.prepare('UPDATE users SET vip_level = 10, vip_points = MAX(vip_points, 400000000) WHERE id = ?').run(existingSheru.id);
+      }
+      if (!existingSheru.equipped_enter_effect) {
+        db.prepare("UPDATE users SET equipped_enter_effect = 'enter_sheru_bhai' WHERE id = ?").run(existingSheru.id);
+      }
+      if (!existingSheru.equipped_frame) {
+        db.prepare("UPDATE users SET equipped_frame = 'vip_frame_10' WHERE id = ?").run(existingSheru.id);
+      }
+    }
+
+    if (sheruId) {
+      const ensureSheruInv = (itemId, cat) => {
+        const ex = db.prepare('SELECT id FROM user_inventory WHERE user_id = ? AND item_id = ?').get(sheruId, itemId);
+        if (!ex) {
+          db.prepare(
+            `INSERT INTO user_inventory (id, user_id, item_id, category, expires_at, created_at)
+             VALUES (?, ?, ?, ?, ?, ?)`
+          ).run(`inv_sh_${crypto.randomUUID().slice(0, 8)}`, sheruId, itemId, cat, farExpirySheru, nowSheru);
+        }
+      };
+      ensureSheruInv('enter_sheru_bhai', 'enter_effect');
+      for (const item of STORE_CATALOG) {
+        if (item.storeType !== 'admin') ensureSheruInv(item.id, item.category);
+      }
+      for (const tier of VIP_TIERS) {
+        ensureSheruInv(tier.frameId, 'frames');
+        ensureSheruInv(tier.enterEffectId, 'enter_effect');
+      }
+      for (const bId of ['yari_svip_9', 'yari_royal_crown', 'yari_cp_eternal', 'vip_partner']) {
+        db.prepare(
+          `INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, granted_by, note, created_at)
+           VALUES (?, ?, ?, 'system', 'Sheru Bhai GHOP GHOP VIP', ?)`
+        ).run(`ub_sh_${crypto.randomUUID().slice(0, 8)}`, sheruId, bId, nowSheru);
+      }
+    }
+  }
 }
 
 export function syncUserVipAndFrames(db, userId, addedVipPoints = 0, minTargetLevel = 0, now = new Date().toISOString()) {

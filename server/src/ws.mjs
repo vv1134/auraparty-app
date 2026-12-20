@@ -596,7 +596,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
       if (msg.type === 'chat') {
         const freshPerms = db
           .prepare(
-            'SELECT is_banned, can_chat, vip_level, user_level, equipped_chat_bubble, equipped_frame, equipped_badge FROM users WHERE id = ?'
+            'SELECT is_banned, can_chat, vip_level, user_level, equipped_chat_bubble, equipped_chat_card, equipped_frame, equipped_badge FROM users WHERE id = ?'
           )
           .get(user.id);
         if (!freshPerms || freshPerms.is_banned || !freshPerms.can_chat) {
@@ -624,6 +624,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
         const now = new Date().toISOString();
         const meta = JSON.stringify({
           chatBubble: freshPerms.equipped_chat_bubble || '',
+          chatCard: freshPerms.equipped_chat_card || '',
           frame: freshPerms.equipped_frame || '',
           userLevel: freshPerms.user_level || 1,
         });
@@ -997,7 +998,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
           const isExplicitSticker = Boolean(msg.stickerId || rawId.startsWith('stk_') || msg.postChat === true);
           if (matchedSticker && isExplicitSticker && msg.postChat !== false) {
             const freshPerms = db
-              .prepare('SELECT is_banned, can_chat, vip_level, user_level, equipped_chat_bubble, equipped_frame, equipped_badge FROM users WHERE id = ?')
+              .prepare('SELECT is_banned, can_chat, vip_level, user_level, equipped_chat_bubble, equipped_chat_card, equipped_frame, equipped_badge FROM users WHERE id = ?')
               .get(user.id);
             const roomRow = db.prepare('SELECT id, host_id, public_chat_enabled FROM rooms WHERE id = ?').get(roomId);
             const controller = isRoomControllerWs(roomRow, user);
@@ -1009,6 +1010,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
                 stickerId: matchedSticker.id,
                 stickerLabel: matchedSticker.label,
                 chatBubble: freshPerms.equipped_chat_bubble || '',
+                chatCard: freshPerms.equipped_chat_card || '',
                 userLevel: freshPerms.user_level || 1,
               });
               db.prepare(

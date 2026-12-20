@@ -50,6 +50,13 @@ const STORE_PNG_ITEMS = new Set([
   'card_phantom_ss',
   'card_abyss_blue',
   'card_velvet_cp',
+  'yari_card_black_gold',
+  'yari_card_blue_tassels',
+  'yari_card_green_tassels',
+  'yari_card_orange_tassels',
+  'yari_card_pink_tassels',
+  'yari_card_purple_tassels',
+  'yari_card_lucky_tassels',
   'bubble_hayi_cyan',
   'bubble_royal_gold',
   'bubble_emerald_vip',
@@ -62,8 +69,19 @@ const STORE_PNG_ITEMS = new Set([
   'id_vip_gold_8',
 ]);
 
+const YARI_TASSEL_URL_MAP: Record<string, string> = {
+  yari_card_black_gold: '/assets/yari/tassels/black_gold_tassels.webp',
+  yari_card_blue_tassels: '/assets/yari/tassels/blue_tassels.webp',
+  yari_card_green_tassels: '/assets/yari/tassels/green_tassels.webp',
+  yari_card_orange_tassels: '/assets/yari/tassels/orange_tassels.webp',
+  yari_card_pink_tassels: '/assets/yari/tassels/pink_tassels.webp',
+  yari_card_purple_tassels: '/assets/yari/tassels/purple_tassels.png',
+  yari_card_lucky_tassels: '/assets/yari/tassels/lucky_gift_tassels.webp',
+};
+
 const THEME_BACKDROPS: Record<string, string> = {
   theme_imperial_damask: '/assets/art/damask_pattern.svg',
+  theme_yari_palace: '/assets/yari/tassels/yari_room_palace_bg.webp',
   theme_royal_empress: '/assets/art/theme_emperor.jpg',
   theme_royal_emperor: '/assets/art/theme_emperor.jpg',
   theme_sunset_highway: '/assets/art/theme_campfire.jpg',
@@ -174,7 +192,7 @@ export function StorePropArtwork({ item, user, large = false }: StorePropArtwork
     return (
       <div style={{ position: 'relative', width: ringSize, height: ringSize, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2 }}>
         <img
-          src={`/assets/store/${item.id}.png`}
+          src={YARI_TASSEL_URL_MAP[item.id] || `/assets/store/${item.id}.png`}
           alt={item.name}
           onError={() => setImgErr(true)}
           className="spin-slow"
@@ -209,7 +227,7 @@ export function StorePropArtwork({ item, user, large = false }: StorePropArtwork
     return (
       <div style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%' }}>
         <img
-          src={`/assets/store/${item.id}.png`}
+          src={YARI_TASSEL_URL_MAP[item.id] || `/assets/store/${item.id}.png`}
           alt={item.name}
           onError={() => setImgErr(true)}
           style={{

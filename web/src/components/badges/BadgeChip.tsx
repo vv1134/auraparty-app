@@ -12,6 +12,9 @@ const BADGE_PNG_MAP: Record<string, string> = {
   active_600: '/assets/store/badge_aura_legend.png',
   vip_partner: '/assets/store/badge_aura_legend.png',
   official_host: '/assets/store/badge_aura_legend.png',
+  yari_svip_9: '/assets/yari/svip/svip_9.png',
+  yari_royal_crown: '/assets/yari/badges/yari_crown_0.png',
+  yari_cp_eternal: '/assets/yari/badges/yari_cp_badge.png',
 };
 
 interface BadgeMeta {
@@ -120,6 +123,27 @@ const BADGE_META: Record<string, BadgeMeta> = {
     secondary: '#fef08a',
     text: '#fffbeb',
     symbol: 'crown',
+  },
+  yari_svip_9: {
+    label: 'YARI SVIP 9',
+    primary: '#b45309',
+    secondary: '#fde047',
+    text: '#fef08a',
+    symbol: 'crown',
+  },
+  yari_royal_crown: {
+    label: 'YARI CROWN #1',
+    primary: '#d97706',
+    secondary: '#fef08a',
+    text: '#fffbeb',
+    symbol: 'crown',
+  },
+  yari_cp_eternal: {
+    label: 'ETERNAL CP',
+    primary: '#be185d',
+    secondary: '#fbcfe8',
+    text: '#fdf2f8',
+    symbol: 'gem',
   },
 };
 

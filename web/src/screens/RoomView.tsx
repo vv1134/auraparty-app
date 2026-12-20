@@ -2034,6 +2034,8 @@ export function RoomView({
   );
   const wallpaperUrl = isRoomPhotoBg
     ? resolveMediaUrl(room?.logo_url)
+    : activeTheme.id === 'theme_yari_palace'
+    ? '/assets/yari/tassels/yari_room_palace_bg.webp'
     : activeTheme.id === 'theme_obsidian_lounge'
     ? '/assets/art/crest_lion.jpg'
     : activeTheme.id === 'theme_cyber_neon'
@@ -4017,9 +4019,13 @@ export function RoomView({
               <div
                 key={m.id}
                 style={{
-                  background: bubbleBg,
+                  background: meta.chatCard && String(meta.chatCard).startsWith('yari_card_')
+                    ? `linear-gradient(95deg, rgba(11,16,32,0.88), rgba(18,12,38,0.84)), url('/assets/yari/tassels/${String(meta.chatCard).replace('yari_card_', '') === 'black_gold' ? 'black_gold_tassels.webp' : String(meta.chatCard).replace('yari_card_', '') === 'lucky_tassels' ? 'lucky_gift_tassels.webp' : String(meta.chatCard).replace('yari_card_', '') === 'purple_tassels' ? 'purple_tassels.png' : `${String(meta.chatCard).replace('yari_card_', '')}.webp`}') center/cover`
+                    : bubbleBg,
                   border:
-                    meta.chatBubble === 'bubble_hayi_cyan'
+                    meta.chatCard && String(meta.chatCard).startsWith('yari_card_')
+                      ? '1.5px solid #fde047'
+                      : meta.chatBubble === 'bubble_hayi_cyan'
                       ? '1.5px solid #67e8f9'
                       : meta.chatBubble === 'bubble_royal_gold'
                       ? '2px double #fde047'

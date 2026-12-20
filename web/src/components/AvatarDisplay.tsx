@@ -61,6 +61,15 @@ const FRAME_LAYOUT: Record<string, { scale: number; cyPct: number }> = {
   frame_masti_angel_wings: { scale: 2.39, cyPct: 53.4 },
   frame_masti_flame_crown: { scale: 2.46, cyPct: 56.3 },
   frame_masti_sapphire_wings: { scale: 2.62, cyPct: 52.5 },
+  yari_rank_gold: { scale: 1.98, cyPct: 55 },
+  yari_rank_silver: { scale: 1.56, cyPct: 60 },
+  yari_rank_bronze: { scale: 1.56, cyPct: 60 },
+  yari_family_gold: { scale: 1.62, cyPct: 57 },
+  yari_family_azure: { scale: 1.62, cyPct: 57 },
+  yari_family_emerald: { scale: 1.62, cyPct: 57 },
+  yari_cp_left: { scale: 1.92, cyPct: 56 },
+  yari_cp_right: { scale: 1.92, cyPct: 56 },
+  yari_imperial_0: { scale: 1.68, cyPct: 53 },
 };
 
 export function getFrameClearance(frameId?: string, size = 44): { top: number; bottom: number; side: number } {
@@ -84,6 +93,18 @@ function resolveDefaultPortrait(avatarUrl?: string | null, fallback?: string): s
   return '/assets/avatars/avatar_prince.jpg';
 }
 
+const YARI_FRAME_URL_MAP: Record<string, string> = {
+  yari_rank_gold: '/assets/yari/frames/yari_rank_gold.png',
+  yari_rank_silver: '/assets/yari/frames/yari_rank_silver.png',
+  yari_rank_bronze: '/assets/yari/frames/yari_rank_bronze.png',
+  yari_family_gold: '/assets/yari/frames/yari_family_gold.png',
+  yari_family_azure: '/assets/yari/frames/yari_family_azure.png',
+  yari_family_emerald: '/assets/yari/frames/yari_family_emerald.png',
+  yari_cp_left: '/assets/yari/frames/yari_cp_left.png',
+  yari_cp_right: '/assets/yari/frames/yari_cp_right.png',
+  yari_imperial_0: '/assets/yari/frames/yari_imperial_0.png',
+};
+
 const STORE_FRAME_IMAGES = new Set([
   'frame_royal_wings',
   'frame_frost_crown',
@@ -106,6 +127,15 @@ const STORE_FRAME_IMAGES = new Set([
   'frame_masti_angel_wings',
   'frame_masti_flame_crown',
   'frame_masti_sapphire_wings',
+  'yari_rank_gold',
+  'yari_rank_silver',
+  'yari_rank_bronze',
+  'yari_family_gold',
+  'yari_family_azure',
+  'yari_family_emerald',
+  'yari_cp_left',
+  'yari_cp_right',
+  'yari_imperial_0',
 ]);
 
 const STORE_MIC_WAVE_IMAGES = new Set([
@@ -549,7 +579,7 @@ export function AvatarDisplay({
           const framePx = Math.round(size * 0.9 * lay.scale);
           return (
             <img
-              src={`/assets/store/${frameId}.png`}
+              src={(frameId && YARI_FRAME_URL_MAP[frameId]) || `/assets/store/${frameId}.png`}
               alt=""
               onError={() => setFrameImgErr(true)}
               style={{

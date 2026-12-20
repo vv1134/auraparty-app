@@ -234,6 +234,39 @@ export const BADGE_CATALOG = [
     color: '#fde047',
   },
   {
+    id: 'yari_svip_9',
+    name: 'Yari SVIP-9 Sovereign',
+    category: 'prestige',
+    coinFee: 25000000,
+    minMinutes: 0,
+    autoUnlock: false,
+    adminOnly: false,
+    desc: 'Extracted Yari SVIP-9 Supreme Royal crest emblem',
+    color: '#fde047',
+  },
+  {
+    id: 'yari_royal_crown',
+    name: 'Yari Royal Crown #1',
+    category: 'prestige',
+    coinFee: 15000000,
+    minMinutes: 0,
+    autoUnlock: false,
+    adminOnly: false,
+    desc: 'Top-Rank Yari Golden Crown badge',
+    color: '#facc15',
+  },
+  {
+    id: 'yari_cp_eternal',
+    name: 'Yari Eternal CP Bond',
+    category: 'prestige',
+    coinFee: 8000000,
+    minMinutes: 0,
+    autoUnlock: false,
+    adminOnly: false,
+    desc: 'Yari Forever Couple diamond heart emblem',
+    color: '#f472b6',
+  },
+  {
     id: 'active_30',
     name: 'Rising Star (30m)',
     category: 'milestone',
@@ -462,10 +495,19 @@ export const GIFT_CATALOG = [
   { id: 'gift_slipper', name: 'Golden Chappal', icon: '🩴', coinCost: 500000, category: 'Prank', tier: 'A' },
   { id: 'gift_water_splash', name: 'Crystal Splash', icon: '💦', coinCost: 800000, category: 'Prank', tier: 'A' },
   { id: 'gift_egg_splat', name: 'Golden Egg Splat', icon: '🥚', coinCost: 1200000, category: 'Prank', tier: 'S' },
+
+  // Yari Royal Collection (Extracted Video/SVGA Gifts & Lucky Pouches)
+  { id: 'gift_yari_red_bag', name: 'Yari Golden Red Envelop', icon: '🧧', coinCost: 1500000, category: 'Lucky', tier: 'A' },
+  { id: 'gift_yari_gift_box', name: 'Yari Ribbon Surprise Box', icon: '🎁', coinCost: 2500000, category: 'Classic', tier: 'A' },
+  { id: 'gift_yari_lucky_bag', name: 'Yari Fortune Lucky Pouch', icon: '💰', coinCost: 3500000, category: 'Lucky', tier: 'S' },
+  { id: 'gift_yari_treasure', name: 'Yari Royal Treasure Chest', icon: '👑', coinCost: 8000000, category: 'Luxury', tier: 'S' },
+  { id: 'gift_yari_cp_ring', name: 'Yari Eternal CP Ring', icon: '💍', coinCost: 12000000, category: 'Luxury', tier: 'SS' },
+  { id: 'gift_yari_money_tree', name: 'Yari Golden Money Tree', icon: '🌳', coinCost: 25000000, category: 'Grand', tier: 'SS' },
 ];
 
 export const ROOM_THEMES = [
   { id: 'theme_imperial_damask', name: 'Imperial Ruby Damask', bgTop: '#4a0816', bgBottom: '#2b040c', accent: '#f5c242' },
+  { id: 'theme_yari_palace', name: 'Yari Imperial Silk Lounge', bgTop: '#160b2e', bgBottom: '#2d124d', accent: '#fde047' },
   { id: 'emerald_palace', name: 'Emerald Crescent', bgTop: '#062c1e', bgBottom: '#0b4a33', accent: '#f3c14b' },
   { id: 'royal_gold', name: 'Royal Gold Gala', bgTop: '#332104', bgBottom: '#5a3a08', accent: '#ffd56a' },
   { id: 'midnight_sky', name: 'Midnight Star', bgTop: '#0d1536', bgBottom: '#1c2a63', accent: '#7cd4ff' },
@@ -574,6 +616,17 @@ export const STORE_CATALOG = [
   { id: 'frame_cyber_matrix', name: 'Emerald Cyber Tech', category: 'frames', storeType: 'store', tier: 'A', coinCost: 3000000, days: 7, previewEmoji: '💠', primaryColor: '#10b981', secondaryColor: '#22d3ee' },
   { id: 'frame_love_rose', name: 'Soulmate Rose Ring', category: 'frames', storeType: 'love', tier: 'A', coinCost: 2500000, days: 7, previewEmoji: '💖', primaryColor: '#ec4899', secondaryColor: '#fde047' },
 
+  // Yari Rank, Family & CP Frames Collection (9)
+  { id: 'yari_rank_gold', name: 'Yari #1 Champion Gold Crown', category: 'frames', storeType: 'store', tier: 'SS', coinCost: 18000000, days: 30, previewEmoji: '👑', primaryColor: '#f59e0b', secondaryColor: '#fef08a' },
+  { id: 'yari_rank_silver', name: 'Yari #2 Silver Glory Ring', category: 'frames', storeType: 'store', tier: 'S', coinCost: 10000000, days: 30, previewEmoji: '🥈', primaryColor: '#cbd5e1', secondaryColor: '#60a5fa' },
+  { id: 'yari_rank_bronze', name: 'Yari #3 Bronze Honor Ring', category: 'frames', storeType: 'store', tier: 'A', coinCost: 6000000, days: 30, previewEmoji: '🥉', primaryColor: '#d97706', secondaryColor: '#fde68a' },
+  { id: 'yari_family_gold', name: 'Yari Clan Sovereign Hex', category: 'frames', storeType: 'store', tier: 'SS', coinCost: 15000000, days: 30, previewEmoji: '🛡️', primaryColor: '#facc15', secondaryColor: '#fef08a' },
+  { id: 'yari_family_azure', name: 'Yari Clan Azure Hex', category: 'frames', storeType: 'store', tier: 'S', coinCost: 9000000, days: 30, previewEmoji: '🔷', primaryColor: '#3b82f6', secondaryColor: '#bae6fd' },
+  { id: 'yari_family_emerald', name: 'Yari Clan Copper Hex', category: 'frames', storeType: 'store', tier: 'A', coinCost: 5000000, days: 30, previewEmoji: '⚜️', primaryColor: '#ea580c', secondaryColor: '#fed7aa' },
+  { id: 'yari_cp_left', name: 'Yari Winged Heart Crown (L)', category: 'frames', storeType: 'love', tier: 'SS', coinCost: 16000000, days: 30, previewEmoji: '💝', primaryColor: '#f43f5e', secondaryColor: '#fde047' },
+  { id: 'yari_cp_right', name: 'Yari Winged Heart Crown (R)', category: 'frames', storeType: 'love', tier: 'SS', coinCost: 16000000, days: 30, previewEmoji: '💘', primaryColor: '#ec4899', secondaryColor: '#fde047' },
+  { id: 'yari_imperial_0', name: 'Yari Imperial Dynasty Wreath', category: 'frames', storeType: 'store', tier: 'SS', coinCost: 22000000, days: 30, previewEmoji: '🏆', primaryColor: '#facc15', secondaryColor: '#f97316' },
+
   // Premium Full-Stage Video Entrances (50M / 100M / 150M Real Coins)
   {
     id: 'pventry_modi',
@@ -637,6 +690,13 @@ export const STORE_CATALOG = [
   { id: 'card_phantom_ss', name: 'Imperial Phantom Card', category: 'chat_card', storeType: 'store', tier: 'SS', coinCost: 12000000, days: 7, previewEmoji: '🎴', primaryColor: '#6d28d9', secondaryColor: '#f5c242' },
   { id: 'card_abyss_blue', name: 'Deep Emerald Crest Card', category: 'chat_card', storeType: 'store', tier: 'A', coinCost: 3500000, days: 7, previewEmoji: '🪪', primaryColor: '#0f766e', secondaryColor: '#38bdf8' },
   { id: 'card_velvet_cp', name: 'Velvet Rose Couple Card', category: 'chat_card', storeType: 'love', tier: 'A', coinCost: 2500000, days: 7, previewEmoji: '💌', primaryColor: '#be185d', secondaryColor: '#fda4af' },
+  { id: 'yari_card_black_gold', name: 'Yari Black-Gold Sovereign Tassel', category: 'chat_card', storeType: 'store', tier: 'SS', coinCost: 14000000, days: 30, previewEmoji: '🖤', primaryColor: '#18181b', secondaryColor: '#facc15' },
+  { id: 'yari_card_blue_tassels', name: 'Yari Sapphire Silk Tassel', category: 'chat_card', storeType: 'store', tier: 'S', coinCost: 8000000, days: 30, previewEmoji: '💙', primaryColor: '#1d4ed8', secondaryColor: '#93c5fd' },
+  { id: 'yari_card_green_tassels', name: 'Yari Emerald Jade Tassel', category: 'chat_card', storeType: 'store', tier: 'A', coinCost: 5000000, days: 30, previewEmoji: '💚', primaryColor: '#047857', secondaryColor: '#6ee7b7' },
+  { id: 'yari_card_orange_tassels', name: 'Yari Amber Royal Tassel', category: 'chat_card', storeType: 'store', tier: 'A', coinCost: 5000000, days: 30, previewEmoji: '🧡', primaryColor: '#c2410c', secondaryColor: '#fde047' },
+  { id: 'yari_card_pink_tassels', name: 'Yari Blossom Romance Tassel', category: 'chat_card', storeType: 'love', tier: 'S', coinCost: 7500000, days: 30, previewEmoji: '🩷', primaryColor: '#be185d', secondaryColor: '#fbcfe8' },
+  { id: 'yari_card_purple_tassels', name: 'Yari Amethyst Mystic Tassel', category: 'chat_card', storeType: 'store', tier: 'S', coinCost: 9000000, days: 30, previewEmoji: '💜', primaryColor: '#6d28d9', secondaryColor: '#e9d5ff' },
+  { id: 'yari_card_lucky_tassels', name: 'Yari Fortune Lucky Tassel', category: 'chat_card', storeType: 'store', tier: 'SS', coinCost: 12000000, days: 30, previewEmoji: '🍀', primaryColor: '#b45309', secondaryColor: '#fef08a' },
 
   // Chat Bubbles (Screenshot #2)
   { id: 'bubble_hayi_cyan', name: 'Aura Tech Prism Bubble', category: 'chat_bubble', storeType: 'store', tier: 'B', coinCost: 1500000, days: 7, previewEmoji: '💬', primaryColor: '#0284c7', secondaryColor: '#67e8f9' },
@@ -662,6 +722,7 @@ export const STORE_CATALOG = [
   { id: 'theme_cyber_neon', name: 'Cyber Emerald Club', category: 'themes', storeType: 'store', tier: 'S', coinCost: 6000000, days: 7, previewEmoji: '⚡', primaryColor: '#042f2e', secondaryColor: '#22d3ee' },
   { id: 'theme_celestial_jade', name: 'Celestial Jade Pavilion', category: 'themes', storeType: 'store', tier: 'A', coinCost: 4000000, days: 7, previewEmoji: '🪷', primaryColor: '#064e3b', secondaryColor: '#fde047' },
   { id: 'theme_diamond_gala', name: 'Diamond Crystal Gala', category: 'themes', storeType: 'love', tier: 'S', coinCost: 7500000, days: 7, previewEmoji: '💠', primaryColor: '#1e1b4b', secondaryColor: '#93c5fd' },
+  { id: 'theme_yari_palace', name: 'Yari Imperial Silk Lounge', category: 'themes', storeType: 'store', tier: 'SS', coinCost: 16000000, days: 30, previewEmoji: '🏮', primaryColor: '#2d124d', secondaryColor: '#fde047' },
 
   // Custom VIP ID (Screenshot #9)
   { id: 'id_vip_gold_8', name: 'VIP Golden 8-Digit ID', category: 'custom_id', storeType: 'store', tier: 'S', coinCost: 5000000, days: 30, previewEmoji: '🆔', primaryColor: '#d97706', secondaryColor: '#fef08a' },
