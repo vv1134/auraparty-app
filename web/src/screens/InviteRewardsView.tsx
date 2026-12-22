@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { Check, RefreshCw } from 'lucide-react';
 import { apiRequest } from '../api';
+import { OrnateHeader } from '../components/OrnateHeader';
 import { DailyCheckinModal } from '../components/DailyCheckinModal';
 import { AvatarDisplay } from '../components/AvatarDisplay';
+import { LiveStageCanvas } from '../components/LiveStageCanvas';
+import { ErrorRetryCard, RewardsSkeleton } from '../components/AppSkeleton';
 import { AuraIcon } from '../components/icons/AuraSvgIcons';
 import { UserProfile } from '../types';
 import { formatUserLevelBadge, formatUserVipBadge } from '../components/VipName';
@@ -41,21 +44,37 @@ export function InviteRewardsView({
 }: InviteRewardsViewProps) {
   const [segment, setSegment] = useState<'coins' | 'privileges'>('coins');
   const [summary, setSummary] = useState<RewardsSummary | null>(null);
+  const [loadingSummary, setLoadingSummary] = useState(true);
+  const [summaryError, setSummaryError] = useState('');
+  const [copied, setCopied] = useState(false);
   const [checkinVisible, setCheckinVisible] = useState(false);
 
-  const loadSummary = useCallback(async () => {
-    const res = await apiRequest<RewardsSummary>('/api/rewards/summary');
-    setSummary(res);
-  }, []);
+  const loadSummary = useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent && !summary) {
+      setLoadingSummary(true);
+    }
+    setSummaryError('');
+    try {
+      const res = await apiRequest<RewardsSummary>('/api/rewards/summary');
+      setSummary(res);
+    } catch (err: any) {
+      setSummaryError(err?.message || 'Unable to load rewards');
+    } finally {
+      setLoadingSummary(false);
+    }
+  }, [summary]);
 
   useEffect(() => {
     loadSummary().catch(() => {});
-  }, [loadSummary]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleCopyInvite = async () => {
     const code = summary?.inviteCode || user.inviteCode;
     try {
       await navigator.clipboard.writeText(code);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
       onToast(`Invite code copied: ${code}`);
     } catch {
       onToast(`Share invite code: ${code}`);
@@ -63,65 +82,81 @@ export function InviteRewardsView({
   };
 
   return (
-    <div
-      className="scroll-area"
-      style={{
-        background: 'linear-gradient(180deg, #270944 0%, #16062d 55%, #0a0317 100%)',
-        padding: '14px 14px 86px',
-        color: '#fff',
-      }}
-    >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-        <span style={{ width: 24 }} />
-        <strong style={{ fontSize: 18, fontWeight: 700 }}>Invite &amp; Rewards Hub</strong>
-        <button
-          onClick={() => {
-            loadSummary();
-            onRefreshUser();
-          }}
-          style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}
-        >
-          <RefreshCw size={18} />
-        </button>
-      </div>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', position: 'relative', color: '#fff' }}>
+      <LiveStageCanvas variant="cosmic" density={16} />
+      <OrnateHeader
+        title="Invite & Rewards Hub"
+        rightElement={
+          <button
+            className="icon-btn-circle"
+            onClick={() => {
+              loadSummary({ silent: true });
+              onRefreshUser();
+              onToast('Rewards synced');
+            }}
+            title="Refresh"
+          >
+            <RefreshCw size={14} />
+          </button>
+        }
+      />
 
-      {/* 2 Segment Pills */}
       <div
+        className="scroll-area"
         style={{
-          display: 'flex',
-          background: 'rgba(0,0,0,0.35)',
-          borderRadius: 24,
-          padding: 4,
-          border: '1px solid rgba(255,255,255,0.12)',
-          marginBottom: 14,
+          padding: '12px 14px 86px',
+          position: 'relative',
+          zIndex: 1,
         }}
       >
-        {[
-          { key: 'coins', label: 'Real Coins' },
-          { key: 'privileges', label: 'VIP & Privileges' },
-        ].map((item) => {
-          const active = segment === item.key;
-          return (
-            <button
-              key={item.key}
-              onClick={() => setSegment(item.key as any)}
+        {loadingSummary && !summary ? (
+          <RewardsSkeleton />
+        ) : summaryError && !summary ? (
+          <ErrorRetryCard
+            title="Couldn't load Rewards Hub"
+            message={summaryError}
+            onRetry={() => loadSummary()}
+          />
+        ) : (
+          <>
+            {/* 2 Segment Pills */}
+            <div
               style={{
-                flex: 1,
-                padding: '8px 4px',
-                borderRadius: 20,
-                border: active ? '1px solid rgba(240,171,252,0.65)' : 'none',
-                background: active ? 'linear-gradient(90deg, #db2777, #9333ea)' : 'transparent',
-                color: active ? '#fff' : '#cbd5e1',
-                fontWeight: active ? 700 : 500,
-                fontSize: 12,
-                cursor: 'pointer',
+                display: 'flex',
+                background: 'rgba(0,0,0,0.35)',
+                borderRadius: 24,
+                padding: 4,
+                border: '1px solid rgba(255,255,255,0.12)',
+                marginBottom: 14,
               }}
             >
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
+              {[
+                { key: 'coins', label: 'Real Coins' },
+                { key: 'privileges', label: 'VIP & Privileges' },
+              ].map((item) => {
+                const active = segment === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    onClick={() => setSegment(item.key as any)}
+                    className="ap-tap"
+                    style={{
+                      flex: 1,
+                      padding: '8px 4px',
+                      borderRadius: 20,
+                      border: active ? '1px solid rgba(240,171,252,0.65)' : 'none',
+                      background: active ? 'linear-gradient(90deg, #db2777, #9333ea)' : 'transparent',
+                      color: active ? '#fff' : '#cbd5e1',
+                      fontWeight: active ? 700 : 500,
+                      fontSize: 12,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
 
       {/* Hero Treasure Card */}
       <div
@@ -286,20 +321,37 @@ export function InviteRewardsView({
 
         <button
           onClick={handleCopyInvite}
-          className="emerald-btn"
-          style={{ width: '100%', padding: '12px 16px', color: 'var(--gold-light)', fontSize: 15 }}
+          className="emerald-btn ap-tap"
+          style={{
+            width: '100%',
+            padding: '12px 16px',
+            color: 'var(--gold-light)',
+            fontSize: 14.5,
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+          }}
         >
-          Invite users (Copy Code) ↗
+          {copied ? (
+            <>
+              <Check size={16} />
+              <span>Invite Code Copied!</span>
+            </>
+          ) : (
+            <span>Invite Friends (Copy Code) ↗</span>
+          )}
         </button>
 
         <button
           onClick={onOpenWallet}
+          className="ap-tap"
           style={{
             width: '100%',
             background: 'none',
             border: 'none',
-            color: 'var(--emerald-mid)',
-            fontWeight: 800,
+            color: '#6ee7b7',
+            fontWeight: 700,
             fontSize: 13,
             marginTop: 10,
             cursor: 'pointer',
@@ -308,6 +360,9 @@ export function InviteRewardsView({
           Open Coin Wallet &amp; Recharges →
         </button>
       </div>
+          </>
+        )}
+      </div>
 
       <DailyCheckinModal
         visible={checkinVisible}
@@ -315,7 +370,7 @@ export function InviteRewardsView({
         streak={summary?.checkinStreak || 0}
         checkedInToday={summary?.checkedInToday || false}
         onSuccess={() => {
-          loadSummary().catch(() => {});
+          loadSummary({ silent: true }).catch(() => {});
           onRefreshUser();
         }}
       />

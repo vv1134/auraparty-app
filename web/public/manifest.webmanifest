@@ -1,0 +1,18 @@
+{
+  "name": "AuraParty — Live Voice & Games",
+  "short_name": "AuraParty",
+  "description": "Live voice party chatrooms, royal 3D gifting & multiplayer arena.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#070312",
+  "theme_color": "#16082e",
+  "icons": [
+    {
+      "src": "/assets/art/app_icon.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}

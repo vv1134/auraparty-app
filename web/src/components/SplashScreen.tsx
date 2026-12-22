@@ -2,18 +2,22 @@ import { Sparkles } from 'lucide-react';
 
 interface SplashScreenProps {
   statusText?: string;
+  progress?: number;
   slowNotice?: boolean;
   onRetryNow?: () => void;
 }
 
 /**
- * Full-bleed luxury AuraParty launch canvas synchronized pixel-for-pixel with MainActivity's native splash.
+ * Full-bleed luxury AuraParty launch canvas synchronized seamlessly with MainActivity's native splash.
  */
 export function SplashScreen({
-  statusText = 'Preparing royal stage...',
+  statusText = 'Initializing AuraParty...',
+  progress = 28,
   slowNotice = false,
   onRetryNow,
 }: SplashScreenProps) {
+  const pct = Math.max(8, Math.min(100, Math.round(progress)));
+
   return (
     <div
       style={{
@@ -28,11 +32,11 @@ export function SplashScreen({
         flexDirection: 'column',
         justifyContent: 'flex-end',
         alignItems: 'center',
-        padding: '24px 24px 48px',
+        padding: '24px 24px calc(44px + env(safe-area-inset-bottom, 0px))',
         userSelect: 'none',
       }}
     >
-      {/* Unified Gemini 9:16 3D Aura Halo Stage */}
+      {/* Unified 3D Aura Halo Stage */}
       <img
         src="/assets/art/splash_royal_v114.jpg"
         alt=""
@@ -54,31 +58,61 @@ export function SplashScreen({
           position: 'absolute',
           inset: 0,
           background:
-            'radial-gradient(circle at 50% 41%, rgba(245,194,66,0.08) 0%, rgba(3,13,11,0.18) 52%, rgba(3,13,11,0.88) 100%)',
+            'radial-gradient(circle at 50% 41%, rgba(245,194,66,0.08) 0%, rgba(3,13,11,0.22) 50%, rgba(3,13,11,0.92) 100%)',
           zIndex: 1,
           pointerEvents: 'none',
         }}
       />
 
-      {/* Subtle breathing ambient ring aligned over the 3D Aura Prism */}
+      {/* Breathing glow + precision orbital rings aligned over the 3D Aura Prism */}
       <div
         className="aura-breathe-glow"
         style={{
           position: 'absolute',
-          top: '34%',
+          top: '33%',
           left: '50%',
-          width: 210,
-          height: 210,
-          marginLeft: -105,
+          width: 220,
+          height: 220,
+          marginLeft: -110,
           borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(245,194,66,0.22) 0%, rgba(16,185,129,0.08) 45%, transparent 72%)',
+          background: 'radial-gradient(circle, rgba(245,194,66,0.24) 0%, rgba(16,185,129,0.09) 46%, transparent 72%)',
           filter: 'blur(18px)',
           zIndex: 1,
           pointerEvents: 'none',
         }}
       />
+      <div
+        className="ap-splash-orbit"
+        style={{
+          position: 'absolute',
+          top: '31%',
+          left: '50%',
+          width: 244,
+          height: 244,
+          marginLeft: -122,
+          borderRadius: '50%',
+          border: '1px dashed rgba(245, 194, 66, 0.22)',
+          zIndex: 1,
+          pointerEvents: 'none',
+        }}
+      />
+      <div
+        className="ap-splash-orbit-reverse"
+        style={{
+          position: 'absolute',
+          top: '34.5%',
+          left: '50%',
+          width: 196,
+          height: 196,
+          marginLeft: -98,
+          borderRadius: '50%',
+          border: '1px solid rgba(110, 231, 183, 0.16)',
+          zIndex: 1,
+          pointerEvents: 'none',
+        }}
+      />
 
-      {/* Clean Bottom-Anchored Flagship Typography & Seamless Shimmer Loader */}
+      {/* Flagship Bottom-Anchored Typography & Native Progress Capsule */}
       <div
         style={{
           position: 'relative',
@@ -94,7 +128,7 @@ export function SplashScreen({
         <div
           className="vip-name-shimmer"
           style={{
-            fontSize: 30,
+            fontSize: 31,
             fontWeight: 900,
             letterSpacing: '0.26em',
             paddingLeft: '0.26em',
@@ -115,66 +149,88 @@ export function SplashScreen({
             fontWeight: 700,
             letterSpacing: '0.22em',
             color: '#6ee7b7',
-            opacity: 0.92,
+            opacity: 0.94,
           }}
         >
           LIVE VOICE • ROYAL STAGE
         </div>
 
-        {/* Continuous smooth shimmer track */}
+        {/* Native App Progress Track */}
         <div
           style={{
-            width: 156,
-            height: 3.5,
+            width: 196,
+            height: 5,
             borderRadius: 999,
             background: 'rgba(110, 231, 183, 0.14)',
             overflow: 'hidden',
             marginTop: 22,
             position: 'relative',
-            boxShadow: 'inset 0 0 0 1px rgba(245, 194, 66, 0.18)',
+            boxShadow: 'inset 0 0 0 1px rgba(245, 194, 66, 0.22)',
           }}
         >
-          <div className="splash-sweep-bar" />
+          <div
+            style={{
+              width: `${pct}%`,
+              height: '100%',
+              borderRadius: 999,
+              background: 'linear-gradient(90deg, #d4961a 0%, #f5c242 55%, #fef0b8 100%)',
+              boxShadow: '0 0 12px rgba(245, 194, 66, 0.7)',
+              transition: 'width 0.34s cubic-bezier(0.22, 1, 0.36, 1)',
+              position: 'relative',
+              overflow: 'hidden',
+            }}
+          >
+            <div className="splash-sweep-bar" />
+          </div>
         </div>
 
         <div
           style={{
             marginTop: 12,
             fontSize: 11.5,
-            color: 'rgba(226, 232, 240, 0.82)',
-            fontWeight: 500,
-            letterSpacing: '0.02em',
+            color: 'rgba(241, 245, 249, 0.88)',
+            fontWeight: 600,
+            letterSpacing: '0.01em',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
           }}
         >
-          {statusText}
+          <span>{statusText}</span>
+          <span className="ap-loading-dots" style={{ display: 'inline-flex', gap: 3 }}>
+            <span />
+            <span />
+            <span />
+          </span>
         </div>
 
         {slowNotice ? (
           <div
+            className="ap-page-enter"
             style={{
               marginTop: 14,
               width: '100%',
-              background: 'rgba(6, 26, 20, 0.82)',
-              backdropFilter: 'blur(12px)',
-              border: '1px solid rgba(245, 194, 66, 0.38)',
-              borderRadius: 14,
-              padding: '10px 14px',
-              boxShadow: '0 10px 28px rgba(0, 0, 0, 0.48)',
+              background: 'rgba(6, 26, 20, 0.86)',
+              backdropFilter: 'blur(14px)',
+              border: '1px solid rgba(245, 194, 66, 0.42)',
+              borderRadius: 16,
+              padding: '11px 14px',
+              boxShadow: '0 12px 30px rgba(0, 0, 0, 0.55)',
             }}
           >
-            <div style={{ fontSize: 11.5, fontWeight: 700, color: '#fde68a', marginBottom: 4 }}>
-              Waking secure cloud node...
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#fde68a', marginBottom: 4 }}>
+              Waking secure cloud server...
             </div>
-            <div style={{ fontSize: 10.5, color: '#cbd5e1', lineHeight: 1.4, marginBottom: 8 }}>
-              First cold-start takes a few seconds. Tap retry to ping immediately.
+            <div style={{ fontSize: 10.5, color: '#cbd5e1', lineHeight: 1.4, marginBottom: 10 }}>
+              Establishing encrypted link. Tap below to retry immediately.
             </div>
             {onRetryNow ? (
               <button
                 type="button"
                 onClick={onRetryNow}
-                className="gold-btn"
+                className="gold-btn ap-tap"
                 style={{
-                  padding: '6px 16px',
+                  padding: '7px 18px',
                   fontSize: 11.5,
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -194,10 +250,10 @@ export function SplashScreen({
             fontSize: 9.5,
             fontWeight: 700,
             letterSpacing: '0.18em',
-            color: 'rgba(254, 240, 184, 0.42)',
+            color: 'rgba(254, 240, 184, 0.5)',
           }}
         >
-          VIP EDITION • v12.6.0
+          VIP EDITION • v13.0.0
         </div>
       </div>
     </div>

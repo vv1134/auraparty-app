@@ -2,6 +2,7 @@ import { Component, ErrorInfo, ReactNode, useCallback, useEffect, useState } fro
 import { apiRequest } from '../../api';
 import { UserProfile } from '../../types';
 import { AvatarDisplay } from '../AvatarDisplay';
+import { ErrorRetryCard, ListRowsSkeleton } from '../AppSkeleton';
 import { AuraIcon } from '../icons/AuraSvgIcons';
 import { LiveStageCanvas } from '../LiveStageCanvas';
 import { GreedyCatGame } from './GreedyCatGame';
@@ -183,12 +184,22 @@ export function GameCenterView({
   onToast,
 }: GameCenterViewProps) {
   const [summary, setSummary] = useState<GameSummaryResponse | null>(null);
+  const [loadingSummary, setLoadingSummary] = useState(true);
+  const [summaryError, setSummaryError] = useState('');
   const [activeGameId, setActiveGameId] = useState<string>(initialGameId || '');
   const [multiplayerGame, setMultiplayerGame] = useState<MultiplayerGameType | null>(null);
 
   const loadSummary = useCallback(async () => {
-    const res = await apiRequest<GameSummaryResponse>('/api/games/summary');
-    setSummary(res);
+    setLoadingSummary(true);
+    setSummaryError('');
+    try {
+      const res = await apiRequest<GameSummaryResponse>('/api/games/summary');
+      setSummary(res);
+    } catch (err: any) {
+      setSummaryError(err?.message || 'Unable to load Game Center');
+    } finally {
+      setLoadingSummary(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -315,6 +326,40 @@ export function GameCenterView({
   const stars = summary?.luckyStars || [];
   const games = summary?.games || [];
 
+  if ((loadingSummary || summaryError) && !summary) {
+    return (
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          flex: 1,
+          minHeight: 0,
+          width: '100%',
+          height: '100%',
+          background: 'linear-gradient(180deg, #270944 0%, #16062d 52%, #0a0317 100%)',
+          color: '#fff',
+          position: 'relative',
+        }}
+      >
+        <LiveStageCanvas variant="cosmic" density={24} />
+        <div style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'calc(12px + env(safe-area-inset-top, 0px)) 14px 12px' }}>
+          <button onClick={onBack} className="back-btn" style={{ color: '#fff' }}>‹</button>
+          <strong style={{ fontSize: 17, fontWeight: 700, color: '#f8fafc' }}>Game Center</strong>
+          <button onClick={onOpenWallet} className="gold-btn" style={{ padding: '5px 11px', fontSize: 11, fontWeight: 700 }}>
+            + Free Coins
+          </button>
+        </div>
+        <div className="scroll-area" style={{ position: 'relative', zIndex: 1, padding: '8px 12px 24px' }}>
+          {loadingSummary ? (
+            <ListRowsSkeleton rows={5} />
+          ) : (
+            <ErrorRetryCard title="Couldn't load Game Center" message={summaryError} onRetry={() => loadSummary()} />
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       style={{
@@ -332,7 +377,7 @@ export function GameCenterView({
       <LiveStageCanvas variant="cosmic" density={24} />
 
       {/* Top Bar */}
-      <div style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px' }}>
+      <div style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'calc(12px + env(safe-area-inset-top, 0px)) 14px 12px' }}>
         <button onClick={onBack} className="back-btn" style={{ color: '#fff' }}>‹</button>
         <strong style={{ fontSize: 17, fontWeight: 700, color: '#f8fafc' }}>Game Center</strong>
         <button

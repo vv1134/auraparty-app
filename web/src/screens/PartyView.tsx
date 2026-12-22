@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BarChart2, CheckSquare, Plus, Search, Share2, Trophy, Users, X } from 'lucide-react';
+import { CheckSquare, Loader2, Plus, Search, Share2, Trophy, Users, X } from 'lucide-react';
 import { apiRequest, resolveMediaUrl } from '../api';
 import { OrnateHeader } from '../components/OrnateHeader';
 import { DailyCheckinModal } from '../components/DailyCheckinModal';
@@ -9,6 +9,7 @@ import { LiveStageCanvas } from '../components/LiveStageCanvas';
 import { PullToRefresh } from '../components/PullToRefresh';
 import { AuraIdentityModal } from '../components/AuraIdentityModal';
 import { EventsHub } from '../components/EventsHub';
+import { ErrorRetryCard, PartySkeleton, SmartImage } from '../components/AppSkeleton';
 import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
 import { computeAuraProfile } from '../utils/profileTier';
 import { resizeImageToDataUrl } from '../utils/imageResize';
@@ -82,7 +83,10 @@ export function PartyView({
   const [headerTab, setHeaderTab] = useState<'mine' | 'party' | 'events'>('party');
   const [filterPill, setFilterPill] = useState<'popular' | 'new' | 'pk'>('popular');
   const [rooms, setRooms] = useState<RoomRow[]>([]);
+  const [loadingRooms, setLoadingRooms] = useState(true);
+  const [roomsError, setRoomsError] = useState('');
   const [createVisible, setCreateVisible] = useState(false);
+  const [creatingRoom, setCreatingRoom] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newAnnouncement, setNewAnnouncement] = useState('');
   const [newRules, setNewRules] = useState('1. Respect all guests. 2. Clean audio & chat. 3. Have fun!');
@@ -99,6 +103,7 @@ export function PartyView({
   const [lanHttpsUrls, setLanHttpsUrls] = useState<string[]>([]);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [searching, setSearching] = useState(false);
   const [searchResult, setSearchResult] = useState<{
     users: Array<{ id: string; uid: string; custom_uid?: string; name: string; avatar_url: string; user_level: number; vip_level: number }>;
     rooms: Array<{ id: string; room_code: string; title: string; host_name: string; logo_url?: string; host_avatar?: string; member_count: number }>;
@@ -108,12 +113,15 @@ export function PartyView({
     const q = searchQuery.trim();
     if (!q) {
       setSearchResult({ users: [], rooms: [] });
+      setSearching(false);
       return;
     }
+    setSearching(true);
     const timer = window.setTimeout(() => {
       apiRequest<{ users: any[]; rooms: any[] }>(`/api/auth/search?q=${encodeURIComponent(q)}`)
         .then((res) => setSearchResult({ users: res.users || [], rooms: res.rooms || [] }))
-        .catch(() => setSearchResult({ users: [], rooms: [] }));
+        .catch(() => setSearchResult({ users: [], rooms: [] }))
+        .finally(() => setSearching(false));
     }, 240);
     return () => window.clearTimeout(timer);
   }, [searchQuery]);
@@ -130,23 +138,36 @@ export function PartyView({
     setLanModalVisible(true);
   };
 
-  const loadRooms = useCallback(async () => {
-    const queryTab = headerTab === 'party' ? (filterPill === 'pk' ? 'popular' : filterPill) : headerTab === 'events' ? 'popular' : headerTab;
-    const [roomsRes, rewardRes] = await Promise.all([
-      apiRequest<{ rooms: RoomRow[] }>(`/api/rooms?tab=${queryTab}`),
-      apiRequest<{ checkedInToday: boolean }>('/api/rewards/summary'),
-    ]);
-    setRooms(roomsRes.rooms);
-    setCheckedInToday(rewardRes.checkedInToday);
-  }, [headerTab, filterPill]);
+  const loadRooms = useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) {
+      setLoadingRooms((prev) => prev || rooms.length === 0);
+    }
+    setRoomsError('');
+    try {
+      const queryTab = headerTab === 'party' ? (filterPill === 'pk' ? 'popular' : filterPill) : headerTab === 'events' ? 'popular' : headerTab;
+      const [roomsRes, rewardRes] = await Promise.all([
+        apiRequest<{ rooms: RoomRow[] }>(`/api/rooms?tab=${queryTab}`),
+        apiRequest<{ checkedInToday: boolean }>('/api/rewards/summary'),
+      ]);
+      setRooms(roomsRes.rooms);
+      setCheckedInToday(rewardRes.checkedInToday);
+    } catch (err: any) {
+      setRoomsError(err?.message || 'Unable to load party rooms');
+    } finally {
+      setLoadingRooms(false);
+    }
+  }, [headerTab, filterPill, rooms.length]);
 
   useEffect(() => {
+    setLoadingRooms(true);
     loadRooms().catch(() => {});
-  }, [loadRooms]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [headerTab, filterPill]);
 
   const handleCreateRoom = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTitle.trim()) return;
+    if (!newTitle.trim() || creatingRoom) return;
+    setCreatingRoom(true);
     try {
       const res = await apiRequest<{ room: RoomRow; invitedUser?: { name: string } | null }>('/api/rooms', {
         method: 'POST',
@@ -173,10 +194,12 @@ export function PartyView({
       if (res.invitedUser?.name) {
         onToast(`Sent 1v1 invite to ${res.invitedUser.name}!`);
       }
-      await loadRooms();
+      await loadRooms({ silent: true });
       onOpenRoom(res.room.id);
     } catch (err: any) {
       onToast(err.message);
+    } finally {
+      setCreatingRoom(false);
     }
   };
 
@@ -308,7 +331,7 @@ export function PartyView({
               </button>
             </div>
 
-            {searchQuery.trim() && (searchResult.users.length > 0 || searchResult.rooms.length > 0) ? (
+            {searchQuery.trim() && (searching || searchResult.users.length > 0 || searchResult.rooms.length > 0) ? (
               <div
                 style={{
                   marginTop: 6,
@@ -322,6 +345,12 @@ export function PartyView({
                   boxShadow: '0 12px 28px rgba(0,0,0,0.6)',
                 }}
               >
+                {searching && searchResult.users.length === 0 && searchResult.rooms.length === 0 ? (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 10, fontSize: 12, color: '#cbd5e1' }}>
+                    <Loader2 size={14} className="spin-slow" />
+                    <span>Searching AuraParty...</span>
+                  </div>
+                ) : null}
                 {searchResult.users.map((su) => (
                   <button
                     key={su.id}
@@ -330,6 +359,7 @@ export function PartyView({
                       setSearchOpen(false);
                       onOpenProfile?.(su.id);
                     }}
+                    className="ap-tap"
                     style={{
                       display: 'flex',
                       alignItems: 'center',
@@ -361,6 +391,7 @@ export function PartyView({
                       setSearchOpen(false);
                       onOpenRoom(sr.id);
                     }}
+                    className="ap-tap"
                     style={{
                       display: 'flex',
                       alignItems: 'center',
@@ -383,340 +414,379 @@ export function PartyView({
                   </button>
                 ))}
               </div>
+            ) : searchQuery.trim() && !searching ? (
+              <div
+                style={{
+                  marginTop: 6,
+                  background: 'rgba(14, 6, 30, 0.96)',
+                  border: '1px solid rgba(255, 255, 255, 0.12)',
+                  borderRadius: 12,
+                  padding: '10px 12px',
+                  fontSize: 12,
+                  color: '#94a3b8',
+                  textAlign: 'center',
+                }}
+              >
+                No users or rooms found for &ldquo;{searchQuery.trim()}&rdquo;
+              </div>
             ) : null}
           </div>
         ) : null}
 
-        {/* Screenshot-1 Clean Flagship Cosmic Promo & Wallet Banner */}
-        <button
-          onClick={() => onOpenFreeCoins?.()}
-          className="shimmer-card"
-          style={{
-            width: '100%',
-            background:
-              'linear-gradient(110deg, rgba(76, 29, 149, 0.92) 0%, rgba(126, 34, 206, 0.85) 52%, rgba(219, 39, 119, 0.78) 100%)',
-            borderRadius: 16,
-            padding: '10px 12px',
-            border: '1px solid rgba(216, 180, 254, 0.32)',
-            color: '#fff',
-            textAlign: 'left',
-            marginBottom: 12,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            boxShadow: '0 8px 24px rgba(10, 3, 24, 0.52)',
-          }}
-        >
-          <img
-            src="/assets/ui/icon_tiger_crest.png"
-            alt="AuraParty"
-            style={{
-              width: 50,
-              height: 50,
-              objectFit: 'contain',
-              filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.45))',
-              flexShrink: 0,
-            }}
-          />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: '-0.02em', color: '#fff' }}>
-              {!user.welcomeCoinsClaimed
-                ? 'Claim +1,000,000 Free Coins!'
-                : !user.funCoinsClaimed
-                ? 'Claim +10,000,000 Fun Coins!'
-                : 'Welcome To AuraParty'}
-            </div>
-            <div style={{ fontSize: 11, color: '#f3e8ff', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              Coins: {user.coinBalance.toLocaleString()} • Fun: {(user.funCoins || 0).toLocaleString()} • {formatUserLevelBadge(user.userLevel, user.role, user.uid)}
-            </div>
-          </div>
-          <span
-            style={{
-              background: 'rgba(15, 6, 32, 0.72)',
-              border: '1px solid rgba(255,255,255,0.2)',
-              borderRadius: 999,
-              padding: '5px 11px',
-              fontSize: 11,
-              fontWeight: 600,
-              color: '#f5d0fe',
-              flexShrink: 0,
-            }}
-          >
-            {!user.welcomeCoinsClaimed ? 'Claim 1M' : !user.funCoinsClaimed ? 'Claim 10M' : 'Wallet ›'}
-          </span>
-        </button>
-
-        {/* Single Sleek Horizontal Scrollable Pill Strip (Filters + Quick Hubs, zero stacked clutter) */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            overflowX: 'auto',
-            scrollbarWidth: 'none',
-            paddingBottom: 2,
-            marginBottom: 12,
-          }}
-        >
-          {[
-            { key: 'popular', label: 'Popular', icon: 'trophy' as AuraIconName, active: filterPill === 'popular' && headerTab === 'party', onClick: () => { setHeaderTab('party'); setFilterPill('popular'); } },
-            { key: 'pk', label: 'PK Live', icon: 'vip' as AuraIconName, active: filterPill === 'pk' && headerTab === 'party', onClick: () => { setHeaderTab('party'); setFilterPill('pk'); } },
-            { key: 'new', label: 'New', icon: 'sparkles' as AuraIconName, active: filterPill === 'new' && headerTab === 'party', onClick: () => { setHeaderTab('party'); setFilterPill('new'); } },
-            { key: 'events_hub', label: '24h Events', icon: 'crown' as AuraIconName, active: headerTab === 'events', onClick: () => setHeaderTab('events') },
-            { key: 'games', label: '9 Games', icon: 'gamepad' as AuraIconName, active: false, onClick: () => onOpenGames?.() },
-            { key: 'store', label: 'Store', icon: 'store' as AuraIconName, active: false, onClick: () => onOpenStore?.() },
-            { key: 'gift_top', label: 'Gift Top', icon: 'vip' as AuraIconName, active: false, onClick: () => onOpenRankings('gift') },
-            { key: 'cp_top', label: 'CP Top', icon: 'relationship' as AuraIconName, active: false, onClick: () => onOpenRankings('cp') },
-            { key: 'family', label: 'Family', icon: 'palace' as AuraIconName, active: false, onClick: () => onOpenFamilies?.() },
-            { key: 'aura', label: 'My Aura', icon: 'badge_shield' as AuraIconName, active: false, onClick: () => setAuraModalVisible(true) },
-          ].map((pill) => (
+        {loadingRooms && rooms.length === 0 && headerTab !== 'events' ? (
+          <PartySkeleton />
+        ) : (
+          <>
+            {/* Screenshot-1 Clean Flagship Cosmic Promo & Wallet Banner */}
             <button
-              key={pill.key}
-              type="button"
-              onClick={pill.onClick}
+              onClick={() => onOpenFreeCoins?.()}
+              className="shimmer-card ap-tap"
               style={{
-                flexShrink: 0,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '6px 12px',
-                borderRadius: 999,
-                border: pill.active
-                  ? '1px solid rgba(244, 114, 182, 0.7)'
-                  : '1px solid rgba(255, 255, 255, 0.14)',
-                background: pill.active
-                  ? 'linear-gradient(90deg, rgba(219, 39, 119, 0.85), rgba(147, 51, 234, 0.85))'
-                  : 'rgba(28, 12, 54, 0.72)',
+                width: '100%',
+                background:
+                  'linear-gradient(110deg, rgba(76, 29, 149, 0.92) 0%, rgba(126, 34, 206, 0.85) 52%, rgba(219, 39, 119, 0.78) 100%)',
+                borderRadius: 16,
+                padding: '10px 12px',
+                border: '1px solid rgba(216, 180, 254, 0.32)',
                 color: '#fff',
-                fontSize: 12,
-                fontWeight: pill.active ? 600 : 500,
+                textAlign: 'left',
+                marginBottom: 12,
                 cursor: 'pointer',
-                whiteSpace: 'nowrap',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                boxShadow: '0 8px 24px rgba(10, 3, 24, 0.52)',
               }}
             >
-              <AuraIcon name={pill.icon} size={15} />
-              <span>{pill.label}</span>
+              <img
+                src="/assets/ui/icon_tiger_crest.png"
+                alt="AuraParty"
+                style={{
+                  width: 50,
+                  height: 50,
+                  objectFit: 'contain',
+                  filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.45))',
+                  flexShrink: 0,
+                }}
+              />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: '-0.02em', color: '#fff' }}>
+                  {!user.welcomeCoinsClaimed
+                    ? 'Claim +1,000,000 Free Coins!'
+                    : !user.funCoinsClaimed
+                    ? 'Claim +10,000,000 Fun Coins!'
+                    : 'Welcome To AuraParty'}
+                </div>
+                <div style={{ fontSize: 11, color: '#f3e8ff', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  Coins: {user.coinBalance.toLocaleString()} • Fun: {(user.funCoins || 0).toLocaleString()} • {formatUserLevelBadge(user.userLevel, user.role, user.uid)}
+                </div>
+              </div>
+              <span
+                style={{
+                  background: 'rgba(15, 6, 32, 0.72)',
+                  border: '1px solid rgba(255,255,255,0.2)',
+                  borderRadius: 999,
+                  padding: '5px 11px',
+                  fontSize: 11,
+                  fontWeight: 600,
+                  color: '#f5d0fe',
+                  flexShrink: 0,
+                }}
+              >
+                {!user.welcomeCoinsClaimed ? 'Claim 1M' : !user.funCoinsClaimed ? 'Claim 10M' : 'Wallet ›'}
+              </span>
             </button>
-          ))}
-        </div>
 
-        {/* 24H Events Arena OR 2-Column Square Photo Room Grid */}
-        {headerTab === 'events' ? (
-          <EventsHub
-            currentUserId={user.id}
-            onRefreshUser={onRefreshUser}
-            onOpenGames={() => onOpenGames?.()}
-            onOpenPartyRooms={() => setHeaderTab('party')}
-            onToast={onToast}
-          />
-        ) : rooms.length === 0 ? (
-          <div className="card-white" style={{ textAlign: 'center', padding: 24, marginBottom: 12 }}>
-            <AuraIcon name="party" size={44} />
-            <div style={{ fontSize: 15, fontWeight: 700, color: '#f3e8ff', marginTop: 8 }}>
-              No Live Rooms Open Yet
-            </div>
-            <div style={{ fontSize: 12, color: '#c4b5fd', margin: '4px 0 12px' }}>
-              Tap + above to launch your live audio room with custom square Room Photo!
-            </div>
-            <button onClick={() => setCreateVisible(true)} className="emerald-btn">
-              + Create First Live Room
-            </button>
-          </div>
-        ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-            {sortedRooms.map((room, idx) => {
-              const photoCandidate =
-                room.logo_url &&
-                (room.logo_url.startsWith('/uploads/') ||
-                  room.logo_url.startsWith('/assets/') ||
-                  room.logo_url.startsWith('http') ||
-                  room.logo_url.startsWith('data:image/'))
-                  ? resolveMediaUrl(room.logo_url)
-                  : room.host_avatar &&
-                    (room.host_avatar.startsWith('/uploads/') ||
-                      room.host_avatar.startsWith('/assets/') ||
-                      room.host_avatar.startsWith('http') ||
-                      room.host_avatar.startsWith('data:image/'))
-                  ? resolveMediaUrl(room.host_avatar)
-                  : '';
-
-              return (
+            {/* Single Sleek Horizontal Scrollable Pill Strip */}
+            <div
+              className="no-scrollbar"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                overflowX: 'auto',
+                paddingBottom: 2,
+                marginBottom: 12,
+              }}
+            >
+              {[
+                { key: 'popular', label: 'Popular', icon: 'trophy' as AuraIconName, active: filterPill === 'popular' && headerTab === 'party', onClick: () => { setHeaderTab('party'); setFilterPill('popular'); } },
+                { key: 'pk', label: 'PK Live', icon: 'vip' as AuraIconName, active: filterPill === 'pk' && headerTab === 'party', onClick: () => { setHeaderTab('party'); setFilterPill('pk'); } },
+                { key: 'new', label: 'New', icon: 'sparkles' as AuraIconName, active: filterPill === 'new' && headerTab === 'party', onClick: () => { setHeaderTab('party'); setFilterPill('new'); } },
+                { key: 'events_hub', label: '24h Events', icon: 'crown' as AuraIconName, active: headerTab === 'events', onClick: () => setHeaderTab('events') },
+                { key: 'games', label: '9 Games', icon: 'gamepad' as AuraIconName, active: false, onClick: () => onOpenGames?.() },
+                { key: 'store', label: 'Store', icon: 'store' as AuraIconName, active: false, onClick: () => onOpenStore?.() },
+                { key: 'gift_top', label: 'Gift Top', icon: 'vip' as AuraIconName, active: false, onClick: () => onOpenRankings('gift') },
+                { key: 'cp_top', label: 'CP Top', icon: 'relationship' as AuraIconName, active: false, onClick: () => onOpenRankings('cp') },
+                { key: 'family', label: 'Family', icon: 'palace' as AuraIconName, active: false, onClick: () => onOpenFamilies?.() },
+                { key: 'aura', label: 'My Aura', icon: 'badge_shield' as AuraIconName, active: false, onClick: () => setAuraModalVisible(true) },
+              ].map((pill) => (
                 <button
-                  key={room.id}
-                  onClick={() => onOpenRoom(room.id)}
+                  key={pill.key}
+                  type="button"
+                  onClick={pill.onClick}
+                  className="ap-tap"
                   style={{
-                    position: 'relative',
-                    aspectRatio: '1 / 1.06',
-                    borderRadius: 16,
-                    overflow: 'hidden',
-                    border: '1px solid rgba(255, 255, 255, 0.14)',
-                    background:
-                      idx % 2 === 0
-                        ? 'linear-gradient(155deg, #3b1363 0%, #140626 100%)'
-                        : 'linear-gradient(155deg, #2e1065 0%, #0f0720 100%)',
-                    padding: 0,
+                    flexShrink: 0,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '6px 12px',
+                    borderRadius: 999,
+                    border: pill.active
+                      ? '1px solid rgba(244, 114, 182, 0.7)'
+                      : '1px solid rgba(255, 255, 255, 0.14)',
+                    background: pill.active
+                      ? 'linear-gradient(90deg, rgba(219, 39, 119, 0.85), rgba(147, 51, 234, 0.85))'
+                      : 'rgba(28, 12, 54, 0.72)',
+                    color: '#fff',
+                    fontSize: 12,
+                    fontWeight: pill.active ? 600 : 500,
                     cursor: 'pointer',
-                    textAlign: 'left',
-                    boxShadow: '0 8px 22px rgba(6, 2, 18, 0.5)',
+                    whiteSpace: 'nowrap',
                   }}
                 >
-                  {photoCandidate ? (
-                    <img
-                      src={photoCandidate}
-                      alt={room.title}
+                  <AuraIcon name={pill.icon} size={15} />
+                  <span>{pill.label}</span>
+                </button>
+              ))}
+            </div>
+
+            {/* 24H Events Arena OR Error Retry OR 2-Column Square Photo Room Grid */}
+            {headerTab === 'events' ? (
+              <EventsHub
+                currentUserId={user.id}
+                onRefreshUser={onRefreshUser}
+                onOpenGames={() => onOpenGames?.()}
+                onOpenPartyRooms={() => setHeaderTab('party')}
+                onToast={onToast}
+              />
+            ) : roomsError && rooms.length === 0 ? (
+              <ErrorRetryCard
+                title="Couldn't load live rooms"
+                message={roomsError}
+                onRetry={() => {
+                  setLoadingRooms(true);
+                  loadRooms();
+                }}
+              />
+            ) : sortedRooms.length === 0 ? (
+              <div className="card-white ap-page-enter" style={{ textAlign: 'center', padding: 24, marginBottom: 12 }}>
+                <AuraIcon name="party" size={44} />
+                <div style={{ fontSize: 15, fontWeight: 700, color: '#f3e8ff', marginTop: 8 }}>
+                  {filterPill === 'pk' ? 'No PK Battles Live Right Now' : 'No Live Rooms Open Yet'}
+                </div>
+                <div style={{ fontSize: 12, color: '#c4b5fd', margin: '4px 0 14px' }}>
+                  {filterPill === 'pk'
+                    ? 'Switch back to Popular or launch your own room to start a PK battle!'
+                    : 'Tap below to launch your live audio room with custom Room Photo!'}
+                </div>
+                <button onClick={() => setCreateVisible(true)} className="emerald-btn ap-tap">
+                  + Create Live Room
+                </button>
+              </div>
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                {sortedRooms.map((room, idx) => {
+                  const photoCandidate =
+                    room.logo_url &&
+                    (room.logo_url.startsWith('/uploads/') ||
+                      room.logo_url.startsWith('/assets/') ||
+                      room.logo_url.startsWith('http') ||
+                      room.logo_url.startsWith('data:image/'))
+                      ? resolveMediaUrl(room.logo_url)
+                      : room.host_avatar &&
+                        (room.host_avatar.startsWith('/uploads/') ||
+                          room.host_avatar.startsWith('/assets/') ||
+                          room.host_avatar.startsWith('http') ||
+                          room.host_avatar.startsWith('data:image/'))
+                      ? resolveMediaUrl(room.host_avatar)
+                      : '';
+
+                  return (
+                    <button
+                      key={room.id}
+                      onClick={() => onOpenRoom(room.id)}
+                      className="ap-tap"
                       style={{
-                        position: 'absolute',
-                        inset: 0,
-                        width: '100%',
-                        height: '100%',
-                        objectFit: 'cover',
-                        objectPosition: 'center top',
-                      }}
-                    />
-                  ) : (
-                    <div
-                      style={{
-                        position: 'absolute',
-                        inset: 0,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        paddingBottom: 24,
+                        position: 'relative',
+                        aspectRatio: '1 / 1.06',
+                        borderRadius: 16,
+                        overflow: 'hidden',
+                        border: '1px solid rgba(255, 255, 255, 0.14)',
+                        background:
+                          idx % 2 === 0
+                            ? 'linear-gradient(155deg, #3b1363 0%, #140626 100%)'
+                            : 'linear-gradient(155deg, #2e1065 0%, #0f0720 100%)',
+                        padding: 0,
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                        boxShadow: '0 8px 22px rgba(6, 2, 18, 0.5)',
                       }}
                     >
-                      {renderRoomLogo(room.logo_url, room.host_avatar, 78)}
-                    </div>
-                  )}
-
-                  {/* Top Row: Tag / VIP + Member Count */}
-                  <div
-                    style={{
-                      position: 'absolute',
-                      top: 8,
-                      left: 8,
-                      right: 8,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 4,
-                      zIndex: 2,
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                      <span
-                        style={{
-                          background:
-                            room.is_featured === 1
-                              ? 'linear-gradient(90deg, #e11d74, #9333ea)'
-                              : 'rgba(10, 4, 24, 0.68)',
-                          backdropFilter: 'blur(6px)',
-                          border: '1px solid rgba(255,255,255,0.18)',
-                          color: '#fff',
-                          fontSize: 9.5,
-                          fontWeight: 600,
-                          padding: '2px 7px',
-                          borderRadius: 6,
-                        }}
-                      >
-                        {room.is_featured === 1 ? 'Hot' : `VIP ${room.host_vip || 1}`}
-                      </span>
-                      {room.isPkLive ? (
-                        <span
+                      {photoCandidate ? (
+                        <SmartImage
+                          src={photoCandidate}
+                          alt={room.title}
+                          wrapperStyle={{ position: 'absolute', inset: 0 }}
                           style={{
-                            background: 'linear-gradient(90deg, #ef4444, #f97316)',
-                            border: '1px solid rgba(254,240,138,0.55)',
-                            color: '#fff',
-                            fontSize: 9,
-                            fontWeight: 800,
-                            padding: '2px 6px',
-                            borderRadius: 6,
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'cover',
+                            objectPosition: 'center top',
+                            display: 'block',
+                          }}
+                        />
+                      ) : (
+                        <div
+                          style={{
+                            position: 'absolute',
+                            inset: 0,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            paddingBottom: 24,
                           }}
                         >
-                          PK
+                          {renderRoomLogo(room.logo_url, room.host_avatar, 78)}
+                        </div>
+                      )}
+
+                      {/* Top Row: Tag / VIP + Member Count */}
+                      <div
+                        style={{
+                          position: 'absolute',
+                          top: 8,
+                          left: 8,
+                          right: 8,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 4,
+                          zIndex: 2,
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                          <span
+                            style={{
+                              background:
+                                room.is_featured === 1
+                                  ? 'linear-gradient(90deg, #e11d74, #9333ea)'
+                                  : 'rgba(10, 4, 24, 0.72)',
+                              backdropFilter: 'blur(6px)',
+                              border: '1px solid rgba(255,255,255,0.18)',
+                              color: '#fff',
+                              fontSize: 9.5,
+                              fontWeight: 700,
+                              padding: '2px 7px',
+                              borderRadius: 6,
+                            }}
+                          >
+                            {room.is_featured === 1 ? 'Hot' : `VIP ${room.host_vip || 1}`}
+                          </span>
+                          {room.isPkLive ? (
+                            <span
+                              style={{
+                                background: 'linear-gradient(90deg, #ef4444, #f97316)',
+                                border: '1px solid rgba(254,240,138,0.55)',
+                                color: '#fff',
+                                fontSize: 9,
+                                fontWeight: 800,
+                                padding: '2px 6px',
+                                borderRadius: 6,
+                              }}
+                            >
+                              PK
+                            </span>
+                          ) : null}
+                        </div>
+
+                        <span
+                          style={{
+                            background: 'rgba(10, 4, 24, 0.72)',
+                            backdropFilter: 'blur(6px)',
+                            borderRadius: 999,
+                            padding: '2px 7px',
+                            fontSize: 10.5,
+                            fontWeight: 600,
+                            color: '#fff',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 3,
+                          }}
+                        >
+                          <Users size={10} /> {room.member_count}
                         </span>
-                      ) : null}
-                    </div>
+                      </div>
 
-                    <span
-                      style={{
-                        background: 'rgba(10, 4, 24, 0.65)',
-                        backdropFilter: 'blur(6px)',
-                        borderRadius: 999,
-                        padding: '2px 7px',
-                        fontSize: 10.5,
-                        fontWeight: 600,
-                        color: '#fff',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 3,
-                      }}
-                    >
-                      <Users size={10} /> {room.member_count}
-                    </span>
-                  </div>
-
-                  {/* Bottom Fade Overlay + Audio Room Pill & Room Info */}
-                  <div
-                    style={{
-                      position: 'absolute',
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      padding: '28px 9px 9px',
-                      background:
-                        'linear-gradient(180deg, rgba(8, 3, 20, 0) 0%, rgba(10, 4, 24, 0.9) 70%, rgba(7, 2, 16, 0.98) 100%)',
-                      zIndex: 2,
-                    }}
-                  >
-                    <span
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 4,
-                        padding: '3px 8px',
-                        borderRadius: 8,
-                        background:
-                          room.mic_mode === 2
-                            ? 'linear-gradient(90deg, rgba(236, 72, 153, 0.92), rgba(168, 85, 247, 0.94))'
-                            : 'linear-gradient(90deg, rgba(168, 85, 247, 0.9), rgba(124, 58, 237, 0.94))',
-                        color: '#fff',
-                        fontSize: 10,
-                        fontWeight: 600,
-                        marginBottom: 4,
-                      }}
-                    >
-                      <BarChart2 size={11} /> {room.mic_mode === 2 ? '1v1 Duo' : 'Audio Room'}{room.has_passcode ? ' 🔒' : ''}
-                    </span>
-                    <div
-                      style={{
-                        fontSize: 12.5,
-                        fontWeight: 600,
-                        color: '#fff',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                      }}
-                    >
-                      {room.title}
-                    </div>
-                    <div
-                      style={{
-                        fontSize: 10,
-                        color: '#d8b4fe',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        marginTop: 1,
-                      }}
-                    >
-                      <VipName name={room.host_name} vipLevel={room.host_vip} role={room.host_role} />
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+                      {/* Bottom Fade Overlay + Live Equalizer Pill & Room Info */}
+                      <div
+                        style={{
+                          position: 'absolute',
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          padding: '28px 9px 9px',
+                          background:
+                            'linear-gradient(180deg, rgba(8, 3, 20, 0) 0%, rgba(10, 4, 24, 0.9) 70%, rgba(7, 2, 16, 0.98) 100%)',
+                          zIndex: 2,
+                        }}
+                      >
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5,
+                            padding: '3px 8px',
+                            borderRadius: 8,
+                            background:
+                              room.mic_mode === 2
+                                ? 'linear-gradient(90deg, rgba(236, 72, 153, 0.92), rgba(168, 85, 247, 0.94))'
+                                : 'linear-gradient(90deg, rgba(168, 85, 247, 0.9), rgba(124, 58, 237, 0.94))',
+                            color: '#fff',
+                            fontSize: 10,
+                            fontWeight: 600,
+                            marginBottom: 4,
+                          }}
+                        >
+                          <span className="ap-eq-bars" aria-hidden="true">
+                            <span />
+                            <span />
+                            <span />
+                          </span>
+                          <span>{room.mic_mode === 2 ? '1v1 Duo' : 'Audio Room'}{room.has_passcode ? ' 🔒' : ''}</span>
+                        </span>
+                        <div
+                          style={{
+                            fontSize: 12.5,
+                            fontWeight: 700,
+                            color: '#fff',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}
+                        >
+                          {room.title}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: 10,
+                            color: '#d8b4fe',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            marginTop: 1,
+                          }}
+                        >
+                          <VipName name={room.host_name} vipLevel={room.host_vip} role={room.host_role} />
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </>
         )}
       </PullToRefresh>
 
@@ -894,8 +964,8 @@ export function PartyView({
               >
                 Cancel
               </button>
-              <button type="submit" className="emerald-btn" style={{ flex: 1 }}>
-                Go Live
+              <button type="submit" disabled={creatingRoom} className="emerald-btn ap-tap" style={{ flex: 1 }}>
+                {creatingRoom ? 'Launching...' : 'Go Live'}
               </button>
             </div>
           </form>

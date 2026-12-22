@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { Camera, ChevronRight, Eye, EyeOff, Loader2, Lock, Settings2, ShieldCheck } from 'lucide-react';
 import {
   apiRequest,
   DEFAULT_CLOUD_SERVER,
   findSavedAccountVaultEntryByEmail,
   getServerBaseUrl,
+  isExternalStaticHost,
   isNativeAndroidApk,
   listSavedAccountVaultEntries,
   saveAccountVaultEntry,
@@ -27,13 +29,21 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('+91');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [gender, setGender] = useState<'male' | 'female' | 'other'>('male');
   const [inviteCode, setInviteCode] = useState('');
   const [avatarDataUrl, setAvatarDataUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [showServerConfig, setShowServerConfig] = useState(isNativeAndroidApk());
-  const [serverUrl, setServerUrlInput] = useState(getServerBaseUrl() || DEFAULT_CLOUD_SERVER);
+  const [showServerConfig, setShowServerConfig] = useState(false);
+  const [serverUrl, setServerUrlInput] = useState(() => {
+    const configured = getServerBaseUrl();
+    if (configured) return configured;
+    if (typeof window !== 'undefined' && !isNativeAndroidApk() && !isExternalStaticHost()) {
+      return window.location.origin;
+    }
+    return DEFAULT_CLOUD_SERVER;
+  });
   const [googleClientId, setGoogleClientId] = useState('');
   const googleBtnRef = useRef<HTMLDivElement | null>(null);
   const savedAccounts = listSavedAccountVaultEntries();
@@ -183,21 +193,34 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
     <div
       className="scroll-area"
       style={{
-        background: 'linear-gradient(160deg, #070a14 0%, #111634 55%, #071e1a 100%)',
-        padding: '28px 18px 40px',
+        background:
+          'radial-gradient(circle at 50% 0%, rgba(147, 51, 234, 0.34) 0%, transparent 48%), linear-gradient(180deg, #21083d 0%, #100422 52%, #070212 100%)',
+        padding: 'calc(24px + env(safe-area-inset-top, 0px)) 16px calc(36px + env(safe-area-inset-bottom, 0px))',
         color: '#fff',
         position: 'relative',
       }}
     >
-      <LiveStageCanvas variant="gold" density={26} />
+      <LiveStageCanvas variant="cosmic" density={22} />
+
       <div style={{ textAlign: 'center', marginBottom: 20, position: 'relative', zIndex: 1 }}>
-        <div style={{ position: 'relative', width: 96, height: 96, margin: '0 auto 10px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div
+          style={{
+            position: 'relative',
+            width: 88,
+            height: 88,
+            margin: '0 auto 12px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
           <div
+            className="aura-breathe-glow"
             style={{
               position: 'absolute',
-              inset: -10,
+              inset: -12,
               borderRadius: 28,
-              background: 'radial-gradient(circle, rgba(245,194,66,0.34) 0%, rgba(16,185,129,0.12) 60%, rgba(0,0,0,0) 80%)',
+              background: 'radial-gradient(circle, rgba(245,194,66,0.34) 0%, rgba(168,85,247,0.18) 58%, transparent 80%)',
               pointerEvents: 'none',
             }}
           />
@@ -207,43 +230,56 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
             style={{
               position: 'relative',
               zIndex: 2,
-              width: 90,
-              height: 90,
-              borderRadius: 24,
-              border: '2px solid #f5c242',
-              boxShadow: '0 10px 28px rgba(0,0,0,0.6), 0 0 22px rgba(245, 194, 66, 0.45)',
+              width: 82,
+              height: 82,
+              borderRadius: 22,
+              border: '2px solid rgba(245, 194, 66, 0.85)',
+              boxShadow: '0 12px 30px rgba(0,0,0,0.65), 0 0 22px rgba(245, 194, 66, 0.35)',
               objectFit: 'cover',
             }}
           />
         </div>
-        <div style={{ fontSize: 28, fontWeight: 900, color: 'var(--gold-light)' }}>AuraParty</div>
-        <div style={{ fontSize: 12, color: 'var(--text-emerald)', marginTop: 4 }}>
-          Light Up Your Aura • Voice Parties • 9+ Games • Royal VFX
+        <div
+          style={{
+            fontSize: 27,
+            fontWeight: 800,
+            letterSpacing: '-0.02em',
+            color: 'var(--gold-light)',
+          }}
+        >
+          AuraParty
+        </div>
+        <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4, fontWeight: 500 }}>
+          Live Voice Stages • Social Arena • Royal Gifts
         </div>
       </div>
 
       <form
         onSubmit={handleSubmit}
+        className="card-white"
         style={{
-          background: 'rgba(11, 58, 40, 0.92)',
-          borderRadius: 22,
+          position: 'relative',
+          zIndex: 1,
           padding: 18,
-          border: '1.5px solid var(--gold-primary)',
+          borderRadius: 22,
+          border: '1px solid rgba(245, 194, 66, 0.32)',
+          boxShadow: '0 20px 44px rgba(0, 0, 0, 0.55)',
         }}
       >
         <div
           style={{
             display: 'flex',
-            background: 'rgba(0,0,0,0.3)',
-            borderRadius: 16,
+            background: 'rgba(6, 3, 16, 0.68)',
+            borderRadius: 14,
             padding: 4,
             marginBottom: 14,
+            border: '1px solid rgba(255, 255, 255, 0.08)',
           }}
         >
           {[
             { key: 'login', label: 'Sign In' },
+            { key: 'register', label: 'Create Account' },
             { key: 'admin', label: 'Admin' },
-            { key: 'register', label: 'Sign Up' },
           ].map((t) => {
             const active = mode === t.key;
             return (
@@ -254,16 +290,18 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
                   setMode(t.key as any);
                   setError('');
                 }}
+                className="ap-tap"
                 style={{
                   flex: 1,
                   padding: '9px 6px',
-                  borderRadius: 12,
+                  borderRadius: 11,
                   border: 'none',
-                  background: active ? 'var(--gold-primary)' : 'transparent',
-                  color: active ? 'var(--text-dark)' : 'var(--text-light)',
-                  fontWeight: active ? 800 : 700,
-                  fontSize: 13,
+                  background: active ? 'linear-gradient(135deg, #f8e18e 0%, #e5b842 100%)' : 'transparent',
+                  color: active ? '#231604' : '#cbd5e1',
+                  fontWeight: active ? 800 : 600,
+                  fontSize: 12.5,
                   cursor: 'pointer',
+                  transition: 'all 0.18s ease',
                 }}
               >
                 {t.label}
@@ -275,62 +313,67 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
         {mode === 'admin' ? (
           <div
             style={{
-              background: 'rgba(245, 194, 66, 0.14)',
+              background: 'rgba(245, 194, 66, 0.1)',
               borderRadius: 12,
-              padding: 10,
-              border: '1px solid var(--gold-primary)',
+              padding: '9px 11px',
+              border: '1px solid rgba(245, 194, 66, 0.36)',
               marginBottom: 10,
-              fontSize: 11,
-              fontWeight: 700,
+              fontSize: 11.5,
+              fontWeight: 600,
               color: 'var(--gold-light)',
-              lineHeight: 1.45,
+              lineHeight: 1.4,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
             }}
           >
-            🛡️ Admin Portal — Sign in with your `ADMIN_EMAIL` & `ADMIN_PASSWORD` configured in server `.env`.
+            <ShieldCheck size={16} color="#fde047" style={{ flexShrink: 0 }} />
+            <span>Authorized Admin Portal sign-in</span>
           </div>
         ) : null}
 
         {mode === 'register' ? (
           <>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10 }}>
               <div
                 style={{
-                  width: 56,
-                  height: 56,
+                  width: 54,
+                  height: 54,
                   borderRadius: '50%',
-                  background: 'rgba(255,255,255,0.1)',
-                  border: '2px solid var(--gold-primary)',
+                  background: 'rgba(255,255,255,0.08)',
+                  border: '1.5px solid var(--gold-primary)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   overflow: 'hidden',
                   flexShrink: 0,
-                  fontSize: 26,
+                  color: '#fde047',
                 }}
               >
                 {avatarDataUrl ? (
                   <img
                     src={avatarDataUrl}
                     alt="Preview"
-                    style={{ width: 56, height: 56, objectFit: 'cover' }}
+                    style={{ width: 54, height: 54, objectFit: 'cover' }}
                   />
                 ) : (
-                  '📷'
+                  <Camera size={22} />
                 )}
               </div>
               <label
+                className="ap-tap"
                 style={{
-                  background: 'rgba(245, 194, 66, 0.2)',
-                  border: '1px solid var(--gold-primary)',
-                  borderRadius: 14,
+                  background: 'rgba(245, 194, 66, 0.14)',
+                  border: '1px solid rgba(245, 194, 66, 0.45)',
+                  borderRadius: 12,
                   padding: '8px 12px',
                   fontSize: 12,
-                  fontWeight: 800,
+                  fontWeight: 700,
                   color: 'var(--gold-light)',
                   cursor: 'pointer',
                 }}
               >
-                {avatarDataUrl ? 'Change Profile Photo' : 'Upload Profile Photo (Optional)'}
+                {avatarDataUrl ? 'Change Profile Photo' : 'Add Profile Photo (Optional)'}
                 <input
                   type="file"
                   accept="image/*"
@@ -345,7 +388,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
               className="input-dark"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Enter your name"
+              placeholder="Enter your display name"
               required
             />
 
@@ -359,25 +402,26 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
             />
 
             <label style={labelStyle}>Gender</label>
-            <div style={{ display: 'flex', gap: 8, marginBottom: 6 }}>
+            <div style={{ display: 'flex', gap: 8, marginBottom: 4 }}>
               {(['male', 'female', 'other'] as const).map((g) => (
                 <button
                   type="button"
                   key={g}
                   onClick={() => setGender(g)}
+                  className="ap-tap"
                   style={{
                     flex: 1,
                     padding: '8px 4px',
-                    borderRadius: 12,
-                    border: '1px solid rgba(245,194,66,0.3)',
-                    background: gender === g ? 'var(--gold-primary)' : 'rgba(255,255,255,0.08)',
-                    color: gender === g ? 'var(--text-dark)' : 'var(--text-light)',
+                    borderRadius: 11,
+                    border: gender === g ? '1px solid #f5c242' : '1px solid rgba(255,255,255,0.12)',
+                    background: gender === g ? 'rgba(245,194,66,0.22)' : 'rgba(255,255,255,0.06)',
+                    color: gender === g ? '#fef08a' : '#cbd5e1',
                     fontSize: 12,
                     fontWeight: 700,
                     cursor: 'pointer',
                   }}
                 >
-                  {g === 'male' ? '♂ Male' : g === 'female' ? '♀ Female' : '✦ Other'}
+                  {g === 'male' ? 'Male' : g === 'female' ? 'Female' : 'Other'}
                 </button>
               ))}
             </div>
@@ -388,6 +432,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
         <input
           className="input-dark"
           type="email"
+          autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder={mode === 'admin' ? 'admin@auraparty.app' : 'you@example.com'}
@@ -395,14 +440,37 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
         />
 
         <label style={labelStyle}>Password</label>
-        <input
-          className="input-dark"
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="Minimum 6 characters"
-          required
-        />
+        <div style={{ position: 'relative' }}>
+          <input
+            className="input-dark"
+            type={showPassword ? 'text' : 'password'}
+            autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Minimum 6 characters"
+            style={{ paddingRight: 40 }}
+            required
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((v) => !v)}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            style={{
+              position: 'absolute',
+              right: 8,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              background: 'none',
+              border: 'none',
+              color: '#94a3b8',
+              cursor: 'pointer',
+              padding: 4,
+              display: 'inline-flex',
+            }}
+          >
+            {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+          </button>
+        </div>
 
         {mode === 'register' ? (
           <>
@@ -417,7 +485,20 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
         ) : null}
 
         {error ? (
-          <div style={{ color: '#ff9494', fontSize: 12, fontWeight: 700, textAlign: 'center', marginTop: 10 }}>
+          <div
+            role="alert"
+            style={{
+              marginTop: 12,
+              padding: '8px 10px',
+              borderRadius: 10,
+              background: 'rgba(239, 68, 68, 0.14)',
+              border: '1px solid rgba(248, 113, 113, 0.4)',
+              color: '#fca5a5',
+              fontSize: 12,
+              fontWeight: 600,
+              textAlign: 'center',
+            }}
+          >
             {error}
           </div>
         ) : null}
@@ -425,59 +506,41 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
         <button
           type="submit"
           disabled={busy}
-          className="gold-btn"
-          style={{ width: '100%', marginTop: 16, padding: '13px 16px' }}
+          className="gold-btn ap-tap"
+          style={{
+            width: '100%',
+            marginTop: 16,
+            padding: '13px 16px',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+          }}
         >
-          {busy
-            ? 'Please wait...'
-            : mode === 'admin'
-            ? 'Sign In as Admin 🛡️'
-            : mode === 'login'
-            ? 'Sign In to AuraParty'
-            : 'Register & Join'}
+          {busy ? (
+            <>
+              <Loader2 size={16} className="spin-slow" />
+              <span>{mode === 'register' ? 'Creating Account...' : 'Signing In...'}</span>
+            </>
+          ) : mode === 'admin' ? (
+            'Sign In as Admin'
+          ) : mode === 'login' ? (
+            'Sign In to AuraParty'
+          ) : (
+            'Create Account & Enter'
+          )}
         </button>
 
-        {/* Continue with Google / Gmail OAuth */}
-        {mode !== 'admin' ? (
+        {mode !== 'admin' && googleClientId ? (
           <div style={{ marginTop: 12, textAlign: 'center' }}>
-            {googleClientId ? (
-              <div ref={googleBtnRef} style={{ display: 'flex', justifyContent: 'center' }} />
-            ) : (
-              <div
-                style={{
-                  padding: '8px 10px',
-                  borderRadius: 12,
-                  background: 'rgba(255,255,255,0.05)',
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  fontSize: 10.5,
-                  color: '#94a3b8',
-                  lineHeight: 1.4,
-                }}
-              >
-                Gmail Sign-In ready: set <code style={{ color: '#fde047' }}>GOOGLE_CLIENT_ID</code> in Render Environment to activate 1-tap Google button.
-              </div>
-            )}
+            <div ref={googleBtnRef} style={{ display: 'flex', justifyContent: 'center' }} />
           </div>
         ) : null}
 
-        <div
-          style={{
-            marginTop: 14,
-            paddingTop: 12,
-            borderTop: '1px solid rgba(255,255,255,0.1)',
-            color: '#a3d9bf',
-            fontSize: 11,
-            textAlign: 'center',
-            lineHeight: 1.45,
-          }}
-        >
-          🔒 Encrypted Account Vault • Persists Across APK & Cloud Updates
-        </div>
-
         {savedAccounts.length > 0 && mode === 'login' ? (
-          <div style={{ marginTop: 12 }}>
-            <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--gold-light)', marginBottom: 6, textAlign: 'center' }}>
-              Saved Accounts on This Device (1-Tap Sign In)
+          <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--gold-light)', marginBottom: 8, textAlign: 'center' }}>
+              Quick Sign In on This Device
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {savedAccounts.map((acc) => (
@@ -486,14 +549,15 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
                   type="button"
                   disabled={busy}
                   onClick={() => restoreSavedAccount(acc)}
+                  className="ap-tap"
                   style={{
                     display: 'flex',
                     alignItems: 'center',
                     gap: 10,
-                    background: 'rgba(245,194,66,0.12)',
-                    border: '1px solid rgba(245,194,66,0.45)',
+                    background: 'rgba(245,194,66,0.1)',
+                    border: '1px solid rgba(245,194,66,0.34)',
                     borderRadius: 14,
-                    padding: '7px 10px',
+                    padding: '8px 10px',
                     color: '#fff',
                     textAlign: 'left',
                     cursor: 'pointer',
@@ -501,90 +565,113 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
                 >
                   <AvatarDisplay avatarUrl={acc.avatarUrl} size={34} />
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 12, fontWeight: 800 }}>{acc.name}</div>
-                    <div style={{ fontSize: 10, color: '#a3d9bf', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    <div style={{ fontSize: 12.5, fontWeight: 700 }}>{acc.name}</div>
+                    <div style={{ fontSize: 10, color: '#94a3b8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       UID: {acc.uid} • {acc.email}
                     </div>
                   </div>
-                  <span style={{ fontSize: 11, fontWeight: 900, color: '#fde047' }}>Restore ›</span>
+                  <ChevronRight size={16} color="#fde047" />
                 </button>
               ))}
             </div>
           </div>
         ) : null}
 
-        <div style={{ marginTop: 10, textAlign: 'center' }}>
+        <div
+          style={{
+            marginTop: 14,
+            paddingTop: 12,
+            borderTop: '1px solid rgba(255,255,255,0.08)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            color: '#94a3b8',
+            fontSize: 11,
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+            <Lock size={12} color="#34d399" />
+            <span>Encrypted Session Vault</span>
+          </span>
           <button
             type="button"
             onClick={() => setShowServerConfig((v) => !v)}
             style={{
               background: 'none',
               border: 'none',
-              color: 'var(--gold-light)',
+              color: '#cbd5e1',
               fontSize: 11,
-              fontWeight: 700,
+              fontWeight: 600,
               cursor: 'pointer',
-              textDecoration: 'underline',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+              padding: 0,
             }}
           >
-            ⚙️ {showServerConfig ? 'Hide Backend Server URL' : 'Configure Backend Server URL'}
+            <Settings2 size={12} />
+            <span>Server</span>
           </button>
-          {showServerConfig ? (
-            <div style={{ marginTop: 8, textAlign: 'left' }}>
-              <input
-                className="input-dark"
-                value={serverUrl}
-                onChange={(e) => {
-                  setServerUrlInput(e.target.value);
-                  setServerBaseUrl(e.target.value);
-                }}
-                placeholder={DEFAULT_CLOUD_SERVER}
-                style={{ fontSize: 12, padding: '8px 10px' }}
-              />
-              <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setServerUrlInput(DEFAULT_CLOUD_SERVER);
-                    setServerBaseUrl(DEFAULT_CLOUD_SERVER);
-                  }}
-                  style={{
-                    flex: 1,
-                    background: 'rgba(255,255,255,0.1)',
-                    border: '1px solid rgba(245,194,66,0.35)',
-                    borderRadius: 10,
-                    padding: '4px 6px',
-                    color: '#fff',
-                    fontSize: 10,
-                    cursor: 'pointer',
-                  }}
-                >
-                  Render Cloud
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const localUrl = 'http://localhost:4000';
-                    setServerUrlInput(localUrl);
-                    setServerBaseUrl(localUrl);
-                  }}
-                  style={{
-                    flex: 1,
-                    background: 'rgba(255,255,255,0.1)',
-                    border: '1px solid rgba(245,194,66,0.35)',
-                    borderRadius: 10,
-                    padding: '4px 6px',
-                    color: '#fff',
-                    fontSize: 10,
-                    cursor: 'pointer',
-                  }}
-                >
-                  Localhost:4000
-                </button>
-              </div>
-            </div>
-          ) : null}
         </div>
+
+        {showServerConfig ? (
+          <div className="ap-page-enter" style={{ marginTop: 10, textAlign: 'left' }}>
+            <input
+              className="input-dark"
+              value={serverUrl}
+              onChange={(e) => {
+                setServerUrlInput(e.target.value);
+                setServerBaseUrl(e.target.value);
+              }}
+              placeholder={DEFAULT_CLOUD_SERVER}
+              style={{ fontSize: 12, padding: '8px 10px' }}
+            />
+            <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setServerUrlInput(DEFAULT_CLOUD_SERVER);
+                  setServerBaseUrl(DEFAULT_CLOUD_SERVER);
+                }}
+                style={{
+                  flex: 1,
+                  background: 'rgba(255,255,255,0.08)',
+                  border: '1px solid rgba(245,194,66,0.3)',
+                  borderRadius: 10,
+                  padding: '5px 8px',
+                  color: '#fff',
+                  fontSize: 10.5,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Cloud Default
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const localUrl = 'http://localhost:4000';
+                  setServerUrlInput(localUrl);
+                  setServerBaseUrl(localUrl);
+                }}
+                style={{
+                  flex: 1,
+                  background: 'rgba(255,255,255,0.08)',
+                  border: '1px solid rgba(245,194,66,0.3)',
+                  borderRadius: 10,
+                  padding: '5px 8px',
+                  color: '#fff',
+                  fontSize: 10.5,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Localhost:4000
+              </button>
+            </div>
+          </div>
+        ) : null}
 
         <div style={{ marginTop: 12, textAlign: 'center', fontSize: 10.5, color: '#94a3b8', lineHeight: 1.5 }}>
           By continuing, you confirm you are 18+ and agree to our{' '}
@@ -592,7 +679,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
             href={`${getServerBaseUrl() || ''}/privacy`}
             target="_blank"
             rel="noopener noreferrer"
-            style={{ color: '#6ee7b7', fontWeight: 700, textDecoration: 'underline' }}
+            style={{ color: '#6ee7b7', fontWeight: 600, textDecoration: 'underline' }}
           >
             Privacy Policy
           </a>{' '}
@@ -601,7 +688,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
             href={`${getServerBaseUrl() || ''}/terms`}
             target="_blank"
             rel="noopener noreferrer"
-            style={{ color: '#6ee7b7', fontWeight: 700, textDecoration: 'underline' }}
+            style={{ color: '#6ee7b7', fontWeight: 600, textDecoration: 'underline' }}
           >
             Terms of Service
           </a>
@@ -615,7 +702,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
 const labelStyle: React.CSSProperties = {
   display: 'block',
   color: 'var(--gold-light)',
-  fontSize: 12,
+  fontSize: 11.5,
   fontWeight: 700,
   margin: '10px 0 5px',
 };

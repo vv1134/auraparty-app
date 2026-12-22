@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Bell, CheckCheck, ImagePlus, MessageCircle, Settings } from 'lucide-react';
+import { Bell, CheckCheck, ImagePlus, MessageCircle, Settings, Users } from 'lucide-react';
 import { apiRequest, resolveMediaUrl } from '../api';
 import { resizeImageToDataUrl } from '../utils/imageResize';
 import { OrnateHeader } from '../components/OrnateHeader';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { VipName } from '../components/VipName';
 import { PullToRefresh } from '../components/PullToRefresh';
+import { LiveStageCanvas } from '../components/LiveStageCanvas';
+import { ErrorRetryCard, ListRowsSkeleton } from '../components/AppSkeleton';
 import { AuraIcon } from '../components/icons/AuraSvgIcons';
 import { UserProfile } from '../types';
 import { getNotifyPrefs, NotifyPrefs, saveNotifyPrefs } from '../utils/soundFx';
@@ -84,6 +86,8 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
   const [records, setRecords] = useState<LedgerRow[]>([]);
   const [friends, setFriends] = useState<FriendRow[]>([]);
   const [conversations, setConversations] = useState<ConversationRow[]>([]);
+  const [loadingInbox, setLoadingInbox] = useState(true);
+  const [inboxError, setInboxError] = useState('');
   const [filterCat, setFilterCat] = useState('all');
   const [expanded, setExpanded] = useState<'notice' | 'records' | null>('notice');
   const [activePeer, setActivePeer] = useState<FriendRow | null>(null);
@@ -93,26 +97,37 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
   const [showPrefs, setShowPrefs] = useState(false);
   const [prefs, setPrefs] = useState<NotifyPrefs>(getNotifyPrefs());
 
-  const loadSummary = useCallback(async () => {
-    const res = await apiRequest<{
-      notices: NoticeRow[];
-      rewardRecords: LedgerRow[];
-      friends: FriendRow[];
-      conversations?: ConversationRow[];
-    }>('/api/messages/summary');
-    setNotices(res.notices);
-    setRecords(res.rewardRecords);
-    setFriends(res.friends);
-    setConversations(res.conversations || []);
-  }, []);
+  const loadSummary = useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) {
+      setLoadingInbox((prev) => prev || (notices.length === 0 && conversations.length === 0 && friends.length === 0));
+    }
+    setInboxError('');
+    try {
+      const res = await apiRequest<{
+        notices: NoticeRow[];
+        rewardRecords: LedgerRow[];
+        friends: FriendRow[];
+        conversations?: ConversationRow[];
+      }>('/api/messages/summary');
+      setNotices(res.notices);
+      setRecords(res.rewardRecords);
+      setFriends(res.friends);
+      setConversations(res.conversations || []);
+    } catch (err: any) {
+      setInboxError(err?.message || 'Unable to load inbox');
+    } finally {
+      setLoadingInbox(false);
+    }
+  }, [notices.length, conversations.length, friends.length]);
 
   useEffect(() => {
     loadSummary().catch(() => {});
-  }, [loadSummary]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const onIncomingDm = () => {
-      loadSummary().catch(() => {});
+      loadSummary({ silent: true }).catch(() => {});
     };
     window.addEventListener('auraparty-dm', onIncomingDm);
     return () => window.removeEventListener('auraparty-dm', onIncomingDm);
@@ -184,7 +199,8 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
     filterCat === 'all' ? notices : notices.filter((n) => (n.category || 'notice') === filterCat);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--bg-light)', color: '#fff' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', color: '#fff', position: 'relative' }}>
+      <LiveStageCanvas variant="cosmic" density={16} />
       <OrnateHeader
         tabs={[
           { key: 'message', label: 'Message', badgeDot: unreadNotices.length > 0 },
@@ -197,34 +213,47 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
             <button className="icon-btn-circle" onClick={() => setShowPrefs(true)} title="Notification Settings">
               <Settings size={14} />
             </button>
-            <button className="icon-btn-circle" onClick={loadSummary} title="Refresh">
+            <button className="icon-btn-circle" onClick={() => loadSummary({ silent: true })} title="Refresh">
               <MessageCircle size={15} />
             </button>
           </div>
         }
       />
 
-      <PullToRefresh onRefresh={loadSummary} style={{ padding: '12px 12px 84px' }}>
+      <PullToRefresh onRefresh={() => loadSummary({ silent: true })} style={{ padding: '12px 12px 84px', position: 'relative', zIndex: 1 }}>
         <div
+          className="shimmer-card"
           style={{
-            background: 'linear-gradient(90deg, #5c2808 0%, #a35114 50%, #5c2808 100%)',
-            borderRadius: 14,
-            padding: 14,
+            background: 'linear-gradient(125deg, rgba(76, 29, 149, 0.78) 0%, rgba(147, 51, 234, 0.45) 55%, rgba(219, 39, 119, 0.38) 100%)',
+            borderRadius: 16,
+            padding: '13px 14px',
             textAlign: 'center',
-            border: '1.5px solid var(--gold-primary)',
+            border: '1px solid rgba(245, 194, 66, 0.35)',
+            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
             marginBottom: 14,
           }}
         >
-          <div style={{ color: 'var(--gold-light)', fontWeight: 700, fontSize: 15.5, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}>
+          <div style={{ color: 'var(--gold-light)', fontWeight: 700, fontSize: 15, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}>
             <AuraIcon name="bell" size={18} />
-            <span>Notifications & Inbox Center</span>
+            <span>Inbox &amp; Live Alerts</span>
           </div>
-          <div style={{ color: '#ffe3b3', fontSize: 11, marginTop: 3 }}>
-            Real-time Gift Alerts, Lucky Bags, Game Wins & Direct Messages
+          <div style={{ color: '#e9d5ff', fontSize: 11, marginTop: 3 }}>
+            Gift Alerts, Lucky Bags, Game Wins &amp; Direct Messages
           </div>
         </div>
 
-        {tab === 'message' ? (
+        {loadingInbox && notices.length === 0 && conversations.length === 0 && friends.length === 0 ? (
+          <ListRowsSkeleton rows={5} />
+        ) : inboxError && notices.length === 0 && friends.length === 0 ? (
+          <ErrorRetryCard
+            title="Couldn't load inbox"
+            message={inboxError}
+            onRetry={() => {
+              setLoadingInbox(true);
+              loadSummary();
+            }}
+          />
+        ) : tab === 'message' ? (
           <>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
               <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 4 }}>
@@ -445,6 +474,18 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
               </div>
             ) : null}
           </>
+        ) : friends.length === 0 ? (
+          <div className="card-white ap-page-enter" style={{ textAlign: 'center', padding: 24 }}>
+            <div style={{ display: 'inline-flex', padding: 12, borderRadius: '50%', background: 'rgba(147,51,234,0.2)', color: '#d8b4fe' }}>
+              <Users size={26} />
+            </div>
+            <div style={{ fontSize: 14.5, fontWeight: 700, color: '#fff', marginTop: 8 }}>
+              No Friends Added Yet
+            </div>
+            <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>
+              Follow users in Party Rooms or Discover to message them directly!
+            </div>
+          </div>
         ) : (
           friends.map((f) => (
             <div key={f.id} style={rowBtnStyle}>
@@ -473,7 +514,7 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
                 onClick={() => onOpenProfile?.(f.id)}
                 style={{ flex: 1, background: 'none', border: 'none', textAlign: 'left', color: 'inherit', padding: 0, cursor: 'pointer' }}
               >
-                <div style={{ fontSize: 16, fontWeight: 800 }}>
+                <div style={{ fontSize: 15.5, fontWeight: 700 }}>
                   <VipName name={f.name} vipLevel={f.vip_level} uid={f.uid} />
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
@@ -483,13 +524,14 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
               <button
                 type="button"
                 onClick={() => openChatWithPeer(f)}
+                className="ap-tap"
                 style={{
                   background: 'var(--gold-primary)',
-                  border: '1px solid #fff',
+                  border: '1px solid rgba(255,255,255,0.65)',
                   borderRadius: 16,
-                  padding: '5px 12px',
+                  padding: '6px 13px',
                   fontSize: 12,
-                  fontWeight: 900,
+                  fontWeight: 800,
                   color: '#2b1b06',
                   cursor: 'pointer',
                 }}
@@ -512,32 +554,45 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
             {[
               { key: 'banners', label: 'Floating Top Banners (Lucky Bag & Gifts)' },
               { key: 'bigWins', label: 'Global Game Jackpot Announcements' },
-              { key: 'push', label: 'Android System Notification Bar Alerts' },
+              { key: 'push', label: 'System Notification Bar Alerts' },
               { key: 'sound', label: 'Notification & Gift Fanfare Sounds' },
-            ].map((item) => (
-              <label
-                key={item.key}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  padding: '10px 0',
-                  borderBottom: '1px solid var(--divider)',
-                  fontSize: 13,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                <span>{item.label}</span>
-                <input
-                  type="checkbox"
-                  checked={prefs[item.key as keyof NotifyPrefs]}
-                  onChange={() => updatePref(item.key as keyof NotifyPrefs)}
-                />
-              </label>
-            ))}
-            <button onClick={() => setShowPrefs(false)} className="emerald-btn" style={{ width: '100%', marginTop: 14 }}>
-              Save Preferences
+            ].map((item) => {
+              const checked = prefs[item.key as keyof NotifyPrefs];
+              return (
+                <div
+                  key={item.key}
+                  onClick={() => updatePref(item.key as keyof NotifyPrefs)}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 12,
+                    padding: '11px 0',
+                    borderBottom: '1px solid var(--divider)',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span>{item.label}</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={checked}
+                    data-checked={checked ? 'true' : 'false'}
+                    className="ap-switch"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      updatePref(item.key as keyof NotifyPrefs);
+                    }}
+                  >
+                    <span className="ap-switch-thumb" />
+                  </button>
+                </div>
+              );
+            })}
+            <button onClick={() => setShowPrefs(false)} className="gold-btn ap-tap" style={{ width: '100%', marginTop: 14 }}>
+              Done
             </button>
           </div>
         </div>
@@ -672,14 +727,15 @@ const rowBtnStyle: React.CSSProperties = {
 };
 
 const greenIconStyle: React.CSSProperties = {
-  width: 48,
-  height: 48,
+  width: 46,
+  height: 46,
   borderRadius: '50%',
-  background: 'var(--emerald-bright)',
+  background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.3), rgba(147, 51, 234, 0.35))',
+  border: '1px solid rgba(110, 231, 183, 0.42)',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  fontSize: 22,
+  fontSize: 20,
   position: 'relative',
   flexShrink: 0,
 };

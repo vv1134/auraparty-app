@@ -4,6 +4,7 @@ import { apiRequest, resolveMediaUrl } from '../api';
 import { ANIMATED_STICKERS } from '../utils/animatedStickers';
 import { resizeImageToDataUrl } from '../utils/imageResize';
 import { AvatarDisplay } from './AvatarDisplay';
+import { DirectChatSkeleton } from './AppSkeleton';
 import { VipName } from './VipName';
 import { BadgeChip } from './badges/BadgeChip';
 
@@ -37,6 +38,7 @@ interface DmRow {
 
 export function DirectChatModal({ peer, currentUserId, onClose, onOpenProfile, onToast }: DirectChatModalProps) {
   const [messages, setMessages] = useState<DmRow[]>([]);
+  const [loadingThread, setLoadingThread] = useState(true);
   const [text, setText] = useState('');
   const [pendingPhoto, setPendingPhoto] = useState('');
   const [zoomPhoto, setZoomPhoto] = useState('');
@@ -46,11 +48,17 @@ export function DirectChatModal({ peer, currentUserId, onClose, onOpenProfile, o
 
   const loadThread = useCallback(async () => {
     if (!peer?.id) return;
-    const res = await apiRequest<{ messages: DmRow[] }>(`/api/messages/dm/${peer.id}`);
-    setMessages(res.messages || []);
+    setLoadingThread(true);
+    try {
+      const res = await apiRequest<{ messages: DmRow[] }>(`/api/messages/dm/${peer.id}`);
+      setMessages(res.messages || []);
+    } finally {
+      setLoadingThread(false);
+    }
   }, [peer?.id]);
 
   useEffect(() => {
+    setMessages([]);
     loadThread().catch(() => {});
   }, [loadThread]);
 
@@ -195,7 +203,9 @@ export function DirectChatModal({ peer, currentUserId, onClose, onOpenProfile, o
         </div>
 
         <div className="scroll-area" style={{ flex: 1, padding: '12px 4px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {messages.length === 0 ? (
+          {loadingThread && messages.length === 0 ? (
+            <DirectChatSkeleton />
+          ) : messages.length === 0 ? (
             <div style={{ textAlign: 'center', color: '#94a3b8', fontSize: 12, marginTop: 32 }}>
               Start a private conversation with {peer.name}!
             </div>

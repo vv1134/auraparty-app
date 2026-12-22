@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Backpack, Play } from 'lucide-react';
+import { Backpack, ChevronLeft, Play } from 'lucide-react';
 import { apiRequest } from '../api';
 import { StoreItem, UserProfile } from '../types';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
+import { ErrorRetryCard, StoreSkeleton } from '../components/AppSkeleton';
 import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
 import { StorePropArtwork } from '../components/StorePropArtwork';
 import { playEntranceFanfare } from '../utils/soundFx';
@@ -44,27 +45,40 @@ export function StoreView({
   const [inventory, setInventory] = useState<any[]>([]);
   const [friends, setFriends] = useState<any[]>([]);
   const [equipped, setEquipped] = useState<Record<string, string>>({});
+  const [loadingStore, setLoadingStore] = useState(true);
+  const [storeError, setStoreError] = useState('');
   const [previewItem, setPreviewItem] = useState<StoreItem | null>(null);
   const [sendTargetItem, setSendTargetItem] = useState<StoreItem | null>(null);
   const [customUidInput, setCustomUidInput] = useState(user.customUid || '10000001');
   const [busyId, setBusyId] = useState('');
 
-  const loadStore = useCallback(async () => {
-    const res = await apiRequest<{
-      catalog: StoreItem[];
-      inventory: any[];
-      friends: any[];
-      equipped: Record<string, string>;
-    }>('/api/store');
-    setCatalog(res.catalog);
-    setInventory(res.inventory);
-    setFriends(res.friends);
-    setEquipped(res.equipped);
-  }, []);
+  const loadStore = useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent && catalog.length === 0) {
+      setLoadingStore(true);
+    }
+    setStoreError('');
+    try {
+      const res = await apiRequest<{
+        catalog: StoreItem[];
+        inventory: any[];
+        friends: any[];
+        equipped: Record<string, string>;
+      }>('/api/store');
+      setCatalog(res.catalog);
+      setInventory(res.inventory);
+      setFriends(res.friends);
+      setEquipped(res.equipped);
+    } catch (err: any) {
+      setStoreError(err?.message || 'Unable to load store');
+    } finally {
+      setLoadingStore(false);
+    }
+  }, [catalog.length]);
 
   useEffect(() => {
     loadStore().catch(() => {});
-  }, [loadStore]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (previewItem?.category === 'enter_effect') {
@@ -80,7 +94,7 @@ export function StoreView({
           method: 'POST',
           body: { level: item.vipRequired, paymentMode },
         });
-        await loadStore();
+        await loadStore({ silent: true });
         onRefreshUser();
         onToast(
           paymentMode === 'gop_card'
@@ -93,7 +107,7 @@ export function StoreView({
         method: 'POST',
         body: { itemId: item.id, recipientId, autoEquip: !recipientId, paymentMode },
       });
-      await loadStore();
+      await loadStore({ silent: true });
       onRefreshUser();
       setSendTargetItem(null);
       onToast(
@@ -117,7 +131,7 @@ export function StoreView({
         method: 'POST',
         body: { itemId: item.id, unequip },
       });
-      await loadStore();
+      await loadStore({ silent: true });
       onRefreshUser();
       onToast(unequip ? `Unequipped ${item.name}` : `✨ Equipped ${item.name}!`);
     } catch (err: any) {
@@ -134,7 +148,7 @@ export function StoreView({
         method: 'POST',
         body: { customUid: customUidInput.trim(), renew, paymentMode },
       });
-      await loadStore();
+      await loadStore({ silent: true });
       onRefreshUser();
       onToast(`🆔 Custom VIP ID ${customUidInput.trim()} activated!`);
     } catch (err: any) {
@@ -167,9 +181,19 @@ export function StoreView({
       }}
     >
       <LiveStageCanvas variant="cosmic" density={24} />
-      {/* Header: Store / Love Store + Backpack Bag Icon (Screenshots #2, #3, #4, #8, #9, #10, #12) */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px 8px' }}>
-        <button onClick={onBack} className="back-btn" style={{ color: '#fff' }}>‹</button>
+      {/* Header: Store / Love Store + Backpack Bag Icon */}
+      <div
+        className="ornate-header"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: 'calc(10px + env(safe-area-inset-top, 0px)) 14px 8px',
+        }}
+      >
+        <button onClick={onBack} className="back-btn ap-tap" aria-label="Back">
+          <ChevronLeft size={21} strokeWidth={2.5} />
+        </button>
         <div style={{ display: 'flex', gap: 18 }}>
           {[
             { id: 'store', label: 'Store' },
@@ -179,13 +203,14 @@ export function StoreView({
             <button
               key={t.id}
               onClick={() => setStoreTab(t.id as any)}
+              className="ap-tap"
               style={{
                 background: 'none',
                 border: 'none',
                 borderBottom: storeTab === t.id ? '2.5px solid #4eff9f' : '2.5px solid transparent',
                 color: storeTab === t.id ? '#fff' : 'rgba(255,255,255,0.5)',
                 fontSize: 15,
-                fontWeight: 900,
+                fontWeight: 800,
                 paddingBottom: 4,
                 cursor: 'pointer',
               }}
@@ -196,14 +221,7 @@ export function StoreView({
         </div>
         <button
           onClick={() => setStoreTab(storeTab === 'backpack' ? 'store' : 'backpack')}
-          style={{
-            background: 'rgba(255,255,255,0.12)',
-            border: '1px solid rgba(255,255,255,0.2)',
-            borderRadius: 999,
-            padding: 6,
-            color: '#fff',
-            cursor: 'pointer',
-          }}
+          className="icon-btn-circle"
           title="Prop Warehouse"
         >
           <Backpack size={16} />
@@ -211,7 +229,7 @@ export function StoreView({
       </div>
 
       {/* Category Carousel Tabs */}
-      <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '6px 12px 10px' }}>
+      <div className="no-scrollbar" style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '8px 12px 10px', position: 'relative', zIndex: 2 }}>
         {CATEGORIES.map((c) => {
           const active = category === c.id;
           return (
@@ -306,9 +324,16 @@ export function StoreView({
         </div>
       ) : null}
 
-      <div className="scroll-area" style={{ padding: '4px 12px 24px' }}>
-        {/* Custom VIP ID Tab (Screenshot #9) */}
-        {category === 'custom_id' && storeTab !== 'backpack' ? (
+      <div className="scroll-area" style={{ padding: '4px 12px 24px', position: 'relative', zIndex: 1 }}>
+        {loadingStore && catalog.length === 0 ? (
+          <StoreSkeleton />
+        ) : storeError && catalog.length === 0 ? (
+          <ErrorRetryCard
+            title="Couldn't load Store"
+            message={storeError}
+            onRetry={() => loadStore()}
+          />
+        ) : category === 'custom_id' && storeTab !== 'backpack' ? (
           <div
             style={{
               background: 'linear-gradient(135deg, #1f2937 0%, #0f172a 100%)',

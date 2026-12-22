@@ -31,13 +31,26 @@ export function OrnateHeader({
       <div className="header-row">
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 }}>
           {onBack ? (
-            <button className="back-btn" onClick={onBack} aria-label="Back">
-              <ChevronLeft size={24} />
+            <button className="back-btn ap-tap" onClick={onBack} aria-label="Back">
+              <ChevronLeft size={21} strokeWidth={2.5} />
             </button>
           ) : null}
 
           {title ? (
-            <span style={{ fontSize: 16.5, fontWeight: 600, letterSpacing: '-0.015em', display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+            <span
+              style={{
+                fontSize: 16.5,
+                fontWeight: 700,
+                letterSpacing: '-0.02em',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 7,
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
               {title}
             </span>
           ) : null}

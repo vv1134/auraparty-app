@@ -9,6 +9,7 @@ import { DailyCheckinModal } from '../components/DailyCheckinModal';
 import { GiftAnimationOverlay } from '../components/GiftAnimationOverlay';
 import { LuxuryGiftArt } from '../components/gifts/LuxuryGiftArt';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
+import { ErrorRetryCard, RoomStageSkeleton } from '../components/AppSkeleton';
 import { BadgeChip } from '../components/badges/BadgeChip';
 import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
 import { KickHistoryItem, ModListUser, RoomSettingsModal } from '../components/RoomSettingsModal';
@@ -316,6 +317,7 @@ export function RoomView({
 }: RoomViewProps) {
   const roomContainerRef = useRef<HTMLDivElement | null>(null);
   const [room, setRoom] = useState<RoomDetail | null>(null);
+  const [roomError, setRoomError] = useState('');
   const [seats, setSeats] = useState<SeatMember[]>([]);
   const [messages, setMessages] = useState<RoomMessage[]>([]);
   const [themes, setThemes] = useState<RoomTheme[]>([]);
@@ -1152,6 +1154,7 @@ export function RoomView({
   const loadRoom = useCallback(async (passOverride?: string) => {
     const code = passOverride !== undefined ? passOverride : verifiedPasscodeRef.current;
     const qs = code ? `?passcode=${encodeURIComponent(code)}` : '';
+    setRoomError('');
     try {
       const [roomRes, giftsRes] = await Promise.all([
         apiRequest<{
@@ -1174,6 +1177,7 @@ export function RoomView({
         apiRequest<{ gifts: GiftItem[] }>('/api/gifts'),
       ]);
       setPasscodePromptVisible(false);
+      setRoomError('');
       setRoom(roomRes.room);
       setSeats(roomRes.seats);
       setMessages(roomRes.messages);
@@ -1199,6 +1203,7 @@ export function RoomView({
       if (String(err?.message || '').toLowerCase().includes('passcode')) {
         setPasscodePromptVisible(true);
       } else {
+        setRoomError(err?.message || 'Unable to load room');
         throw err;
       }
     }
@@ -2061,6 +2066,55 @@ export function RoomView({
   const isInfinityRoom = user.role === 'super_admin' || room?.host_role === 'super_admin';
   const roomLevel = isInfinityRoom ? 5 : computeRoomLevel(room?.heat_score, peakVisitorCount, room?.room_level);
 
+  if (!room && !passcodePromptVisible) {
+    return (
+      <div
+        ref={roomContainerRef}
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          height: '100%',
+          overflow: 'hidden',
+          background: 'linear-gradient(180deg, #062c1e 0%, #0b4a33 55%, #07131e 100%)',
+          color: '#fff',
+          position: 'relative',
+          paddingTop: 'env(safe-area-inset-top, 0px)',
+        }}
+      >
+        <LiveStageCanvas variant="room" density={22} />
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '10px 12px',
+            position: 'relative',
+            zIndex: 2,
+          }}
+        >
+          <button onClick={performExitRoom} className="back-btn" style={{ color: '#fff' }}>‹</button>
+          <span style={{ fontSize: 13, fontWeight: 800, color: 'rgba(255,255,255,0.88)' }}>
+            {roomError ? 'Room Unavailable' : 'Entering Live Stage…'}
+          </span>
+          <span style={{ width: 32 }} />
+        </div>
+        {roomError ? (
+          <div style={{ padding: '24px 16px', position: 'relative', zIndex: 2 }}>
+            <ErrorRetryCard
+              title="Couldn't enter room"
+              message={roomError}
+              onRetry={() => loadRoom().catch(() => {})}
+            />
+          </div>
+        ) : (
+          <div style={{ flex: 1, overflow: 'hidden', position: 'relative', zIndex: 2 }}>
+            <RoomStageSkeleton />
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div
       ref={roomContainerRef}
@@ -2392,13 +2446,15 @@ export function RoomView({
         const curLevelSpec = ROOM_LEVEL_SPECS.find((s) => s.level === roomLevel) || ROOM_LEVEL_SPECS[0];
         const nextLevelSpec = ROOM_LEVEL_SPECS.find((s) => s.level === roomLevel + 1);
         return (
-          <div style={{ position: 'relative', zIndex: 6, display: 'flex', alignItems: 'center', gap: 5, padding: '2px 10px 4px', flexWrap: 'nowrap', overflowX: 'auto', flexShrink: 0 }}>
+          <div className="no-scrollbar" style={{ position: 'relative', zIndex: 6, display: 'flex', alignItems: 'center', gap: 4, padding: '2px 10px 4px', flexWrap: 'nowrap', overflowX: 'auto', flexShrink: 0 }}>
             <button
               type="button"
               onClick={() => setRoomLevelModalVisible(true)}
               title={`${curLevelSpec.title}${nextLevelSpec ? ` • Next Lv.${nextLevelSpec.level} at ${nextLevelSpec.minScore.toLocaleString()}` : ' • MAX LEVEL'}`}
               style={{
                 ...chipStyle,
+                padding: '3px 8px',
+                fontSize: 10.5,
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 4,
@@ -2409,22 +2465,24 @@ export function RoomView({
                 borderColor: '#fde047',
               }}
             >
-              <AuraIcon name="palace" size={12} />
+              <AuraIcon name="palace" size={11} />
               <span>{isInfinityRoom ? 'Room AURA ∞' : `Room Lv.${roomLevel}`}</span>
               <span style={{ color: '#fde047' }}>• {(room?.heat_score || 0).toLocaleString()}</span>
             </button>
             <button
               type="button"
               onClick={onOpenWallet}
-              style={{ ...chipStyle, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+              style={{ ...chipStyle, padding: '3px 8px', fontSize: 10.5, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 4 }}
             >
-              <AuraIcon name="coin" size={12} />
+              <AuraIcon name="coin" size={11} />
               <span>{user.coinBalance.toLocaleString()}</span>
             </button>
             <button
               onClick={() => setVisitorsModalVisible(true)}
               style={{
                 ...chipStyle,
+                padding: '3px 8px',
+                fontSize: 10.5,
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 4,
@@ -2462,6 +2520,8 @@ export function RoomView({
                 }}
                 style={{
                   ...chipStyle,
+                  padding: '3px 8px',
+                  fontSize: 10.5,
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 4,

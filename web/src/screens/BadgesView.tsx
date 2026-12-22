@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '../api';
 import { BadgeDefinition, UserBadge, UserProfile } from '../types';
 import { OrnateHeader } from '../components/OrnateHeader';
+import { ErrorRetryCard, ListRowsSkeleton } from '../components/AppSkeleton';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { BadgeChip, BadgeCrestSvg } from '../components/badges/BadgeChip';
 import { AuraIcon } from '../components/icons/AuraSvgIcons';
@@ -46,6 +47,8 @@ interface BadgesResponse {
 
 export function BadgesView({ user, onBack, onRefreshUser, onToast }: BadgesViewProps) {
   const [data, setData] = useState<BadgesResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [tab, setTab] = useState<'badges' | 'merchants'>('badges');
   const [busyId, setBusyId] = useState('');
   const [buyerUid, setBuyerUid] = useState('');
@@ -55,8 +58,16 @@ export function BadgesView({ user, onBack, onRefreshUser, onToast }: BadgesViewP
   const [appointUid, setAppointUid] = useState('');
 
   const loadBadges = useCallback(async () => {
-    const res = await apiRequest<BadgesResponse>('/api/badges');
-    setData(res);
+    setLoading(true);
+    setError('');
+    try {
+      const res = await apiRequest<BadgesResponse>('/api/badges');
+      setData(res);
+    } catch (err: any) {
+      setError(err?.message || 'Unable to load badges');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -222,7 +233,11 @@ export function BadgesView({ user, onBack, onRefreshUser, onToast }: BadgesViewP
       </div>
 
       <div className="scroll-area" style={{ padding: '0 14px 28px' }}>
-        {tab === 'badges' ? (
+        {loading && !data ? (
+          <ListRowsSkeleton rows={5} />
+        ) : error && !data ? (
+          <ErrorRetryCard title="Couldn't load Badges" message={error} onRetry={() => loadBadges()} />
+        ) : tab === 'badges' ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div className="card-white" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div>

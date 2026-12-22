@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '../api';
 import { AvatarDisplay } from '../components/AvatarDisplay';
+import { ErrorRetryCard, ListRowsSkeleton } from '../components/AppSkeleton';
+import { OrnateHeader } from '../components/OrnateHeader';
 import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
 import { UserProfile } from '../types';
 
@@ -39,6 +41,8 @@ export function HostCenterView({
   const [agencyTab, setAgencyTab] = useState<'my' | 'all' | 'salary'>('my');
   const [roomFilter, setRoomFilter] = useState<'Party Room' | 'LIVE Room'>('Party Room');
   const [payload, setPayload] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [policyVisible, setPolicyVisible] = useState(false);
   const [academyVisible, setAcademyVisible] = useState(false);
   const [joinCode, setJoinCode] = useState('');
@@ -49,8 +53,16 @@ export function HostCenterView({
   const [busy, setBusy] = useState(false);
 
   const loadData = useCallback(async () => {
-    const res = await apiRequest('/api/agency/host-center');
-    setPayload(res);
+    setLoading(true);
+    setError('');
+    try {
+      const res = await apiRequest('/api/agency/host-center');
+      setPayload(res);
+    } catch (err: any) {
+      setError(err?.message || 'Unable to load Host Kendra');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -228,6 +240,21 @@ export function HostCenterView({
   const creationFeeCoins = payload?.creationFeeCoins || 5000;
   const maxMembersCap = payload?.maxMembersCap || 100;
 
+  if ((loading || error) && !payload) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'linear-gradient(180deg, #3b1768 0%, #0f0f1a 45%)', color: '#fff' }}>
+        <OrnateHeader title="Host Kendra" onBack={onBack} />
+        <div className="scroll-area" style={{ padding: '12px 14px 24px' }}>
+          {loading ? (
+            <ListRowsSkeleton rows={5} />
+          ) : (
+            <ErrorRetryCard title="Couldn't load Host Kendra" message={error} onRetry={() => loadData()} />
+          )}
+        </div>
+      </div>
+    );
+  }
+
   if (view === 'agency') {
     const filteredAgencies = agenciesList.filter((a) => {
       const q = agencySearch.trim().toLowerCase();
@@ -245,7 +272,7 @@ export function HostCenterView({
 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#090910', color: '#fff' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'calc(12px + env(safe-area-inset-top, 0px)) 14px 12px' }}>
           <button onClick={() => setView('center')} className="back-btn" style={{ color: '#fff' }}>‹</button>
           <strong style={{ fontSize: 15, color: 'var(--gold-light)' }}>Agency & Salary Hub</strong>
           <button
@@ -737,7 +764,7 @@ export function HostCenterView({
 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#0e0e18', color: '#fff' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'calc(12px + env(safe-area-inset-top, 0px)) 14px 12px' }}>
           <button onClick={() => setView('center')} className="back-btn" style={{ color: '#fff' }}>‹</button>
           <strong style={{ fontSize: 16 }}>Host data</strong>
           <span style={{ fontSize: 12, opacity: 0.7 }}>UTC+5</span>
@@ -846,7 +873,7 @@ export function HostCenterView({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'linear-gradient(180deg, #3b1768 0%, #0f0f1a 45%)', color: '#fff' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'calc(12px + env(safe-area-inset-top, 0px)) 14px 12px' }}>
         <button onClick={onBack} className="back-btn" style={{ color: '#fff' }}>‹</button>
         <strong style={{ fontSize: 16 }}>Host Kendra</strong>
         <span style={{ width: 24 }} />

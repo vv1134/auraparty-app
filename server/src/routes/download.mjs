@@ -6,8 +6,8 @@ import { SERVER_ROOT } from '../config.mjs';
 export const GITHUB_APK_RAW_URL = 'https://github.com/vv1134/auraparty-app/releases/latest/download/auraparty-app.apk';
 
 export function readReleaseMetadata(repoRoot) {
-  let versionName = '12.6.0';
-  let versionCode = 51;
+  let versionName = '13.0.0';
+  let versionCode = 52;
   let sizeMb = '18.8';
   const metaPath = path.join(repoRoot, 'android', 'india-store-metadata', 'metadata.json');
   try {
@@ -40,8 +40,8 @@ export function readReleaseMetadata(repoRoot) {
  * Shared by Express GET /download and static Netlify build web/public/download/index.html.
  */
 export function renderPlayStoreDownloadHtml({
-  versionName = '11.5.0',
-  versionCode = 38,
+  versionName = '13.0.0',
+  versionCode = 52,
   sizeMb = '18.8',
   apkHref = '/auraparty-app.apk',
   mediaBase = '/download-media',
@@ -242,11 +242,20 @@ export function renderPlayStoreDownloadHtml({
     }
     .stats-row::-webkit-scrollbar { display: none; }
     .stat-item {
-      flex: 1 0 auto;
-      min-width: 82px;
+      flex: 1 1 0;
+      min-width: 72px;
       text-align: center;
-      padding: 0 12px;
+      padding: 0 8px;
       position: relative;
+    }
+    @media (max-width: 440px) {
+      .stat-item {
+        min-width: 0;
+        padding: 0 4px;
+      }
+      .stat-lbl {
+        font-size: 11px;
+      }
     }
     .stat-item:not(:last-child)::after {
       content: '';

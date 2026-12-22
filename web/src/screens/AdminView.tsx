@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '../api';
 import { OrnateHeader } from '../components/OrnateHeader';
+import { ErrorRetryCard, ListRowsSkeleton } from '../components/AppSkeleton';
 import { BadgeChip } from '../components/badges/BadgeChip';
 import { UserProfile } from '../types';
 
@@ -13,6 +14,8 @@ interface AdminViewProps {
 export function AdminView({ currentUser, onBack, onToast }: AdminViewProps) {
   const [tab, setTab] = useState<'overview' | 'users' | 'badges' | 'ledger' | 'revenue' | 'team' | 'payouts'>('overview');
   const [stats, setStats] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [users, setUsers] = useState<any[]>([]);
   const [badgeApps, setBadgeApps] = useState<any[]>([]);
   const [badgeCatalog, setBadgeCatalog] = useState<any[]>([]);
@@ -55,26 +58,35 @@ export function AdminView({ currentUser, onBack, onToast }: AdminViewProps) {
   const isSuperAdmin = currentUser.role === 'super_admin';
 
   const loadAll = useCallback(async () => {
-    const [ov, usr, pay, ord, rms, rev, bdg, ldg] = await Promise.all([
-      apiRequest<{ stats: any }>('/api/admin/overview'),
-      apiRequest<{ users: any[] }>('/api/admin/users'),
-      apiRequest<{ payouts: any[] }>('/api/admin/payouts'),
-      apiRequest<{ orders: any[] }>('/api/admin/orders'),
-      apiRequest<{ rooms: any[] }>('/api/rooms?tab=popular'),
-      apiRequest<any>('/api/admin/revenue'),
-      apiRequest<{ applications: any[]; catalog: any[] }>('/api/admin/badges/applications'),
-      apiRequest<{ entries: any[]; merchantTransfers: any[]; totals: any }>('/api/admin/ledger'),
-    ]);
-    setStats(ov.stats);
-    setUsers(usr.users);
-    if (!grantTargetId && usr.users.length > 0) setGrantTargetId(usr.users[0].id);
-    setPayouts(pay.payouts);
-    setOrders(ord.orders);
-    setRooms(rms.rooms);
-    setRevenueData(rev);
-    setBadgeApps(bdg.applications || []);
-    setBadgeCatalog(bdg.catalog || []);
-    setAuditLedger(ldg);
+    setLoading(true);
+    setLoadError('');
+    try {
+      const [ov, usr, pay, ord, rms, rev, bdg, ldg] = await Promise.all([
+        apiRequest<{ stats: any }>('/api/admin/overview'),
+        apiRequest<{ users: any[] }>('/api/admin/users'),
+        apiRequest<{ payouts: any[] }>('/api/admin/payouts'),
+        apiRequest<{ orders: any[] }>('/api/admin/orders'),
+        apiRequest<{ rooms: any[] }>('/api/rooms?tab=popular'),
+        apiRequest<any>('/api/admin/revenue'),
+        apiRequest<{ applications: any[]; catalog: any[] }>('/api/admin/badges/applications'),
+        apiRequest<{ entries: any[]; merchantTransfers: any[]; totals: any }>('/api/admin/ledger'),
+      ]);
+      setStats(ov.stats);
+      setUsers(usr.users);
+      if (!grantTargetId && usr.users.length > 0) setGrantTargetId(usr.users[0].id);
+      setPayouts(pay.payouts);
+      setOrders(ord.orders);
+      setRooms(rms.rooms);
+      setRevenueData(rev);
+      setBadgeApps(bdg.applications || []);
+      setBadgeCatalog(bdg.catalog || []);
+      setAuditLedger(ldg);
+    } catch (err: any) {
+      setLoadError(err?.message || 'Unable to load admin console');
+      throw err;
+    } finally {
+      setLoading(false);
+    }
   }, [grantTargetId]);
 
   const handleReviewBadgeApp = async (appId: string, status: 'approved' | 'rejected') => {
@@ -350,6 +362,29 @@ export function AdminView({ currentUser, onBack, onToast }: AdminViewProps) {
   });
 
   const adminTeam = users.filter((u) => u.role === 'admin' || u.role === 'super_admin');
+
+  if ((loading || loadError) && !stats) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+        <OrnateHeader
+          variant="emerald"
+          title={isSuperAdmin ? '🛡️ Super Admin Panel' : '🛡️ Co-Admin Panel'}
+          onBack={onBack}
+        />
+        <div className="scroll-area" style={{ padding: '12px 12px 32px' }}>
+          {loading ? (
+            <ListRowsSkeleton rows={6} />
+          ) : (
+            <ErrorRetryCard
+              title="Couldn't load Admin Panel"
+              message={loadError}
+              onRetry={() => loadAll().catch(() => {})}
+            />
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>

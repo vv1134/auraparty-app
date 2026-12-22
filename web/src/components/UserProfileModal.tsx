@@ -10,6 +10,7 @@ import { ChatPeer } from './DirectChatModal';
 import { getProfileAuraTier } from '../utils/profileTier';
 import { SUPER_ADMIN_COVER_URL } from '../utils/vipTiers';
 import { GopGopCardBanner } from './GopGopCardBanner';
+import { ProfileModalSkeleton } from './AppSkeleton';
 import { hasGopGopCard } from '../utils/sheruUtils';
 
 interface UserProfileModalProps {
@@ -140,7 +141,7 @@ export function UserProfileModal({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '10px 12px',
+          padding: 'calc(10px + env(safe-area-inset-top, 0px)) 12px 10px',
           background: isSuperAdminTarget
             ? 'linear-gradient(90deg, rgba(16,11,30,0.96), rgba(6,38,28,0.96))'
             : 'rgba(11, 15, 30, 0.94)',
@@ -272,9 +273,7 @@ export function UserProfileModal({
           }}
         >
           {loading || !p ? (
-            <div style={{ padding: 28, textAlign: 'center', color: '#cbd5e1', fontSize: 13 }}>
-              Loading Full Royal Profile...
-            </div>
+            <ProfileModalSkeleton />
           ) : (
             <>
               {(() => {

@@ -6,7 +6,9 @@ import {
   getStoredToken,
   getWsUrl,
   listSavedAccountVaultEntries,
+  nativeHapticTap,
   nativeNotify,
+  notifyNativeAppReady,
   requestNativePermissions,
   saveAccountVaultEntry,
   setRecoveryBlob,
@@ -57,10 +59,18 @@ type Route =
 export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [splashStatus, setSplashStatus] = useState('Loading AuraParty Experience...');
+  const [splashStatus, setSplashStatus] = useState('Initializing secure vault');
+  const [splashProgress, setSplashProgress] = useState(18);
   const [slowBoot, setSlowBoot] = useState(false);
   const [bootSeq, setBootSeq] = useState(0);
   const [activeTab, setActiveTab] = useState<MainTab>('party');
+  const [visitedTabs, setVisitedTabs] = useState<Record<MainTab, boolean>>({
+    party: true,
+    discover: false,
+    rewards: false,
+    message: false,
+    my: false,
+  });
   const [route, setRoute] = useState<Route>({ name: 'tabs' });
   const [toast, setToast] = useState('');
   const [unreadNoticesCount, setUnreadNoticesCount] = useState(0);
@@ -201,24 +211,46 @@ export default function App() {
     []
   );
 
+  const selectTab = useCallback((nextTab: MainTab) => {
+    setActiveTab((prev) => {
+      if (prev !== nextTab) nativeHapticTap();
+      return nextTab;
+    });
+    setVisitedTabs((prev) => (prev[nextTab] ? prev : { ...prev, [nextTab]: true }));
+  }, []);
+
+  useEffect(() => {
+    notifyNativeAppReady();
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
 
     async function bootstrapSession() {
       const startAt = Date.now();
+      setSplashProgress(22);
+      setSplashStatus('Checking secure vault');
       const token = getStoredToken();
       const savedEntries = listSavedAccountVaultEntries();
       const backup = getRecoveryBlob() || savedEntries[0]?.recoveryBlob || '';
 
       if (!token && !backup) {
-        await new Promise((r) => setTimeout(r, 1500));
-        if (!cancelled) setLoading(false);
+        setSplashProgress(75);
+        setSplashStatus('Preparing royal stage');
+        await new Promise((r) => setTimeout(r, 620));
+        if (!cancelled) {
+          setSplashProgress(100);
+          setLoading(false);
+        }
         return;
       }
 
       const tryRestoreFromBackup = async () => {
         if (!backup) return false;
-        if (!cancelled) setSplashStatus('Restoring your account, coins & inventory...');
+        if (!cancelled) {
+          setSplashProgress(58);
+          setSplashStatus('Restoring account & wallet');
+        }
         try {
           const restored = await apiRequest<{
             token: string;
@@ -236,6 +268,7 @@ export default function App() {
           }
           if (!cancelled) {
             setUser(restored.user);
+            setSplashProgress(96);
             showToast('Account & wallet restored seamlessly!');
           }
           return true;
@@ -249,15 +282,21 @@ export default function App() {
       for (let attempt = 0; attempt < 11 && !cancelled; attempt++) {
         if (attempt >= 2 && !cancelled) setSlowBoot(true);
         if (attempt > 0) {
-          setSplashStatus(`Connecting to AuraParty Cloud (${attempt}/10)...`);
-          await new Promise((r) => setTimeout(r, 4000));
+          setSplashProgress(Math.min(82, 42 + attempt * 4));
+          setSplashStatus(`Connecting to AuraParty Cloud (${attempt}/10)`);
+          await new Promise((r) => setTimeout(r, 3500));
         } else {
-          setSplashStatus('Signing in safely...');
+          setSplashProgress(48);
+          setSplashStatus('Syncing profile & balance');
         }
 
         if (getStoredToken()) {
           try {
             await refreshUser();
+            if (!cancelled) {
+              setSplashProgress(95);
+              setSplashStatus('Entering live stage');
+            }
             authenticated = true;
             break;
           } catch (err: any) {
@@ -279,11 +318,12 @@ export default function App() {
         }
       }
 
-      const remainingSplash = Math.max(0, 1700 - (Date.now() - startAt));
+      const remainingSplash = Math.max(0, 750 - (Date.now() - startAt));
       if (remainingSplash > 0) {
         await new Promise((r) => setTimeout(r, remainingSplash));
       }
       if (!cancelled) {
+        setSplashProgress(100);
         if (!authenticated && !getStoredToken() && !getRecoveryBlob()) {
           setUser(null);
         }
@@ -470,7 +510,7 @@ export default function App() {
         return true;
       }
       if (activeTab !== 'party') {
-        setActiveTab('party');
+        selectTab('party');
         return true;
       }
       return false;
@@ -478,7 +518,7 @@ export default function App() {
     return () => {
       delete (window as any).__AURAPARTY_HANDLE_BACK__;
     };
-  }, [activeRoom, activeTab, chatPeer, directGiftRecipient, profileTargetId, roomMinimized, route.name, walletNoticeOpen]);
+  }, [activeRoom, activeTab, chatPeer, directGiftRecipient, profileTargetId, roomMinimized, route.name, selectTab, walletNoticeOpen]);
 
   const handleOpenLuckyBag = async (bag: LuckyBag) => {
     try {
@@ -501,7 +541,7 @@ export default function App() {
     else if (actionRoute === 'backpack') setRoute({ name: 'store', initialBackpack: true });
     else if (actionRoute === 'agency') setRoute({ name: 'wallet' });
     else if (actionRoute === 'families') setRoute({ name: 'families' });
-    else if (actionRoute === 'message') setActiveTab('message');
+    else if (actionRoute === 'message') selectTab('message');
     else if (actionRoute.startsWith('room:')) openLiveRoom(actionRoute.slice(5));
   };
 
@@ -515,6 +555,7 @@ export default function App() {
     setLuckyBagBanner(null);
     setRoute({ name: 'tabs' });
     setActiveTab('party');
+    setVisitedTabs({ party: true, discover: false, rewards: false, message: false, my: false });
   };
 
   const [appTheme, setAppThemeState] = useState<AppThemeId>(() => getAppTheme());
@@ -528,7 +569,12 @@ export default function App() {
   return (
     <div className="app-viewport">
       <div className="phone-shell" data-theme={appTheme}>
-        {toast ? <div className="toast-banner">{toast}</div> : null}
+        {toast ? (
+          <div className="toast-banner" role="status" aria-live="polite">
+            <AuraIcon name="sparkles" size={14} />
+            <span>{toast}</span>
+          </div>
+        ) : null}
 
         {user ? (
           <UserProfileModal
@@ -652,6 +698,7 @@ export default function App() {
 
         {user && activeRoom ? (
           <div
+            className={!roomMinimized ? 'ap-page-enter' : undefined}
             style={{
               position: 'absolute',
               inset: 0,
@@ -833,6 +880,7 @@ export default function App() {
         {loading ? (
           <SplashScreen
             statusText={splashStatus}
+            progress={splashProgress}
             slowNotice={slowBoot}
             onRetryNow={() => {
               setSlowBoot(false);
@@ -840,174 +888,220 @@ export default function App() {
             }}
           />
         ) : !user ? (
-          <AuthView
-            onAuthenticated={(loggedInUser) => {
-              setUser(loggedInUser);
-              setRoute(
-                loggedInUser.role === 'admin' || loggedInUser.role === 'super_admin'
-                  ? { name: 'admin' }
-                  : { name: 'tabs' }
-              );
-            }}
-          />
+          <div key="auth" className="ap-page-enter" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+            <AuthView
+              onAuthenticated={(loggedInUser) => {
+                setUser(loggedInUser);
+                setVisitedTabs({ party: true, discover: false, rewards: false, message: false, my: false });
+                setRoute(
+                  loggedInUser.role === 'admin' || loggedInUser.role === 'super_admin'
+                    ? { name: 'admin' }
+                    : { name: 'tabs' }
+                );
+              }}
+            />
+          </div>
         ) : route.name === 'wallet' ? (
-          <WalletView
-            onBack={() => setRoute({ name: 'tabs' })}
-            onRefreshUser={refreshUser}
-            onOpenIntegrationModal={() => setWalletNoticeOpen(true)}
-            onOpenBadges={() => setRoute({ name: 'badges' })}
-            onOpenAgency={() => setRoute({ name: 'host_center', sub: 'agency' })}
-            onToast={showToast}
-          />
+          <div key="wallet" className="ap-page-enter" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+            <WalletView
+              onBack={() => setRoute({ name: 'tabs' })}
+              onRefreshUser={refreshUser}
+              onOpenIntegrationModal={() => setWalletNoticeOpen(true)}
+              onOpenBadges={() => setRoute({ name: 'badges' })}
+              onOpenAgency={() => setRoute({ name: 'host_center', sub: 'agency' })}
+              onToast={showToast}
+            />
+          </div>
         ) : route.name === 'badges' ? (
-          <BadgesView
-            user={user}
-            onBack={() => setRoute({ name: 'tabs' })}
-            onRefreshUser={refreshUser}
-            onToast={showToast}
-          />
+          <div key="badges" className="ap-page-enter" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+            <BadgesView
+              user={user}
+              onBack={() => setRoute({ name: 'tabs' })}
+              onRefreshUser={refreshUser}
+              onToast={showToast}
+            />
+          </div>
         ) : route.name === 'games' ? (
-          <GameCenterView
-            user={user}
-            initialGameId={route.gameId}
-            onRefreshUser={refreshUser}
-            onBack={() => setRoute({ name: 'tabs' })}
-            onOpenWallet={() => setWalletNoticeOpen(true)}
-            onToast={showToast}
-          />
+          <div key="games" className="ap-page-enter" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+            <GameCenterView
+              user={user}
+              initialGameId={route.gameId}
+              onRefreshUser={refreshUser}
+              onBack={() => setRoute({ name: 'tabs' })}
+              onOpenWallet={() => setWalletNoticeOpen(true)}
+              onToast={showToast}
+            />
+          </div>
         ) : route.name === 'store' ? (
-          <StoreView
-            user={user}
-            initialStoreTab={route.initialStoreTab}
-            initialBackpack={route.initialBackpack}
-            onBack={() => setRoute({ name: 'tabs' })}
-            onRefreshUser={refreshUser}
-            onToast={showToast}
-          />
+          <div key="store" className="ap-page-enter" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+            <StoreView
+              user={user}
+              initialStoreTab={route.initialStoreTab}
+              initialBackpack={route.initialBackpack}
+              onBack={() => setRoute({ name: 'tabs' })}
+              onRefreshUser={refreshUser}
+              onToast={showToast}
+            />
+          </div>
         ) : route.name === 'host_center' ? (
-          <HostCenterView
-            user={user}
-            initialSubView={route.sub || 'center'}
-            onBack={() => setRoute({ name: 'tabs' })}
-            onOpenRoom={(roomId) => openLiveRoom(roomId)}
-            onOpenWallet={() => setRoute({ name: 'wallet' })}
-            onRefreshUser={refreshUser}
-            onToast={showToast}
-          />
+          <div key="host_center" className="ap-page-enter" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+            <HostCenterView
+              user={user}
+              initialSubView={route.sub || 'center'}
+              onBack={() => setRoute({ name: 'tabs' })}
+              onOpenRoom={(roomId) => openLiveRoom(roomId)}
+              onOpenWallet={() => setRoute({ name: 'wallet' })}
+              onRefreshUser={refreshUser}
+              onToast={showToast}
+            />
+          </div>
         ) : route.name === 'families' ? (
-          <FamilyView
-            user={user}
-            onBack={() => setRoute({ name: 'tabs' })}
-            onOpenRoom={(roomId) => openLiveRoom(roomId)}
-            onRefreshUser={refreshUser}
-            onToast={showToast}
-          />
+          <div key="families" className="ap-page-enter" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+            <FamilyView
+              user={user}
+              onBack={() => setRoute({ name: 'tabs' })}
+              onOpenRoom={(roomId) => openLiveRoom(roomId)}
+              onRefreshUser={refreshUser}
+              onToast={showToast}
+            />
+          </div>
         ) : route.name === 'rankings' ? (
-          <RankingsView
-            initialTab={route.initialTab}
-            onBack={() => setRoute({ name: 'tabs' })}
-            onOpenProfile={(id) => openProfile(id)}
-            onOpenRoom={(roomId) => openLiveRoom(roomId)}
-          />
+          <div key="rankings" className="ap-page-enter" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+            <RankingsView
+              initialTab={route.initialTab}
+              onBack={() => setRoute({ name: 'tabs' })}
+              onOpenProfile={(id) => openProfile(id)}
+              onOpenRoom={(roomId) => openLiveRoom(roomId)}
+            />
+          </div>
         ) : route.name === 'admin' && (user.role === 'admin' || user.role === 'super_admin') ? (
-          <AdminView
-            currentUser={user}
-            onBack={() => setRoute({ name: 'tabs' })}
-            onToast={showToast}
-          />
+          <div key="admin" className="ap-page-enter" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+            <AdminView
+              currentUser={user}
+              onBack={() => setRoute({ name: 'tabs' })}
+              onToast={showToast}
+            />
+          </div>
         ) : (
           <>
-            <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-              {activeTab === 'party' ? (
-                <PartyView
-                  user={user}
-                  onRefreshUser={refreshUser}
-                  onOpenRoom={(roomId) => openLiveRoom(roomId)}
-                  onOpenRankings={(initialTab) => setRoute({ name: 'rankings', initialTab })}
-                  onOpenGames={(gameId) => setRoute({ name: 'games', gameId })}
-                  onOpenStore={() => setRoute({ name: 'store' })}
-                  onOpenFamilies={() => setRoute({ name: 'families' })}
-                  onOpenFreeCoins={() => setWalletNoticeOpen(true)}
-                  onOpenProfile={(id) => openProfile(id)}
-                  onToast={showToast}
-                />
+            <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
+              {visitedTabs.party ? (
+                <div
+                  className={activeTab === 'party' ? 'ap-tab-enter' : undefined}
+                  style={{ display: activeTab === 'party' ? 'flex' : 'none', flexDirection: 'column', flex: 1, minHeight: 0 }}
+                >
+                  <PartyView
+                    user={user}
+                    onRefreshUser={refreshUser}
+                    onOpenRoom={(roomId) => openLiveRoom(roomId)}
+                    onOpenRankings={(initialTab) => setRoute({ name: 'rankings', initialTab })}
+                    onOpenGames={(gameId) => setRoute({ name: 'games', gameId })}
+                    onOpenStore={() => setRoute({ name: 'store' })}
+                    onOpenFamilies={() => setRoute({ name: 'families' })}
+                    onOpenFreeCoins={() => setWalletNoticeOpen(true)}
+                    onOpenProfile={(id) => openProfile(id)}
+                    onToast={showToast}
+                  />
+                </div>
               ) : null}
 
-              {activeTab === 'discover' ? (
-                <DiscoverView
-                  user={user}
-                  onRefreshUser={refreshUser}
-                  onOpenMessages={() => setActiveTab('message')}
-                  onOpenProfile={(id) => openProfile(id)}
-                  onStartChat={openChatPeer}
-                  onToast={showToast}
-                />
+              {visitedTabs.discover ? (
+                <div
+                  className={activeTab === 'discover' ? 'ap-tab-enter' : undefined}
+                  style={{ display: activeTab === 'discover' ? 'flex' : 'none', flexDirection: 'column', flex: 1, minHeight: 0 }}
+                >
+                  <DiscoverView
+                    user={user}
+                    onRefreshUser={refreshUser}
+                    onOpenMessages={() => selectTab('message')}
+                    onOpenProfile={(id) => openProfile(id)}
+                    onStartChat={openChatPeer}
+                    onToast={showToast}
+                  />
+                </div>
               ) : null}
 
-              {activeTab === 'rewards' ? (
-                <InviteRewardsView
-                  user={user}
-                  onRefreshUser={refreshUser}
-                  onOpenWallet={() => setRoute({ name: 'wallet' })}
-                  onToast={showToast}
-                />
+              {visitedTabs.rewards ? (
+                <div
+                  className={activeTab === 'rewards' ? 'ap-tab-enter' : undefined}
+                  style={{ display: activeTab === 'rewards' ? 'flex' : 'none', flexDirection: 'column', flex: 1, minHeight: 0 }}
+                >
+                  <InviteRewardsView
+                    user={user}
+                    onRefreshUser={refreshUser}
+                    onOpenWallet={() => setRoute({ name: 'wallet' })}
+                    onToast={showToast}
+                  />
+                </div>
               ) : null}
 
-              {activeTab === 'message' ? (
-                <MessagesView
-                  user={user}
-                  onNavigate={handleNoticeNavigate}
-                  onOpenProfile={(id) => openProfile(id)}
-                  onStartChat={openChatPeer}
-                />
+              {visitedTabs.message ? (
+                <div
+                  className={activeTab === 'message' ? 'ap-tab-enter' : undefined}
+                  style={{ display: activeTab === 'message' ? 'flex' : 'none', flexDirection: 'column', flex: 1, minHeight: 0 }}
+                >
+                  <MessagesView
+                    user={user}
+                    onNavigate={handleNoticeNavigate}
+                    onOpenProfile={(id) => openProfile(id)}
+                    onStartChat={openChatPeer}
+                  />
+                </div>
               ) : null}
 
-              {activeTab === 'my' ? (
-                <ProfileView
-                  user={user}
-                  onRefreshUser={refreshUser}
-                  onOpenWallet={() => setRoute({ name: 'wallet' })}
-                  onOpenAdmin={() => setRoute({ name: 'admin' })}
-                  onOpenRankings={(initialTab) => setRoute({ name: 'rankings', initialTab })}
-                  onOpenParty={() => setActiveTab('party')}
-                  onOpenStore={(tab) =>
-                    setRoute({
-                      name: 'store',
-                      initialStoreTab: tab === 'love' ? 'love' : 'store',
-                      initialBackpack: tab === 'backpack',
-                    })
-                  }
-                  onOpenGames={(gameId) => setRoute({ name: 'games', gameId })}
-                  onOpenHostCenter={(sub) => setRoute({ name: 'host_center', sub: sub || 'center' })}
-                  onOpenFamilies={() => setRoute({ name: 'families' })}
-                  onOpenBadges={() => setRoute({ name: 'badges' })}
-                  onOpenPublicProfile={(id) => openProfile(id)}
-                  onLogout={handleLogout}
-                  onToast={showToast}
-                />
+              {visitedTabs.my ? (
+                <div
+                  className={activeTab === 'my' ? 'ap-tab-enter' : undefined}
+                  style={{ display: activeTab === 'my' ? 'flex' : 'none', flexDirection: 'column', flex: 1, minHeight: 0 }}
+                >
+                  <ProfileView
+                    user={user}
+                    onRefreshUser={refreshUser}
+                    onOpenWallet={() => setRoute({ name: 'wallet' })}
+                    onOpenAdmin={() => setRoute({ name: 'admin' })}
+                    onOpenRankings={(initialTab) => setRoute({ name: 'rankings', initialTab })}
+                    onOpenParty={() => selectTab('party')}
+                    onOpenStore={(tab) =>
+                      setRoute({
+                        name: 'store',
+                        initialStoreTab: tab === 'love' ? 'love' : 'store',
+                        initialBackpack: tab === 'backpack',
+                      })
+                    }
+                    onOpenGames={(gameId) => setRoute({ name: 'games', gameId })}
+                    onOpenHostCenter={(sub) => setRoute({ name: 'host_center', sub: sub || 'center' })}
+                    onOpenFamilies={() => setRoute({ name: 'families' })}
+                    onOpenBadges={() => setRoute({ name: 'badges' })}
+                    onOpenPublicProfile={(id) => openProfile(id)}
+                    onLogout={handleLogout}
+                    onToast={showToast}
+                  />
+                </div>
               ) : null}
             </div>
 
             {/* Dark Cosmic 5-Tab Bottom Bar with Vector Icons & Elevated Gold Medallion */}
             <nav className="bottom-nav">
               <button
-                onClick={() => setActiveTab('party')}
+                onClick={() => selectTab('party')}
                 className={`nav-item ${activeTab === 'party' ? 'active' : ''}`}
               >
+                {activeTab === 'party' ? <span className="nav-active-pill" /> : null}
                 <AuraIcon name="party" size={22} />
                 <span>{tr('tabParty', lang)}</span>
               </button>
 
               <button
-                onClick={() => setActiveTab('discover')}
+                onClick={() => selectTab('discover')}
                 className={`nav-item ${activeTab === 'discover' ? 'active' : ''}`}
               >
+                {activeTab === 'discover' ? <span className="nav-active-pill" /> : null}
                 <AuraIcon name="reel" size={22} />
                 <span>{tr('tabDiscover', lang)}</span>
               </button>
 
               <button
-                onClick={() => setActiveTab('rewards')}
+                onClick={() => selectTab('rewards')}
                 className={`nav-item ${activeTab === 'rewards' ? 'active' : ''}`}
                 aria-label="Invite & Creator Hub"
               >
@@ -1017,9 +1111,10 @@ export default function App() {
               </button>
 
               <button
-                onClick={() => setActiveTab('message')}
+                onClick={() => selectTab('message')}
                 className={`nav-item ${activeTab === 'message' ? 'active' : ''}`}
               >
+                {activeTab === 'message' ? <span className="nav-active-pill" /> : null}
                 <AuraIcon name="message" size={22} />
                 <span>{tr('tabMessage', lang)}</span>
                 {unreadNoticesCount > 0 ? (
@@ -1028,9 +1123,10 @@ export default function App() {
               </button>
 
               <button
-                onClick={() => setActiveTab('my')}
+                onClick={() => selectTab('my')}
                 className={`nav-item ${activeTab === 'my' ? 'active' : ''}`}
               >
+                {activeTab === 'my' ? <span className="nav-active-pill" /> : null}
                 <AuraIcon name="profile" size={22} />
                 <span>{tr('tabMy', lang)}</span>
               </button>

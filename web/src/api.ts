@@ -9,6 +9,7 @@ declare global {
   interface Window {
     AuraNative?: {
       isNativeApp?: () => boolean;
+      appReady?: () => void;
       notify?: (title: string, body: string, category?: string) => void;
       vibrate?: (ms: number) => void;
       requestAppPermissions?: () => void;
@@ -119,6 +120,18 @@ export function nativeNotify(title: string, body: string, category = 'general') 
 export function nativeVibrate(ms = 40) {
   try {
     window.AuraNative?.vibrate?.(ms);
+  } catch {
+    // Ignore outside Android WebView
+  }
+}
+
+export function nativeHapticTap() {
+  nativeVibrate(14);
+}
+
+export function notifyNativeAppReady() {
+  try {
+    window.AuraNative?.appReady?.();
   } catch {
     // Ignore outside Android WebView
   }

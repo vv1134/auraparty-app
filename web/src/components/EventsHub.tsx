@@ -4,6 +4,7 @@ import { apiRequest } from '../api';
 import { AvatarDisplay } from './AvatarDisplay';
 import { VipName } from './VipName';
 import { AuraIcon } from './icons/AuraSvgIcons';
+import { ListRowsSkeleton } from './AppSkeleton';
 
 export interface EventLeaderboardEntry {
   rank: number;
@@ -274,9 +275,7 @@ export function EventsHub({
       </div>
 
       {loading ? (
-        <div className="card-white" style={{ textAlign: 'center', padding: 24, fontSize: 13, color: '#d8b4fe' }}>
-          Loading live 24h competitions...
-        </div>
+        <ListRowsSkeleton rows={3} />
       ) : subTab === 'winners' ? (
         winners.length === 0 ? (
           <div className="card-white" style={{ textAlign: 'center', padding: 24 }}>

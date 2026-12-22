@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '../api';
 import { AvatarDisplay } from '../components/AvatarDisplay';
+import { OrnateHeader } from '../components/OrnateHeader';
+import { ErrorRetryCard, ListRowsSkeleton } from '../components/AppSkeleton';
 import { AuraIcon } from '../components/icons/AuraSvgIcons';
 import { UserProfile } from '../types';
 
@@ -24,6 +26,8 @@ const DEFAULT_LEVEL_TIERS = [
 export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onToast }: FamilyViewProps) {
   const [tab, setTab] = useState<'my' | 'all' | 'levels'>('all');
   const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [joinCode, setJoinCode] = useState('');
   const [showCreate, setShowCreate] = useState(false);
@@ -31,17 +35,26 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
   const [newBio, setNewBio] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const loadFamilies = useCallback(async () => {
-    const res = await apiRequest<any>('/api/families');
-    setData(res);
-    if (res?.myFamily) {
-      setTab((prev) => (prev === 'all' && !search ? 'my' : prev));
+  const loadFamilies = useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent && !data) setLoading(true);
+    setError('');
+    try {
+      const res = await apiRequest<any>('/api/families');
+      setData(res);
+      if (res?.myFamily) {
+        setTab((prev) => (prev === 'all' && !search ? 'my' : prev));
+      }
+    } catch (err: any) {
+      setError(err?.message || 'Unable to load families');
+    } finally {
+      setLoading(false);
     }
-  }, [search]);
+  }, [data, search]);
 
   useEffect(() => {
     loadFamilies().catch(() => {});
-  }, [loadFamilies]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,7 +68,7 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
       setShowCreate(false);
       setNewName('');
       setNewBio('');
-      await loadFamilies();
+      await loadFamilies({ silent: true });
       onRefreshUser?.();
       setTab('my');
       onToast('Family created at Lv.1 (Max 50 members)! 3,000,000 Coins deducted.');
@@ -76,7 +89,7 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
     try {
       await apiRequest('/api/families/join', { method: 'POST', body: { familyCode: code } });
       setJoinCode('');
-      await loadFamilies();
+      await loadFamilies({ silent: true });
       onRefreshUser?.();
       setTab('my');
       onToast(`Joined Family ${code}!`);
@@ -91,7 +104,7 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
     setBusy(true);
     try {
       await apiRequest('/api/families/leave', { method: 'POST' });
-      await loadFamilies();
+      await loadFamilies({ silent: true });
       onRefreshUser?.();
       setTab('all');
       onToast('Left family');
@@ -109,7 +122,7 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
         method: 'POST',
         body: { amountCoins },
       });
-      await loadFamilies();
+      await loadFamilies({ silent: true });
       onRefreshUser?.();
       if (res?.prog?.leveledUp) {
         onToast(`🎉 Family Leveled Up to Lv.${res.prog.level} (Max ${res.prog.maxMembers} Members)!`);
@@ -127,7 +140,7 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
     setBusy(true);
     try {
       const res = await apiRequest<any>('/api/families/checkin', { method: 'POST' });
-      await loadFamilies();
+      await loadFamilies({ silent: true });
       if (res?.prog?.leveledUp) {
         onToast(`🎉 Family Check-In +5,000 XP! Leveled Up to Lv.${res.prog.level}!`);
       } else {
@@ -155,28 +168,31 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
   });
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#090910', color: '#fff' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px' }}>
-        <button onClick={onBack} className="back-btn" style={{ color: '#fff' }}>‹</button>
-        <strong style={{ fontSize: 15, color: 'var(--gold-light)' }}>Families • Pariwar Hub</strong>
-        <button
-          onClick={() => setShowCreate((v) => !v)}
-          style={{
-            background: 'rgba(255,255,255,0.12)',
-            border: '1px solid var(--gold-primary)',
-            borderRadius: 14,
-            padding: '4px 10px',
-            color: 'var(--gold-light)',
-            fontSize: 11,
-            fontWeight: 800,
-            cursor: 'pointer',
-          }}
-        >
-          + Create (5K 🪙)
-        </button>
-      </div>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', color: '#fff' }}>
+      <OrnateHeader
+        title="Families • Pariwar Hub"
+        onBack={onBack}
+        rightElement={
+          <button
+            onClick={() => setShowCreate((v) => !v)}
+            className="ap-tap"
+            style={{
+              background: 'rgba(255,255,255,0.12)',
+              border: '1px solid var(--gold-primary)',
+              borderRadius: 14,
+              padding: '5px 10px',
+              color: 'var(--gold-light)',
+              fontSize: 11,
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            + Create (5K 🪙)
+          </button>
+        }
+      />
 
-      <div style={{ display: 'flex', gap: 6, padding: '0 14px 10px' }}>
+      <div style={{ display: 'flex', gap: 6, padding: '10px 14px' }}>
         {[
           { key: 'my', label: myFamily ? `My Family (Lv.${myFamily.level})` : 'My Family' },
           { key: 'all', label: `All Families (${families.length})` },
@@ -187,6 +203,7 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
             <button
               key={t.key}
               onClick={() => setTab(t.key as any)}
+              className="ap-tap"
               style={{
                 flex: 1,
                 padding: '8px 6px',
@@ -206,45 +223,51 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
       </div>
 
       <div className="scroll-area" style={{ padding: '4px 14px 36px' }}>
-        {showCreate ? (
-          <form
-            onSubmit={handleCreate}
-            style={{
-              background: 'linear-gradient(145deg, rgba(46,16,80,0.9), rgba(14,10,28,0.95))',
-              border: '1.5px solid var(--gold-primary)',
-              borderRadius: 16,
-              padding: 14,
-              marginBottom: 14,
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <strong style={{ fontSize: 14, color: '#fde047' }}>Create New Family</strong>
-              <span style={{ fontSize: 11, fontWeight: 800, color: '#6ee7b7' }}>Fee: {creationFee.toLocaleString()} 🪙</span>
-            </div>
-            <div style={{ fontSize: 11, color: '#cbd5e1', marginTop: 4 }}>
-              Lv.1 starts with max 50 members. Level up via Family XP & gifts to unlock 75 → 100 → 150 → 200 → 300 slots!
-            </div>
-            <input
-              className="input-dark"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="Family Name (e.g. Royal Legends)"
-              style={{ margin: '8px 0 6px' }}
-            />
-            <input
-              className="input-dark"
-              value={newBio}
-              onChange={(e) => setNewBio(e.target.value)}
-              placeholder="Family Motto (optional)"
-              style={{ marginBottom: 10 }}
-            />
-            <button type="submit" disabled={busy} className="gold-btn" style={{ width: '100%', padding: 10 }}>
-              {busy ? 'Creating...' : `Create Family (${creationFee.toLocaleString()} Coins)`}
-            </button>
-          </form>
-        ) : null}
+        {loading && !data ? (
+          <ListRowsSkeleton rows={5} />
+        ) : error && !data ? (
+          <ErrorRetryCard title="Couldn't load Families" message={error} onRetry={() => loadFamilies()} />
+        ) : (
+          <>
+            {showCreate ? (
+              <form
+                onSubmit={handleCreate}
+                style={{
+                  background: 'linear-gradient(145deg, rgba(46,16,80,0.9), rgba(14,10,28,0.95))',
+                  border: '1.5px solid var(--gold-primary)',
+                  borderRadius: 16,
+                  padding: 14,
+                  marginBottom: 14,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <strong style={{ fontSize: 14, color: '#fde047' }}>Create New Family</strong>
+                  <span style={{ fontSize: 11, fontWeight: 800, color: '#6ee7b7' }}>Fee: {creationFee.toLocaleString()} 🪙</span>
+                </div>
+                <div style={{ fontSize: 11, color: '#cbd5e1', marginTop: 4 }}>
+                  Lv.1 starts with max 50 members. Level up via Family XP &amp; gifts to unlock 75 → 100 → 150 → 200 → 300 slots!
+                </div>
+                <input
+                  className="input-dark"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="Family Name (e.g. Royal Legends)"
+                  style={{ margin: '8px 0 6px' }}
+                />
+                <input
+                  className="input-dark"
+                  value={newBio}
+                  onChange={(e) => setNewBio(e.target.value)}
+                  placeholder="Family Motto (optional)"
+                  style={{ marginBottom: 10 }}
+                />
+                <button type="submit" disabled={busy} className="gold-btn" style={{ width: '100%', padding: 10 }}>
+                  {busy ? 'Creating...' : `Create Family (${creationFee.toLocaleString()} Coins)`}
+                </button>
+              </form>
+            ) : null}
 
-        {tab === 'my' ? (
+            {tab === 'my' ? (
           myFamily ? (
             <>
               <div
@@ -550,6 +573,8 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
             ))}
           </div>
         ) : null}
+          </>
+        )}
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 import { ReactNode, useRef, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { nativeHapticTap } from '../api';
 
 interface PullToRefreshProps {
   onRefresh: () => Promise<unknown> | void;
@@ -8,12 +8,15 @@ interface PullToRefreshProps {
   style?: React.CSSProperties;
 }
 
+const THRESHOLD_PX = 54;
+
 /**
- * Native-feeling touch pull-to-refresh scroll container replacing forced auto-reloads.
+ * Native-feeling elastic pull-to-refresh scroll container with radial SVG progress ring & haptic snap.
  */
 export function PullToRefresh({ onRefresh, children, className = 'scroll-area', style }: PullToRefreshProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const startYRef = useRef<number | null>(null);
+  const hapticFiredRef = useRef(false);
   const [pullPx, setPullPx] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -22,6 +25,7 @@ export function PullToRefresh({ onRefresh, children, className = 'scroll-area', 
     const top = scrollRef.current?.scrollTop ?? 0;
     if (top <= 1) {
       startYRef.current = e.touches[0].clientY;
+      hapticFiredRef.current = false;
     } else {
       startYRef.current = null;
     }
@@ -37,7 +41,14 @@ export function PullToRefresh({ onRefresh, children, className = 'scroll-area', 
     }
     const delta = e.touches[0].clientY - startYRef.current;
     if (delta > 0) {
-      setPullPx(Math.min(82, delta * 0.48));
+      const next = Math.min(84, delta * 0.44);
+      if (next >= THRESHOLD_PX && !hapticFiredRef.current) {
+        hapticFiredRef.current = true;
+        nativeHapticTap();
+      } else if (next < THRESHOLD_PX) {
+        hapticFiredRef.current = false;
+      }
+      setPullPx(next);
     } else {
       setPullPx(0);
     }
@@ -46,9 +57,9 @@ export function PullToRefresh({ onRefresh, children, className = 'scroll-area', 
   const finishPull = async () => {
     if (startYRef.current === null) return;
     startYRef.current = null;
-    if (pullPx >= 52 && !refreshing) {
+    if (pullPx >= THRESHOLD_PX && !refreshing) {
       setRefreshing(true);
-      setPullPx(44);
+      setPullPx(48);
       try {
         await onRefresh();
       } finally {
@@ -60,6 +71,11 @@ export function PullToRefresh({ onRefresh, children, className = 'scroll-area', 
     }
   };
 
+  const progress = Math.min(1, pullPx / THRESHOLD_PX);
+  const radius = 9;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference * (1 - (refreshing ? 0.72 : progress));
+
   return (
     <div
       ref={scrollRef}
@@ -70,29 +86,54 @@ export function PullToRefresh({ onRefresh, children, className = 'scroll-area', 
       onTouchEnd={finishPull}
       onTouchCancel={finishPull}
     >
-      {pullPx > 8 || refreshing ? (
+      {pullPx > 6 || refreshing ? (
         <div
           style={{
             height: pullPx,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: 6,
-            color: '#e5c158',
-            fontSize: 11,
+            gap: 8,
+            color: progress >= 1 || refreshing ? '#fde047' : '#cbd5e1',
+            fontSize: 11.5,
             fontWeight: 700,
             overflow: 'hidden',
-            transition: refreshing ? 'none' : 'height 0.16s ease',
+            transition: refreshing ? 'height 0.18s ease' : 'height 0.14s ease',
           }}
         >
-          <RefreshCw
-            size={14}
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
             style={{
+              transform: refreshing ? undefined : `rotate(${Math.round(progress * 260)}deg)`,
               animation: refreshing ? 'spinSlow 0.8s linear infinite' : undefined,
-              transform: refreshing ? undefined : `rotate(${Math.round(pullPx * 4)}deg)`,
             }}
-          />
-          <span>{refreshing ? 'Refreshing...' : pullPx >= 52 ? 'Release to refresh' : 'Pull down to refresh'}</span>
+          >
+            <circle
+              cx="12"
+              cy="12"
+              r={radius}
+              fill="none"
+              stroke="rgba(255,255,255,0.16)"
+              strokeWidth="2.4"
+            />
+            <circle
+              cx="12"
+              cy="12"
+              r={radius}
+              fill="none"
+              stroke={progress >= 1 || refreshing ? '#f5c242' : '#c084fc'}
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeDasharray={circumference}
+              strokeDashoffset={dashOffset}
+              transform="rotate(-90 12 12)"
+            />
+          </svg>
+          <span>
+            {refreshing ? 'Updating...' : progress >= 1 ? 'Release to refresh' : 'Pull to refresh'}
+          </span>
         </div>
       ) : null}
       {children}

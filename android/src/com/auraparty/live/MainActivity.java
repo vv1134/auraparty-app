@@ -127,6 +127,9 @@ public class MainActivity extends Activity {
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#0a0317"));
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        webView.setVerticalScrollBarEnabled(false);
+        webView.setHorizontalScrollBarEnabled(false);
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -276,7 +279,7 @@ public class MainActivity extends Activity {
         footer.addView(track, trackParams);
 
         TextView ver = new TextView(this);
-        ver.setText("VIP EDITION • v12.6.0");
+        ver.setText("VIP EDITION • v13.0.0");
         ver.setTextColor(Color.parseColor("#70fef0b8"));
         ver.setTextSize(9.5f);
         ver.setTypeface(Typeface.DEFAULT_BOLD);
@@ -299,14 +302,14 @@ public class MainActivity extends Activity {
     private void hideNativeSplash() {
         if (nativeSplash == null || nativeSplash.getVisibility() != View.VISIBLE) return;
         long elapsed = System.currentTimeMillis() - launchTimeMs;
-        long delay = Math.max(0, 520 - elapsed);
+        long delay = Math.max(0, 280 - elapsed);
         new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
             @Override
             public void run() {
                 if (nativeSplash != null && nativeSplash.getVisibility() == View.VISIBLE) {
                     nativeSplash.animate()
                         .alpha(0f)
-                        .setDuration(360)
+                        .setDuration(260)
                         .withEndAction(new Runnable() {
                             @Override
                             public void run() {
@@ -456,6 +459,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean isNativeApp() {
             return true;
+        }
+
+        @JavascriptInterface
+        public void appReady() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    hideNativeSplash();
+                }
+            });
         }
 
         @JavascriptInterface

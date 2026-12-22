@@ -7,6 +7,8 @@ import { AvatarDisplay } from '../components/AvatarDisplay';
 import { VipName } from '../components/VipName';
 import { BadgeChip } from '../components/badges/BadgeChip';
 import { PullToRefresh } from '../components/PullToRefresh';
+import { LiveStageCanvas } from '../components/LiveStageCanvas';
+import { DiscoverSkeleton, ErrorRetryCard, SmartImage } from '../components/AppSkeleton';
 import { AuraIcon } from '../components/icons/AuraSvgIcons';
 import { resizeImageToDataUrl } from '../utils/imageResize';
 import { UserProfile } from '../types';
@@ -78,6 +80,8 @@ export function DiscoverView({
   const [selectedTopic, setSelectedTopic] = useState('');
   const [topics, setTopics] = useState<TopicItem[]>([]);
   const [posts, setPosts] = useState<PostRow[]>([]);
+  const [loadingFeed, setLoadingFeed] = useState(true);
+  const [feedError, setFeedError] = useState('');
   const [createVisible, setCreateVisible] = useState(false);
   const [postContent, setPostContent] = useState('');
   const [postTopic, setPostTopic] = useState<'Party' | 'Family' | 'CP Life' | 'Game'>('Party');
@@ -101,19 +105,31 @@ export function DiscoverView({
     return () => window.clearTimeout(timer);
   }, [searchQuery]);
 
-  const loadFeed = useCallback(async () => {
-    const topicParam = selectedTopic ? `&topic=${encodeURIComponent(selectedTopic)}` : '';
-    const [topicsRes, postsRes] = await Promise.all([
-      apiRequest<{ topics: TopicItem[] }>('/api/discover/topics'),
-      apiRequest<{ posts: PostRow[] }>(`/api/discover/posts?tab=${tab}${topicParam}`),
-    ]);
-    setTopics(topicsRes.topics);
-    setPosts(postsRes.posts);
-  }, [tab, selectedTopic]);
+  const loadFeed = useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) {
+      setLoadingFeed((prev) => prev || (posts.length === 0 && topics.length === 0));
+    }
+    setFeedError('');
+    try {
+      const topicParam = selectedTopic ? `&topic=${encodeURIComponent(selectedTopic)}` : '';
+      const [topicsRes, postsRes] = await Promise.all([
+        apiRequest<{ topics: TopicItem[] }>('/api/discover/topics'),
+        apiRequest<{ posts: PostRow[] }>(`/api/discover/posts?tab=${tab}${topicParam}`),
+      ]);
+      setTopics(topicsRes.topics);
+      setPosts(postsRes.posts);
+    } catch (err: any) {
+      setFeedError(err?.message || 'Could not load moments');
+    } finally {
+      setLoadingFeed(false);
+    }
+  }, [tab, selectedTopic, posts.length, topics.length]);
 
   useEffect(() => {
+    setLoadingFeed(true);
     loadFeed().catch(() => {});
-  }, [loadFeed]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, selectedTopic]);
 
   const toggleLike = async (postId: string) => {
     const res = await apiRequest<{ liked: boolean; likesCount: number }>(
@@ -143,7 +159,7 @@ export function DiscoverView({
       setCreateVisible(false);
       setPostContent('');
       setPostImageDataUrl('');
-      await loadFeed();
+      await loadFeed({ silent: true });
       onToast?.('Moment published!');
     } catch (err: any) {
       onToast?.(err.message || 'Could not publish moment');
@@ -164,6 +180,7 @@ export function DiscoverView({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', position: 'relative' }}>
+      <LiveStageCanvas variant="cosmic" density={16} />
       <OrnateHeader
         tabs={[
           { key: 'following', label: 'Following' },
@@ -189,330 +206,366 @@ export function DiscoverView({
 
       <PullToRefresh
         onRefresh={async () => {
-          await loadFeed();
+          await loadFeed({ silent: true });
           onToast?.('Moments refreshed');
         }}
-        style={{ padding: '12px 12px 86px' }}
+        style={{ padding: '12px 12px 86px', position: 'relative', zIndex: 1 }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-          <strong style={{ fontSize: 16 }}>Featured Topics</strong>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            {selectedTopic ? (
-              <button
-                onClick={() => setSelectedTopic('')}
-                style={{ background: 'none', border: 'none', color: '#d8b4fe', fontWeight: 700, cursor: 'pointer', fontSize: 12 }}
-              >
-                Show all
-              </button>
-            ) : null}
-            <button
-              onClick={() => setCreateVisible(true)}
-              style={{
-                background: 'linear-gradient(90deg, #e11d74, #9333ea)',
-                border: 'none',
-                borderRadius: 999,
-                padding: '4px 10px',
-                color: '#fff',
-                fontSize: 11,
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              + Post
-            </button>
-          </div>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 14 }}>
-          {topics.map((t) => {
-            const active = selectedTopic === t.id;
-            return (
-              <button
-                key={t.id}
-                onClick={() => setSelectedTopic(active ? '' : t.id)}
-                className="card-white"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  padding: 8,
-                  borderColor: active ? 'rgba(232,121,249,0.75)' : 'var(--divider)',
-                  background: active ? 'rgba(147,51,234,0.28)' : 'rgba(32, 12, 62, 0.72)',
-                  color: '#fff',
-                  textAlign: 'left',
-                  cursor: 'pointer',
-                }}
-              >
-                <div
-                  style={{
-                    width: 38,
-                    height: 38,
-                    borderRadius: 10,
-                    background: 'rgba(255,255,255,0.08)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: 20,
-                  }}
-                >
-                  {t.icon}
-                </div>
-                <div>
-                  <div style={{ fontSize: 13, fontWeight: 800 }}>{t.label}</div>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{t.count} posts</div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* User Search Bar by UID or Name */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            background: 'rgba(255,255,255,0.08)',
-            border: '1px solid rgba(192,132,252,0.38)',
-            borderRadius: 16,
-            padding: '7px 12px',
-            marginBottom: 10,
-          }}
-        >
-          <Search size={15} color="#d8b4fe" />
-          <input
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search user by UID or name..."
-            style={{
-              flex: 1,
-              background: 'none',
-              border: 'none',
-              color: '#fff',
-              fontSize: 13,
-              outline: 'none',
+        {loadingFeed && posts.length === 0 && topics.length === 0 ? (
+          <DiscoverSkeleton />
+        ) : feedError && posts.length === 0 ? (
+          <ErrorRetryCard
+            title="Couldn't load Moments"
+            message={feedError}
+            onRetry={() => {
+              setLoadingFeed(true);
+              loadFeed();
             }}
           />
-          {searchQuery ? (
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 0 }}
-            >
-              <X size={14} />
-            </button>
-          ) : null}
-        </div>
+        ) : (
+          <>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <strong style={{ fontSize: 16 }}>Featured Topics</strong>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                {selectedTopic ? (
+                  <button
+                    onClick={() => setSelectedTopic('')}
+                    style={{ background: 'none', border: 'none', color: '#d8b4fe', fontWeight: 700, cursor: 'pointer', fontSize: 12 }}
+                  >
+                    Show all
+                  </button>
+                ) : null}
+                <button
+                  onClick={() => setCreateVisible(true)}
+                  className="ap-tap"
+                  style={{
+                    background: 'linear-gradient(90deg, #e11d74, #9333ea)',
+                    border: 'none',
+                    borderRadius: 999,
+                    padding: '4px 10px',
+                    color: '#fff',
+                    fontSize: 11,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  + Post
+                </button>
+              </div>
+            </div>
 
-        {searchQuery.trim() && searchUsers.length > 0 ? (
-          <div style={{ display: 'flex', gap: 8, overflowX: 'auto', marginBottom: 12, padding: '8px 4px' }}>
-            {searchUsers.map((su) => (
-              <button
-                key={su.id}
-                onClick={() => onOpenProfile?.(su.id)}
-                style={{
-                  flexShrink: 0,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  padding: '6px 10px',
-                  borderRadius: 14,
-                  background: 'rgba(38,16,74,0.85)',
-                  border: '1px solid rgba(192,132,252,0.55)',
-                  color: '#fff',
-                  cursor: 'pointer',
-                }}
-              >
-                <AvatarDisplay avatarUrl={su.avatar_url} size={32} frameId={su.equipped_frame} userLevel={su.user_level} />
-                <div style={{ textAlign: 'left' }}>
-                  <div style={{ fontSize: 12, fontWeight: 800 }}>
-                    <VipName name={su.name} vipLevel={su.vip_level} uid={su.uid} />
-                  </div>
-                  <div style={{ fontSize: 10, color: '#a6dec1' }}>UID: {su.custom_uid || su.uid}</div>
-                </div>
-              </button>
-            ))}
-          </div>
-        ) : null}
-
-        {posts.map((post) => (
-          <div key={post.id} className="card-white" style={{ marginBottom: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: post.author_frame ? 16 : 10, marginBottom: 8 }}>
-              <button
-                type="button"
-                onClick={() => onOpenProfile?.(post.user_id)}
-                style={{ background: 'none', border: 'none', padding: post.author_frame ? '4px 6px 4px 6px' : 0, cursor: 'pointer', flexShrink: 0 }}
-              >
-                <AvatarDisplay
-                  avatarUrl={post.author_avatar}
-                  size={38}
-                  fallback="🌟"
-                  frameId={post.author_frame}
-                  userLevel={post.author_level}
-                  reserveFrameSpace
-                />
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenProfile?.(post.user_id)}
-                style={{ flex: 1, minWidth: 0, background: 'none', border: 'none', textAlign: 'left', padding: 0, color: 'inherit', cursor: 'pointer' }}
-              >
-                <div style={{ fontSize: 15, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                  <VipName name={post.author_name} vipLevel={post.author_vip} uid={post.author_uid} />
-                  {post.author_badge ? <BadgeChip badgeId={post.author_badge} compact /> : null}
-                </div>
-                <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 2 }}>
-                  <span
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 14 }}>
+              {topics.map((t) => {
+                const active = selectedTopic === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    onClick={() => setSelectedTopic(active ? '' : t.id)}
+                    className="card-white ap-tap"
                     style={{
-                      display: 'inline-block',
-                      background: '#d9ecff',
-                      color: '#1b5fa8',
-                      fontSize: 10,
-                      fontWeight: 700,
-                      padding: '1px 7px',
-                      borderRadius: 8,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      padding: 8,
+                      borderColor: active ? 'rgba(232,121,249,0.75)' : 'var(--divider)',
+                      background: active ? 'rgba(147,51,234,0.28)' : 'rgba(32, 12, 62, 0.72)',
+                      color: '#fff',
+                      textAlign: 'left',
+                      cursor: 'pointer',
                     }}
                   >
-                    {post.author_gender === 'female' ? '♀' : '♂'} {post.author_age}
-                  </span>
-                  {post.author_uid ? (
-                    <span style={{ fontSize: 10, color: '#94a3b8' }}>UID: {post.author_uid}</span>
-                  ) : null}
-                </div>
-              </button>
-              {post.author_vip > 0 ? (
-                <span
-                  style={{
-                    background: 'linear-gradient(135deg,#25c961,#0e853a)',
-                    color: '#fff',
-                    fontSize: 10,
-                    fontWeight: 800,
-                    padding: '3px 8px',
-                    borderRadius: 10,
-                  }}
-                >
-                  VIP {post.author_vip}
-                </span>
-              ) : null}
-              {post.user_id === user.id ? (
+                    <div
+                      style={{
+                        width: 38,
+                        height: 38,
+                        borderRadius: 10,
+                        background: 'rgba(255,255,255,0.08)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: 20,
+                      }}
+                    >
+                      {t.icon}
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 13, fontWeight: 800 }}>{t.label}</div>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{t.count} posts</div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* User Search Bar by UID or Name */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                background: 'rgba(255,255,255,0.08)',
+                border: '1px solid rgba(192,132,252,0.38)',
+                borderRadius: 16,
+                padding: '7px 12px',
+                marginBottom: 10,
+              }}
+            >
+              <Search size={15} color="#d8b4fe" />
+              <input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search user by UID or name..."
+                style={{
+                  flex: 1,
+                  background: 'none',
+                  border: 'none',
+                  color: '#fff',
+                  fontSize: 13,
+                  outline: 'none',
+                }}
+              />
+              {searchQuery ? (
                 <button
                   type="button"
-                  onClick={() => handleDeletePost(post.id)}
-                  title="Delete post"
-                  style={{
-                    background: 'rgba(239,68,68,0.16)',
-                    border: '1px solid rgba(239,68,68,0.45)',
-                    color: '#fca5a5',
-                    borderRadius: 10,
-                    padding: '4px 6px',
-                    cursor: 'pointer',
-                  }}
+                  onClick={() => setSearchQuery('')}
+                  style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 0 }}
                 >
-                  <Trash2 size={13} />
+                  <X size={14} />
                 </button>
               ) : null}
             </div>
 
-            <div style={{ fontSize: 14, lineHeight: 1.45, marginBottom: 10 }}>{post.content}</div>
+            {searchQuery.trim() && searchUsers.length > 0 ? (
+              <div className="no-scrollbar" style={{ display: 'flex', gap: 8, overflowX: 'auto', marginBottom: 12, padding: '8px 4px' }}>
+                {searchUsers.map((su) => (
+                  <button
+                    key={su.id}
+                    onClick={() => onOpenProfile?.(su.id)}
+                    className="ap-tap"
+                    style={{
+                      flexShrink: 0,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      padding: '6px 10px',
+                      borderRadius: 14,
+                      background: 'rgba(38,16,74,0.85)',
+                      border: '1px solid rgba(192,132,252,0.55)',
+                      color: '#fff',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <AvatarDisplay avatarUrl={su.avatar_url} size={32} frameId={su.equipped_frame} userLevel={su.user_level} />
+                    <div style={{ textAlign: 'left' }}>
+                      <div style={{ fontSize: 12, fontWeight: 800 }}>
+                        <VipName name={su.name} vipLevel={su.vip_level} uid={su.uid} />
+                      </div>
+                      <div style={{ fontSize: 10, color: '#a6dec1' }}>UID: {su.custom_uid || su.uid}</div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            ) : null}
 
-            {post.image_url ? (
-              <div
-                style={{
-                  borderRadius: 14,
-                  overflow: 'hidden',
-                  border: '1px solid rgba(245,194,66,0.4)',
-                  marginBottom: 10,
-                }}
-              >
-                <img
-                  src={resolveMediaUrl(post.image_url)}
-                  alt="Moment"
-                  style={{ width: '100%', maxHeight: 260, objectFit: 'cover', display: 'block' }}
-                />
+            {posts.length === 0 ? (
+              <div className="card-white ap-page-enter" style={{ textAlign: 'center', padding: 24, marginTop: 4 }}>
+                <AuraIcon name="sparkles" size={38} />
+                <div style={{ fontSize: 14.5, fontWeight: 700, color: '#f3e8ff', marginTop: 8 }}>
+                  No Moments Here Yet
+                </div>
+                <div style={{ fontSize: 12, color: '#94a3b8', margin: '4px 0 12px' }}>
+                  Be the first to share a photo or party update with the community!
+                </div>
+                <button type="button" onClick={() => setCreateVisible(true)} className="gold-btn ap-tap" style={{ padding: '8px 18px', fontSize: 12.5 }}>
+                  + Share First Moment
+                </button>
               </div>
             ) : (
-              <div
-                style={{
-                  background: 'linear-gradient(135deg, #104d36 0%, #062c1e 100%)',
-                  borderRadius: 12,
-                  padding: '12px 14px',
-                  border: '1px solid var(--gold-border)',
-                  color: 'var(--gold-light)',
-                  fontWeight: 800,
-                  fontSize: 12,
-                  marginBottom: 10,
-                }}
-              >
-                #{post.topic} Community Moment
-              </div>
-            )}
+              posts.map((post) => (
+                <div key={post.id} className="card-white" style={{ marginBottom: 12 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: post.author_frame ? 16 : 10, marginBottom: 8 }}>
+                    <button
+                      type="button"
+                      onClick={() => onOpenProfile?.(post.user_id)}
+                      style={{ background: 'none', border: 'none', padding: post.author_frame ? '4px 6px 4px 6px' : 0, cursor: 'pointer', flexShrink: 0 }}
+                    >
+                      <AvatarDisplay
+                        avatarUrl={post.author_avatar}
+                        size={38}
+                        fallback="🌟"
+                        frameId={post.author_frame}
+                        userLevel={post.author_level}
+                        reserveFrameSpace
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenProfile?.(post.user_id)}
+                      style={{ flex: 1, minWidth: 0, background: 'none', border: 'none', textAlign: 'left', padding: 0, color: 'inherit', cursor: 'pointer' }}
+                    >
+                      <div style={{ fontSize: 15, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                        <VipName name={post.author_name} vipLevel={post.author_vip} uid={post.author_uid} />
+                        {post.author_badge ? <BadgeChip badgeId={post.author_badge} compact /> : null}
+                      </div>
+                      <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 2 }}>
+                        <span
+                          style={{
+                            display: 'inline-block',
+                            background: '#d9ecff',
+                            color: '#1b5fa8',
+                            fontSize: 10,
+                            fontWeight: 700,
+                            padding: '1px 7px',
+                            borderRadius: 8,
+                          }}
+                        >
+                          {post.author_gender === 'female' ? '♀' : '♂'} {post.author_age}
+                        </span>
+                        {post.author_uid ? (
+                          <span style={{ fontSize: 10, color: '#94a3b8' }}>UID: {post.author_uid}</span>
+                        ) : null}
+                      </div>
+                    </button>
+                    {post.author_vip > 0 ? (
+                      <span
+                        style={{
+                          background: 'linear-gradient(135deg,#25c961,#0e853a)',
+                          color: '#fff',
+                          fontSize: 10,
+                          fontWeight: 800,
+                          padding: '3px 8px',
+                          borderRadius: 10,
+                        }}
+                      >
+                        VIP {post.author_vip}
+                      </span>
+                    ) : null}
+                    {post.user_id === user.id ? (
+                      <button
+                        type="button"
+                        onClick={() => handleDeletePost(post.id)}
+                        title="Delete post"
+                        style={{
+                          background: 'rgba(239,68,68,0.16)',
+                          border: '1px solid rgba(239,68,68,0.45)',
+                          color: '#fca5a5',
+                          borderRadius: 10,
+                          padding: '4px 6px',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    ) : null}
+                  </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-              <button
-                onClick={() => toggleLike(post.id)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  fontSize: 13,
-                  fontWeight: 700,
-                  color: 'var(--text-muted)',
-                  cursor: 'pointer',
-                }}
-              >
-                <span style={{ display: 'inline-flex', alignItems: 'center', opacity: post.liked_by_me ? 1 : 0.45 }}>
-                  <AuraIcon name="heart" size={15} />
-                </span>
-                <span>{post.likes_count}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenProfile?.(post.user_id)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  color: '#a6dec1',
-                  cursor: 'pointer',
-                }}
-              >
-                View Profile ›
-              </button>
-              {post.user_id !== user.id ? (
-                <button
-                  onClick={() =>
-                    onStartChat
-                      ? onStartChat({
-                          id: post.user_id,
-                          uid: post.author_uid,
-                          name: post.author_name,
-                          avatarUrl: post.author_avatar,
-                          userLevel: post.author_level,
-                          vipLevel: post.author_vip,
-                        })
-                      : onOpenMessages()
-                  }
-                  style={{
-                    marginLeft: 'auto',
-                    background: 'var(--gold-light)',
-                    border: '1px solid var(--gold-rich)',
-                    borderRadius: 16,
-                    padding: '5px 12px',
-                    fontSize: 12,
-                    fontWeight: 800,
-                    color: '#2b1b06',
-                    cursor: 'pointer',
-                  }}
-                >
-                  Chat
-                </button>
-              ) : null}
-            </div>
-          </div>
-        ))}
+                  <div style={{ fontSize: 14, lineHeight: 1.45, marginBottom: 10 }}>{post.content}</div>
+
+                  {post.image_url ? (
+                    <div
+                      style={{
+                        borderRadius: 14,
+                        overflow: 'hidden',
+                        border: '1px solid rgba(245,194,66,0.35)',
+                        marginBottom: 10,
+                        minHeight: 160,
+                      }}
+                    >
+                      <SmartImage
+                        src={resolveMediaUrl(post.image_url)}
+                        alt="Moment"
+                        skeletonRadius={14}
+                        style={{ width: '100%', maxHeight: 260, objectFit: 'cover', display: 'block' }}
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        background: 'linear-gradient(135deg, rgba(16, 77, 54, 0.72) 0%, rgba(18, 12, 42, 0.85) 100%)',
+                        borderRadius: 12,
+                        padding: '12px 14px',
+                        border: '1px solid var(--gold-border)',
+                        color: 'var(--gold-light)',
+                        fontWeight: 800,
+                        fontSize: 12,
+                        marginBottom: 10,
+                      }}
+                    >
+                      #{post.topic} Community Moment
+                    </div>
+                  )}
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                    <button
+                      onClick={() => toggleLike(post.id)}
+                      className="ap-tap"
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        fontSize: 13,
+                        fontWeight: 700,
+                        color: post.liked_by_me ? '#f472b6' : 'var(--text-muted)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', opacity: post.liked_by_me ? 1 : 0.45 }}>
+                        <AuraIcon name="heart" size={15} />
+                      </span>
+                      <span>{post.likes_count}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenProfile?.(post.user_id)}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: '#a6dec1',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      View Profile ›
+                    </button>
+                    {post.user_id !== user.id ? (
+                      <button
+                        onClick={() =>
+                          onStartChat
+                            ? onStartChat({
+                                id: post.user_id,
+                                uid: post.author_uid,
+                                name: post.author_name,
+                                avatarUrl: post.author_avatar,
+                                userLevel: post.author_level,
+                                vipLevel: post.author_vip,
+                              })
+                            : onOpenMessages()
+                        }
+                        className="ap-tap"
+                        style={{
+                          marginLeft: 'auto',
+                          background: 'var(--gold-light)',
+                          border: '1px solid var(--gold-rich)',
+                          borderRadius: 16,
+                          padding: '5px 12px',
+                          fontSize: 12,
+                          fontWeight: 800,
+                          color: '#2b1b06',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Chat
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              ))
+            )}
+          </>
+        )}
       </PullToRefresh>
 
       {createVisible ? (

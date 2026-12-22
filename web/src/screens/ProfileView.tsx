@@ -258,7 +258,7 @@ export function ProfileView({
   const menuItems: Array<{ icon: AuraIconName; label: string; badge?: string; onPress: () => void }> = [
     {
       icon: 'mic',
-      label: 'Mera Kamra (My Rooms)',
+      label: 'My Live Rooms',
       onPress: onOpenParty,
     },
     {
@@ -300,11 +300,10 @@ export function ProfileView({
         display: 'flex',
         flexDirection: 'column',
         height: '100%',
-        background: 'linear-gradient(180deg, #270944 0%, #15062b 45%, #0a0317 100%)',
         position: 'relative',
       }}
     >
-      <LiveStageCanvas variant="cosmic" density={22} />
+      <LiveStageCanvas variant="cosmic" density={18} />
 
       <PullToRefresh
         onRefresh={async () => {
@@ -313,7 +312,7 @@ export function ProfileView({
         }}
         style={{ position: 'relative', zIndex: 1, padding: '0 0 86px' }}
       >
-        {/* Full-Screen Top Cover Art Faded Seamlessly Into Cosmic Profile */}
+        {/* Full-Screen Top Cover Art Faded Seamlessly Into Active App Theme */}
         <div style={{ position: 'relative', paddingBottom: 14 }}>
           <div
             style={{
@@ -339,12 +338,12 @@ export function ProfileView({
                 position: 'absolute',
                 inset: 0,
                 background:
-                  'linear-gradient(180deg, rgba(22,6,45,0.22) 0%, rgba(22,6,45,0.62) 52%, rgba(21,6,43,0.95) 88%, #15062b 100%)',
+                  'linear-gradient(180deg, rgba(16,6,34,0.18) 0%, rgba(16,6,34,0.58) 54%, rgba(16,6,34,0.92) 86%, rgba(16,6,34,0) 100%)',
               }}
             />
           </div>
 
-          {/* Icon-Only Cover Art Camera Button (Zero Clutter Text) & Top-Right Tools */}
+          {/* Icon-Only Cover Art Camera Button & Top-Right Tools */}
           <div
             style={{
               position: 'relative',
@@ -352,7 +351,7 @@ export function ProfileView({
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
-              padding: '12px 14px 6px',
+              padding: 'calc(12px + env(safe-area-inset-top, 0px)) 14px 6px',
             }}
           >
             <button
@@ -523,10 +522,26 @@ export function ProfileView({
                   {isAuraInfinity(user.role, user.uid) ? '∞ Authority' : `${user.xp.toLocaleString()} XP`}
                 </span>
               </div>
+
+              {!isAuraInfinity(user.role, user.uid) ? (
+                <div style={{ marginTop: 7, maxWidth: 210 }}>
+                  <div style={{ height: 4, borderRadius: 999, background: 'rgba(255,255,255,0.12)', overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        width: `${xpProgressPct}%`,
+                        height: '100%',
+                        borderRadius: 999,
+                        background: 'linear-gradient(90deg, #f5c242, #34d399)',
+                        transition: 'width 0.4s ease',
+                      }}
+                    />
+                  </div>
+                </div>
+              ) : null}
             </div>
           </div>
 
-          {/* 4-Column Open Profile Stats Row (Matches Reference Layout) */}
+          {/* 4-Column Open Profile Stats Row */}
           <div
             style={{
               position: 'relative',
@@ -540,19 +555,19 @@ export function ProfileView({
           >
             <div>
               <div style={{ fontSize: 16, fontWeight: 700, color: '#fff' }}>{user.charmScore.toLocaleString()}</div>
-              <div style={{ fontSize: 11, color: '#c4b5fd', fontWeight: 400, marginTop: 2 }}>Charm</div>
+              <div style={{ fontSize: 11, color: '#c4b5fd', fontWeight: 500, marginTop: 2 }}>Charm</div>
             </div>
             <div>
               <div style={{ fontSize: 16, fontWeight: 700, color: '#fff' }}>{user.followCount ?? 0}</div>
-              <div style={{ fontSize: 11, color: '#c4b5fd', fontWeight: 400, marginTop: 2 }}>Following</div>
+              <div style={{ fontSize: 11, color: '#c4b5fd', fontWeight: 500, marginTop: 2 }}>Following</div>
             </div>
             <div>
               <div style={{ fontSize: 16, fontWeight: 700, color: '#fff' }}>{user.fansCount ?? 0}</div>
-              <div style={{ fontSize: 11, color: '#c4b5fd', fontWeight: 400, marginTop: 2 }}>Prashansak</div>
+              <div style={{ fontSize: 11, color: '#c4b5fd', fontWeight: 500, marginTop: 2 }}>Fans</div>
             </div>
             <div>
               <div style={{ fontSize: 16, fontWeight: 700, color: '#fff' }}>{relData.active.length ?? 0}</div>
-              <div style={{ fontSize: 11, color: '#c4b5fd', fontWeight: 400, marginTop: 2 }}>Friends</div>
+              <div style={{ fontSize: 11, color: '#c4b5fd', fontWeight: 500, marginTop: 2 }}>Friends</div>
             </div>
           </div>
         </div>
@@ -1366,145 +1381,171 @@ export function ProfileView({
                 </div>
 
                 {/* 1.5 Sound & Tactile Click Feedback */}
-                <div style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(56,189,248,0.35)', borderRadius: 12, padding: 10, marginBottom: 12 }}>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: '#7dd3fc', marginBottom: 6 }}>
-                    🔊 Audio & Tactile Click Sounds
+                <div style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(56,189,248,0.28)', borderRadius: 14, padding: '10px 12px', marginBottom: 12 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#7dd3fc', marginBottom: 8 }}>
+                    Audio &amp; Tactile Feedback
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <button
-                      type="button"
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <div
                       onClick={() => {
                         const next = !clickSfxOn;
                         setClickSoundEnabled(next);
                         setClickSfxOn(next);
                         if (next && masterSfxOn) playUiClick();
-                        onToast(next ? '🔘 Button Click Sounds ON!' : '🔇 Button Click Sounds OFF');
+                        onToast(next ? 'Button Click Sounds ON!' : 'Button Click Sounds OFF');
                       }}
                       style={{
-                        padding: '7px 10px',
-                        borderRadius: 10,
-                        border: '1px solid rgba(255,255,255,0.18)',
-                        background: clickSfxOn && masterSfxOn ? 'rgba(56,189,248,0.22)' : 'rgba(0,0,0,0.28)',
-                        color: '#fff',
-                        fontSize: 11,
-                        fontWeight: 800,
                         display: 'flex',
                         justifyContent: 'space-between',
+                        alignItems: 'center',
+                        fontSize: 12,
+                        fontWeight: 600,
                         cursor: 'pointer',
                       }}
                     >
-                      <span>Button & Tab Click Sounds</span>
-                      <span>{clickSfxOn ? 'ON ✓' : 'OFF'}</span>
-                    </button>
-                    <button
-                      type="button"
+                      <span>Button &amp; Tab Click Sounds</span>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={clickSfxOn}
+                        data-checked={clickSfxOn ? 'true' : 'false'}
+                        className="ap-switch"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const next = !clickSfxOn;
+                          setClickSoundEnabled(next);
+                          setClickSfxOn(next);
+                          if (next && masterSfxOn) playUiClick();
+                          onToast(next ? 'Button Click Sounds ON!' : 'Button Click Sounds OFF');
+                        }}
+                      >
+                        <span className="ap-switch-thumb" />
+                      </button>
+                    </div>
+                    <div
                       onClick={() => {
                         const next = !masterSfxOn;
                         setSoundEnabled(next);
                         setMasterSfxOn(next);
                         if (next && clickSfxOn) playUiClick();
-                        onToast(next ? '🔊 Master App & Game SFX ON!' : '🔇 Master App & Game SFX Muted');
+                        onToast(next ? 'Master App & Game SFX ON!' : 'Master App & Game SFX Muted');
                       }}
                       style={{
-                        padding: '7px 10px',
-                        borderRadius: 10,
-                        border: '1px solid rgba(255,255,255,0.18)',
-                        background: masterSfxOn ? 'rgba(16,185,129,0.22)' : 'rgba(0,0,0,0.28)',
-                        color: '#fff',
-                        fontSize: 11,
-                        fontWeight: 800,
                         display: 'flex',
                         justifyContent: 'space-between',
+                        alignItems: 'center',
+                        fontSize: 12,
+                        fontWeight: 600,
                         cursor: 'pointer',
                       }}
                     >
-                      <span>Master Sound & Game SFX</span>
-                      <span>{masterSfxOn ? 'ON ✓' : 'OFF'}</span>
-                    </button>
+                      <span>Master Sound &amp; Game SFX</span>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={masterSfxOn}
+                        data-checked={masterSfxOn ? 'true' : 'false'}
+                        className="ap-switch"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const next = !masterSfxOn;
+                          setSoundEnabled(next);
+                          setMasterSfxOn(next);
+                          if (next && clickSfxOn) playUiClick();
+                          onToast(next ? 'Master App & Game SFX ON!' : 'Master App & Game SFX Muted');
+                        }}
+                      >
+                        <span className="ap-switch-thumb" />
+                      </button>
+                    </div>
                   </div>
                 </div>
 
                 {/* 2. VIP 3+ & VIP 10 Privacy Toggles */}
-                <div style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(16,185,129,0.35)', borderRadius: 12, padding: 10, marginBottom: 12 }}>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: '#6ee7b7', marginBottom: 6 }}>
-                    🛡️ VIP Privacy Controls {(user.vipLevel || 0) >= 3 ? `(VIP ${user.vipLevel} Unlocked)` : '(Unlocks at VIP 3)'}
+                <div style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(16,185,129,0.28)', borderRadius: 14, padding: '10px 12px', marginBottom: 12 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#6ee7b7', marginBottom: 8 }}>
+                    VIP Privacy Controls {(user.vipLevel || 0) >= 3 ? `(VIP ${user.vipLevel} Unlocked)` : '(Unlocks at VIP 3)'}
                   </div>
                   {(user.vipLevel || 0) >= 10 ? (
-                    <div style={{ fontSize: 11, color: '#fde047', fontWeight: 800, marginBottom: 6 }}>
-                      👑 VIP 10 Anti-Kick Protection is Active automatically in all rooms!
+                    <div style={{ fontSize: 11, color: '#fde047', fontWeight: 700, marginBottom: 8 }}>
+                      VIP 10 Anti-Kick Protection is Active automatically in all rooms!
                     </div>
                   ) : null}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <button
-                      type="button"
-                      disabled={privacyBusy || (user.vipLevel || 0) < 3}
-                      onClick={async () => {
-                        setPrivacyBusy(true);
-                        try {
-                          await apiRequest('/api/auth/privacy', {
-                            method: 'PATCH',
-                            body: { vipHideProfile: !user.vipHideProfile },
-                          });
-                          onRefreshUser();
-                          onToast(!user.vipHideProfile ? '🔒 VIP Profile Privacy Enabled!' : 'Profile visible publicly');
-                        } catch (err: any) {
-                          onToast(err.message);
-                        } finally {
-                          setPrivacyBusy(false);
-                        }
-                      }}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <div
                       style={{
-                        padding: '7px 10px',
-                        borderRadius: 10,
-                        border: '1px solid rgba(255,255,255,0.18)',
-                        background: user.vipHideProfile ? 'rgba(16,185,129,0.25)' : 'rgba(0,0,0,0.28)',
-                        color: '#fff',
-                        fontSize: 11,
-                        fontWeight: 800,
                         display: 'flex',
                         justifyContent: 'space-between',
-                        cursor: (user.vipLevel || 0) >= 3 ? 'pointer' : 'not-allowed',
+                        alignItems: 'center',
+                        fontSize: 12,
+                        fontWeight: 600,
                         opacity: (user.vipLevel || 0) >= 3 ? 1 : 0.55,
                       }}
                     >
                       <span>Hide Profile from Lower VIPs</span>
-                      <span>{user.vipHideProfile ? 'ON ✓' : 'OFF'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={privacyBusy || (user.vipLevel || 0) < 3}
-                      onClick={async () => {
-                        setPrivacyBusy(true);
-                        try {
-                          await apiRequest('/api/auth/privacy', {
-                            method: 'PATCH',
-                            body: { vipStealthMode: !user.vipStealthMode },
-                          });
-                          onRefreshUser();
-                          onToast(!user.vipStealthMode ? '🕶️ Stealth Visit Mode Enabled!' : 'Stealth Mode OFF');
-                        } catch (err: any) {
-                          onToast(err.message);
-                        } finally {
-                          setPrivacyBusy(false);
-                        }
-                      }}
+                      <button
+                        type="button"
+                        role="switch"
+                        disabled={privacyBusy || (user.vipLevel || 0) < 3}
+                        aria-checked={Boolean(user.vipHideProfile)}
+                        data-checked={user.vipHideProfile ? 'true' : 'false'}
+                        className="ap-switch"
+                        onClick={async () => {
+                          setPrivacyBusy(true);
+                          try {
+                            await apiRequest('/api/auth/privacy', {
+                              method: 'PATCH',
+                              body: { vipHideProfile: !user.vipHideProfile },
+                            });
+                            onRefreshUser();
+                            onToast(!user.vipHideProfile ? 'VIP Profile Privacy Enabled!' : 'Profile visible publicly');
+                          } catch (err: any) {
+                            onToast(err.message);
+                          } finally {
+                            setPrivacyBusy(false);
+                          }
+                        }}
+                      >
+                        <span className="ap-switch-thumb" />
+                      </button>
+                    </div>
+                    <div
                       style={{
-                        padding: '7px 10px',
-                        borderRadius: 10,
-                        border: '1px solid rgba(255,255,255,0.18)',
-                        background: user.vipStealthMode ? 'rgba(168,85,247,0.28)' : 'rgba(0,0,0,0.28)',
-                        color: '#fff',
-                        fontSize: 11,
-                        fontWeight: 800,
                         display: 'flex',
                         justifyContent: 'space-between',
-                        cursor: (user.vipLevel || 0) >= 3 ? 'pointer' : 'not-allowed',
+                        alignItems: 'center',
+                        fontSize: 12,
+                        fontWeight: 600,
                         opacity: (user.vipLevel || 0) >= 3 ? 1 : 0.55,
                       }}
                     >
-                      <span>Stealth Profile & Room Mode</span>
-                      <span>{user.vipStealthMode ? 'ON ✓' : 'OFF'}</span>
-                    </button>
+                      <span>Stealth Profile &amp; Room Mode</span>
+                      <button
+                        type="button"
+                        role="switch"
+                        disabled={privacyBusy || (user.vipLevel || 0) < 3}
+                        aria-checked={Boolean(user.vipStealthMode)}
+                        data-checked={user.vipStealthMode ? 'true' : 'false'}
+                        className="ap-switch"
+                        onClick={async () => {
+                          setPrivacyBusy(true);
+                          try {
+                            await apiRequest('/api/auth/privacy', {
+                              method: 'PATCH',
+                              body: { vipStealthMode: !user.vipStealthMode },
+                            });
+                            onRefreshUser();
+                            onToast(!user.vipStealthMode ? 'Stealth Visit Mode Enabled!' : 'Stealth Mode OFF');
+                          } catch (err: any) {
+                            onToast(err.message);
+                          } finally {
+                            setPrivacyBusy(false);
+                          }
+                        }}
+                      >
+                        <span className="ap-switch-thumb" />
+                      </button>
+                    </div>
                   </div>
                 </div>
 
