@@ -329,6 +329,7 @@ export function GameCenterView({
   if ((loadingSummary || summaryError) && !summary) {
     return (
       <div
+        data-theme="nocturne"
         style={{
           display: 'flex',
           flexDirection: 'column',
@@ -336,7 +337,7 @@ export function GameCenterView({
           minHeight: 0,
           width: '100%',
           height: '100%',
-          background: 'linear-gradient(180deg, #270944 0%, #16062d 52%, #0a0317 100%)',
+          background: 'linear-gradient(180deg, #0f172a 0%, #090c14 58%, #05070c 100%)',
           color: '#fff',
           position: 'relative',
         }}
@@ -362,6 +363,7 @@ export function GameCenterView({
 
   return (
     <div
+      data-theme="nocturne"
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -369,7 +371,7 @@ export function GameCenterView({
         minHeight: 0,
         width: '100%',
         height: '100%',
-        background: 'linear-gradient(180deg, #270944 0%, #16062d 52%, #0a0317 100%)',
+        background: 'linear-gradient(180deg, #0f172a 0%, #090c14 58%, #05070c 100%)',
         color: '#fff',
         position: 'relative',
       }}

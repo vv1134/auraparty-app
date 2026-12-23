@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Moon, Sun } from 'lucide-react';
 import {
   apiRequest,
   DEFAULT_CLOUD_SERVER,
@@ -19,7 +20,7 @@ import { AuraIcon, AuraIconName } from '../components/icons/AuraSvgIcons';
 import { UserProfile } from '../types';
 import { resizeImageToDataUrl } from '../utils/imageResize';
 import { computeAuraProfile } from '../utils/profileTier';
-import { AppThemeId, getAppTheme, setAppTheme } from '../utils/appTheme';
+import { AppThemeId, getAppTheme, isDarkAppTheme, setAppTheme } from '../utils/appTheme';
 import { AppLanguage, clearAppCacheSafe, setAppLanguage, tr, useAppLanguage } from '../utils/i18n';
 import {
   isClickSoundEnabled,
@@ -59,7 +60,6 @@ export function ProfileView({
   onOpenParty,
   onOpenStore,
   onOpenGames,
-  onOpenHostCenter,
   onOpenFamilies,
   onOpenBadges,
   onOpenPublicProfile,
@@ -93,6 +93,7 @@ export function ProfileView({
   const [masterSfxOn, setMasterSfxOn] = useState(() => isSoundEnabled());
   const [cacheNotice, setCacheNotice] = useState('');
   const [serverUrlInput, setServerUrlInput] = useState(getServerBaseUrl() || DEFAULT_CLOUD_SERVER);
+  const [activeTheme, setActiveTheme] = useState<AppThemeId>(() => getAppTheme());
   const [relData, setRelData] = useState<{ active: any[]; incoming: any[] }>({ active: [], incoming: [] });
 
   const loadRel = useCallback(async () => {
@@ -301,9 +302,11 @@ export function ProfileView({
         flexDirection: 'column',
         height: '100%',
         position: 'relative',
+        background: 'var(--bg-light)',
+        color: 'var(--text-ink)',
       }}
     >
-      <LiveStageCanvas variant="cosmic" density={18} />
+      <LiveStageCanvas variant="cosmic" density={16} />
 
       <PullToRefresh
         onRefresh={async () => {
@@ -312,8 +315,16 @@ export function ProfileView({
         }}
         style={{ position: 'relative', zIndex: 1, padding: '0 0 86px' }}
       >
-        {/* Full-Screen Top Cover Art Faded Seamlessly Into Active App Theme */}
-        <div style={{ position: 'relative', paddingBottom: 14 }}>
+        {/* Top Photographic Cover Hero Banner */}
+        <div
+          style={{
+            position: 'relative',
+            paddingBottom: 30,
+            borderBottomLeftRadius: 26,
+            borderBottomRightRadius: 26,
+            overflow: 'hidden',
+          }}
+        >
           <div
             style={{
               position: 'absolute',
@@ -330,7 +341,7 @@ export function ProfileView({
                 width: '100%',
                 height: '100%',
                 objectFit: 'cover',
-                opacity: 0.72,
+                opacity: 0.85,
               }}
             />
             <div
@@ -338,12 +349,12 @@ export function ProfileView({
                 position: 'absolute',
                 inset: 0,
                 background:
-                  'linear-gradient(180deg, rgba(16,6,34,0.18) 0%, rgba(16,6,34,0.58) 54%, rgba(16,6,34,0.92) 86%, rgba(16,6,34,0) 100%)',
+                  'linear-gradient(180deg, rgba(15, 23, 42, 0.28) 0%, rgba(15, 23, 42, 0.62) 55%, rgba(15, 23, 42, 0.92) 100%)',
               }}
             />
           </div>
 
-          {/* Icon-Only Cover Art Camera Button & Top-Right Tools */}
+          {/* Icon-Only Cover Art Camera Button & Top-Right Quick Theme + Tools */}
           <div
             style={{
               position: 'relative',
@@ -362,9 +373,9 @@ export function ProfileView({
                 width: 36,
                 height: 36,
                 borderRadius: '50%',
-                background: 'rgba(15, 6, 30, 0.56)',
+                background: 'rgba(15, 23, 42, 0.56)',
                 backdropFilter: 'blur(12px)',
-                border: '1px solid rgba(255,255,255,0.18)',
+                border: '1px solid rgba(255,255,255,0.22)',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -378,6 +389,35 @@ export function ProfileView({
               <button
                 type="button"
                 onClick={() => {
+                  const next: AppThemeId = isDarkAppTheme(activeTheme) ? 'pearl' : 'nocturne';
+                  setAppTheme(next);
+                  setActiveTheme(next);
+                  onToast(next === 'pearl' ? 'Daylight Pearl Enabled' : 'Nocturne Dark Enabled');
+                }}
+                aria-label={isDarkAppTheme(activeTheme) ? 'Switch to Daylight Pearl' : 'Switch to Nocturne Dark'}
+                title={isDarkAppTheme(activeTheme) ? 'Daylight Mode' : 'Dark Mode'}
+                style={{
+                  height: 36,
+                  padding: '0 11px',
+                  borderRadius: 999,
+                  background: 'rgba(15, 23, 42, 0.58)',
+                  backdropFilter: 'blur(12px)',
+                  border: '1px solid rgba(255,255,255,0.22)',
+                  color: '#ffffff',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                  cursor: 'pointer',
+                }}
+              >
+                {isDarkAppTheme(activeTheme) ? <Sun size={14} color="#fde047" /> : <Moon size={14} color="#93c5fd" />}
+                <span>{isDarkAppTheme(activeTheme) ? 'Light' : 'Dark'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
                   setEditName(user.name);
                   setEditBio(user.bio || '');
                   setEditProfileVisible(true);
@@ -387,9 +427,9 @@ export function ProfileView({
                   width: 36,
                   height: 36,
                   borderRadius: '50%',
-                  background: 'rgba(15, 6, 30, 0.56)',
+                  background: 'rgba(15, 23, 42, 0.56)',
                   backdropFilter: 'blur(12px)',
-                  border: '1px solid rgba(255,255,255,0.18)',
+                  border: '1px solid rgba(255,255,255,0.22)',
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -406,9 +446,9 @@ export function ProfileView({
                   width: 36,
                   height: 36,
                   borderRadius: '50%',
-                  background: 'rgba(15, 6, 30, 0.56)',
+                  background: 'rgba(15, 23, 42, 0.56)',
                   backdropFilter: 'blur(12px)',
-                  border: '1px solid rgba(255,255,255,0.18)',
+                  border: '1px solid rgba(255,255,255,0.22)',
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -420,7 +460,7 @@ export function ProfileView({
             </div>
           </div>
 
-          {/* Side-by-Side Hero Row (Matches Reference Layout with Guaranteed Frame Clearance) */}
+          {/* Side-by-Side Hero Row */}
           <div
             style={{
               position: 'relative',
@@ -455,8 +495,8 @@ export function ProfileView({
               />
             </button>
 
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 18, fontWeight: 700 }}>
+            <div style={{ flex: 1, minWidth: 0, color: '#ffffff' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 18, fontWeight: 700, color: '#ffffff' }}>
                 <VipName name={user.name} vipLevel={user.vipLevel} role={user.role} uid={user.uid} showBadge />
                 <span
                   style={{
@@ -464,8 +504,8 @@ export function ProfileView({
                     fontWeight: 600,
                     padding: '1px 6px',
                     borderRadius: 6,
-                    background: 'rgba(255,255,255,0.12)',
-                    color: '#cbd5e1',
+                    background: 'rgba(255,255,255,0.16)',
+                    color: '#e2e8f0',
                   }}
                 >
                   {user.gender === 'female' ? 'F' : 'M'} • IN
@@ -479,9 +519,9 @@ export function ProfileView({
                 style={{
                   background: 'none',
                   border: 'none',
-                  color: '#c4b5fd',
+                  color: '#bfdbfe',
                   fontSize: 12,
-                  fontWeight: 500,
+                  fontWeight: 600,
                   padding: 0,
                   marginTop: 4,
                   cursor: 'pointer',
@@ -499,11 +539,11 @@ export function ProfileView({
                   style={{
                     background: isAuraInfinity(user.role, user.uid)
                       ? 'linear-gradient(135deg, rgba(16,185,129,0.35), rgba(245,194,66,0.35))'
-                      : 'rgba(139,92,246,0.32)',
+                      : 'rgba(37, 99, 235, 0.36)',
                     border: isAuraInfinity(user.role, user.uid)
                       ? '1px solid #fde047'
-                      : '1px solid rgba(167,139,250,0.45)',
-                    color: isAuraInfinity(user.role, user.uid) ? '#fef08a' : '#ede9fe',
+                      : '1px solid rgba(147, 197, 253, 0.5)',
+                    color: isAuraInfinity(user.role, user.uid) ? '#fef08a' : '#eff6ff',
                     borderRadius: 999,
                     padding: '2px 8px',
                     fontSize: 10,
@@ -515,23 +555,23 @@ export function ProfileView({
                 >
                   <AuraIcon name="level" size={11} /> {formatUserLevelBadge(user.userLevel, user.role, user.uid)}
                 </span>
-                <span style={{ background: 'rgba(234,88,12,0.28)', border: '1px solid rgba(251,146,60,0.45)', color: '#fed7aa', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                <span style={{ background: 'rgba(234,88,12,0.32)', border: '1px solid rgba(251,146,60,0.5)', color: '#fed7aa', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
                   <AuraIcon name="heart" size={11} /> {formatUserVipBadge(user.vipLevel, user.role, user.uid)}
                 </span>
-                <span style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.16)', color: '#fde047', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 500 }}>
+                <span style={{ background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.2)', color: '#fde047', borderRadius: 999, padding: '2px 8px', fontSize: 10, fontWeight: 600 }}>
                   {isAuraInfinity(user.role, user.uid) ? '∞ Authority' : `${user.xp.toLocaleString()} XP`}
                 </span>
               </div>
 
               {!isAuraInfinity(user.role, user.uid) ? (
                 <div style={{ marginTop: 7, maxWidth: 210 }}>
-                  <div style={{ height: 4, borderRadius: 999, background: 'rgba(255,255,255,0.12)', overflow: 'hidden' }}>
+                  <div style={{ height: 4, borderRadius: 999, background: 'rgba(255,255,255,0.18)', overflow: 'hidden' }}>
                     <div
                       style={{
                         width: `${xpProgressPct}%`,
                         height: '100%',
                         borderRadius: 999,
-                        background: 'linear-gradient(90deg, #f5c242, #34d399)',
+                        background: 'linear-gradient(90deg, #fde047, #34d399)',
                         transition: 'width 0.4s ease',
                       }}
                     />
@@ -540,52 +580,53 @@ export function ProfileView({
               ) : null}
             </div>
           </div>
+        </div>
 
-          {/* 4-Column Open Profile Stats Row */}
-          <div
-            style={{
-              position: 'relative',
-              zIndex: 2,
-              display: 'grid',
-              gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-              marginTop: 12,
-              padding: '4px 12px 2px',
-              textAlign: 'center',
-            }}
-          >
-            <div>
-              <div style={{ fontSize: 16, fontWeight: 700, color: '#fff' }}>{user.charmScore.toLocaleString()}</div>
-              <div style={{ fontSize: 11, color: '#c4b5fd', fontWeight: 500, marginTop: 2 }}>Charm</div>
-            </div>
-            <div>
-              <div style={{ fontSize: 16, fontWeight: 700, color: '#fff' }}>{user.followCount ?? 0}</div>
-              <div style={{ fontSize: 11, color: '#c4b5fd', fontWeight: 500, marginTop: 2 }}>Following</div>
-            </div>
-            <div>
-              <div style={{ fontSize: 16, fontWeight: 700, color: '#fff' }}>{user.fansCount ?? 0}</div>
-              <div style={{ fontSize: 11, color: '#c4b5fd', fontWeight: 500, marginTop: 2 }}>Fans</div>
-            </div>
-            <div>
-              <div style={{ fontSize: 16, fontWeight: 700, color: '#fff' }}>{relData.active.length ?? 0}</div>
-              <div style={{ fontSize: 11, color: '#c4b5fd', fontWeight: 500, marginTop: 2 }}>Friends</div>
-            </div>
+        {/* Floating Clean Stats Dock */}
+        <div
+          className="card-white"
+          style={{
+            position: 'relative',
+            zIndex: 3,
+            margin: '-18px 14px 12px',
+            padding: '12px 10px',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+            textAlign: 'center',
+          }}
+        >
+          <div>
+            <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-ink)' }}>{user.charmScore.toLocaleString()}</div>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600, marginTop: 2 }}>Charm</div>
+          </div>
+          <div>
+            <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-ink)' }}>{user.followCount ?? 0}</div>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600, marginTop: 2 }}>Following</div>
+          </div>
+          <div>
+            <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-ink)' }}>{user.fansCount ?? 0}</div>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600, marginTop: 2 }}>Fans</div>
+          </div>
+          <div>
+            <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-ink)' }}>{relData.active.length ?? 0}</div>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600, marginTop: 2 }}>Friends</div>
           </div>
         </div>
 
-        <div style={{ padding: '4px 14px 0', position: 'relative', zIndex: 2 }}>
+        <div style={{ padding: '0 14px', position: 'relative', zIndex: 2 }}>
           {/* SVIP / Living Aura Horizontal Gradient Pill Banner */}
           <div
             style={{
-              background: 'linear-gradient(90deg, rgba(76, 29, 149, 0.85) 0%, rgba(109, 40, 217, 0.72) 55%, rgba(79, 70, 229, 0.78) 100%)',
+              background: 'linear-gradient(120deg, #1e3a8a 0%, #2563eb 56%, #0f172a 100%)',
               borderRadius: 18,
-              padding: '10px 14px',
-              border: '1px solid rgba(192, 132, 252, 0.35)',
+              padding: '11px 14px',
+              border: '1px solid rgba(255, 255, 255, 0.16)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: 10,
               marginBottom: 10,
-              boxShadow: '0 8px 22px rgba(0, 0, 0, 0.3)',
+              boxShadow: '0 10px 24px rgba(37, 99, 235, 0.22)',
             }}
           >
             <button
@@ -595,8 +636,8 @@ export function ProfileView({
             >
               <AuraIcon name="crown" size={34} />
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 13.5, fontWeight: 700, color: '#fff' }}>VIP & Living Aura</div>
-                <div style={{ fontSize: 10.5, color: '#e9d5ff', fontWeight: 400, marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ fontSize: 14, fontWeight: 700, color: '#fff' }}>VIP &amp; Living Aura</div>
+                <div style={{ fontSize: 11, color: '#dbeafe', fontWeight: 500, marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {auraTier.auraScore.toLocaleString()} Aura • {auraTier.auraElement}
                 </div>
               </div>
@@ -605,13 +646,13 @@ export function ProfileView({
               type="button"
               onClick={() => setInfoModal('vip')}
               style={{
-                background: 'rgba(15, 6, 30, 0.55)',
-                border: '1px solid rgba(255,255,255,0.22)',
+                background: 'rgba(255, 255, 255, 0.18)',
+                border: '1px solid rgba(255,255,255,0.28)',
                 borderRadius: 999,
                 padding: '6px 12px',
-                color: '#f8fafc',
+                color: '#fef08a',
                 fontSize: 11,
-                fontWeight: 600,
+                fontWeight: 700,
                 cursor: 'pointer',
                 flexShrink: 0,
               }}
@@ -635,7 +676,7 @@ export function ProfileView({
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 cursor: 'pointer',
-                boxShadow: '0 8px 20px rgba(6, 78, 59, 0.38)',
+                boxShadow: 'var(--shadow-card)',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
@@ -644,7 +685,7 @@ export function ProfileView({
                   <div style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.1 }}>
                     {user.coinBalance.toLocaleString()}
                   </div>
-                  <div style={{ fontSize: 10, color: '#a7f3d0', fontWeight: 500, marginTop: 2 }}>
+                  <div style={{ fontSize: 10.5, color: '#d1fae5', fontWeight: 500, marginTop: 2 }}>
                     {isSheruDon ? 'Earned Coins (∞ Gop Card)' : 'Real Coins'}
                   </div>
                 </div>
@@ -665,30 +706,30 @@ export function ProfileView({
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 cursor: 'pointer',
-                boxShadow: '0 8px 20px rgba(30, 58, 138, 0.38)',
+                boxShadow: 'var(--shadow-card)',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
                 <AuraIcon name="fun_coin" size={30} />
                 <div style={{ textAlign: 'left' }}>
                   <div style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.1 }}>{(user.funCoins || 0).toLocaleString()}</div>
-                  <div style={{ fontSize: 10, color: '#bae6fd', fontWeight: 500, marginTop: 2 }}>Fun Wallet</div>
+                  <div style={{ fontSize: 10.5, color: '#e0f2fe', fontWeight: 500, marginTop: 2 }}>Fun Wallet</div>
                 </div>
               </div>
               <span style={{ fontSize: 16, color: '#e0f2fe' }}>›</span>
             </button>
           </div>
 
-          {/* Creator Diamonds Balance & Instant Exchange Card (5 💎 = 1 Coin | 1 💎 = 5 Fun) */}
+          {/* Creator Diamonds Balance & Instant Exchange Card */}
           <button
             type="button"
             onClick={() => setExchangeOpen(true)}
             style={{
               width: '100%',
-              background: 'linear-gradient(90deg, rgba(8, 145, 178, 0.42) 0%, rgba(14, 116, 144, 0.36) 55%, rgba(30, 58, 138, 0.45) 100%)',
+              background: 'linear-gradient(120deg, #0e7490 0%, #0369a1 100%)',
               borderRadius: 16,
               padding: '11px 14px',
-              border: '1px solid rgba(34, 211, 238, 0.45)',
+              border: '1px solid rgba(255, 255, 255, 0.16)',
               color: '#fff',
               display: 'flex',
               alignItems: 'center',
@@ -696,28 +737,28 @@ export function ProfileView({
               gap: 10,
               marginBottom: 12,
               cursor: 'pointer',
-              boxShadow: '0 6px 18px rgba(8, 145, 178, 0.25)',
+              boxShadow: 'var(--shadow-card)',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
               <AuraIcon name="diamond" size={28} />
               <div style={{ textAlign: 'left', minWidth: 0 }}>
-                <div style={{ fontSize: 16, fontWeight: 800, lineHeight: 1.1, color: '#ecfeff' }}>
-                  {(user.diamondBalance || 0).toLocaleString()} <span style={{ fontSize: 11, fontWeight: 600, color: '#a5f3fc' }}>Diamonds</span>
+                <div style={{ fontSize: 16, fontWeight: 800, lineHeight: 1.1, color: '#ffffff' }}>
+                  {(user.diamondBalance || 0).toLocaleString()} <span style={{ fontSize: 11, fontWeight: 600, color: '#bae6fd' }}>Diamonds</span>
                 </div>
-                <div style={{ fontSize: 10, color: '#cffafe', marginTop: 2 }}>
+                <div style={{ fontSize: 10.5, color: '#e0f2fe', marginTop: 2 }}>
                   5 💎 = 1 Real Coin • 1 💎 = 5 Fun Coins
                 </div>
               </div>
             </div>
             <span
               style={{
-                background: 'linear-gradient(135deg, #22d3ee, #0284c7)',
+                background: '#ffffff',
                 borderRadius: 999,
                 padding: '6px 12px',
                 fontSize: 11,
                 fontWeight: 800,
-                color: '#042f2e',
+                color: '#0369a1',
                 flexShrink: 0,
               }}
             >
@@ -736,11 +777,12 @@ export function ProfileView({
             />
           ) : null}
 
-          {/* Open 4-Column Feature App Icon Grid (Matches Reference Layout — Clean Unboxed Grid) */}
+          {/* Clean 4-Column Feature App Icon Grid inside Card */}
           <div
+            className="card-white"
             style={{
-              padding: '6px 4px 12px',
-              marginBottom: 8,
+              padding: '14px 8px',
+              marginBottom: 12,
               display: 'grid',
               gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
               rowGap: 16,
@@ -764,7 +806,7 @@ export function ProfileView({
                 }}
               >
                 <AuraIcon name={item.icon} size={34} />
-                <span style={{ fontSize: 11, fontWeight: 500, color: '#e2e8f0' }}>{item.label}</span>
+                <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-secondary)' }}>{item.label}</span>
               </button>
             ))}
           </div>
@@ -785,10 +827,10 @@ export function ProfileView({
             >
               <AuraIcon name="badge_shield" size={30} />
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 14, fontWeight: 700, color: '#fde047' }}>Admin Control Panel</div>
-                <div style={{ fontSize: 11, color: '#cbd5e1', fontWeight: 400 }}>Review KYC, Payouts, Orders & Rooms</div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--accent-royal)' }}>Admin Control Panel</div>
+                <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 500 }}>Review KYC, Payouts, Orders &amp; Rooms</div>
               </div>
-              <span style={{ fontSize: 18, color: '#fde047' }}>›</span>
+              <span style={{ fontSize: 18, color: 'var(--accent-royal)' }}>›</span>
             </button>
           ) : null}
 
@@ -799,17 +841,18 @@ export function ProfileView({
               style={{
                 width: '100%',
                 marginBottom: 10,
-                padding: '9px 12px',
+                padding: '10px 12px',
                 borderRadius: 14,
-                background: 'rgba(139, 92, 246, 0.16)',
-                border: '1px solid rgba(167, 139, 250, 0.32)',
-                color: '#ede9fe',
-                fontSize: 12,
-                fontWeight: 600,
+                background: 'var(--surface-card)',
+                border: '1px solid var(--border-subtle)',
+                boxShadow: 'var(--shadow-card)',
+                color: 'var(--accent-royal)',
+                fontSize: 12.5,
+                fontWeight: 700,
                 cursor: 'pointer',
               }}
             >
-              View Public Profile, Gifts Wall & Photos ›
+              View Public Profile, Gifts Wall &amp; Photos ›
             </button>
           ) : null}
         </div>
@@ -817,8 +860,8 @@ export function ProfileView({
         {/* Linked Relationships Dual-DP Showcase & Incoming Bond Invites */}
         <div style={{ padding: '0 14px' }}>
         {relData.incoming.length > 0 ? (
-          <div className="card-white" style={{ marginBottom: 10, borderColor: '#ec4899' }}>
-            <div style={{ fontSize: 12, fontWeight: 900, color: '#f9a8d4', marginBottom: 8 }}>
+          <div className="card-white" style={{ marginBottom: 10, borderColor: 'var(--accent-royal)' }}>
+            <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent-royal)', marginBottom: 8 }}>
               Incoming Relationship Invites ({relData.incoming.length})
             </div>
             {relData.incoming.map((inv) => (
@@ -830,16 +873,16 @@ export function ProfileView({
                   justifyContent: 'space-between',
                   gap: 8,
                   padding: '6px 0',
-                  borderTop: '1px solid rgba(255,255,255,0.08)',
+                  borderTop: '1px solid var(--divider)',
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <AvatarDisplay avatarUrl={inv.from_avatar} size={34} />
                   <div>
-                    <div style={{ fontSize: 12, fontWeight: 800 }}>
-                      {inv.from_name} → <span style={{ color: '#fde047' }}>{inv.rel_type.toUpperCase()}</span>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-ink)' }}>
+                      {inv.from_name} → <span style={{ color: 'var(--accent-royal)' }}>{inv.rel_type.toUpperCase()}</span>
                     </div>
-                    <div style={{ fontSize: 10, color: '#94a3b8' }}>Gift value: {inv.coin_cost.toLocaleString()} Coins</div>
+                    <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Gift value: {inv.coin_cost.toLocaleString()} Coins</div>
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: 5 }}>
@@ -860,8 +903,8 @@ export function ProfileView({
 
         {relData.active.length > 0 ? (
           <div className="card-white" style={{ marginBottom: 10 }}>
-            <div style={{ fontSize: 11, fontWeight: 800, color: '#e5b842', marginBottom: 8 }}>
-              CP, FAMILY & BEST FRIENDSHIPS
+            <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--accent-gold)', marginBottom: 8 }}>
+              CP, FAMILY &amp; BEST FRIENDSHIPS
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               {relData.active.map((rel) => {
@@ -883,9 +926,9 @@ export function ProfileView({
                       gap: 8,
                       padding: '8px 10px',
                       borderRadius: 12,
-                      background: 'rgba(255,255,255,0.05)',
-                      border: '1px solid rgba(229,184,66,0.38)',
-                      color: '#fff',
+                      background: 'var(--surface-muted)',
+                      border: '1px solid var(--border-subtle)',
+                      color: 'var(--text-ink)',
                       textAlign: 'left',
                       cursor: 'pointer',
                     }}
@@ -897,8 +940,8 @@ export function ProfileView({
                       </span>
                     </div>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 9, fontWeight: 900, color: '#f9a8d4' }}>{relTitle}</div>
-                      <div style={{ fontSize: 11, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <div style={{ fontSize: 9.5, fontWeight: 800, color: 'var(--accent-royal)' }}>{relTitle}</div>
+                      <div style={{ fontSize: 11.5, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {rel.partner_name}
                       </div>
                     </div>
@@ -911,31 +954,32 @@ export function ProfileView({
 
         </div>
 
-        {/* Close padding wrapper & Render Live Event Banner + Bottom Menu */}
+        {/* Live Event Banner + Bottom Menu */}
         <div style={{ padding: '0 14px' }}>
         <button
           onClick={() => onOpenGames('greedy_cat')}
           style={{
             width: '100%',
-            borderRadius: 16,
-            padding: '11px 14px',
+            borderRadius: 18,
+            padding: '12px 14px',
             marginBottom: 12,
-            background: 'linear-gradient(90deg, rgba(126,34,206,0.78), rgba(219,39,119,0.78))',
-            border: '1px solid rgba(240,171,252,0.4)',
+            background: 'linear-gradient(110deg, #1d4ed8 0%, #0284c7 62%, #0f172a 100%)',
+            border: '1px solid rgba(255, 255, 255, 0.16)',
             color: '#fff',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             cursor: 'pointer',
             textAlign: 'left',
+            boxShadow: 'var(--shadow-card)',
           }}
         >
           <div>
-            <div style={{ fontSize: 13, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div style={{ fontSize: 13.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
               <AuraIcon name="sparkles" size={14} />
               <span>LIVE Event: Greedy Cat 45x + Lucky Star!</span>
             </div>
-            <div style={{ fontSize: 10.5, color: '#fce7f3', fontWeight: 400, marginTop: 2 }}>Tap to enter Game Center (Coins or Free Practice)</div>
+            <div style={{ fontSize: 11, color: '#e0f2fe', fontWeight: 500, marginTop: 2 }}>Tap to enter Game Center (Coins or Free Practice)</div>
           </div>
           <AuraIcon name="gamepad" size={28} />
         </button>
@@ -957,16 +1001,16 @@ export function ProfileView({
                 borderBottom: '1px solid var(--divider)',
                 cursor: 'pointer',
                 textAlign: 'left',
-                color: '#f8fafc',
+                color: 'var(--text-ink)',
               }}
             >
               <span
                 style={{
-                  width: 32,
-                  height: 32,
+                  width: 34,
+                  height: 34,
                   borderRadius: 10,
-                  background: 'rgba(255,255,255,0.06)',
-                  border: '1px solid rgba(245,194,66,0.2)',
+                  background: 'var(--surface-muted)',
+                  border: '1px solid var(--border-subtle)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -978,9 +1022,9 @@ export function ProfileView({
               {item.badge ? (
                 <span
                   style={{
-                    background: 'var(--sandstone)',
-                    border: '1px solid var(--gold-border)',
-                    color: 'var(--emerald-mid)',
+                    background: 'var(--accent-royal-soft)',
+                    border: '1px solid var(--accent-royal-border)',
+                    color: 'var(--accent-royal)',
                     fontSize: 11,
                     fontWeight: 700,
                     padding: '2px 8px',
@@ -1003,8 +1047,8 @@ export function ProfileView({
             padding: '12px',
             borderRadius: 20,
             border: '1px solid var(--danger)',
-            background: 'rgba(220,38,38,0.16)',
-            color: '#fca5a5',
+            background: 'var(--danger-soft)',
+            color: 'var(--danger)',
             fontWeight: 700,
             cursor: 'pointer',
           }}
@@ -1055,9 +1099,9 @@ export function ProfileView({
                           style={{
                             padding: '4px 4px',
                             borderRadius: 999,
-                            border: previewSvipTier === tier.level ? '1.5px solid #fff' : '1px solid rgba(255,255,255,0.16)',
-                            background: previewSvipTier === tier.level ? tier.color : (user.vipLevel || 0) >= tier.level ? 'rgba(16,185,129,0.28)' : 'rgba(255,255,255,0.08)',
-                            color: previewSvipTier === tier.level && tier.level >= 7 ? '#1c1917' : '#fff',
+                            border: previewSvipTier === tier.level ? '1.5px solid var(--accent-royal)' : '1px solid var(--border-subtle)',
+                            background: previewSvipTier === tier.level ? tier.color : (user.vipLevel || 0) >= tier.level ? 'rgba(16,185,129,0.18)' : 'var(--surface-muted)',
+                            color: previewSvipTier === tier.level ? (tier.level >= 7 ? '#1c1917' : '#ffffff') : (user.vipLevel || 0) >= tier.level ? 'var(--text-emerald)' : 'var(--text-ink)',
                             fontSize: 10,
                             fontWeight: 900,
                             cursor: 'pointer',
@@ -1114,13 +1158,13 @@ export function ProfileView({
                         <div
                           key={perk}
                           style={{
-                            background: 'rgba(255,255,255,0.06)',
-                            border: '1px solid rgba(255,255,255,0.12)',
+                            background: 'var(--surface-muted)',
+                            border: '1px solid var(--border-subtle)',
                             borderRadius: 10,
                             padding: '7px 10px',
-                            fontSize: 11,
+                            fontSize: 11.5,
                             fontWeight: 700,
-                            color: '#e2e8f0',
+                            color: 'var(--text-ink)',
                           }}
                         >
                           ✨ {perk}
@@ -1228,11 +1272,11 @@ export function ProfileView({
                             width: '100%',
                             padding: '8px 12px',
                             borderRadius: 14,
-                            border: '1px solid rgba(52,211,153,0.5)',
-                            background: 'rgba(16,185,129,0.16)',
-                            color: '#6ee7b7',
+                            border: '1px solid rgba(16,185,129,0.45)',
+                            background: 'rgba(16,185,129,0.12)',
+                            color: 'var(--text-emerald)',
                             fontSize: 11,
-                            fontWeight: 800,
+                            fontWeight: 700,
                             cursor: 'pointer',
                           }}
                         >
@@ -1244,8 +1288,8 @@ export function ProfileView({
                 );
               })()
             ) : infoModal === 'privacy' ? (
-              <div style={{ marginTop: 4 }}>
-                <h3 style={{ margin: '0 0 6px' }}>🛡️ Privacy Policy & Account Safety</h3>
+              <div style={{ marginTop: 4, color: 'var(--text-ink)' }}>
+                <h3 style={{ margin: '0 0 6px', color: 'var(--text-ink)' }}>🛡️ Privacy Policy &amp; Account Safety</h3>
                 <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '0 0 10px', lineHeight: 1.5 }}>
                   All connections use encrypted HTTPS (TLS). Microphone access is used strictly during active live voice seats, and optional uploads are stored securely.
                 </p>
@@ -1275,9 +1319,9 @@ export function ProfileView({
                     style={{
                       padding: '7px 12px',
                       borderRadius: 14,
-                      background: 'rgba(255,255,255,0.1)',
-                      border: '1px solid rgba(255,255,255,0.2)',
-                      color: '#e2e8f0',
+                      background: 'var(--surface-muted)',
+                      border: '1px solid var(--border-subtle)',
+                      color: 'var(--text-ink)',
                       fontSize: 11,
                       fontWeight: 700,
                       textDecoration: 'none',
@@ -1288,14 +1332,14 @@ export function ProfileView({
                 </div>
                 <div
                   style={{
-                    borderTop: '1px solid rgba(255,255,255,0.12)',
+                    borderTop: '1px solid var(--divider)',
                     paddingTop: 10,
                   }}
                 >
-                  <div style={{ fontSize: 12, fontWeight: 800, color: '#fca5a5', marginBottom: 4 }}>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--danger)', marginBottom: 4 }}>
                     🗑️ Delete Account Permanently
                   </div>
-                  <div style={{ fontSize: 11, color: '#cbd5e1', marginBottom: 8 }}>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginBottom: 8 }}>
                     Type <strong>DELETE</strong> below to erase your profile, balances, messages, and sessions permanently.
                   </div>
                   <input
@@ -1326,9 +1370,9 @@ export function ProfileView({
                       width: '100%',
                       padding: '9px 14px',
                       borderRadius: 14,
-                      border: '1px solid #ef4444',
-                      background: deleteConfirmText.trim().toUpperCase() === 'DELETE' ? '#dc2626' : 'rgba(220,38,38,0.2)',
-                      color: '#fff',
+                      border: '1px solid var(--danger)',
+                      background: deleteConfirmText.trim().toUpperCase() === 'DELETE' ? '#dc2626' : 'var(--danger-soft)',
+                      color: deleteConfirmText.trim().toUpperCase() === 'DELETE' ? '#ffffff' : 'var(--danger)',
                       fontWeight: 800,
                       cursor: deleteConfirmText.trim().toUpperCase() === 'DELETE' ? 'pointer' : 'not-allowed',
                     }}
@@ -1338,11 +1382,11 @@ export function ProfileView({
                 </div>
               </div>
             ) : (
-              <div style={{ maxHeight: '72vh', overflowY: 'auto' }}>
-                <h3 style={{ margin: '0 0 10px' }}>⚙️ {tr('settingsTitle', lang)}</h3>
+              <div style={{ maxHeight: '72vh', overflowY: 'auto', color: 'var(--text-ink)' }}>
+                <h3 style={{ margin: '0 0 10px', color: 'var(--text-ink)' }}>⚙️ {tr('settingsTitle', lang)}</h3>
 
                 {/* 1. App Language Switcher */}
-                <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 6 }}>🌐 {tr('languageLabel', lang)}</div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 6 }}>🌐 {tr('languageLabel', lang)}</div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 12 }}>
                   {(
                     [
@@ -1367,11 +1411,11 @@ export function ProfileView({
                       style={{
                         padding: '8px 6px',
                         borderRadius: 12,
-                        border: lang === opt.id ? '2px solid #fde047' : '1px solid rgba(255,255,255,0.2)',
-                        background: lang === opt.id ? 'rgba(245,194,66,0.22)' : 'rgba(255,255,255,0.06)',
-                        color: lang === opt.id ? '#fde047' : '#fff',
+                        border: lang === opt.id ? '1.5px solid var(--accent-royal)' : '1px solid var(--border-subtle)',
+                        background: lang === opt.id ? 'var(--accent-royal-soft)' : 'var(--surface-muted)',
+                        color: lang === opt.id ? 'var(--accent-royal)' : 'var(--text-ink)',
                         fontSize: 12,
-                        fontWeight: 800,
+                        fontWeight: 700,
                         cursor: 'pointer',
                       }}
                     >
@@ -1381,8 +1425,8 @@ export function ProfileView({
                 </div>
 
                 {/* 1.5 Sound & Tactile Click Feedback */}
-                <div style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(56,189,248,0.28)', borderRadius: 14, padding: '10px 12px', marginBottom: 12 }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: '#7dd3fc', marginBottom: 8 }}>
+                <div style={{ background: 'var(--surface-muted)', border: '1px solid var(--border-subtle)', borderRadius: 14, padding: '10px 12px', marginBottom: 12 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent-royal)', marginBottom: 8 }}>
                     Audio &amp; Tactile Feedback
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -1400,6 +1444,7 @@ export function ProfileView({
                         alignItems: 'center',
                         fontSize: 12,
                         fontWeight: 600,
+                        color: 'var(--text-ink)',
                         cursor: 'pointer',
                       }}
                     >
@@ -1436,6 +1481,7 @@ export function ProfileView({
                         alignItems: 'center',
                         fontSize: 12,
                         fontWeight: 600,
+                        color: 'var(--text-ink)',
                         cursor: 'pointer',
                       }}
                     >
@@ -1462,12 +1508,12 @@ export function ProfileView({
                 </div>
 
                 {/* 2. VIP 3+ & VIP 10 Privacy Toggles */}
-                <div style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(16,185,129,0.28)', borderRadius: 14, padding: '10px 12px', marginBottom: 12 }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: '#6ee7b7', marginBottom: 8 }}>
+                <div style={{ background: 'var(--surface-muted)', border: '1px solid var(--border-subtle)', borderRadius: 14, padding: '10px 12px', marginBottom: 12 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-emerald)', marginBottom: 8 }}>
                     VIP Privacy Controls {(user.vipLevel || 0) >= 3 ? `(VIP ${user.vipLevel} Unlocked)` : '(Unlocks at VIP 3)'}
                   </div>
                   {(user.vipLevel || 0) >= 10 ? (
-                    <div style={{ fontSize: 11, color: '#fde047', fontWeight: 700, marginBottom: 8 }}>
+                    <div style={{ fontSize: 11, color: 'var(--accent-gold)', fontWeight: 700, marginBottom: 8 }}>
                       VIP 10 Anti-Kick Protection is Active automatically in all rooms!
                     </div>
                   ) : null}
@@ -1479,6 +1525,7 @@ export function ProfileView({
                         alignItems: 'center',
                         fontSize: 12,
                         fontWeight: 600,
+                        color: 'var(--text-ink)',
                         opacity: (user.vipLevel || 0) >= 3 ? 1 : 0.55,
                       }}
                     >
@@ -1516,6 +1563,7 @@ export function ProfileView({
                         alignItems: 'center',
                         fontSize: 12,
                         fontWeight: 600,
+                        color: 'var(--text-ink)',
                         opacity: (user.vipLevel || 0) >= 3 ? 1 : 0.55,
                       }}
                     >
@@ -1562,11 +1610,11 @@ export function ProfileView({
                     style={{
                       padding: '9px 8px',
                       borderRadius: 12,
-                      border: '1px solid #38bdf8',
-                      background: 'rgba(56,189,248,0.16)',
-                      color: '#bae6fd',
+                      border: '1px solid var(--accent-royal-border)',
+                      background: 'var(--accent-royal-soft)',
+                      color: 'var(--accent-royal)',
                       fontSize: 11,
-                      fontWeight: 800,
+                      fontWeight: 700,
                       cursor: 'pointer',
                     }}
                   >
@@ -1584,9 +1632,9 @@ export function ProfileView({
                     style={{
                       padding: '9px 8px',
                       borderRadius: 12,
-                      border: '1px solid #ef4444',
-                      background: 'rgba(239,68,68,0.18)',
-                      color: '#fca5a5',
+                      border: '1px solid var(--danger)',
+                      background: 'var(--danger-soft)',
+                      color: 'var(--danger)',
                       fontSize: 11,
                       fontWeight: 700,
                       cursor: 'pointer',
@@ -1599,52 +1647,54 @@ export function ProfileView({
                   </button>
                 </div>
                 {cacheNotice ? (
-                  <div style={{ fontSize: 11, color: '#6ee7b7', marginBottom: 10, fontWeight: 700 }}>{cacheNotice}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-emerald)', marginBottom: 10, fontWeight: 700 }}>{cacheNotice}</div>
                 ) : null}
 
                 {/* 4. App Look Theme */}
-                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 6, fontWeight: 600 }}>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 700 }}>
                   App Theme Look:
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 8, marginBottom: 14 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 14 }}>
                   {(
                     [
-                      { id: 'cosmic', label: 'Cosmic Velvet (Default)', icon: 'sparkles' as AuraIconName, sub: 'Screenshot 1 Flagship Violet & Magenta Glow', bg: 'linear-gradient(135deg, #4c1d95, #1e0a3c)' },
-                      { id: 'damask', label: 'Imperial Damask', icon: 'palace' as AuraIconName, sub: 'Ruby Crimson & Baroque Gold', bg: 'linear-gradient(135deg, #6e0f23, #3a0612)' },
-                      { id: 'emerald', label: 'Royal Emerald', icon: 'diamond' as AuraIconName, sub: 'Deep Obsidian & Jade', bg: 'linear-gradient(135deg, #0b4a33, #071923)' },
-                    ] as Array<{ id: AppThemeId; label: string; icon: AuraIconName; sub: string; bg: string }>
+                      { id: 'pearl', label: 'Daylight Pearl', icon: 'sparkles' as AuraIconName, sub: 'Clean Porcelain Light', bg: 'linear-gradient(135deg, #ffffff, #e2e8f0)', light: true },
+                      { id: 'nocturne', label: 'Nocturne Dark', icon: 'crown' as AuraIconName, sub: 'Obsidian & Royal Blue', bg: 'linear-gradient(135deg, #1e293b, #090c14)', light: false },
+                      { id: 'emerald', label: 'Royal Emerald', icon: 'diamond' as AuraIconName, sub: 'Deep Jade & Gold', bg: 'linear-gradient(135deg, #0b4a33, #071923)', light: false },
+                      { id: 'damask', label: 'Imperial Damask', icon: 'palace' as AuraIconName, sub: 'Crimson & Baroque Gold', bg: 'linear-gradient(135deg, #6e0f23, #3a0612)', light: false },
+                    ] as Array<{ id: AppThemeId; label: string; icon: AuraIconName; sub: string; bg: string; light: boolean }>
                   ).map((opt) => {
-                    const selected = getAppTheme() === opt.id;
+                    const selected = activeTheme === opt.id;
                     return (
                       <button
                         key={opt.id}
                         type="button"
                         onClick={() => {
                           setAppTheme(opt.id);
+                          setActiveTheme(opt.id);
                           onToast(`${opt.label} Activated!`);
                         }}
                         style={{
                           padding: '9px 8px',
                           borderRadius: 12,
                           background: opt.bg,
-                          border: selected ? '2px solid #fde047' : '1px solid rgba(255,255,255,0.2)',
-                          boxShadow: selected ? '0 0 14px rgba(253,224,71,0.45)' : 'none',
-                          color: '#fff',
+                          border: selected ? '2px solid #2563eb' : '1px solid var(--border-strong)',
+                          boxShadow: selected ? '0 0 0 2px rgba(37,99,235,0.22)' : 'none',
+                          color: opt.light ? '#0f172a' : '#ffffff',
                           cursor: 'pointer',
                           textAlign: 'left',
                         }}
                       >
-                        <div style={{ fontSize: 11, fontWeight: 700, color: selected ? '#fde047' : '#fff', display: 'flex', alignItems: 'center', gap: 5 }}>
+                        <div style={{ fontSize: 11, fontWeight: 700, color: opt.light ? (selected ? '#2563eb' : '#0f172a') : (selected ? '#fde047' : '#ffffff'), display: 'flex', alignItems: 'center', gap: 5 }}>
                           <AuraIcon name={opt.icon} size={14} />
                           <span>{opt.label}</span>
                         </div>
-                        <div style={{ fontSize: 9, color: '#e2e8f0', marginTop: 2 }}>{opt.sub}</div>
+                        <div style={{ fontSize: 9.5, color: opt.light ? '#475569' : '#cbd5e1', marginTop: 2 }}>{opt.sub}</div>
                       </button>
                     );
                   })}
                 </div>
 
-                <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Server URL & App Permissions</div>
+                <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6, color: 'var(--text-secondary)' }}>Server URL &amp; App Permissions</div>
                 <input
                   className="input-sand"
                   value={serverUrlInput}
@@ -1676,30 +1726,30 @@ export function ProfileView({
                 </div>
               </div>
             )}
-            <button onClick={() => setInfoModal(null)} className="gold-btn" style={{ width: '100%', marginTop: 10 }}>
+            <button onClick={() => setInfoModal(null)} className="royal-btn" style={{ width: '100%', marginTop: 10 }}>
               Close
             </button>
           </div>
         </div>
       ) : null}
 
-      {/* Edit Profile & KYC Modals (Preserved cleanly) */}
+      {/* Edit Profile & KYC Modals */}
       {editProfileVisible ? (
         <div className="modal-backdrop" onClick={() => setEditProfileVisible(false)}>
           <form className="modal-card" onSubmit={handleSaveProfile} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ margin: '0 0 12px', display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
+            <h3 style={{ margin: '0 0 12px', display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, color: 'var(--text-ink)' }}>
               <AuraIcon name="edit" size={20} />
               <span>Edit Profile</span>
             </h3>
-            <label style={{ fontSize: 12, fontWeight: 700 }}>Display Name</label>
+            <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>Display Name</label>
             <input className="input-sand" value={editName} onChange={(e) => setEditName(e.target.value)} style={{ margin: '4px 0 10px' }} required />
-            <label style={{ fontSize: 12, fontWeight: 700 }}>Bio</label>
+            <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>Bio</label>
             <input className="input-sand" value={editBio} onChange={(e) => setEditBio(e.target.value)} style={{ margin: '4px 0 12px' }} />
             <div style={{ display: 'flex', gap: 10 }}>
-              <button type="button" onClick={() => setEditProfileVisible(false)} style={{ padding: '10px 18px', borderRadius: 18, border: 'none', background: 'var(--sandstone-muted)', fontWeight: 700, cursor: 'pointer' }}>
+              <button type="button" onClick={() => setEditProfileVisible(false)} style={{ padding: '10px 18px', borderRadius: 18, border: '1px solid var(--border-subtle)', background: 'var(--surface-muted)', color: 'var(--text-ink)', fontWeight: 700, cursor: 'pointer' }}>
                 Cancel
               </button>
-              <button type="submit" className="emerald-btn" style={{ flex: 1 }}>Save Changes</button>
+              <button type="submit" className="royal-btn" style={{ flex: 1 }}>Save Changes</button>
             </div>
           </form>
         </div>
@@ -1708,7 +1758,7 @@ export function ProfileView({
       {kycModalVisible ? (
         <div className="modal-backdrop" onClick={() => setKycModalVisible(false)}>
           <form className="modal-card" onSubmit={submitKyc} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ margin: '0 0 4px', display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
+            <h3 style={{ margin: '0 0 4px', display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, color: 'var(--text-ink)' }}>
               <AuraIcon name="badge_shield" size={20} />
               <span>Creator KYC Verification</span>
             </h3>
@@ -1721,10 +1771,10 @@ export function ProfileView({
             <input className="input-sand" value={ifscInput} onChange={(e) => setIfscInput(e.target.value)} placeholder="IFSC Code (Optional)" style={{ marginBottom: 8 }} />
             {kycError ? <div style={{ color: 'var(--danger)', fontSize: 12, textAlign: 'center', marginBottom: 8 }}>{kycError}</div> : null}
             <div style={{ display: 'flex', gap: 10 }}>
-              <button type="button" onClick={() => setKycModalVisible(false)} style={{ padding: '10px 18px', borderRadius: 18, border: 'none', background: 'var(--sandstone-muted)', fontWeight: 700, cursor: 'pointer' }}>
+              <button type="button" onClick={() => setKycModalVisible(false)} style={{ padding: '10px 18px', borderRadius: 18, border: '1px solid var(--border-subtle)', background: 'var(--surface-muted)', color: 'var(--text-ink)', fontWeight: 700, cursor: 'pointer' }}>
                 Cancel
               </button>
-              <button type="submit" disabled={kycBusy} className="emerald-btn" style={{ flex: 1 }}>
+              <button type="submit" disabled={kycBusy} className="royal-btn" style={{ flex: 1 }}>
                 {kycBusy ? 'Saving...' : 'Verify & Save KYC'}
               </button>
             </div>
@@ -1735,12 +1785,12 @@ export function ProfileView({
       {avatarModalVisible ? (
         <div className="modal-backdrop bottom" onClick={() => setAvatarModalVisible(false)}>
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '78vh', display: 'flex', flexDirection: 'column' }}>
-            <h3 style={{ margin: '0 0 6px', color: '#fde047', display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
+            <h3 style={{ margin: '0 0 6px', color: 'var(--text-ink)', display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
               <AuraIcon name="crown" size={20} />
               <span>Profile Portrait Studio</span>
             </h3>
-            <p style={{ fontSize: 11.5, color: '#cbd5e1', margin: '0 0 10px' }}>
-              Choose a Gemini 3D royal portrait or upload your own picture from gallery.
+            <p style={{ fontSize: 11.5, color: 'var(--text-muted)', margin: '0 0 10px' }}>
+              Choose a 3D royal portrait or upload your own picture from gallery.
             </p>
             <label
               className="emerald-btn"
@@ -1760,28 +1810,28 @@ export function ProfileView({
                   style={{
                     borderRadius: 14,
                     padding: 8,
-                    border: `1.5px solid ${user.avatarUrl === preset.url ? '#34d399' : 'rgba(245,194,66,0.42)'}`,
-                    background: 'rgba(15, 20, 42, 0.9)',
+                    border: `1.5px solid ${user.avatarUrl === preset.url ? 'var(--emerald-mid)' : 'var(--border-subtle)'}`,
+                    background: 'var(--surface-muted)',
                     display: 'flex',
                     alignItems: 'center',
                     gap: 8,
                     cursor: 'pointer',
-                    color: '#fff',
+                    color: 'var(--text-ink)',
                   }}
                 >
                   <img
                     src={preset.url}
                     alt={preset.name}
-                    style={{ width: 46, height: 46, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid rgba(245,194,66,0.65)' }}
+                    style={{ width: 46, height: 46, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid var(--gold-border)' }}
                   />
                   <div style={{ textAlign: 'left', minWidth: 0 }}>
-                    <div style={{ fontSize: 11.5, fontWeight: 900, color: '#fde047' }}>{preset.name}</div>
-                    <div style={{ fontSize: 10, color: '#94a3b8' }}>Gemini Studio</div>
+                    <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--text-ink)' }}>{preset.name}</div>
+                    <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>Portrait Studio</div>
                   </div>
                 </button>
               ))}
             </div>
-            <button type="button" onClick={() => setAvatarModalVisible(false)} className="gold-btn" style={{ width: '100%' }}>
+            <button type="button" onClick={() => setAvatarModalVisible(false)} className="royal-btn" style={{ width: '100%' }}>
               Done
             </button>
           </div>
@@ -1791,12 +1841,12 @@ export function ProfileView({
       {coverModalVisible ? (
         <div className="modal-backdrop bottom" onClick={() => setCoverModalVisible(false)}>
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '78vh', display: 'flex', flexDirection: 'column' }}>
-            <h3 style={{ margin: '0 0 6px', color: '#fde047', display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
+            <h3 style={{ margin: '0 0 6px', color: 'var(--text-ink)', display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
               <AuraIcon name="cover_gallery" size={20} />
               <span>Profile Cover Art</span>
             </h3>
-            <p style={{ fontSize: 11.5, color: '#cbd5e1', margin: '0 0 10px' }}>
-              Upload a wide cover photo from your phone or choose a royal Gemini sanctuary theme.
+            <p style={{ fontSize: 11.5, color: 'var(--text-muted)', margin: '0 0 10px' }}>
+              Upload a wide cover photo from your phone or choose a sanctuary theme.
             </p>
             {isSuperAdmin && activeCoverUrl !== SUPER_ADMIN_COVER_URL ? (
               <button
@@ -1833,21 +1883,21 @@ export function ProfileView({
                   style={{
                     borderRadius: 12,
                     overflow: 'hidden',
-                    border: `2px solid ${user.coverUrl === preset.url ? '#34d399' : 'rgba(245,194,66,0.45)'}`,
-                    background: '#0b1022',
+                    border: `2px solid ${user.coverUrl === preset.url ? 'var(--emerald-mid)' : 'var(--border-subtle)'}`,
+                    background: '#0f172a',
                     padding: 0,
                     cursor: 'pointer',
                     textAlign: 'left',
                   }}
                 >
                   <img src={preset.url} alt={preset.name} style={{ width: '100%', height: 68, objectFit: 'cover', display: 'block' }} />
-                  <div style={{ padding: '5px 7px', fontSize: 10.5, fontWeight: 800, color: '#fde047' }}>
+                  <div style={{ padding: '5px 7px', fontSize: 10.5, fontWeight: 700, color: '#fef08a' }}>
                     {preset.name}
                   </div>
                 </button>
               ))}
             </div>
-            <button type="button" onClick={() => setCoverModalVisible(false)} className="gold-btn" style={{ width: '100%' }}>
+            <button type="button" onClick={() => setCoverModalVisible(false)} className="royal-btn" style={{ width: '100%' }}>
               Done
             </button>
           </div>

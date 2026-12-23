@@ -250,10 +250,10 @@ export function SplashScreen({
             fontSize: 9.5,
             fontWeight: 700,
             letterSpacing: '0.18em',
-            color: 'rgba(254, 240, 184, 0.5)',
+            color: 'rgba(254, 240, 184, 0.58)',
           }}
         >
-          VIP EDITION • v13.0.0
+          STABLE EDITION • v1.0.0
         </div>
       </div>
     </div>

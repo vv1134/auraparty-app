@@ -561,6 +561,10 @@ export default function App() {
   const [appTheme, setAppThemeState] = useState<AppThemeId>(() => getAppTheme());
 
   useEffect(() => {
+    document.documentElement.setAttribute('data-theme', appTheme);
+  }, [appTheme]);
+
+  useEffect(() => {
     const onThemeChange = () => setAppThemeState(getAppTheme());
     window.addEventListener('auraparty_theme_change', onThemeChange);
     return () => window.removeEventListener('auraparty_theme_change', onThemeChange);
@@ -698,6 +702,7 @@ export default function App() {
 
         {user && activeRoom ? (
           <div
+            data-theme="nocturne"
             className={!roomMinimized ? 'ap-page-enter' : undefined}
             style={{
               position: 'absolute',
@@ -706,6 +711,7 @@ export default function App() {
               display: 'flex',
               flexDirection: 'column',
               background: '#060811',
+              color: 'var(--text-ink)',
               opacity: roomMinimized ? 0 : 1,
               pointerEvents: roomMinimized ? 'none' : 'auto',
             }}
@@ -791,19 +797,29 @@ export default function App() {
                 width: 62,
                 height: 62,
                 borderRadius: '50%',
-                border: appTheme === 'cosmic' ? '2px solid rgba(216, 180, 254, 0.9)' : '2px solid #fde047',
+                border:
+                  appTheme === 'pearl'
+                    ? '2px solid rgba(255, 255, 255, 0.96)'
+                    : appTheme === 'nocturne'
+                    ? '2px solid rgba(96, 165, 250, 0.85)'
+                    : '2px solid #fde047',
                 background:
-                  appTheme === 'damask'
+                  appTheme === 'pearl'
+                    ? 'linear-gradient(145deg, #2563eb, #1d4ed8)'
+                    : appTheme === 'nocturne'
+                    ? 'linear-gradient(150deg, #172554, #0f172a)'
+                    : appTheme === 'damask'
                     ? 'linear-gradient(150deg, #5e0c1f, #2b040c)'
-                    : appTheme === 'emerald'
-                    ? '#062c22'
-                    : '#1f0b3d',
+                    : '#062c22',
                 padding: 3,
                 overflow: 'hidden',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                boxShadow: '0 8px 24px rgba(0, 0, 0, 0.72), 0 0 18px rgba(168, 85, 247, 0.45)',
+                boxShadow:
+                  appTheme === 'pearl'
+                    ? '0 10px 26px rgba(15, 23, 42, 0.28), 0 0 18px rgba(37, 99, 235, 0.35)'
+                    : '0 8px 24px rgba(0, 0, 0, 0.72), 0 0 18px rgba(59, 130, 246, 0.42)',
                 cursor: 'pointer',
               }}
             >
@@ -1080,7 +1096,7 @@ export default function App() {
               ) : null}
             </div>
 
-            {/* Dark Cosmic 5-Tab Bottom Bar with Vector Icons & Elevated Gold Medallion */}
+            {/* App 5-Tab Bottom Dock with Vector Icons & Elevated Gold Medallion */}
             <nav className="bottom-nav">
               <button
                 onClick={() => selectTab('party')}

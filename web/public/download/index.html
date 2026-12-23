@@ -593,7 +593,7 @@
         <div class="stat-lbl">18K reviews</div>
       </div>
       <div class="stat-item">
-        <div class="stat-val">27.7 MB</div>
+        <div class="stat-val">51.8 MB</div>
         <div class="stat-lbl">APK size</div>
       </div>
       <div class="stat-item">
@@ -607,7 +607,7 @@
     </section>
 
     <section class="cta-area">
-      <a class="btn-install" id="installBtn" href="https://github.com/vv1134/auraparty-app/releases/download/v13.0.0/auraparty-app.apk" download="AuraParty-v13.0.0.apk">
+      <a class="btn-install" id="installBtn" href="https://github.com/vv1134/auraparty-app/releases/download/v1.0.0/auraparty-app.apk" download="AuraParty-v1.0.0.apk">
         Install
       </a>
       <div class="cta-secondary">
@@ -632,17 +632,17 @@
         <path d="M12 2 4 5v6.5c0 5 3.4 9.5 8 10.5 4.6-1 8-5.5 8-10.5V5l-8-3z"/>
         <path d="m9 12 2 2 4-4"/>
       </svg>
-      <span>Verified by Play Protect &middot; Compatible with your Android device (v13.0.0)</span>
+      <span>Verified by Play Protect &middot; Compatible with your Android device (v1.0.0)</span>
     </div>
 
     <div class="install-progress-card" id="installProgressCard">
       <div style="display:flex;justify-content:space-between;align-items:center;font-weight:500;">
-        <span id="progressTitle">Downloading AuraParty (27.7 MB)...</span>
+        <span id="progressTitle">Downloading AuraParty (51.8 MB)...</span>
         <span id="progressPct" style="color:#01875f;">0%</span>
       </div>
       <div class="gp-bar-track"><div class="gp-bar-fill" id="progressBar"></div></div>
       <div style="font-size:12px;color:#5f6368;margin-top:8px;">
-        Once downloaded, tap the <strong>AuraParty-v13.0.0.apk</strong> notification at the top of your screen and tap <strong>Install</strong>.
+        Once downloaded, tap the <strong>AuraParty-v1.0.0.apk</strong> notification at the top of your screen and tap <strong>Install</strong>.
       </div>
     </div>
 
@@ -686,7 +686,7 @@
         <h2 class="gp-h2">What&apos;s new</h2>
       </div>
       <p class="gp-body">
-        &bull; Version 13.0.0 (52) &mdash; Full Pro Native App Experience: Determinate Splash Boot, Native Shimmer Skeletons Across Every Screen, Smooth Sheet/Modal Transitions, Radial Pull-to-Refresh, Frosted Toasts &amp; Instant Persistent Tabs<br />
+        &bull; Version 1.0.0 (53) &mdash; Full v1.0.0 Stable UI Restart: Daylight Pearl Light UI &amp; Instant Nocturne Dark Mode Toggle, Native Shimmer Skeletons, Smooth Sheet/Modal Transitions, Radial Pull-to-Refresh, Frosted Toasts &amp; Persistent Tabs<br />
         &bull; Exclusive GHOP GHOP BANK VIP Front/Back Card for Sheru Bhai (UID 58731334), Masti PK Battles, Top-3 Supporter Podium, 66 Animated Gifts &amp; Official Coin Merchants (₹100 = 4M Coins)
       </p>
     </section>
@@ -784,7 +784,7 @@
       <a href="/privacy">Privacy</a>
       <a href="/terms">Terms of Service</a>
       <a href="/delete-account">Data deletion</a>
-      <span>AuraParty v13.0.0 (52)</span>
+      <span>AuraParty v1.0.0 (53)</span>
     </footer>
   </main>
 
@@ -823,11 +823,11 @@
             if (pct >= 100) {
               clearInterval(window.__gpProgInt);
               if (iconWrap) iconWrap.classList.remove('downloading');
-              if (progTitle) progTitle.textContent = 'AuraParty-v13.0.0.apk ready — tap notification to Install';
+              if (progTitle) progTitle.textContent = 'AuraParty-v1.0.0.apk ready — tap notification to Install';
               installBtn.textContent = 'Download Again';
             }
           }, 360);
-          showToast('Downloading AuraParty-v13.0.0.apk...');
+          showToast('Downloading AuraParty-v1.0.0.apk...');
         });
       }
 
@@ -867,7 +867,7 @@
       var helpBtn = document.getElementById('helpHintBtn');
       if (helpBtn) {
         helpBtn.addEventListener('click', function () {
-          showToast('Play Protect verified build v13.0.0');
+          showToast('Play Protect verified build v1.0.0');
         });
       }
 

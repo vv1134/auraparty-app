@@ -5,8 +5,8 @@
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#070312",
-  "theme_color": "#16082e",
+  "background_color": "#f4f6fb",
+  "theme_color": "#2563eb",
   "icons": [
     {
       "src": "/assets/art/app_icon.jpg",

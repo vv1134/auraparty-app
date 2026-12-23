@@ -6,23 +6,25 @@ import { SERVER_ROOT } from '../config.mjs';
 export const GITHUB_APK_RAW_URL = 'https://github.com/vv1134/auraparty-app/releases/latest/download/auraparty-app.apk';
 
 export function readReleaseMetadata(repoRoot) {
-  let versionName = '13.0.0';
-  let versionCode = 52;
-  let sizeMb = '18.8';
+  let versionName = '1.0.0';
+  let versionCode = 53;
+  let sizeMb = '51.8';
   const metaPath = path.join(repoRoot, 'android', 'india-store-metadata', 'metadata.json');
   try {
     if (fs.existsSync(metaPath)) {
       const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
       if (meta.versionName) versionName = String(meta.versionName);
       if (meta.versionCode) versionCode = Number(meta.versionCode);
+      if (meta.apkSizeMb) sizeMb = String(meta.apkSizeMb);
     }
   } catch {
     // keep defaults
   }
 
   const apkPath = path.join(repoRoot, 'auraparty-app.apk');
-  const apkExists = fs.existsSync(apkPath);
-  if (apkExists) {
+  const useLocalApk = process.env.SERVE_LOCAL_APK === '1' && fs.existsSync(apkPath);
+  const apkExists = useLocalApk;
+  if (useLocalApk) {
     try {
       const stat = fs.statSync(apkPath);
       if (stat.size > 0) {
@@ -40,9 +42,9 @@ export function readReleaseMetadata(repoRoot) {
  * Shared by Express GET /download and static Netlify build web/public/download/index.html.
  */
 export function renderPlayStoreDownloadHtml({
-  versionName = '13.0.0',
-  versionCode = 52,
-  sizeMb = '18.8',
+  versionName = '1.0.0',
+  versionCode = 53,
+  sizeMb = '51.8',
   apkHref = '/auraparty-app.apk',
   mediaBase = '/download-media',
 } = {}) {
@@ -738,7 +740,7 @@ export function renderPlayStoreDownloadHtml({
         <h2 class="gp-h2">What&apos;s new</h2>
       </div>
       <p class="gp-body">
-        &bull; Version ${versionName} (${versionCode}) &mdash; 1,000,000 Free Welcome Coins for all new accounts<br />
+        &bull; Version ${versionName} (${versionCode}) &mdash; v1.0.0 Stable UI Restart: Daylight Pearl Light UI &amp; Instant Nocturne Dark Mode Toggle, Native Shimmer Skeletons, Smooth Sheet Transitions &amp; 1,000,000 Welcome Coins<br />
         &bull; Private 2-Seat 1v1 Audio Duo Rooms with optional Passcode &amp; Friend UID invites<br />
         &bull; 100% live human rooms &amp; smoother multi-speaker low-latency voice engine
       </p>
@@ -993,7 +995,8 @@ export function createDownloadRouter() {
       res.setHeader('Cache-Control', 'no-store');
       return res.sendFile(info.apkPath);
     }
-    return res.redirect(302, GITHUB_APK_RAW_URL);
+    const taggedUrl = `https://github.com/vv1134/auraparty-app/releases/download/v${encodeURIComponent(info.versionName)}/auraparty-app.apk`;
+    return res.redirect(302, info.versionName ? taggedUrl : GITHUB_APK_RAW_URL);
   });
 
   // Hidden direct-link Play Store-style APK Distribution Page

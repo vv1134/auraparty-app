@@ -117,6 +117,7 @@ export function UserProfileModal({
 
   return (
     <div
+      data-theme="nocturne"
       style={{
         position: 'fixed',
         top: 0,

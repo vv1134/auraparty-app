@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Camera, ChevronRight, Eye, EyeOff, Loader2, Lock, Settings2, ShieldCheck } from 'lucide-react';
+import { Camera, ChevronRight, Eye, EyeOff, Loader2, Lock, Moon, Settings2, ShieldCheck, Sun } from 'lucide-react';
 import {
   apiRequest,
   DEFAULT_CLOUD_SERVER,
@@ -16,6 +16,7 @@ import {
 } from '../api';
 import { UserProfile } from '../types';
 import { resizeImageToDataUrl } from '../utils/imageResize';
+import { getAppTheme, isDarkAppTheme, setAppTheme } from '../utils/appTheme';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 
@@ -47,6 +48,13 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
   const [googleClientId, setGoogleClientId] = useState('');
   const googleBtnRef = useRef<HTMLDivElement | null>(null);
   const savedAccounts = listSavedAccountVaultEntries();
+  const [themeId, setThemeId] = useState(() => getAppTheme());
+
+  const toggleAuthTheme = () => {
+    const next = isDarkAppTheme(themeId) ? 'pearl' : 'nocturne';
+    setAppTheme(next);
+    setThemeId(next);
+  };
 
   useEffect(() => {
     const base = getServerBaseUrl() || '';
@@ -193,22 +201,47 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
     <div
       className="scroll-area"
       style={{
-        background:
-          'radial-gradient(circle at 50% 0%, rgba(147, 51, 234, 0.34) 0%, transparent 48%), linear-gradient(180deg, #21083d 0%, #100422 52%, #070212 100%)',
-        padding: 'calc(24px + env(safe-area-inset-top, 0px)) 16px calc(36px + env(safe-area-inset-bottom, 0px))',
-        color: '#fff',
+        background: 'var(--bg-light)',
+        padding: 'calc(20px + env(safe-area-inset-top, 0px)) 16px calc(36px + env(safe-area-inset-bottom, 0px))',
+        color: 'var(--text-ink)',
         position: 'relative',
       }}
     >
-      <LiveStageCanvas variant="cosmic" density={22} />
+      <LiveStageCanvas variant="cosmic" density={18} />
 
-      <div style={{ textAlign: 'center', marginBottom: 20, position: 'relative', zIndex: 1 }}>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 4, position: 'relative', zIndex: 2 }}>
+        <button
+          type="button"
+          onClick={toggleAuthTheme}
+          className="ap-tap"
+          aria-label={isDarkAppTheme(themeId) ? 'Switch to Daylight Pearl' : 'Switch to Nocturne Dark'}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            padding: '6px 12px',
+            borderRadius: 999,
+            background: 'var(--surface-card)',
+            border: '1px solid var(--border-subtle)',
+            color: 'var(--text-ink)',
+            fontSize: 11.5,
+            fontWeight: 700,
+            cursor: 'pointer',
+            boxShadow: 'var(--shadow-card)',
+          }}
+        >
+          {isDarkAppTheme(themeId) ? <Sun size={14} color="#f59e0b" /> : <Moon size={14} color="#2563eb" />}
+          <span>{isDarkAppTheme(themeId) ? 'Light' : 'Dark'}</span>
+        </button>
+      </div>
+
+      <div style={{ textAlign: 'center', marginBottom: 18, position: 'relative', zIndex: 1 }}>
         <div
           style={{
             position: 'relative',
-            width: 88,
-            height: 88,
-            margin: '0 auto 12px',
+            width: 84,
+            height: 84,
+            margin: '0 auto 10px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -218,9 +251,10 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
             className="aura-breathe-glow"
             style={{
               position: 'absolute',
-              inset: -12,
-              borderRadius: 28,
-              background: 'radial-gradient(circle, rgba(245,194,66,0.34) 0%, rgba(168,85,247,0.18) 58%, transparent 80%)',
+              inset: -10,
+              borderRadius: 26,
+              background:
+                'radial-gradient(circle, rgba(37, 99, 235, 0.22) 0%, rgba(217, 155, 24, 0.14) 55%, transparent 80%)',
               pointerEvents: 'none',
             }}
           />
@@ -230,11 +264,11 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
             style={{
               position: 'relative',
               zIndex: 2,
-              width: 82,
-              height: 82,
+              width: 78,
+              height: 78,
               borderRadius: 22,
-              border: '2px solid rgba(245, 194, 66, 0.85)',
-              boxShadow: '0 12px 30px rgba(0,0,0,0.65), 0 0 22px rgba(245, 194, 66, 0.35)',
+              border: '2px solid var(--gold-border)',
+              boxShadow: '0 14px 30px rgba(15, 23, 42, 0.18)',
               objectFit: 'cover',
             }}
           />
@@ -243,14 +277,31 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
           style={{
             fontSize: 27,
             fontWeight: 800,
-            letterSpacing: '-0.02em',
-            color: 'var(--gold-light)',
+            letterSpacing: '-0.025em',
+            color: 'var(--text-ink)',
           }}
         >
           AuraParty
         </div>
-        <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4, fontWeight: 500 }}>
+        <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 3, fontWeight: 500 }}>
           Live Voice Stages • Social Arena • Royal Gifts
+        </div>
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            marginTop: 8,
+            padding: '4px 10px',
+            borderRadius: 999,
+            background: 'var(--accent-royal-soft)',
+            border: '1px solid var(--accent-royal-border)',
+            color: 'var(--accent-royal)',
+            fontSize: 11,
+            fontWeight: 700,
+          }}
+        >
+          v1.0.0 • Stable Edition
         </div>
       </div>
 
@@ -262,18 +313,18 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
           zIndex: 1,
           padding: 18,
           borderRadius: 22,
-          border: '1px solid rgba(245, 194, 66, 0.32)',
-          boxShadow: '0 20px 44px rgba(0, 0, 0, 0.55)',
+          border: '1px solid var(--border-subtle)',
+          boxShadow: 'var(--shadow-card)',
         }}
       >
         <div
           style={{
             display: 'flex',
-            background: 'rgba(6, 3, 16, 0.68)',
+            background: 'var(--surface-muted)',
             borderRadius: 14,
             padding: 4,
             marginBottom: 14,
-            border: '1px solid rgba(255, 255, 255, 0.08)',
+            border: '1px solid var(--border-subtle)',
           }}
         >
           {[
@@ -296,11 +347,14 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
                   padding: '9px 6px',
                   borderRadius: 11,
                   border: 'none',
-                  background: active ? 'linear-gradient(135deg, #f8e18e 0%, #e5b842 100%)' : 'transparent',
-                  color: active ? '#231604' : '#cbd5e1',
-                  fontWeight: active ? 800 : 600,
+                  background: active
+                    ? 'linear-gradient(135deg, var(--accent-royal) 0%, var(--accent-royal-deep) 100%)'
+                    : 'transparent',
+                  color: active ? '#ffffff' : 'var(--text-muted)',
+                  fontWeight: active ? 700 : 600,
                   fontSize: 12.5,
                   cursor: 'pointer',
+                  boxShadow: active ? '0 4px 12px rgba(37, 99, 235, 0.25)' : 'none',
                   transition: 'all 0.18s ease',
                 }}
               >
@@ -313,21 +367,21 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
         {mode === 'admin' ? (
           <div
             style={{
-              background: 'rgba(245, 194, 66, 0.1)',
+              background: 'var(--accent-gold-bg)',
               borderRadius: 12,
               padding: '9px 11px',
-              border: '1px solid rgba(245, 194, 66, 0.36)',
+              border: '1px solid var(--gold-border)',
               marginBottom: 10,
               fontSize: 11.5,
               fontWeight: 600,
-              color: 'var(--gold-light)',
+              color: 'var(--accent-gold)',
               lineHeight: 1.4,
               display: 'flex',
               alignItems: 'center',
               gap: 8,
             }}
           >
-            <ShieldCheck size={16} color="#fde047" style={{ flexShrink: 0 }} />
+            <ShieldCheck size={16} style={{ flexShrink: 0 }} />
             <span>Authorized Admin Portal sign-in</span>
           </div>
         ) : null}
@@ -340,14 +394,14 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
                   width: 54,
                   height: 54,
                   borderRadius: '50%',
-                  background: 'rgba(255,255,255,0.08)',
-                  border: '1.5px solid var(--gold-primary)',
+                  background: 'var(--surface-muted)',
+                  border: '1.5px solid var(--accent-royal-border)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   overflow: 'hidden',
                   flexShrink: 0,
-                  color: '#fde047',
+                  color: 'var(--accent-royal)',
                 }}
               >
                 {avatarDataUrl ? (
@@ -363,13 +417,13 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
               <label
                 className="ap-tap"
                 style={{
-                  background: 'rgba(245, 194, 66, 0.14)',
-                  border: '1px solid rgba(245, 194, 66, 0.45)',
+                  background: 'var(--accent-royal-soft)',
+                  border: '1px solid var(--accent-royal-border)',
                   borderRadius: 12,
                   padding: '8px 12px',
                   fontSize: 12,
                   fontWeight: 700,
-                  color: 'var(--gold-light)',
+                  color: 'var(--accent-royal)',
                   cursor: 'pointer',
                 }}
               >
@@ -413,9 +467,9 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
                     flex: 1,
                     padding: '8px 4px',
                     borderRadius: 11,
-                    border: gender === g ? '1px solid #f5c242' : '1px solid rgba(255,255,255,0.12)',
-                    background: gender === g ? 'rgba(245,194,66,0.22)' : 'rgba(255,255,255,0.06)',
-                    color: gender === g ? '#fef08a' : '#cbd5e1',
+                    border: gender === g ? '1.5px solid var(--accent-royal)' : '1px solid var(--border-subtle)',
+                    background: gender === g ? 'var(--accent-royal-soft)' : 'var(--surface-muted)',
+                    color: gender === g ? 'var(--accent-royal)' : 'var(--text-secondary)',
                     fontSize: 12,
                     fontWeight: 700,
                     cursor: 'pointer',
@@ -462,7 +516,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
               transform: 'translateY(-50%)',
               background: 'none',
               border: 'none',
-              color: '#94a3b8',
+              color: 'var(--text-muted)',
               cursor: 'pointer',
               padding: 4,
               display: 'inline-flex',
@@ -491,9 +545,9 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
               marginTop: 12,
               padding: '8px 10px',
               borderRadius: 10,
-              background: 'rgba(239, 68, 68, 0.14)',
-              border: '1px solid rgba(248, 113, 113, 0.4)',
-              color: '#fca5a5',
+              background: 'var(--danger-soft)',
+              border: '1px solid var(--danger)',
+              color: 'var(--danger)',
               fontSize: 12,
               fontWeight: 600,
               textAlign: 'center',
@@ -506,7 +560,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
         <button
           type="submit"
           disabled={busy}
-          className="gold-btn ap-tap"
+          className="royal-btn ap-tap"
           style={{
             width: '100%',
             marginTop: 16,
@@ -538,8 +592,8 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
         ) : null}
 
         {savedAccounts.length > 0 && mode === 'login' ? (
-          <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--gold-light)', marginBottom: 8, textAlign: 'center' }}>
+          <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--divider)' }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 8, textAlign: 'center' }}>
               Quick Sign In on This Device
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -554,11 +608,11 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
                     display: 'flex',
                     alignItems: 'center',
                     gap: 10,
-                    background: 'rgba(245,194,66,0.1)',
-                    border: '1px solid rgba(245,194,66,0.34)',
+                    background: 'var(--surface-muted)',
+                    border: '1px solid var(--border-subtle)',
                     borderRadius: 14,
                     padding: '8px 10px',
-                    color: '#fff',
+                    color: 'var(--text-ink)',
                     textAlign: 'left',
                     cursor: 'pointer',
                   }}
@@ -566,11 +620,11 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
                   <AvatarDisplay avatarUrl={acc.avatarUrl} size={34} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 12.5, fontWeight: 700 }}>{acc.name}</div>
-                    <div style={{ fontSize: 10, color: '#94a3b8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <div style={{ fontSize: 10, color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       UID: {acc.uid} • {acc.email}
                     </div>
                   </div>
-                  <ChevronRight size={16} color="#fde047" />
+                  <ChevronRight size={16} color="var(--accent-royal)" />
                 </button>
               ))}
             </div>
@@ -581,17 +635,17 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
           style={{
             marginTop: 14,
             paddingTop: 12,
-            borderTop: '1px solid rgba(255,255,255,0.08)',
+            borderTop: '1px solid var(--divider)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 8,
-            color: '#94a3b8',
+            color: 'var(--text-muted)',
             fontSize: 11,
           }}
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-            <Lock size={12} color="#34d399" />
+            <Lock size={12} color="#10b981" />
             <span>Encrypted Session Vault</span>
           </span>
           <button
@@ -600,7 +654,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
             style={{
               background: 'none',
               border: 'none',
-              color: '#cbd5e1',
+              color: 'var(--text-secondary)',
               fontSize: 11,
               fontWeight: 600,
               cursor: 'pointer',
@@ -636,11 +690,11 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
                 }}
                 style={{
                   flex: 1,
-                  background: 'rgba(255,255,255,0.08)',
-                  border: '1px solid rgba(245,194,66,0.3)',
+                  background: 'var(--surface-muted)',
+                  border: '1px solid var(--border-subtle)',
                   borderRadius: 10,
                   padding: '5px 8px',
-                  color: '#fff',
+                  color: 'var(--text-ink)',
                   fontSize: 10.5,
                   fontWeight: 600,
                   cursor: 'pointer',
@@ -657,11 +711,11 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
                 }}
                 style={{
                   flex: 1,
-                  background: 'rgba(255,255,255,0.08)',
-                  border: '1px solid rgba(245,194,66,0.3)',
+                  background: 'var(--surface-muted)',
+                  border: '1px solid var(--border-subtle)',
                   borderRadius: 10,
                   padding: '5px 8px',
-                  color: '#fff',
+                  color: 'var(--text-ink)',
                   fontSize: 10.5,
                   fontWeight: 600,
                   cursor: 'pointer',
@@ -673,13 +727,13 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
           </div>
         ) : null}
 
-        <div style={{ marginTop: 12, textAlign: 'center', fontSize: 10.5, color: '#94a3b8', lineHeight: 1.5 }}>
+        <div style={{ marginTop: 12, textAlign: 'center', fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.5 }}>
           By continuing, you confirm you are 18+ and agree to our{' '}
           <a
             href={`${getServerBaseUrl() || ''}/privacy`}
             target="_blank"
             rel="noopener noreferrer"
-            style={{ color: '#6ee7b7', fontWeight: 600, textDecoration: 'underline' }}
+            style={{ color: 'var(--accent-royal)', fontWeight: 600, textDecoration: 'underline' }}
           >
             Privacy Policy
           </a>{' '}
@@ -688,7 +742,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
             href={`${getServerBaseUrl() || ''}/terms`}
             target="_blank"
             rel="noopener noreferrer"
-            style={{ color: '#6ee7b7', fontWeight: 600, textDecoration: 'underline' }}
+            style={{ color: 'var(--accent-royal)', fontWeight: 600, textDecoration: 'underline' }}
           >
             Terms of Service
           </a>
@@ -701,8 +755,8 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
 
 const labelStyle: React.CSSProperties = {
   display: 'block',
-  color: 'var(--gold-light)',
-  fontSize: 11.5,
+  color: 'var(--text-secondary)',
+  fontSize: 12,
   fontWeight: 700,
   margin: '10px 0 5px',
 };

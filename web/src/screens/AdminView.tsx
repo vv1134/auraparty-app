@@ -365,7 +365,7 @@ export function AdminView({ currentUser, onBack, onToast }: AdminViewProps) {
 
   if ((loading || loadError) && !stats) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+      <div data-theme="nocturne" style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#090c14', color: '#f8fafc' }}>
         <OrnateHeader
           variant="emerald"
           title={isSuperAdmin ? '🛡️ Super Admin Panel' : '🛡️ Co-Admin Panel'}
@@ -387,7 +387,7 @@ export function AdminView({ currentUser, onBack, onToast }: AdminViewProps) {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+    <div data-theme="nocturne" style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#090c14', color: '#f8fafc' }}>
       <OrnateHeader
         variant="emerald"
         title={isSuperAdmin ? '🛡️ Super Admin Panel' : '🛡️ Co-Admin Panel'}

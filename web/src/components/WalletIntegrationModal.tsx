@@ -79,9 +79,9 @@ export function WalletIntegrationModal({
       <div
         className="modal-card banner-slide-in"
         style={{
-          background: 'linear-gradient(160deg, #161133 0%, #090d1e 65%, #1c1026 100%)',
-          border: '2px solid #f5c242',
-          boxShadow: '0 0 40px rgba(245, 194, 66, 0.35), 0 0 24px rgba(147, 51, 234, 0.4)',
+          background: 'linear-gradient(160deg, #0f172a 0%, #1e3a8a 60%, #090c14 100%)',
+          border: '1.5px solid rgba(245, 194, 66, 0.8)',
+          boxShadow: '0 18px 46px rgba(15, 23, 42, 0.65), 0 0 28px rgba(37, 99, 235, 0.35)',
           color: '#fff',
           position: 'relative',
           textAlign: 'center',

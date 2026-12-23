@@ -180,16 +180,16 @@ export function EventsHub({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      {/* Gemini 24H Championship Hero Card */}
+      {/* 24H Championship Hero Card */}
       <div
         style={{
           position: 'relative',
           borderRadius: 18,
           overflow: 'hidden',
-          border: '1px solid rgba(245, 194, 66, 0.42)',
+          border: '1px solid var(--border-subtle)',
           minHeight: 152,
-          background: '#140626',
-          boxShadow: '0 10px 28px rgba(8, 2, 18, 0.65)',
+          background: '#0f172a',
+          boxShadow: 'var(--shadow-card)',
         }}
       >
         <img
@@ -210,7 +210,7 @@ export function EventsHub({
             zIndex: 1,
             padding: '14px 14px 12px',
             background:
-              'linear-gradient(95deg, rgba(16, 6, 36, 0.96) 0%, rgba(22, 8, 44, 0.84) 54%, rgba(22, 8, 44, 0.16) 100%)',
+              'linear-gradient(95deg, rgba(15, 23, 42, 0.94) 0%, rgba(30, 58, 138, 0.84) 56%, rgba(15, 23, 42, 0.2) 100%)',
           }}
         >
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(245,194,66,0.18)', border: '1px solid rgba(245,194,66,0.45)', borderRadius: 999, padding: '3px 9px', fontSize: 10, fontWeight: 800, color: '#fde047', marginBottom: 6 }}>
@@ -219,10 +219,10 @@ export function EventsHub({
           <div style={{ fontSize: 18, fontWeight: 800, color: '#fff', lineHeight: 1.18, maxWidth: '68%' }}>
             Win Free Frames, VIP Rides & Coins
           </div>
-          <div style={{ fontSize: 11, color: '#e9d5ff', marginTop: 4, maxWidth: '64%', lineHeight: 1.35 }}>
+          <div style={{ fontSize: 11.5, color: '#e2e8f0', marginTop: 4, maxWidth: '66%', lineHeight: 1.35 }}>
             Complete 24-hour tasks to claim milestone Coins + rank Top 3 for exclusive Store Rewards!
           </div>
-          <div style={{ marginTop: 10, display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(0,0,0,0.52)', border: '1px solid rgba(110,231,183,0.4)', borderRadius: 999, padding: '4px 10px', fontSize: 11, fontWeight: 700, color: '#6ee7b7' }}>
+          <div style={{ marginTop: 10, display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(0,0,0,0.52)', border: '1px solid rgba(110,231,183,0.45)', borderRadius: 999, padding: '4px 10px', fontSize: 11, fontWeight: 700, color: '#6ee7b7' }}>
             <Clock size={12} /> Round Ends: {formatCountdown(earliestEnd - nowMs)}
           </div>
         </div>
@@ -237,9 +237,11 @@ export function EventsHub({
             flex: 1,
             padding: '8px 12px',
             borderRadius: 12,
-            border: subTab === 'live' ? '1px solid #f5c242' : '1px solid rgba(255,255,255,0.14)',
-            background: subTab === 'live' ? 'linear-gradient(90deg, rgba(245,194,66,0.28), rgba(147,51,234,0.34))' : 'rgba(20,8,42,0.68)',
-            color: subTab === 'live' ? '#fef08a' : '#cbd5e1',
+            border: subTab === 'live' ? '1px solid transparent' : '1px solid var(--border-subtle)',
+            background: subTab === 'live'
+              ? 'linear-gradient(135deg, var(--accent-royal), var(--accent-royal-deep))'
+              : 'var(--surface-card)',
+            color: subTab === 'live' ? '#ffffff' : 'var(--text-secondary)',
             fontSize: 12.5,
             fontWeight: 700,
             cursor: 'pointer',
@@ -247,6 +249,7 @@ export function EventsHub({
             alignItems: 'center',
             justifyContent: 'center',
             gap: 6,
+            boxShadow: subTab === 'live' ? '0 4px 12px rgba(37, 99, 235, 0.24)' : 'none',
           }}
         >
           <Trophy size={14} /> Active 24h Events ({events.length})
@@ -258,9 +261,11 @@ export function EventsHub({
             flex: 1,
             padding: '8px 12px',
             borderRadius: 12,
-            border: subTab === 'winners' ? '1px solid #f5c242' : '1px solid rgba(255,255,255,0.14)',
-            background: subTab === 'winners' ? 'linear-gradient(90deg, rgba(245,194,66,0.28), rgba(147,51,234,0.34))' : 'rgba(20,8,42,0.68)',
-            color: subTab === 'winners' ? '#fef08a' : '#cbd5e1',
+            border: subTab === 'winners' ? '1px solid transparent' : '1px solid var(--border-subtle)',
+            background: subTab === 'winners'
+              ? 'linear-gradient(135deg, var(--accent-royal), var(--accent-royal-deep))'
+              : 'var(--surface-card)',
+            color: subTab === 'winners' ? '#ffffff' : 'var(--text-secondary)',
             fontSize: 12.5,
             fontWeight: 700,
             cursor: 'pointer',
@@ -268,6 +273,7 @@ export function EventsHub({
             alignItems: 'center',
             justifyContent: 'center',
             gap: 6,
+            boxShadow: subTab === 'winners' ? '0 4px 12px rgba(37, 99, 235, 0.24)' : 'none',
           }}
         >
           <Crown size={14} /> Past 24h Winners ({winners.length})
@@ -280,11 +286,11 @@ export function EventsHub({
         winners.length === 0 ? (
           <div className="card-white" style={{ textAlign: 'center', padding: 24 }}>
             <AuraIcon name="trophy" size={42} />
-            <div style={{ fontSize: 14, fontWeight: 700, color: '#fde047', marginTop: 8 }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-ink)', marginTop: 8 }}>
               Round 1 Champions Crown Awaits!
             </div>
-            <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-              When the current 24-hour cycle completes, the #1–#3 winners appear here automatically with their Frames, Entrance Cars & Coins.
+            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+              When the current 24-hour cycle completes, the #1–#3 winners appear here automatically with their Frames, Entrance Cars &amp; Coins.
             </div>
           </div>
         ) : (
@@ -319,13 +325,13 @@ export function EventsHub({
                 </div>
                 <AvatarDisplay avatarUrl={w.avatarUrl} size={38} frameId={w.frameId} />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     <VipName name={w.userName} vipLevel={w.vipLevel} />
                   </div>
-                  <div style={{ fontSize: 10.5, color: '#c4b5fd' }}>
+                  <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
                     {w.eventTitle} • Cycle #{w.cycleNumber}
                   </div>
-                  <div style={{ fontSize: 10.5, color: '#6ee7b7', fontWeight: 700, marginTop: 2 }}>
+                  <div style={{ fontSize: 11, color: 'var(--text-emerald)', fontWeight: 700, marginTop: 2 }}>
                     Won +{w.coinsAwarded.toLocaleString()} Coins
                     {w.frameName ? ` • ${w.frameName}` : ''}
                     {w.enterName ? ` • ${w.enterName}` : ''}
@@ -355,8 +361,7 @@ export function EventsHub({
               className="card-white"
               style={{
                 padding: '12px',
-                border: isExpanded ? '1.5px solid rgba(245, 194, 66, 0.65)' : '1px solid rgba(255,255,255,0.14)',
-                background: 'linear-gradient(155deg, rgba(28, 12, 54, 0.92), rgba(14, 7, 32, 0.96))',
+                border: isExpanded ? '1.5px solid var(--accent-royal)' : '1px solid var(--border-subtle)',
               }}
             >
               {/* Header */}
@@ -364,18 +369,18 @@ export function EventsHub({
                 <img
                   src={ev.iconUrl}
                   alt={ev.title}
-                  style={{ width: 54, height: 54, objectFit: 'contain', flexShrink: 0, filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.55))' }}
+                  style={{ width: 54, height: 54, objectFit: 'contain', flexShrink: 0, filter: 'drop-shadow(0 4px 10px rgba(15,23,42,0.2))' }}
                 />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                    <span style={{ fontSize: 14.5, fontWeight: 800, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <span style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {ev.title}
                     </span>
-                    <span style={{ fontSize: 10, fontWeight: 800, color: '#6ee7b7', background: 'rgba(16,185,129,0.16)', border: '1px solid rgba(110,231,183,0.35)', borderRadius: 999, padding: '2px 7px', flexShrink: 0 }}>
+                    <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-emerald)', background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.3)', borderRadius: 999, padding: '2px 7px', flexShrink: 0 }}>
                       {formatCountdown(endsLeft)}
                     </span>
                   </div>
-                  <div style={{ fontSize: 11, color: '#d8b4fe', marginTop: 2, lineHeight: 1.3 }}>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2, lineHeight: 1.35 }}>
                     {ev.subtitle}
                   </div>
                 </div>
@@ -387,45 +392,45 @@ export function EventsHub({
                   marginTop: 10,
                   padding: '7px 10px',
                   borderRadius: 10,
-                  background: 'linear-gradient(90deg, rgba(245,194,66,0.16), rgba(168,85,247,0.16))',
-                  border: '1px solid rgba(245,194,66,0.34)',
-                  fontSize: 11,
-                  color: '#fef08a',
+                  background: 'var(--accent-gold-bg)',
+                  border: '1px solid var(--gold-border)',
+                  fontSize: 11.5,
+                  color: 'var(--accent-gold)',
                   fontWeight: 700,
                   display: 'flex',
                   alignItems: 'center',
                   gap: 6,
                 }}
               >
-                <Crown size={14} color="#f5c242" style={{ flexShrink: 0 }} />
+                <Crown size={14} style={{ flexShrink: 0 }} />
                 <span>#1 Champion Prize: {rewardHeadline}</span>
               </div>
 
               {/* Personal Task Progress Bar + Milestone Claim */}
-              <div style={{ marginTop: 10, padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.05)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, marginBottom: 5 }}>
-                  <span style={{ color: '#e2e8f0', fontWeight: 700 }}>
+              <div style={{ marginTop: 10, padding: '8px 10px', borderRadius: 10, background: 'var(--surface-muted)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11.5, marginBottom: 5 }}>
+                  <span style={{ color: 'var(--text-ink)', fontWeight: 700 }}>
                     Task Milestone: {ev.myScore.toLocaleString()} / {ev.milestoneTarget.toLocaleString()} {ev.unitLabel}
                   </span>
-                  <span style={{ color: '#f5c242', fontWeight: 800 }}>
+                  <span style={{ color: 'var(--accent-gold)', fontWeight: 800 }}>
                     +{ev.milestoneCoins.toLocaleString()} Coins
                   </span>
                 </div>
-                <div style={{ height: 7, borderRadius: 999, background: 'rgba(255,255,255,0.12)', overflow: 'hidden' }}>
+                <div style={{ height: 7, borderRadius: 999, background: 'var(--border-subtle)', overflow: 'hidden' }}>
                   <div
                     style={{
                       width: `${pct}%`,
                       height: '100%',
                       borderRadius: 999,
                       background: canClaim || ev.myMilestoneClaimed
-                        ? 'linear-gradient(90deg, #10b981, #fde047)'
-                        : 'linear-gradient(90deg, #9333ea, #f5c242)',
+                        ? 'linear-gradient(90deg, #10b981, #34d399)'
+                        : 'linear-gradient(90deg, var(--accent-royal), var(--gold-primary))',
                       transition: 'width 0.35s ease',
                     }}
                   />
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 8 }}>
-                  <span style={{ fontSize: 10.5, color: '#cbd5e1' }}>
+                  <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>
                     {ev.myRank ? `Your Rank: #${ev.myRank}` : 'Not ranked yet'}
                   </span>
                   <div style={{ display: 'flex', gap: 6 }}>
@@ -440,7 +445,7 @@ export function EventsHub({
                         <Gift size={12} /> Claim +{ev.milestoneCoins.toLocaleString()}
                       </button>
                     ) : ev.myMilestoneClaimed ? (
-                      <span style={{ padding: '4px 10px', fontSize: 10.5, borderRadius: 999, background: 'rgba(16,185,129,0.2)', color: '#6ee7b7', fontWeight: 800 }}>
+                      <span style={{ padding: '4px 10px', fontSize: 10.5, borderRadius: 999, background: 'rgba(16,185,129,0.16)', color: 'var(--text-emerald)', fontWeight: 700 }}>
                         Milestone Claimed ✓
                       </span>
                     ) : !ev.myJoined ? (
@@ -448,7 +453,7 @@ export function EventsHub({
                         type="button"
                         disabled={busyId === ev.id}
                         onClick={() => handleJoin(ev)}
-                        className="emerald-btn"
+                        className="royal-btn"
                         style={{ padding: '5px 12px', fontSize: 11, display: 'inline-flex', alignItems: 'center', gap: 4 }}
                       >
                         <Sparkles size={12} /> Join Event
@@ -467,9 +472,9 @@ export function EventsHub({
                       style={{
                         padding: '5px 10px',
                         borderRadius: 999,
-                        border: '1px solid rgba(255,255,255,0.2)',
-                        background: 'rgba(255,255,255,0.08)',
-                        color: '#fff',
+                        border: '1px solid var(--border-strong)',
+                        background: 'var(--surface-card)',
+                        color: 'var(--text-ink)',
                         fontSize: 11,
                         fontWeight: 700,
                         cursor: 'pointer',
@@ -488,12 +493,12 @@ export function EventsHub({
                 style={{
                   width: '100%',
                   marginTop: 8,
-                  padding: '6px 8px',
+                  padding: '6px 10px',
                   borderRadius: 8,
                   border: 'none',
-                  background: 'rgba(255,255,255,0.06)',
-                  color: '#d8b4fe',
-                  fontSize: 11,
+                  background: 'var(--surface-muted)',
+                  color: 'var(--accent-royal)',
+                  fontSize: 11.5,
                   fontWeight: 700,
                   cursor: 'pointer',
                   display: 'flex',
@@ -507,7 +512,7 @@ export function EventsHub({
               {isExpanded ? (
                 <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 5 }}>
                   {ev.leaderboard.length === 0 ? (
-                    <div style={{ fontSize: 11.5, color: '#94a3b8', textAlign: 'center', padding: '10px 0' }}>
+                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)', textAlign: 'center', padding: '10px 0' }}>
                       No scores yet this 24h cycle — be the first to lead #1!
                     </div>
                   ) : (
@@ -522,13 +527,13 @@ export function EventsHub({
                           borderRadius: 10,
                           background:
                             row.userId === currentUserId
-                              ? 'rgba(16,185,129,0.18)'
+                              ? 'rgba(16, 185, 129, 0.12)'
                               : row.rank === 1
-                              ? 'rgba(245,194,66,0.12)'
-                              : 'rgba(255,255,255,0.04)',
+                              ? 'var(--accent-gold-bg)'
+                              : 'var(--surface-muted)',
                           border:
                             row.userId === currentUserId
-                              ? '1px solid rgba(110,231,183,0.45)'
+                              ? '1px solid rgba(16, 185, 129, 0.45)'
                               : '1px solid transparent',
                         }}
                       >
@@ -536,8 +541,8 @@ export function EventsHub({
                           style={{
                             width: 22,
                             fontSize: 11.5,
-                            fontWeight: 900,
-                            color: row.rank === 1 ? '#fde047' : row.rank === 2 ? '#e2e8f0' : row.rank === 3 ? '#fb923c' : '#94a3b8',
+                            fontWeight: 800,
+                            color: row.rank === 1 ? 'var(--accent-gold)' : row.rank === 2 ? 'var(--accent-royal)' : row.rank === 3 ? '#ea580c' : 'var(--text-muted)',
                             textAlign: 'center',
                           }}
                         >
@@ -545,12 +550,12 @@ export function EventsHub({
                         </span>
                         <AvatarDisplay avatarUrl={row.avatarUrl} size={30} frameId={row.equippedFrame} userLevel={row.userLevel} />
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             <VipName name={row.name} vipLevel={row.vipLevel} />
                           </div>
-                          <div style={{ fontSize: 9.5, color: '#94a3b8' }}>UID: {row.uid}</div>
+                          <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>UID: {row.uid}</div>
                         </div>
-                        <div style={{ fontSize: 12, fontWeight: 800, color: '#fde047' }}>
+                        <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent-gold)' }}>
                           {row.score.toLocaleString()}
                         </div>
                       </div>

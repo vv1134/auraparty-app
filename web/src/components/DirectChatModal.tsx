@@ -132,6 +132,7 @@ export function DirectChatModal({ peer, currentUserId, onClose, onOpenProfile, o
   return (
     <div className="modal-backdrop bottom" style={{ zIndex: 120 }} onClick={onClose}>
       <div
+        data-theme="nocturne"
         className="modal-sheet"
         style={{
           height: '76vh',

@@ -226,7 +226,7 @@ export function PartyView({
               className="icon-btn-circle"
               onClick={() => setSearchOpen((prev) => !prev)}
               title="Search UID or Room"
-              style={searchOpen ? { background: 'rgba(168,85,247,0.38)', borderColor: '#e879f9' } : undefined}
+              style={searchOpen ? { background: 'var(--accent-royal-soft)', borderColor: 'var(--accent-royal)', color: 'var(--accent-royal)' } : undefined}
             >
               <Search size={15} />
             </button>
@@ -250,7 +250,7 @@ export function PartyView({
                     height: 7,
                     borderRadius: '50%',
                     background: '#f43f5e',
-                    border: '1px solid #16062d',
+                    border: '1.5px solid var(--surface-card)',
                   }}
                 />
               ) : null}
@@ -269,22 +269,22 @@ export function PartyView({
         }}
         style={{ position: 'relative', zIndex: 1, padding: '10px 14px 86px' }}
       >
-        {/* Expandable Search Bar + LAN Server Link (Cleanly hidden unless toggled like Screenshot 1) */}
+        {/* Expandable Search Bar + LAN Server Link */}
         {searchOpen || searchQuery.trim() ? (
           <div style={{ marginBottom: 10, position: 'relative' }}>
             <div
-              className="damask-parchment"
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 gap: 8,
-                background: 'rgba(20, 8, 42, 0.88)',
-                border: '1px solid rgba(192, 132, 252, 0.35)',
+                background: 'var(--surface-card)',
+                border: '1px solid var(--border-strong)',
                 borderRadius: 14,
                 padding: '7px 12px',
+                boxShadow: 'var(--shadow-card)',
               }}
             >
-              <Search size={15} color="#d8b4fe" />
+              <Search size={15} color="var(--accent-royal)" />
               <input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -294,7 +294,7 @@ export function PartyView({
                   flex: 1,
                   background: 'none',
                   border: 'none',
-                  color: '#fff',
+                  color: 'var(--text-ink)',
                   fontSize: 13,
                   outline: 'none',
                 }}
@@ -304,13 +304,13 @@ export function PartyView({
                 onClick={openLanModal}
                 title="LAN Invite Link"
                 style={{
-                  background: 'rgba(147,51,234,0.28)',
-                  border: '1px solid rgba(216,180,254,0.35)',
+                  background: 'var(--accent-royal-soft)',
+                  border: '1px solid var(--accent-royal-border)',
                   borderRadius: 999,
                   padding: '3px 8px',
-                  color: '#e9d5ff',
-                  fontSize: 10.5,
-                  fontWeight: 600,
+                  color: 'var(--accent-royal)',
+                  fontSize: 11,
+                  fontWeight: 700,
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 4,
@@ -325,7 +325,7 @@ export function PartyView({
                   setSearchQuery('');
                   setSearchOpen(false);
                 }}
-                style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 0 }}
+                style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 0 }}
               >
                 <X size={14} />
               </button>
@@ -335,18 +335,18 @@ export function PartyView({
               <div
                 style={{
                   marginTop: 6,
-                  background: 'rgba(14, 6, 30, 0.96)',
-                  border: '1px solid rgba(192, 132, 252, 0.45)',
+                  background: 'var(--surface-elevated)',
+                  border: '1px solid var(--border-subtle)',
                   borderRadius: 14,
                   padding: 10,
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 6,
-                  boxShadow: '0 12px 28px rgba(0,0,0,0.6)',
+                  boxShadow: 'var(--shadow-card)',
                 }}
               >
                 {searching && searchResult.users.length === 0 && searchResult.rooms.length === 0 ? (
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 10, fontSize: 12, color: '#cbd5e1' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 10, fontSize: 12, color: 'var(--text-muted)' }}>
                     <Loader2 size={14} className="spin-slow" />
                     <span>Searching AuraParty...</span>
                   </div>
@@ -364,11 +364,11 @@ export function PartyView({
                       display: 'flex',
                       alignItems: 'center',
                       gap: 10,
-                      background: 'rgba(255,255,255,0.06)',
+                      background: 'var(--surface-muted)',
                       border: 'none',
                       borderRadius: 12,
                       padding: '6px 10px',
-                      color: '#fff',
+                      color: 'var(--text-ink)',
                       textAlign: 'left',
                       cursor: 'pointer',
                     }}
@@ -378,9 +378,9 @@ export function PartyView({
                       <div style={{ fontSize: 13, fontWeight: 600 }}>
                         <VipName name={su.name} vipLevel={su.vip_level} uid={su.uid} />
                       </div>
-                      <div style={{ fontSize: 10, color: '#d8b4fe' }}>UID: {su.custom_uid || su.uid} • {formatUserLevelBadge(su.user_level, (su as any).role, su.uid)}</div>
+                      <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>UID: {su.custom_uid || su.uid} • {formatUserLevelBadge(su.user_level, (su as any).role, su.uid)}</div>
                     </div>
-                    <span style={{ fontSize: 11, fontWeight: 600, color: '#f472b6' }}>Profile ›</span>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent-royal)' }}>Profile ›</span>
                   </button>
                 ))}
                 {searchResult.rooms.map((sr) => (
@@ -396,11 +396,11 @@ export function PartyView({
                       display: 'flex',
                       alignItems: 'center',
                       gap: 10,
-                      background: 'rgba(147,51,234,0.16)',
+                      background: 'var(--accent-royal-soft)',
                       border: 'none',
                       borderRadius: 12,
                       padding: '6px 10px',
-                      color: '#fff',
+                      color: 'var(--text-ink)',
                       textAlign: 'left',
                       cursor: 'pointer',
                     }}
@@ -408,9 +408,9 @@ export function PartyView({
                     {renderRoomLogo(sr.logo_url, sr.host_avatar, 34)}
                     <div style={{ flex: 1 }}>
                       <div style={{ fontSize: 13, fontWeight: 600 }}>{sr.title}</div>
-                      <div style={{ fontSize: 10, color: '#c4b5fd' }}>Room ID: {sr.room_code} • Host: {sr.host_name}</div>
+                      <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Room ID: {sr.room_code} • Host: {sr.host_name}</div>
                     </div>
-                    <span style={{ fontSize: 11, fontWeight: 600, color: '#6ee7b7' }}>Join ›</span>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-emerald)' }}>Join ›</span>
                   </button>
                 ))}
               </div>
@@ -418,12 +418,12 @@ export function PartyView({
               <div
                 style={{
                   marginTop: 6,
-                  background: 'rgba(14, 6, 30, 0.96)',
-                  border: '1px solid rgba(255, 255, 255, 0.12)',
+                  background: 'var(--surface-card)',
+                  border: '1px solid var(--border-subtle)',
                   borderRadius: 12,
                   padding: '10px 12px',
                   fontSize: 12,
-                  color: '#94a3b8',
+                  color: 'var(--text-muted)',
                   textAlign: 'center',
                 }}
               >
@@ -437,25 +437,24 @@ export function PartyView({
           <PartySkeleton />
         ) : (
           <>
-            {/* Screenshot-1 Clean Flagship Cosmic Promo & Wallet Banner */}
+            {/* Royal Sapphire Flagship Promo & Wallet Banner */}
             <button
               onClick={() => onOpenFreeCoins?.()}
               className="shimmer-card ap-tap"
               style={{
                 width: '100%',
-                background:
-                  'linear-gradient(110deg, rgba(76, 29, 149, 0.92) 0%, rgba(126, 34, 206, 0.85) 52%, rgba(219, 39, 119, 0.78) 100%)',
-                borderRadius: 16,
-                padding: '10px 12px',
-                border: '1px solid rgba(216, 180, 254, 0.32)',
-                color: '#fff',
+                background: 'linear-gradient(120deg, #1d4ed8 0%, #2563eb 52%, #0f172a 100%)',
+                borderRadius: 18,
+                padding: '11px 12px',
+                border: '1px solid rgba(255, 255, 255, 0.16)',
+                color: '#ffffff',
                 textAlign: 'left',
                 marginBottom: 12,
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 10,
-                boxShadow: '0 8px 24px rgba(10, 3, 24, 0.52)',
+                boxShadow: '0 12px 26px rgba(37, 99, 235, 0.24)',
               }}
             >
               <img
@@ -465,31 +464,32 @@ export function PartyView({
                   width: 50,
                   height: 50,
                   objectFit: 'contain',
-                  filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.45))',
+                  filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.4))',
                   flexShrink: 0,
                 }}
               />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: '-0.02em', color: '#fff' }}>
+                <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: '-0.02em', color: '#ffffff' }}>
                   {!user.welcomeCoinsClaimed
                     ? 'Claim +1,000,000 Free Coins!'
                     : !user.funCoinsClaimed
                     ? 'Claim +10,000,000 Fun Coins!'
                     : 'Welcome To AuraParty'}
                 </div>
-                <div style={{ fontSize: 11, color: '#f3e8ff', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ fontSize: 11.5, color: 'rgba(226, 232, 240, 0.92)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   Coins: {user.coinBalance.toLocaleString()} • Fun: {(user.funCoins || 0).toLocaleString()} • {formatUserLevelBadge(user.userLevel, user.role, user.uid)}
                 </div>
               </div>
               <span
                 style={{
-                  background: 'rgba(15, 6, 32, 0.72)',
-                  border: '1px solid rgba(255,255,255,0.2)',
+                  background: 'rgba(255, 255, 255, 0.16)',
+                  backdropFilter: 'blur(8px)',
+                  border: '1px solid rgba(255, 255, 255, 0.28)',
                   borderRadius: 999,
                   padding: '5px 11px',
                   fontSize: 11,
-                  fontWeight: 600,
-                  color: '#f5d0fe',
+                  fontWeight: 700,
+                  color: '#fef08a',
                   flexShrink: 0,
                 }}
               >
@@ -533,17 +533,16 @@ export function PartyView({
                     gap: 6,
                     padding: '6px 12px',
                     borderRadius: 999,
-                    border: pill.active
-                      ? '1px solid rgba(244, 114, 182, 0.7)'
-                      : '1px solid rgba(255, 255, 255, 0.14)',
+                    border: pill.active ? '1px solid transparent' : '1px solid var(--border-subtle)',
                     background: pill.active
-                      ? 'linear-gradient(90deg, rgba(219, 39, 119, 0.85), rgba(147, 51, 234, 0.85))'
-                      : 'rgba(28, 12, 54, 0.72)',
-                    color: '#fff',
+                      ? 'linear-gradient(135deg, var(--accent-royal) 0%, var(--accent-royal-deep) 100%)'
+                      : 'var(--surface-card)',
+                    color: pill.active ? '#ffffff' : 'var(--text-secondary)',
                     fontSize: 12,
-                    fontWeight: pill.active ? 600 : 500,
+                    fontWeight: pill.active ? 700 : 600,
                     cursor: 'pointer',
                     whiteSpace: 'nowrap',
+                    boxShadow: pill.active ? '0 4px 12px rgba(37, 99, 235, 0.25)' : '0 2px 6px rgba(15, 23, 42, 0.04)',
                   }}
                 >
                   <AuraIcon name={pill.icon} size={15} />
@@ -573,15 +572,15 @@ export function PartyView({
             ) : sortedRooms.length === 0 ? (
               <div className="card-white ap-page-enter" style={{ textAlign: 'center', padding: 24, marginBottom: 12 }}>
                 <AuraIcon name="party" size={44} />
-                <div style={{ fontSize: 15, fontWeight: 700, color: '#f3e8ff', marginTop: 8 }}>
+                <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-ink)', marginTop: 8 }}>
                   {filterPill === 'pk' ? 'No PK Battles Live Right Now' : 'No Live Rooms Open Yet'}
                 </div>
-                <div style={{ fontSize: 12, color: '#c4b5fd', margin: '4px 0 14px' }}>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', margin: '4px 0 14px' }}>
                   {filterPill === 'pk'
                     ? 'Switch back to Popular or launch your own room to start a PK battle!'
                     : 'Tap below to launch your live audio room with custom Room Photo!'}
                 </div>
-                <button onClick={() => setCreateVisible(true)} className="emerald-btn ap-tap">
+                <button onClick={() => setCreateVisible(true)} className="royal-btn ap-tap">
                   + Create Live Room
                 </button>
               </div>
@@ -611,17 +610,17 @@ export function PartyView({
                       style={{
                         position: 'relative',
                         aspectRatio: '1 / 1.06',
-                        borderRadius: 16,
+                        borderRadius: 18,
                         overflow: 'hidden',
-                        border: '1px solid rgba(255, 255, 255, 0.14)',
+                        border: '1px solid var(--border-subtle)',
                         background:
                           idx % 2 === 0
-                            ? 'linear-gradient(155deg, #3b1363 0%, #140626 100%)'
-                            : 'linear-gradient(155deg, #2e1065 0%, #0f0720 100%)',
+                            ? 'linear-gradient(155deg, #1e3a8a 0%, #0f172a 100%)'
+                            : 'linear-gradient(155deg, #1e40af 0%, #172554 100%)',
                         padding: 0,
                         cursor: 'pointer',
                         textAlign: 'left',
-                        boxShadow: '0 8px 22px rgba(6, 2, 18, 0.5)',
+                        boxShadow: 'var(--shadow-card)',
                       }}
                     >
                       {photoCandidate ? (
@@ -671,12 +670,12 @@ export function PartyView({
                             style={{
                               background:
                                 room.is_featured === 1
-                                  ? 'linear-gradient(90deg, #e11d74, #9333ea)'
-                                  : 'rgba(10, 4, 24, 0.72)',
+                                  ? 'linear-gradient(90deg, #f59e0b, #d97706)'
+                                  : 'rgba(15, 23, 42, 0.72)',
                               backdropFilter: 'blur(6px)',
-                              border: '1px solid rgba(255,255,255,0.18)',
+                              border: '1px solid rgba(255,255,255,0.2)',
                               color: '#fff',
-                              fontSize: 9.5,
+                              fontSize: 10,
                               fontWeight: 700,
                               padding: '2px 7px',
                               borderRadius: 6,
@@ -690,7 +689,7 @@ export function PartyView({
                                 background: 'linear-gradient(90deg, #ef4444, #f97316)',
                                 border: '1px solid rgba(254,240,138,0.55)',
                                 color: '#fff',
-                                fontSize: 9,
+                                fontSize: 10,
                                 fontWeight: 800,
                                 padding: '2px 6px',
                                 borderRadius: 6,
@@ -703,7 +702,7 @@ export function PartyView({
 
                         <span
                           style={{
-                            background: 'rgba(10, 4, 24, 0.72)',
+                            background: 'rgba(15, 23, 42, 0.72)',
                             backdropFilter: 'blur(6px)',
                             borderRadius: 999,
                             padding: '2px 7px',
@@ -728,7 +727,7 @@ export function PartyView({
                           bottom: 0,
                           padding: '28px 9px 9px',
                           background:
-                            'linear-gradient(180deg, rgba(8, 3, 20, 0) 0%, rgba(10, 4, 24, 0.9) 70%, rgba(7, 2, 16, 0.98) 100%)',
+                            'linear-gradient(180deg, rgba(15, 23, 42, 0) 0%, rgba(15, 23, 42, 0.88) 70%, rgba(9, 12, 20, 0.96) 100%)',
                           zIndex: 2,
                         }}
                       >
@@ -741,8 +740,8 @@ export function PartyView({
                             borderRadius: 8,
                             background:
                               room.mic_mode === 2
-                                ? 'linear-gradient(90deg, rgba(236, 72, 153, 0.92), rgba(168, 85, 247, 0.94))'
-                                : 'linear-gradient(90deg, rgba(168, 85, 247, 0.9), rgba(124, 58, 237, 0.94))',
+                                ? 'linear-gradient(90deg, rgba(225, 29, 72, 0.92), rgba(244, 63, 94, 0.94))'
+                                : 'linear-gradient(90deg, rgba(37, 99, 235, 0.92), rgba(14, 165, 233, 0.94))',
                             color: '#fff',
                             fontSize: 10,
                             fontWeight: 600,
@@ -770,8 +769,8 @@ export function PartyView({
                         </div>
                         <div
                           style={{
-                            fontSize: 10,
-                            color: '#d8b4fe',
+                            fontSize: 10.5,
+                            color: 'rgba(226, 232, 240, 0.9)',
                             whiteSpace: 'nowrap',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
@@ -793,7 +792,7 @@ export function PartyView({
       {createVisible ? (
         <div className="modal-backdrop" onClick={() => setCreateVisible(false)}>
           <form className="modal-card" onSubmit={handleCreateRoom} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ margin: '0 0 10px', fontSize: 16.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 7 }}>
+            <h3 style={{ margin: '0 0 10px', fontSize: 16.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 7, color: 'var(--text-ink)' }}>
               <AuraIcon name="mic" size={20} />
               <span>Create Live Chatroom</span>
             </h3>
@@ -804,11 +803,11 @@ export function PartyView({
                 style={{
                   padding: '8px 10px',
                   borderRadius: 12,
-                  border: newRoomMode === 'party' ? '1.5px solid #34d399' : '1px solid rgba(255,255,255,0.18)',
-                  background: newRoomMode === 'party' ? 'rgba(16,185,129,0.22)' : 'rgba(255,255,255,0.06)',
-                  color: '#fff',
+                  border: newRoomMode === 'party' ? '1.5px solid var(--accent-royal)' : '1px solid var(--border-subtle)',
+                  background: newRoomMode === 'party' ? 'var(--accent-royal-soft)' : 'var(--surface-muted)',
+                  color: newRoomMode === 'party' ? 'var(--accent-royal)' : 'var(--text-ink)',
                   fontSize: 11.5,
-                  fontWeight: 800,
+                  fontWeight: 700,
                   cursor: 'pointer',
                 }}
               >
@@ -820,11 +819,11 @@ export function PartyView({
                 style={{
                   padding: '8px 10px',
                   borderRadius: 12,
-                  border: newRoomMode === 'duo_1v1' ? '1.5px solid #f472b6' : '1px solid rgba(255,255,255,0.18)',
-                  background: newRoomMode === 'duo_1v1' ? 'rgba(236,72,153,0.25)' : 'rgba(255,255,255,0.06)',
-                  color: '#fff',
+                  border: newRoomMode === 'duo_1v1' ? '1.5px solid #e11d48' : '1px solid var(--border-subtle)',
+                  background: newRoomMode === 'duo_1v1' ? 'rgba(225, 29, 72, 0.14)' : 'var(--surface-muted)',
+                  color: newRoomMode === 'duo_1v1' ? '#e11d48' : 'var(--text-ink)',
                   fontSize: 11.5,
-                  fontWeight: 800,
+                  fontWeight: 700,
                   cursor: 'pointer',
                 }}
               >
@@ -837,8 +836,8 @@ export function PartyView({
                   width: 60,
                   height: 60,
                   borderRadius: 18,
-                  border: '2px dashed var(--gold-primary)',
-                  background: 'rgba(245,194,66,0.12)',
+                  border: '2px dashed var(--accent-royal)',
+                  background: 'var(--accent-royal-soft)',
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
@@ -855,7 +854,7 @@ export function PartyView({
                 ) : (
                   <>
                     <AuraIcon name={ROOM_LOGO_PRESETS.find((p) => p.id === newLogoUrl)?.icon || 'crown'} size={28} />
-                    <span style={{ fontSize: 8.5, fontWeight: 900, color: '#fde047', marginTop: 2 }}>+ PHOTO</span>
+                    <span style={{ fontSize: 9, fontWeight: 800, color: 'var(--accent-royal)', marginTop: 2 }}>+ PHOTO</span>
                   </>
                 )}
                 <input
@@ -883,12 +882,12 @@ export function PartyView({
                   placeholder="Room Name (e.g. Bollywood Hits & Games)"
                   required
                 />
-                <div style={{ fontSize: 10, color: '#a7f3d0', marginTop: 4 }}>
+                <div style={{ fontSize: 10.5, color: 'var(--text-emerald)', marginTop: 4, fontWeight: 600 }}>
                   Tap icon on left to upload your Room Photo from phone!
                 </div>
               </div>
             </div>
-            <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--gold-light)', marginBottom: 5 }}>
+            <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 5 }}>
               Or choose preset badge:
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
@@ -898,13 +897,13 @@ export function PartyView({
                   key={preset.id}
                   onClick={() => setNewLogoUrl(preset.id)}
                   style={{
-                    padding: '5px 8px',
+                    padding: '5px 9px',
                     borderRadius: 12,
-                    border: `1.5px solid ${newLogoUrl === preset.id ? '#34d399' : 'rgba(255,255,255,0.2)'}`,
-                    background: newLogoUrl === preset.id ? 'rgba(16,185,129,0.25)' : 'rgba(255,255,255,0.06)',
-                    color: '#fff',
-                    fontSize: 10,
-                    fontWeight: 800,
+                    border: `1.5px solid ${newLogoUrl === preset.id ? 'var(--accent-royal)' : 'var(--border-subtle)'}`,
+                    background: newLogoUrl === preset.id ? 'var(--accent-royal-soft)' : 'var(--surface-muted)',
+                    color: newLogoUrl === preset.id ? 'var(--accent-royal)' : 'var(--text-ink)',
+                    fontSize: 10.5,
+                    fontWeight: 700,
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: 4,
@@ -956,15 +955,16 @@ export function PartyView({
                 style={{
                   padding: '10px 18px',
                   borderRadius: 20,
-                  border: 'none',
-                  background: 'var(--sandstone-muted)',
+                  border: '1px solid var(--border-subtle)',
+                  background: 'var(--surface-muted)',
+                  color: 'var(--text-ink)',
                   fontWeight: 700,
                   cursor: 'pointer',
                 }}
               >
                 Cancel
               </button>
-              <button type="submit" disabled={creatingRoom} className="emerald-btn ap-tap" style={{ flex: 1 }}>
+              <button type="submit" disabled={creatingRoom} className="royal-btn ap-tap" style={{ flex: 1 }}>
                 {creatingRoom ? 'Launching...' : 'Go Live'}
               </button>
             </div>
@@ -975,15 +975,15 @@ export function PartyView({
       {lanModalVisible ? (
         <div className="modal-backdrop" onClick={() => setLanModalVisible(false)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ margin: '0 0 8px' }}>📶 Multi-User Wi-Fi Server Link</h3>
+            <h3 style={{ margin: '0 0 8px', color: 'var(--text-ink)' }}>📶 Multi-User Wi-Fi Server Link</h3>
             <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '0 0 10px' }}>
-              For <strong>Live Voice Chat & Mic Permission</strong> on a 2nd phone over the same Wi-Fi, open the <strong>HTTPS</strong> link below (tap Advanced → Proceed once):
+              For <strong>Live Voice Chat &amp; Mic Permission</strong> on a 2nd phone over the same Wi-Fi, open the <strong>HTTPS</strong> link below (tap Advanced → Proceed once):
             </p>
             {lanHttpsUrls.map((url) => (
               <div
                 key={url}
                 style={{
-                  background: '#e7f8ee',
+                  background: 'rgba(16, 185, 129, 0.12)',
                   border: '1.5px solid var(--emerald-bright)',
                   borderRadius: 12,
                   padding: '8px 10px',
@@ -994,7 +994,7 @@ export function PartyView({
                   gap: 8,
                 }}
               >
-                <code style={{ fontSize: 12, fontWeight: 800, wordBreak: 'break-all', color: 'var(--emerald-deep)' }}>
+                <code style={{ fontSize: 12, fontWeight: 800, wordBreak: 'break-all', color: 'var(--text-emerald)' }}>
                   🎙️ {url}
                 </code>
                 <button
@@ -1013,8 +1013,8 @@ export function PartyView({
               <div
                 key={url}
                 style={{
-                  background: 'var(--sandstone)',
-                  border: '1px solid var(--gold-border)',
+                  background: 'var(--surface-muted)',
+                  border: '1px solid var(--border-subtle)',
                   borderRadius: 12,
                   padding: '8px 10px',
                   marginBottom: 8,
@@ -1024,7 +1024,7 @@ export function PartyView({
                   gap: 8,
                 }}
               >
-                <code style={{ fontSize: 12, fontWeight: 800, wordBreak: 'break-all' }}>{url}</code>
+                <code style={{ fontSize: 12, fontWeight: 700, wordBreak: 'break-all', color: 'var(--text-ink)' }}>{url}</code>
                 <button
                   onClick={() => {
                     navigator.clipboard?.writeText(url).catch(() => {});
@@ -1037,12 +1037,12 @@ export function PartyView({
                 </button>
               </div>
             ))}
-            <div style={{ fontSize: 11, color: 'var(--emerald-mid)', lineHeight: 1.45, marginTop: 6 }}>
+            <div style={{ fontSize: 11, color: 'var(--text-emerald)', lineHeight: 1.45, marginTop: 6 }}>
               💡 Note: Plain HTTP LAN links work for chat/gifts/games, while <strong>HTTPS (:4443)</strong> enables the Microphone Permission popup on all phones on Wi-Fi!
             </div>
             <button
               onClick={() => setLanModalVisible(false)}
-              className="emerald-btn"
+              className="royal-btn"
               style={{ width: '100%', marginTop: 12 }}
             >
               Done

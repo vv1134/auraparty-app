@@ -45,7 +45,7 @@ export function RankingsView({ initialTab, onBack, onOpenProfile, onOpenRoom }: 
     tab === 'gift' ? data.giftRanking : tab === 'cp' ? data.cpRanking : data.familyRanking;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--bg-light)', color: 'var(--text-ink)' }}>
       <OrnateHeader title="Rankings" onBack={onBack} />
 
       <div style={{ display: 'flex', gap: 8, padding: 12 }}>
@@ -64,9 +64,11 @@ export function RankingsView({ initialTab, onBack, onOpenProfile, onOpenRoom }: 
                 flex: 1,
                 padding: '8px 4px',
                 borderRadius: 16,
-                border: '1px solid rgba(245,194,66,0.35)',
-                background: active ? 'var(--gold-primary)' : 'rgba(255,255,255,0.08)',
-                color: active ? 'var(--text-dark)' : '#cbd5e1',
+                border: active ? '1px solid transparent' : '1px solid var(--border-subtle)',
+                background: active
+                  ? 'linear-gradient(135deg, var(--accent-royal) 0%, var(--accent-royal-deep) 100%)'
+                  : 'var(--surface-card)',
+                color: active ? '#ffffff' : 'var(--text-secondary)',
                 fontSize: 12,
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -74,6 +76,7 @@ export function RankingsView({ initialTab, onBack, onOpenProfile, onOpenRoom }: 
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: 5,
+                boxShadow: active ? '0 4px 12px rgba(37, 99, 235, 0.24)' : 'var(--shadow-card)',
               }}
             >
               <AuraIcon name={item.icon} size={15} />
@@ -92,7 +95,7 @@ export function RankingsView({ initialTab, onBack, onOpenProfile, onOpenRoom }: 
         ) : error && rows.length === 0 ? (
           <ErrorRetryCard title="Couldn't load Rankings" message={error} onRetry={() => loadRankings()} />
         ) : rows.length === 0 ? (
-          <div className="card-white" style={{ textAlign: 'center', padding: 24, color: '#94a3b8', fontSize: 13 }}>
+          <div className="card-white" style={{ textAlign: 'center', padding: 24, color: 'var(--text-muted)', fontSize: 13 }}>
             No ranking entries recorded yet.
           </div>
         ) : (
@@ -112,14 +115,15 @@ export function RankingsView({ initialTab, onBack, onOpenProfile, onOpenRoom }: 
                 alignItems: 'center',
                 gap: 10,
                 padding: '10px 12px',
-                borderRadius: 14,
+                borderRadius: 16,
                 marginBottom: 8,
-                border: '1px solid var(--gold-border)',
+                border: idx === 0 ? '1px solid rgba(217, 155, 24, 0.55)' : '1px solid var(--border-subtle)',
                 background:
                   idx === 0
-                    ? 'linear-gradient(135deg, #ffdf6d 0%, #f5b82e 100%)'
-                    : 'linear-gradient(135deg, rgba(30, 14, 58, 0.9), rgba(14, 7, 30, 0.96))',
-                color: idx === 0 ? '#2b1b06' : '#f8fafc',
+                    ? 'linear-gradient(135deg, #fef08a 0%, #f5b82e 100%)'
+                    : 'var(--surface-card)',
+                color: idx === 0 ? '#231604' : 'var(--text-ink)',
+                boxShadow: 'var(--shadow-card)',
                 cursor: 'pointer',
                 overflow: 'hidden',
               }}
@@ -139,13 +143,13 @@ export function RankingsView({ initialTab, onBack, onOpenProfile, onOpenRoom }: 
                     <VipName name={item.name} vipLevel={item.vip_level} role={item.role} uid={item.uid} />
                   )}
                 </div>
-                <div style={{ fontSize: 11, color: idx === 0 ? '#5c3c09' : '#cbd5e1', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ fontSize: 11, color: idx === 0 ? '#5c3c09' : 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {tab === 'family'
                     ? `Host: ${item.host_name}`
                     : `UID: ${item.uid} • ${formatUserLevelBadge(item.user_level, item.role, item.uid)}`}
                 </div>
               </div>
-              <span style={{ fontSize: 12, fontWeight: 800, flexShrink: 0, color: idx === 0 ? '#064e3b' : '#34d399' }}>
+              <span style={{ fontSize: 12, fontWeight: 800, flexShrink: 0, color: idx === 0 ? '#064e3b' : 'var(--text-emerald)' }}>
                 {tab === 'gift'
                   ? `${Number(item.charm_score || 0).toLocaleString()} Charm`
                   : tab === 'cp'

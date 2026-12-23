@@ -44,24 +44,23 @@ export function DailyCheckinModal({
       <div
         className="modal-card"
         style={{
-          background: 'linear-gradient(135deg, #042116 0%, #0a3d2a 100%)',
-          color: '#fff',
+          color: 'var(--text-ink)',
         }}
         onClick={(e) => e.stopPropagation()}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <strong style={{ color: 'var(--gold-light)', fontSize: 17 }}>
+          <strong style={{ color: 'var(--text-ink)', fontSize: 17 }}>
             🎁 Daily Check-In Rewards
           </strong>
           <button
             onClick={onClose}
-            style={{ background: 'none', border: 'none', color: '#fff', fontSize: 18, cursor: 'pointer' }}
+            style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: 18, cursor: 'pointer' }}
           >
             ✕
           </button>
         </div>
 
-        <p style={{ fontSize: 12, color: 'var(--text-emerald)', margin: '6px 0 14px' }}>
+        <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '6px 0 14px' }}>
           Free daily streak Gems for profile perks (non-wagering entertainment reward).
         </p>
 
@@ -80,16 +79,17 @@ export function DailyCheckinModal({
               <div
                 key={day}
                 style={{
-                  background: claimed ? 'rgba(46,201,107,0.25)' : 'rgba(255,255,255,0.08)',
+                  background: claimed ? 'rgba(16, 185, 129, 0.14)' : 'var(--surface-muted)',
                   borderRadius: 12,
                   padding: '8px 4px',
                   textAlign: 'center',
-                  border: `1px solid ${claimed ? '#2ec96b' : 'rgba(245,194,66,0.3)'}`,
+                  border: `1px solid ${claimed ? '#10b981' : 'var(--border-subtle)'}`,
+                  color: 'var(--text-ink)',
                 }}
               >
-                <div style={{ fontSize: 10, fontWeight: 700 }}>Day {day}</div>
+                <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-secondary)' }}>Day {day}</div>
                 <div style={{ fontSize: 16, margin: '2px 0' }}>💎</div>
-                <div style={{ fontSize: 11, color: 'var(--gold-primary)', fontWeight: 800 }}>
+                <div style={{ fontSize: 11.5, color: claimed ? 'var(--text-emerald)' : 'var(--accent-royal)', fontWeight: 800 }}>
                   +{gems}
                 </div>
               </div>
@@ -98,7 +98,7 @@ export function DailyCheckinModal({
         </div>
 
         {feedback ? (
-          <div style={{ color: '#9ef2bf', fontSize: 12, fontWeight: 700, textAlign: 'center', marginBottom: 10 }}>
+          <div style={{ color: 'var(--text-emerald)', fontSize: 12, fontWeight: 700, textAlign: 'center', marginBottom: 10 }}>
             {feedback}
           </div>
         ) : null}
@@ -106,7 +106,7 @@ export function DailyCheckinModal({
         <button
           disabled={busy || checkedInToday}
           onClick={handleClaim}
-          className={checkedInToday ? 'emerald-btn' : 'gold-btn'}
+          className={checkedInToday ? 'emerald-btn' : 'royal-btn'}
           style={{ width: '100%' }}
         >
           {busy ? 'Claiming...' : checkedInToday ? 'Already Claimed Today ✓' : 'Claim Today’s Gems'}

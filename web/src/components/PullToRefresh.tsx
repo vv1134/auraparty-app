@@ -94,7 +94,7 @@ export function PullToRefresh({ onRefresh, children, className = 'scroll-area', 
             alignItems: 'center',
             justifyContent: 'center',
             gap: 8,
-            color: progress >= 1 || refreshing ? '#fde047' : '#cbd5e1',
+            color: progress >= 1 || refreshing ? 'var(--accent-royal)' : 'var(--text-muted)',
             fontSize: 11.5,
             fontWeight: 700,
             overflow: 'hidden',
@@ -115,7 +115,7 @@ export function PullToRefresh({ onRefresh, children, className = 'scroll-area', 
               cy="12"
               r={radius}
               fill="none"
-              stroke="rgba(255,255,255,0.16)"
+              stroke="var(--border-strong)"
               strokeWidth="2.4"
             />
             <circle
@@ -123,7 +123,7 @@ export function PullToRefresh({ onRefresh, children, className = 'scroll-area', 
               cy="12"
               r={radius}
               fill="none"
-              stroke={progress >= 1 || refreshing ? '#f5c242' : '#c084fc'}
+              stroke={progress >= 1 || refreshing ? 'var(--gold-primary)' : 'var(--accent-royal)'}
               strokeWidth="2.4"
               strokeLinecap="round"
               strokeDasharray={circumference}

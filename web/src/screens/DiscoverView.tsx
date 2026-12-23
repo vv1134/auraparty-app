@@ -225,12 +225,12 @@ export function DiscoverView({
         ) : (
           <>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <strong style={{ fontSize: 16 }}>Featured Topics</strong>
+              <strong style={{ fontSize: 16, color: 'var(--text-ink)' }}>Featured Topics</strong>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 {selectedTopic ? (
                   <button
                     onClick={() => setSelectedTopic('')}
-                    style={{ background: 'none', border: 'none', color: '#d8b4fe', fontWeight: 700, cursor: 'pointer', fontSize: 12 }}
+                    style={{ background: 'none', border: 'none', color: 'var(--accent-royal)', fontWeight: 700, cursor: 'pointer', fontSize: 12 }}
                   >
                     Show all
                   </button>
@@ -239,14 +239,15 @@ export function DiscoverView({
                   onClick={() => setCreateVisible(true)}
                   className="ap-tap"
                   style={{
-                    background: 'linear-gradient(90deg, #e11d74, #9333ea)',
+                    background: 'linear-gradient(135deg, var(--accent-royal), var(--accent-royal-deep))',
                     border: 'none',
                     borderRadius: 999,
-                    padding: '4px 10px',
+                    padding: '5px 12px',
                     color: '#fff',
-                    fontSize: 11,
-                    fontWeight: 600,
+                    fontSize: 11.5,
+                    fontWeight: 700,
                     cursor: 'pointer',
+                    boxShadow: '0 4px 10px rgba(37, 99, 235, 0.25)',
                   }}
                 >
                   + Post
@@ -266,10 +267,10 @@ export function DiscoverView({
                       display: 'flex',
                       alignItems: 'center',
                       gap: 8,
-                      padding: 8,
-                      borderColor: active ? 'rgba(232,121,249,0.75)' : 'var(--divider)',
-                      background: active ? 'rgba(147,51,234,0.28)' : 'rgba(32, 12, 62, 0.72)',
-                      color: '#fff',
+                      padding: 9,
+                      borderColor: active ? 'var(--accent-royal)' : 'var(--border-subtle)',
+                      background: active ? 'var(--accent-royal-soft)' : 'var(--surface-card)',
+                      color: 'var(--text-ink)',
                       textAlign: 'left',
                       cursor: 'pointer',
                     }}
@@ -278,8 +279,8 @@ export function DiscoverView({
                       style={{
                         width: 38,
                         height: 38,
-                        borderRadius: 10,
-                        background: 'rgba(255,255,255,0.08)',
+                        borderRadius: 11,
+                        background: active ? 'var(--surface-card)' : 'var(--surface-muted)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -289,7 +290,7 @@ export function DiscoverView({
                       {t.icon}
                     </div>
                     <div>
-                      <div style={{ fontSize: 13, fontWeight: 800 }}>{t.label}</div>
+                      <div style={{ fontSize: 13, fontWeight: 700 }}>{t.label}</div>
                       <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{t.count} posts</div>
                     </div>
                   </button>
@@ -303,14 +304,15 @@ export function DiscoverView({
                 display: 'flex',
                 alignItems: 'center',
                 gap: 8,
-                background: 'rgba(255,255,255,0.08)',
-                border: '1px solid rgba(192,132,252,0.38)',
+                background: 'var(--surface-card)',
+                border: '1px solid var(--border-subtle)',
                 borderRadius: 16,
-                padding: '7px 12px',
-                marginBottom: 10,
+                padding: '8px 12px',
+                marginBottom: 12,
+                boxShadow: 'var(--shadow-card)',
               }}
             >
-              <Search size={15} color="#d8b4fe" />
+              <Search size={15} color="var(--accent-royal)" />
               <input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -319,7 +321,7 @@ export function DiscoverView({
                   flex: 1,
                   background: 'none',
                   border: 'none',
-                  color: '#fff',
+                  color: 'var(--text-ink)',
                   fontSize: 13,
                   outline: 'none',
                 }}
@@ -328,7 +330,7 @@ export function DiscoverView({
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 0 }}
+                  style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 0 }}
                 >
                   <X size={14} />
                 </button>
@@ -349,9 +351,10 @@ export function DiscoverView({
                       gap: 8,
                       padding: '6px 10px',
                       borderRadius: 14,
-                      background: 'rgba(38,16,74,0.85)',
-                      border: '1px solid rgba(192,132,252,0.55)',
-                      color: '#fff',
+                      background: 'var(--surface-card)',
+                      border: '1px solid var(--accent-royal-border)',
+                      color: 'var(--text-ink)',
+                      boxShadow: 'var(--shadow-card)',
                       cursor: 'pointer',
                     }}
                   >
@@ -360,7 +363,7 @@ export function DiscoverView({
                       <div style={{ fontSize: 12, fontWeight: 800 }}>
                         <VipName name={su.name} vipLevel={su.vip_level} uid={su.uid} />
                       </div>
-                      <div style={{ fontSize: 10, color: '#a6dec1' }}>UID: {su.custom_uid || su.uid}</div>
+                      <div style={{ fontSize: 10.5, color: 'var(--accent-royal)', fontWeight: 600 }}>UID: {su.custom_uid || su.uid}</div>
                     </div>
                   </button>
                 ))}
@@ -370,13 +373,13 @@ export function DiscoverView({
             {posts.length === 0 ? (
               <div className="card-white ap-page-enter" style={{ textAlign: 'center', padding: 24, marginTop: 4 }}>
                 <AuraIcon name="sparkles" size={38} />
-                <div style={{ fontSize: 14.5, fontWeight: 700, color: '#f3e8ff', marginTop: 8 }}>
+                <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text-ink)', marginTop: 8 }}>
                   No Moments Here Yet
                 </div>
-                <div style={{ fontSize: 12, color: '#94a3b8', margin: '4px 0 12px' }}>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', margin: '4px 0 12px' }}>
                   Be the first to share a photo or party update with the community!
                 </div>
-                <button type="button" onClick={() => setCreateVisible(true)} className="gold-btn ap-tap" style={{ padding: '8px 18px', fontSize: 12.5 }}>
+                <button type="button" onClick={() => setCreateVisible(true)} className="royal-btn ap-tap" style={{ padding: '8px 18px', fontSize: 12.5 }}>
                   + Share First Moment
                 </button>
               </div>
@@ -403,7 +406,7 @@ export function DiscoverView({
                       onClick={() => onOpenProfile?.(post.user_id)}
                       style={{ flex: 1, minWidth: 0, background: 'none', border: 'none', textAlign: 'left', padding: 0, color: 'inherit', cursor: 'pointer' }}
                     >
-                      <div style={{ fontSize: 15, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                      <div style={{ fontSize: 15, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', color: 'var(--text-ink)' }}>
                         <VipName name={post.author_name} vipLevel={post.author_vip} uid={post.author_uid} />
                         {post.author_badge ? <BadgeChip badgeId={post.author_badge} compact /> : null}
                       </div>
@@ -411,8 +414,8 @@ export function DiscoverView({
                         <span
                           style={{
                             display: 'inline-block',
-                            background: '#d9ecff',
-                            color: '#1b5fa8',
+                            background: 'var(--accent-royal-soft)',
+                            color: 'var(--accent-royal)',
                             fontSize: 10,
                             fontWeight: 700,
                             padding: '1px 7px',
@@ -422,7 +425,7 @@ export function DiscoverView({
                           {post.author_gender === 'female' ? '♀' : '♂'} {post.author_age}
                         </span>
                         {post.author_uid ? (
-                          <span style={{ fontSize: 10, color: '#94a3b8' }}>UID: {post.author_uid}</span>
+                          <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>UID: {post.author_uid}</span>
                         ) : null}
                       </div>
                     </button>
@@ -446,9 +449,9 @@ export function DiscoverView({
                         onClick={() => handleDeletePost(post.id)}
                         title="Delete post"
                         style={{
-                          background: 'rgba(239,68,68,0.16)',
-                          border: '1px solid rgba(239,68,68,0.45)',
-                          color: '#fca5a5',
+                          background: 'var(--danger-soft)',
+                          border: '1px solid var(--danger)',
+                          color: 'var(--danger)',
                           borderRadius: 10,
                           padding: '4px 6px',
                           cursor: 'pointer',
@@ -459,14 +462,14 @@ export function DiscoverView({
                     ) : null}
                   </div>
 
-                  <div style={{ fontSize: 14, lineHeight: 1.45, marginBottom: 10 }}>{post.content}</div>
+                  <div style={{ fontSize: 14, lineHeight: 1.5, marginBottom: 10, color: 'var(--text-ink)' }}>{post.content}</div>
 
                   {post.image_url ? (
                     <div
                       style={{
                         borderRadius: 14,
                         overflow: 'hidden',
-                        border: '1px solid rgba(245,194,66,0.35)',
+                        border: '1px solid var(--border-subtle)',
                         marginBottom: 10,
                         minHeight: 160,
                       }}
@@ -481,12 +484,12 @@ export function DiscoverView({
                   ) : (
                     <div
                       style={{
-                        background: 'linear-gradient(135deg, rgba(16, 77, 54, 0.72) 0%, rgba(18, 12, 42, 0.85) 100%)',
+                        background: 'var(--accent-royal-soft)',
                         borderRadius: 12,
                         padding: '12px 14px',
-                        border: '1px solid var(--gold-border)',
-                        color: 'var(--gold-light)',
-                        fontWeight: 800,
+                        border: '1px solid var(--accent-royal-border)',
+                        color: 'var(--accent-royal)',
+                        fontWeight: 700,
                         fontSize: 12,
                         marginBottom: 10,
                       }}
@@ -507,7 +510,7 @@ export function DiscoverView({
                         gap: 4,
                         fontSize: 13,
                         fontWeight: 700,
-                        color: post.liked_by_me ? '#f472b6' : 'var(--text-muted)',
+                        color: post.liked_by_me ? '#e11d48' : 'var(--text-muted)',
                         cursor: 'pointer',
                       }}
                     >
@@ -524,7 +527,7 @@ export function DiscoverView({
                         border: 'none',
                         fontSize: 12,
                         fontWeight: 700,
-                        color: '#a6dec1',
+                        color: 'var(--accent-royal)',
                         cursor: 'pointer',
                       }}
                     >
@@ -547,13 +550,13 @@ export function DiscoverView({
                         className="ap-tap"
                         style={{
                           marginLeft: 'auto',
-                          background: 'var(--gold-light)',
-                          border: '1px solid var(--gold-rich)',
+                          background: 'linear-gradient(135deg, var(--accent-royal), var(--accent-royal-deep))',
+                          border: 'none',
                           borderRadius: 16,
-                          padding: '5px 12px',
+                          padding: '5px 13px',
                           fontSize: 12,
-                          fontWeight: 800,
-                          color: '#2b1b06',
+                          fontWeight: 700,
+                          color: '#ffffff',
                           cursor: 'pointer',
                         }}
                       >
@@ -571,7 +574,7 @@ export function DiscoverView({
       {createVisible ? (
         <div className="modal-backdrop" onClick={() => setCreateVisible(false)}>
           <form className="modal-card" onSubmit={handleCreatePost} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ margin: '0 0 10px' }}>Share Moment</h3>
+            <h3 style={{ margin: '0 0 10px', color: 'var(--text-ink)' }}>Share Moment</h3>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
               {(['Party', 'Family', 'CP Life', 'Game'] as const).map((t) => (
                 <button
@@ -581,9 +584,9 @@ export function DiscoverView({
                   style={{
                     padding: '5px 10px',
                     borderRadius: 14,
-                    border: 'none',
-                    background: postTopic === t ? 'var(--gold-primary)' : 'var(--sandstone-muted)',
-                    color: postTopic === t ? 'var(--text-dark)' : '#cbd5e1',
+                    border: postTopic === t ? '1px solid transparent' : '1px solid var(--border-subtle)',
+                    background: postTopic === t ? 'var(--accent-royal)' : 'var(--surface-muted)',
+                    color: postTopic === t ? '#ffffff' : 'var(--text-secondary)',
                     fontSize: 12,
                     fontWeight: 700,
                     cursor: 'pointer',
@@ -604,13 +607,13 @@ export function DiscoverView({
             <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 10 }}>
               <label
                 style={{
-                  background: 'rgba(245,194,66,0.16)',
-                  border: '1px dashed var(--gold-primary)',
-                  color: '#fde047',
+                  background: 'var(--accent-royal-soft)',
+                  border: '1px dashed var(--accent-royal)',
+                  color: 'var(--accent-royal)',
                   borderRadius: 12,
                   padding: '8px 12px',
                   fontSize: 12,
-                  fontWeight: 800,
+                  fontWeight: 700,
                   cursor: 'pointer',
                 }}
               >
@@ -636,7 +639,7 @@ export function DiscoverView({
                   <img
                     src={postImageDataUrl}
                     alt="Preview"
-                    style={{ width: 52, height: 52, objectFit: 'cover', borderRadius: 10, border: '1px solid var(--gold-primary)' }}
+                    style={{ width: 52, height: 52, objectFit: 'cover', borderRadius: 10, border: '1px solid var(--accent-royal)' }}
                   />
                   <button
                     type="button"
@@ -668,16 +671,16 @@ export function DiscoverView({
                 style={{
                   padding: '10px 18px',
                   borderRadius: 18,
-                  border: 'none',
-                  background: 'var(--sandstone-muted)',
-                  color: '#fff',
+                  border: '1px solid var(--border-subtle)',
+                  background: 'var(--surface-muted)',
+                  color: 'var(--text-ink)',
                   fontWeight: 700,
                   cursor: 'pointer',
                 }}
               >
                 Cancel
               </button>
-              <button type="submit" disabled={posting} className="emerald-btn" style={{ flex: 1 }}>
+              <button type="submit" disabled={posting} className="royal-btn" style={{ flex: 1 }}>
                 {posting ? 'Posting...' : 'Post Moment'}
               </button>
             </div>

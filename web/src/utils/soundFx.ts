@@ -12,14 +12,17 @@ let musicPlaying = false;
 let externalAudioDucked = false;
 let ambientPausedByDuck = false;
 let audioUnlockInstalled = false;
+let coreSfxPreloaded = false;
 let clickSfxInstalled = false;
 let lastUiClickAt = 0;
 const decodedSfxCache = new Map<string, AudioBuffer>();
 const pendingDecodeMap = new Map<string, Promise<AudioBuffer | null>>();
+const failedSfxSet = new Set<string>();
 
 function loadAudioBuffer(src: string, ctx: AudioContext): Promise<AudioBuffer | null> {
   const cached = decodedSfxCache.get(src);
   if (cached) return Promise.resolve(cached);
+  if (failedSfxSet.has(src)) return Promise.resolve(null);
   const inflight = pendingDecodeMap.get(src);
   if (inflight) return inflight;
 
@@ -35,6 +38,7 @@ function loadAudioBuffer(src: string, ctx: AudioContext): Promise<AudioBuffer | 
       return decoded;
     })
     .catch(() => {
+      failedSfxSet.add(src);
       pendingDecodeMap.delete(src);
       return null;
     });
@@ -55,8 +59,9 @@ function installAudioUnlock() {
       if (sharedAudioCtx && sharedAudioCtx.state === 'suspended') {
         sharedAudioCtx.resume().catch(() => {});
       }
-      if (sharedAudioCtx) {
-        // Preload core vehicle/gift WAVs while user gesture is fresh
+      if (sharedAudioCtx && !coreSfxPreloaded) {
+        coreSfxPreloaded = true;
+        // Preload core vehicle/gift WAVs once after initial gesture, staggered to avoid connection bursts
         [
           '/assets/audio/sfx_car_roar.wav',
           '/assets/audio/sfx_lion_roar.wav',
@@ -64,9 +69,16 @@ function installAudioUnlock() {
           '/assets/audio/sfx_flower_bloom.wav',
           '/assets/audio/sfx_rocket_jet.wav',
           '/assets/audio/sfx_lucky_bag.wav',
-        ].forEach((src) => {
-          if (sharedAudioCtx) loadAudioBuffer(src, sharedAudioCtx);
+        ].forEach((src, idx) => {
+          window.setTimeout(() => {
+            if (sharedAudioCtx) loadAudioBuffer(src, sharedAudioCtx);
+          }, idx * 220);
         });
+      }
+      if (sharedAudioCtx && sharedAudioCtx.state === 'running') {
+        window.removeEventListener('pointerdown', unlock);
+        window.removeEventListener('touchstart', unlock);
+        window.removeEventListener('keydown', unlock);
       }
     } catch {
       // Ignore outside WebAudio contexts

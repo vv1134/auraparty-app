@@ -175,12 +175,12 @@ export function StoreView({
         display: 'flex',
         flexDirection: 'column',
         height: '100%',
-        background: 'linear-gradient(180deg, #070b1a 0%, #091323 100%)',
-        color: '#fff',
+        background: 'var(--bg-light)',
+        color: 'var(--text-ink)',
         position: 'relative',
       }}
     >
-      <LiveStageCanvas variant="cosmic" density={24} />
+      <LiveStageCanvas variant="cosmic" density={18} />
       {/* Header: Store / Love Store + Backpack Bag Icon */}
       <div
         className="ornate-header"
@@ -207,8 +207,8 @@ export function StoreView({
               style={{
                 background: 'none',
                 border: 'none',
-                borderBottom: storeTab === t.id ? '2.5px solid #4eff9f' : '2.5px solid transparent',
-                color: storeTab === t.id ? '#fff' : 'rgba(255,255,255,0.5)',
+                borderBottom: storeTab === t.id ? '2.5px solid var(--accent-royal)' : '2.5px solid transparent',
+                color: storeTab === t.id ? 'var(--text-ink)' : 'var(--text-muted)',
                 fontSize: 15,
                 fontWeight: 800,
                 paddingBottom: 4,
@@ -229,7 +229,7 @@ export function StoreView({
       </div>
 
       {/* Category Carousel Tabs */}
-      <div className="no-scrollbar" style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '8px 12px 10px', position: 'relative', zIndex: 2 }}>
+      <div className="no-scrollbar" style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '10px 12px', position: 'relative', zIndex: 2 }}>
         {CATEGORIES.map((c) => {
           const active = category === c.id;
           return (
@@ -238,12 +238,13 @@ export function StoreView({
               onClick={() => setCategory(c.id)}
               style={{
                 flexShrink: 0,
-                width: 72,
+                width: 74,
                 padding: '8px 6px',
-                borderRadius: 12,
-                background: active ? 'rgba(245,194,66,0.22)' : 'rgba(255,255,255,0.06)',
-                border: `1.5px solid ${active ? 'var(--gold-primary)' : 'rgba(255,255,255,0.12)'}`,
-                color: '#fff',
+                borderRadius: 14,
+                background: active ? 'var(--accent-royal-soft)' : 'var(--surface-card)',
+                border: `1.5px solid ${active ? 'var(--accent-royal)' : 'var(--border-subtle)'}`,
+                color: active ? 'var(--accent-royal)' : 'var(--text-ink)',
+                boxShadow: 'var(--shadow-card)',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
@@ -252,7 +253,7 @@ export function StoreView({
               }}
             >
               <AuraIcon name={c.icon} size={24} />
-              <span style={{ fontSize: 10, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', maxWidth: 64, textOverflow: 'ellipsis' }}>
+              <span style={{ fontSize: 10.5, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', maxWidth: 66, textOverflow: 'ellipsis' }}>
                 {c.label}
               </span>
             </button>
@@ -261,13 +262,13 @@ export function StoreView({
       </div>
 
       {/* Coin Balance Bar */}
-      <div style={{ padding: '0 14px 8px', display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--gold-light)', fontWeight: 800 }}>
+      <div style={{ padding: '0 14px 8px', display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--text-ink)', fontWeight: 700 }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
           <AuraIcon name="coin" size={15} />
-          Coins: {user.coinBalance.toLocaleString()}
+          <span>Coins: <strong style={{ color: 'var(--accent-gold)' }}>{user.coinBalance.toLocaleString()}</strong></span>
           {isSheruGopHolder ? ' • 👑 Gop Card ∞' : ''}
         </span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: 'var(--text-secondary)' }}>
           <AuraIcon name="backpack" size={15} />
           Owned Props: {inventory.length}
         </span>
@@ -278,9 +279,10 @@ export function StoreView({
           style={{
             margin: '0 12px 10px',
             padding: '10px 12px',
-            borderRadius: 14,
-            background: 'linear-gradient(135deg, rgba(147,51,234,0.28), rgba(217,119,6,0.24))',
-            border: '1px solid rgba(250, 204, 21, 0.55)',
+            borderRadius: 16,
+            background: 'linear-gradient(125deg, #1e3a8a 0%, #0f172a 100%)',
+            border: '1px solid rgba(255, 255, 255, 0.16)',
+            boxShadow: 'var(--shadow-card)',
             fontSize: 11,
             color: '#fef08a',
             display: 'flex',
@@ -288,9 +290,9 @@ export function StoreView({
             gap: 4,
           }}
         >
-          <div style={{ fontWeight: 900, fontSize: 12.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <div style={{ fontWeight: 800, fontSize: 12.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <span>🎬 PREMIUM FULL-STAGE VIDEO ENTRIES</span>
-            <span style={{ fontSize: 10, color: '#a7f3d0' }}>50M • 100M • 150M 🪙</span>
+            <span style={{ fontSize: 10, color: '#6ee7b7' }}>50M • 100M • 150M 🪙</span>
           </div>
           <div style={{ color: '#e2e8f0', lineHeight: 1.35 }}>
             Full-screen bottom stage video entry with top fade &amp; dialogue audio while room seats stay clearly visible!
@@ -336,14 +338,16 @@ export function StoreView({
         ) : category === 'custom_id' && storeTab !== 'backpack' ? (
           <div
             style={{
-              background: 'linear-gradient(135deg, #1f2937 0%, #0f172a 100%)',
+              background: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)',
               borderRadius: 18,
               border: '1.5px solid var(--gold-primary)',
               padding: 18,
               textAlign: 'center',
+              color: '#fff',
+              boxShadow: 'var(--shadow-card)',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--gold-primary)', marginBottom: 14 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#fde047', marginBottom: 14 }}>
               <span>Your custom ID</span>
               <span>{user.customUid ? '30 days active' : 'Not claimed yet'}</span>
             </div>
@@ -356,7 +360,7 @@ export function StoreView({
               value={customUidInput}
               onChange={(e) => setCustomUidInput(e.target.value)}
               placeholder="Enter 6-10 digits (e.g. 10000001)"
-              style={{ textAlign: 'center', marginBottom: 12, fontWeight: 800 }}
+              style={{ textAlign: 'center', marginBottom: 12, fontWeight: 800, color: '#fff', background: 'rgba(255,255,255,0.08)' }}
             />
             <div style={{ display: 'grid', gridTemplateColumns: isSheruGopHolder ? '1fr' : '1fr 1fr', gap: 8 }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
@@ -401,7 +405,7 @@ export function StoreView({
             </div>
           </div>
         ) : filteredCatalog.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: 36, color: '#9ca3af', fontSize: 13 }}>
+          <div className="card-white" style={{ textAlign: 'center', padding: 36, color: 'var(--text-muted)', fontSize: 13 }}>
             {storeTab === 'backpack'
               ? 'No owned props in this category yet. Buy from the Store to equip!'
               : 'No items in this Love Store category — switch to Store tab for full catalog.'}
@@ -415,21 +419,24 @@ export function StoreView({
                 <div
                   key={item.id}
                   style={{
-                    background: 'rgba(255,255,255,0.06)',
+                    background: 'var(--surface-card)',
                     borderRadius: 16,
-                    border: `1.5px solid ${isEquipped ? '#34d399' : 'rgba(255,255,255,0.12)'}`,
+                    border: `1.5px solid ${isEquipped ? 'var(--emerald-mid)' : 'var(--border-subtle)'}`,
+                    boxShadow: 'var(--shadow-card)',
                     padding: 10,
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
+                    color: 'var(--text-ink)',
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span
                       style={{
-                        background: item.tier === 'SS' ? '#9333ea' : item.tier === 'S' ? '#ec4899' : '#0284c7',
+                        background: item.tier === 'SS' ? '#7c3aed' : item.tier === 'S' ? '#db2777' : '#2563eb',
+                        color: '#ffffff',
                         fontSize: 10,
-                        fontWeight: 900,
+                        fontWeight: 800,
                         padding: '2px 7px',
                         borderRadius: 8,
                       }}
@@ -439,12 +446,12 @@ export function StoreView({
                     <button
                       onClick={() => setPreviewItem(item)}
                       style={{
-                        width: 24,
-                        height: 24,
+                        width: 26,
+                        height: 26,
                         borderRadius: '50%',
-                        border: 'none',
-                        background: 'rgba(255,255,255,0.16)',
-                        color: '#fff',
+                        border: '1px solid var(--border-subtle)',
+                        background: 'var(--surface-muted)',
+                        color: 'var(--accent-royal)',
                         display: 'inline-flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -463,7 +470,7 @@ export function StoreView({
                       height: 94,
                       margin: '8px 0',
                       borderRadius: 12,
-                      background: `radial-gradient(circle, ${item.primaryColor}38, rgba(9,13,26,0.92))`,
+                      background: `radial-gradient(circle, ${item.primaryColor}38, rgba(9,13,26,0.94))`,
                       border: `1.5px solid ${item.primaryColor}aa`,
                       display: 'flex',
                       flexDirection: 'column',
@@ -477,10 +484,10 @@ export function StoreView({
                     <StorePropArtwork item={item} user={user} />
                   </div>
 
-                  <div style={{ fontSize: 12, fontWeight: 800, textAlign: 'center', marginBottom: 4 }}>
+                  <div style={{ fontSize: 12.5, fontWeight: 700, textAlign: 'center', marginBottom: 4, color: 'var(--text-ink)' }}>
                     {item.name}
                   </div>
-                  <div style={{ fontSize: 11, color: '#fde047', fontWeight: 800, textAlign: 'center', marginBottom: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+                  <div style={{ fontSize: 11, color: 'var(--accent-gold)', fontWeight: 800, textAlign: 'center', marginBottom: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
                     <AuraIcon name="coin" size={13} />
                     {`${formatMillionCoins(item.coinCost)} / ${item.days}d`}
                   </div>
@@ -491,13 +498,13 @@ export function StoreView({
                         <button
                           onClick={() => setSendTargetItem(item)}
                           style={{
-                            background: 'rgba(255,255,255,0.12)',
-                            border: 'none',
+                            background: 'var(--surface-muted)',
+                            border: '1px solid var(--border-subtle)',
                             borderRadius: 999,
                             padding: '7px 4px',
-                            color: '#fff',
+                            color: 'var(--text-ink)',
                             fontSize: 11,
-                            fontWeight: 800,
+                            fontWeight: 700,
                             cursor: 'pointer',
                           }}
                         >
@@ -508,13 +515,13 @@ export function StoreView({
                         disabled={busyId === item.id}
                         onClick={() => handleEquip(item, isEquipped)}
                         style={{
-                          background: isEquipped ? '#dc2626' : '#2ec96b',
+                          background: isEquipped ? '#dc2626' : '#10b981',
                           border: 'none',
                           borderRadius: 999,
                           padding: '7px 4px',
                           color: '#fff',
                           fontSize: 11,
-                          fontWeight: 900,
+                          fontWeight: 800,
                           cursor: 'pointer',
                         }}
                       >
@@ -561,13 +568,13 @@ export function StoreView({
                         <button
                           onClick={() => setSendTargetItem(item)}
                           style={{
-                            background: 'rgba(255,255,255,0.1)',
-                            border: '1px solid rgba(255,255,255,0.14)',
+                            background: 'var(--surface-muted)',
+                            border: '1px solid var(--border-subtle)',
                             borderRadius: 999,
                             padding: '5px 4px',
-                            color: '#e2e8f0',
+                            color: 'var(--text-ink)',
                             fontSize: 10,
-                            fontWeight: 800,
+                            fontWeight: 700,
                             cursor: 'pointer',
                           }}
                         >
@@ -581,13 +588,13 @@ export function StoreView({
                         <button
                           onClick={() => setSendTargetItem(item)}
                           style={{
-                            background: 'rgba(255,255,255,0.12)',
-                            border: 'none',
+                            background: 'var(--surface-muted)',
+                            border: '1px solid var(--border-subtle)',
                             borderRadius: 999,
                             padding: '7px 4px',
-                            color: '#fff',
+                            color: 'var(--text-ink)',
                             fontSize: 11,
-                            fontWeight: 800,
+                            fontWeight: 700,
                             cursor: 'pointer',
                           }}
                         >
@@ -597,15 +604,10 @@ export function StoreView({
                       <button
                         disabled={busyId === item.id}
                         onClick={() => handleBuy(item, undefined, 'coins')}
+                        className="royal-btn"
                         style={{
-                          background: 'linear-gradient(135deg, #fde047, #2ec96b)',
-                          border: 'none',
-                          borderRadius: 999,
                           padding: '7px 4px',
-                          color: '#042116',
                           fontSize: 11,
-                          fontWeight: 900,
-                          cursor: 'pointer',
                         }}
                       >
                         {busyId === item.id ? '...' : 'Buy'}
@@ -665,7 +667,7 @@ export function StoreView({
                 style={{ width: '100%', marginBottom: 8 }}
               >
                 <Play size={14} style={{ marginRight: 6, verticalAlign: 'middle' }} />
-                Replay Welcome Sound & VFX
+                Replay Welcome Sound &amp; VFX
               </button>
             ) : null}
             <button onClick={() => setPreviewItem(null)} className="gold-btn" style={{ width: '100%' }}>
@@ -679,7 +681,7 @@ export function StoreView({
       {sendTargetItem ? (
         <div className="modal-backdrop bottom" onClick={() => setSendTargetItem(null)}>
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ margin: '0 0 10px', display: 'flex', alignItems: 'center', gap: 6 }}>
+            <h3 style={{ margin: '0 0 10px', display: 'flex', alignItems: 'center', gap: 6, color: 'var(--text-ink)' }}>
               <AuraIcon name="gift" size={18} />
               Send {sendTargetItem.name} (<AuraIcon name="coin" size={14} />
               {sendTargetItem.coinCost.toLocaleString()})
@@ -693,7 +695,8 @@ export function StoreView({
                   justifyContent: 'space-between',
                   gap: 6,
                   padding: '8px 0',
-                  borderBottom: '1px solid rgba(255,255,255,0.1)',
+                  borderBottom: '1px solid var(--divider)',
+                  color: 'var(--text-ink)',
                 }}
               >
                 <span style={{ fontSize: 13, fontWeight: 700, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>

@@ -82,7 +82,7 @@ export function InviteRewardsView({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', position: 'relative', color: '#fff' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', position: 'relative', color: 'var(--text-ink)', background: 'var(--bg-light)' }}>
       <LiveStageCanvas variant="cosmic" density={16} />
       <OrnateHeader
         title="Invite & Rewards Hub"
@@ -123,10 +123,10 @@ export function InviteRewardsView({
             <div
               style={{
                 display: 'flex',
-                background: 'rgba(0,0,0,0.35)',
+                background: 'var(--surface-muted)',
                 borderRadius: 24,
                 padding: 4,
-                border: '1px solid rgba(255,255,255,0.12)',
+                border: '1px solid var(--border-subtle)',
                 marginBottom: 14,
               }}
             >
@@ -144,12 +144,15 @@ export function InviteRewardsView({
                       flex: 1,
                       padding: '8px 4px',
                       borderRadius: 20,
-                      border: active ? '1px solid rgba(240,171,252,0.65)' : 'none',
-                      background: active ? 'linear-gradient(90deg, #db2777, #9333ea)' : 'transparent',
-                      color: active ? '#fff' : '#cbd5e1',
-                      fontWeight: active ? 700 : 500,
-                      fontSize: 12,
+                      border: 'none',
+                      background: active
+                        ? 'linear-gradient(135deg, var(--accent-royal) 0%, var(--accent-royal-deep) 100%)'
+                        : 'transparent',
+                      color: active ? '#ffffff' : 'var(--text-muted)',
+                      fontWeight: active ? 700 : 600,
+                      fontSize: 12.5,
                       cursor: 'pointer',
+                      boxShadow: active ? '0 4px 12px rgba(37, 99, 235, 0.25)' : 'none',
                     }}
                   >
                     {item.label}
@@ -161,12 +164,13 @@ export function InviteRewardsView({
       {/* Hero Treasure Card */}
       <div
         style={{
-          background: 'linear-gradient(145deg, rgba(88,28,135,0.68) 0%, rgba(30,14,62,0.88) 100%)',
+          background: 'linear-gradient(135deg, #1d4ed8 0%, #2563eb 54%, #0f172a 100%)',
           borderRadius: 20,
           padding: 16,
-          border: '1px solid rgba(245,194,66,0.42)',
+          border: '1px solid rgba(255, 255, 255, 0.16)',
           textAlign: 'center',
           marginBottom: 14,
+          boxShadow: '0 14px 30px rgba(37, 99, 235, 0.24)',
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 14, marginBottom: 8 }}>
@@ -174,16 +178,16 @@ export function InviteRewardsView({
           <AuraIcon name="crown" size={36} />
           <AuraIcon name="coin" size={32} />
         </div>
-        <div style={{ color: 'var(--gold-light)', fontSize: 12.5, fontWeight: 600 }}>
+        <div style={{ color: '#fef08a', fontSize: 12.5, fontWeight: 600 }}>
           {segment === 'coins'
             ? 'New accounts get 1,000,000 Free Welcome Coins • Official Merchant Rate: ₹100 = 4,000,000 Coins'
             : 'Level up VIP & unlock Wings, Rides & Exclusive Privileges'}
         </div>
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 8 }}>
-          <span style={{ color: '#e2e8f0', fontSize: 14, fontWeight: 600 }}>
+          <span style={{ color: 'rgba(226, 232, 240, 0.92)', fontSize: 14, fontWeight: 600 }}>
             {segment === 'coins' ? 'Your Coins:' : 'Free Gems:'}
           </span>
-          <span style={{ color: 'var(--gold-primary)', fontSize: 26, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <span style={{ color: '#ffffff', fontSize: 26, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             {segment === 'coins' ? (
               <><AuraIcon name="coin" size={24} /> {(summary?.coinBalance ?? user.coinBalance).toLocaleString()}</>
             ) : (
@@ -195,10 +199,10 @@ export function InviteRewardsView({
 
       {/* 4 Circular Ledger Rings */}
       <div style={{ textAlign: 'center', marginBottom: 12 }}>
-        <div style={{ color: 'var(--gold-light)', fontSize: 13, fontWeight: 600, marginBottom: 8 }}>
+        <div style={{ color: 'var(--text-ink)', fontSize: 13.5, fontWeight: 700, marginBottom: 10 }}>
           Invite &amp; Check-In Summary
         </div>
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: 12 }}>
           {[
             { val: String(summary?.invitedCount || 0), lbl: 'Invited' },
             { val: String(summary?.totalInviteGems || 0), lbl: 'Invite Gems' },
@@ -208,11 +212,13 @@ export function InviteRewardsView({
             <div key={c.lbl} style={{ textAlign: 'center' }}>
               <div
                 style={{
-                  width: 54,
-                  height: 54,
+                  width: 56,
+                  height: 56,
                   borderRadius: '50%',
-                  border: '1.5px solid rgba(245,194,66,0.55)',
-                  background: 'rgba(88,28,135,0.42)',
+                  border: '1.5px solid var(--accent-royal-border)',
+                  background: 'var(--surface-card)',
+                  color: 'var(--text-ink)',
+                  boxShadow: 'var(--shadow-card)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -222,7 +228,7 @@ export function InviteRewardsView({
               >
                 {c.val}
               </div>
-              <div style={{ fontSize: 10, color: '#cbd5e1', marginTop: 4 }}>{c.lbl}</div>
+              <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginTop: 4, fontWeight: 600 }}>{c.lbl}</div>
             </div>
           ))}
         </div>
@@ -230,15 +236,16 @@ export function InviteRewardsView({
 
       <div
         style={{
-          background: 'rgba(18,7,36,0.65)',
+          background: 'var(--surface-card)',
           borderRadius: 12,
-          padding: '8px 12px',
+          padding: '9px 12px',
           marginBottom: 14,
-          border: '1px solid rgba(255,255,255,0.1)',
-          color: '#e9d5ff',
+          border: '1px solid var(--border-subtle)',
+          boxShadow: 'var(--shadow-card)',
+          color: 'var(--text-secondary)',
           fontSize: 11.5,
           textAlign: 'center',
-          fontWeight: 500,
+          fontWeight: 600,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -253,21 +260,22 @@ export function InviteRewardsView({
         </span>
       </div>
 
-      {/* Cosmic Glass Reward Summary Card (Non-Clipped Check-In Header) */}
+      {/* Reward Summary Card */}
       <div
         style={{
-          backgroundImage: "linear-gradient(160deg, rgba(28,12,56,0.88), rgba(14,6,30,0.94)), url('/assets/art/banner_treasure.jpg')",
+          backgroundImage: "linear-gradient(160deg, rgba(15, 23, 42, 0.88), rgba(30, 58, 138, 0.92)), url('/assets/art/banner_treasure.jpg')",
           backgroundSize: 'cover',
           backgroundPosition: 'center',
           borderRadius: 20,
           padding: 16,
-          border: '1px solid rgba(245,194,66,0.42)',
+          border: '1px solid rgba(255, 255, 255, 0.16)',
           color: '#fff',
           position: 'relative',
+          boxShadow: 'var(--shadow-card)',
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <span style={{ fontSize: 12, fontWeight: 600, color: '#fde047' }}>Friend Invite Rewards</span>
+          <span style={{ fontSize: 12.5, fontWeight: 700, color: '#fef08a' }}>Friend Invite Rewards</span>
           <button
             onClick={() => setCheckinVisible(true)}
             style={{
@@ -275,7 +283,7 @@ export function InviteRewardsView({
               color: '#2b1b06',
               padding: '4px 10px',
               borderRadius: 999,
-              border: '1px solid #fff',
+              border: '1px solid rgba(255, 255, 255, 0.85)',
               fontSize: 11,
               fontWeight: 700,
               cursor: 'pointer',
@@ -307,7 +315,7 @@ export function InviteRewardsView({
             </span>
           </div>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 12, color: '#cbd5e1', fontWeight: 500, display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+            <div style={{ fontSize: 12, color: '#e2e8f0', fontWeight: 500, display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
               <span>Each invited friend gets 1,000,000 Free Welcome Coins + you earn 500 Gems!</span>
             </div>
             <div style={{ fontSize: 22, fontWeight: 700, color: '#fde047', margin: '4px 0' }}>
@@ -325,7 +333,7 @@ export function InviteRewardsView({
           style={{
             width: '100%',
             padding: '12px 16px',
-            color: 'var(--gold-light)',
+            color: '#ffffff',
             fontSize: 14.5,
             display: 'inline-flex',
             alignItems: 'center',
@@ -350,7 +358,7 @@ export function InviteRewardsView({
             width: '100%',
             background: 'none',
             border: 'none',
-            color: '#6ee7b7',
+            color: '#93c5fd',
             fontWeight: 700,
             fontSize: 13,
             marginTop: 10,

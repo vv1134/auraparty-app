@@ -168,7 +168,7 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
   });
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', color: '#fff' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', color: 'var(--text-ink)', background: 'var(--bg-light)' }}>
       <OrnateHeader
         title="Families • Pariwar Hub"
         onBack={onBack}
@@ -177,13 +177,13 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
             onClick={() => setShowCreate((v) => !v)}
             className="ap-tap"
             style={{
-              background: 'rgba(255,255,255,0.12)',
-              border: '1px solid var(--gold-primary)',
+              background: 'var(--accent-royal-soft)',
+              border: '1px solid var(--accent-royal-border)',
               borderRadius: 14,
               padding: '5px 10px',
-              color: 'var(--gold-light)',
+              color: 'var(--accent-royal)',
               fontSize: 11,
-              fontWeight: 800,
+              fontWeight: 700,
               cursor: 'pointer',
             }}
           >
@@ -208,12 +208,15 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
                 flex: 1,
                 padding: '8px 6px',
                 borderRadius: 12,
-                border: '1px solid rgba(245,194,66,0.35)',
-                background: active ? 'var(--gold-primary)' : 'rgba(255,255,255,0.06)',
-                color: active ? '#1c1204' : '#cbd5e1',
-                fontSize: 11,
-                fontWeight: 900,
+                border: active ? '1px solid transparent' : '1px solid var(--border-subtle)',
+                background: active
+                  ? 'linear-gradient(135deg, var(--accent-royal) 0%, var(--accent-royal-deep) 100%)'
+                  : 'var(--surface-card)',
+                color: active ? '#ffffff' : 'var(--text-secondary)',
+                fontSize: 11.5,
+                fontWeight: 700,
                 cursor: 'pointer',
+                boxShadow: active ? '0 4px 12px rgba(37, 99, 235, 0.24)' : 'var(--shadow-card)',
               }}
             >
               {t.label}
@@ -232,36 +235,36 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
             {showCreate ? (
               <form
                 onSubmit={handleCreate}
+                className="card-white"
                 style={{
-                  background: 'linear-gradient(145deg, rgba(46,16,80,0.9), rgba(14,10,28,0.95))',
-                  border: '1.5px solid var(--gold-primary)',
+                  border: '1.5px solid var(--accent-royal-border)',
                   borderRadius: 16,
                   padding: 14,
                   marginBottom: 14,
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <strong style={{ fontSize: 14, color: '#fde047' }}>Create New Family</strong>
-                  <span style={{ fontSize: 11, fontWeight: 800, color: '#6ee7b7' }}>Fee: {creationFee.toLocaleString()} 🪙</span>
+                  <strong style={{ fontSize: 14.5, color: 'var(--text-ink)' }}>Create New Family</strong>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-emerald)' }}>Fee: {creationFee.toLocaleString()} 🪙</span>
                 </div>
-                <div style={{ fontSize: 11, color: '#cbd5e1', marginTop: 4 }}>
+                <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 4 }}>
                   Lv.1 starts with max 50 members. Level up via Family XP &amp; gifts to unlock 75 → 100 → 150 → 200 → 300 slots!
                 </div>
                 <input
-                  className="input-dark"
+                  className="input-sand"
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="Family Name (e.g. Royal Legends)"
                   style={{ margin: '8px 0 6px' }}
                 />
                 <input
-                  className="input-dark"
+                  className="input-sand"
                   value={newBio}
                   onChange={(e) => setNewBio(e.target.value)}
                   placeholder="Family Motto (optional)"
                   style={{ marginBottom: 10 }}
                 />
-                <button type="submit" disabled={busy} className="gold-btn" style={{ width: '100%', padding: 10 }}>
+                <button type="submit" disabled={busy} className="royal-btn" style={{ width: '100%', padding: 10 }}>
                   {busy ? 'Creating...' : `Create Family (${creationFee.toLocaleString()} Coins)`}
                 </button>
               </form>
@@ -272,9 +275,11 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
             <>
               <div
                 style={{
-                  background: 'radial-gradient(circle at top, #1f1147 0%, #0f101d 75%)',
+                  background: 'linear-gradient(135deg, #1e3a8a 0%, #0f172a 100%)',
                   borderRadius: 18,
-                  border: '1.5px solid var(--gold-primary)',
+                  border: '1px solid rgba(255, 255, 255, 0.16)',
+                  boxShadow: 'var(--shadow-card)',
+                  color: '#fff',
                   padding: 16,
                   textAlign: 'center',
                   marginBottom: 12,
@@ -284,12 +289,12 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
                   <AuraIcon name="palace" size={54} />
                 </div>
                 <div style={{ fontSize: 20, fontWeight: 900 }}>{myFamily.name}</div>
-                <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 2 }}>
+                <div style={{ fontSize: 12, color: '#e2e8f0', marginTop: 2 }}>
                   Code: <strong>{myFamily.family_code}</strong> • {myFamily.tierTitle} • Leader: <strong>{myFamily.owner?.name}</strong>
                 </div>
 
                 {/* Member Slot Cap Bar */}
-                <div style={{ marginTop: 10, background: 'rgba(0,0,0,0.28)', borderRadius: 10, padding: 10, textAlign: 'left' }}>
+                <div style={{ marginTop: 10, background: 'rgba(0,0,0,0.3)', borderRadius: 10, padding: 10, textAlign: 'left' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 800, marginBottom: 4 }}>
                     <span>Family Slots (Lv.{myFamily.level})</span>
                     <span style={{ color: myFamily.is_full ? '#f87171' : '#34d399' }}>
@@ -301,14 +306,14 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
                       style={{
                         width: `${Math.min(100, Math.round((myFamily.member_count / Math.max(1, myFamily.max_members)) * 100))}%`,
                         height: '100%',
-                        background: myFamily.is_full ? '#ef4444' : 'linear-gradient(90deg, #a855f7, #fde047)',
+                        background: myFamily.is_full ? '#ef4444' : 'linear-gradient(90deg, #3b82f6, #fde047)',
                       }}
                     />
                   </div>
                 </div>
 
                 {/* Level-Up XP Bar */}
-                <div style={{ marginTop: 8, background: 'rgba(0,0,0,0.28)', borderRadius: 10, padding: 10, textAlign: 'left' }}>
+                <div style={{ marginTop: 8, background: 'rgba(0,0,0,0.3)', borderRadius: 10, padding: 10, textAlign: 'left' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 800, marginBottom: 4 }}>
                     <span style={{ color: '#fde047' }}>Family XP: {Number(myFamily.xp || 0).toLocaleString()}</span>
                     <span style={{ color: '#93c5fd' }}>
@@ -334,16 +339,16 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
               </div>
 
               {/* Daily Family Battle Check-In + Boost Family Level Card */}
-              <div className="card-white" style={{ marginBottom: 14, borderColor: 'rgba(250,204,21,0.45)' }}>
+              <div className="card-white" style={{ marginBottom: 14 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                   <div>
-                    <strong style={{ fontSize: 13, color: '#fde047', display: 'block' }}>Daily Family Battle Check-In</strong>
-                    <div style={{ fontSize: 10.5, color: '#a7f3d0' }}>Free +5,000 XP once every day for your Clan</div>
+                    <strong style={{ fontSize: 13.5, color: 'var(--text-ink)', display: 'block' }}>Daily Family Battle Check-In</strong>
+                    <div style={{ fontSize: 11, color: 'var(--text-emerald)', fontWeight: 600 }}>Free +5,000 XP once every day for your Clan</div>
                   </div>
                   <button
                     disabled={busy || Boolean(myFamily.checkedInToday)}
                     onClick={handleCheckin}
-                    className="gold-btn"
+                    className="royal-btn"
                     style={{
                       padding: '7px 12px',
                       fontSize: 11,
@@ -354,8 +359,8 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
                     {myFamily.checkedInToday ? 'Checked In ✓' : 'Claim +5K XP'}
                   </button>
                 </div>
-                <strong style={{ fontSize: 13, color: '#fde047' }}>Level Up Family & Expand Member Slots</strong>
-                <div style={{ fontSize: 11, color: '#cbd5e1', margin: '4px 0 8px' }}>
+                <strong style={{ fontSize: 13, color: 'var(--text-ink)' }}>Level Up Family &amp; Expand Member Slots</strong>
+                <div style={{ fontSize: 11.5, color: 'var(--text-muted)', margin: '4px 0 8px' }}>
                   Every room gift automatically grants Family XP (1 Coin = 1 XP), or contribute Real Coins below to level up faster:
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
@@ -374,7 +379,7 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
                 </div>
               </div>
 
-              <strong style={{ fontSize: 14, display: 'block', marginBottom: 8 }}>
+              <strong style={{ fontSize: 14, display: 'block', marginBottom: 8, color: 'var(--text-ink)' }}>
                 Members Leaderboard ({myFamily.members?.length || 0}/{myFamily.max_members})
               </strong>
               {(myFamily.members || []).map((m: any) => (
@@ -387,22 +392,25 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
                     gap: 10,
                     padding: 10,
                     borderRadius: 14,
-                    background: 'rgba(255,255,255,0.06)',
+                    background: 'var(--surface-card)',
+                    border: '1px solid var(--border-subtle)',
+                    boxShadow: 'var(--shadow-card)',
                     marginBottom: 8,
+                    color: 'var(--text-ink)',
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <AvatarDisplay avatarUrl={m.avatar_url} size={38} userLevel={m.user_level} />
                     <div>
-                      <div style={{ fontSize: 13, fontWeight: 800 }}>
+                      <div style={{ fontSize: 13, fontWeight: 700 }}>
                         {m.name} {m.role === 'leader' ? '👑' : ''}
                       </div>
-                      <div style={{ fontSize: 10, color: '#94a3b8' }}>
+                      <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
                         UID: {m.custom_uid || m.uid} • Lv.{m.user_level}
                       </div>
                     </div>
                   </div>
-                  <div style={{ fontSize: 12, fontWeight: 900, color: '#fde047' }}>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent-gold)' }}>
                     {Number(m.xp_contributed || 0).toLocaleString()} XP
                   </div>
                 </div>
@@ -417,11 +425,11 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
                     padding: 10,
                     marginTop: 6,
                     borderRadius: 12,
-                    border: '1px solid rgba(248,113,113,0.45)',
-                    background: 'rgba(239,68,68,0.12)',
-                    color: '#fca5a5',
+                    border: '1px solid var(--danger)',
+                    background: 'var(--danger-soft)',
+                    color: 'var(--danger)',
                     fontSize: 12,
-                    fontWeight: 800,
+                    fontWeight: 700,
                     cursor: 'pointer',
                   }}
                 >
@@ -431,7 +439,7 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
 
               {(myFamily.rooms || []).length > 0 ? (
                 <div style={{ marginTop: 14 }}>
-                  <strong style={{ fontSize: 14, display: 'block', marginBottom: 8 }}>Family Rooms</strong>
+                  <strong style={{ fontSize: 14, display: 'block', marginBottom: 8, color: 'var(--text-ink)' }}>Family Rooms</strong>
                   {myFamily.rooms.map((r: any) => (
                     <button
                       key={r.id}
@@ -441,12 +449,13 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
                         display: 'flex',
                         alignItems: 'center',
                         gap: 10,
-                        background: 'rgba(255,255,255,0.06)',
-                        border: '1px solid rgba(255,255,255,0.1)',
+                        background: 'var(--surface-card)',
+                        border: '1px solid var(--border-subtle)',
+                        boxShadow: 'var(--shadow-card)',
                         borderRadius: 14,
                         padding: 10,
                         marginBottom: 8,
-                        color: '#fff',
+                        color: 'var(--text-ink)',
                         textAlign: 'left',
                         cursor: 'pointer',
                       }}
@@ -454,9 +463,9 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
                       <AvatarDisplay avatarUrl={r.logo_url || r.host_avatar} size={42} shape="square" />
                       <div style={{ flex: 1 }}>
                         <div style={{ fontSize: 13, fontWeight: 700 }}>{r.title}</div>
-                        <div style={{ fontSize: 11, color: '#94a3b8' }}>Host: {r.host_name}</div>
+                        <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Host: {r.host_name}</div>
                       </div>
-                      <span style={{ fontSize: 11, color: '#34d399', fontWeight: 700 }}>{r.member_count} live</span>
+                      <span style={{ fontSize: 11, color: 'var(--text-emerald)', fontWeight: 700 }}>{r.member_count} live</span>
                     </button>
                   ))}
                 </div>
@@ -464,20 +473,20 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
             </>
           ) : (
             <div className="card-white" style={{ textAlign: 'center', padding: 18 }}>
-              <div style={{ fontSize: 14, fontWeight: 800, color: '#fde047', marginBottom: 6 }}>
+              <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text-ink)', marginBottom: 6 }}>
                 You haven&apos;t joined a Family yet
               </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginBottom: 12 }}>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 12 }}>
                 Join any Family below or create your own Lv.1 Family (50 slots) for 5,000 Coins!
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
                 <input
-                  className="input-dark"
+                  className="input-sand"
                   value={joinCode}
                   onChange={(e) => setJoinCode(e.target.value)}
                   placeholder="Enter Family Code (e.g. 8888)"
                 />
-                <button disabled={busy} onClick={() => handleJoin()} className="emerald-btn">Join</button>
+                <button disabled={busy} onClick={() => handleJoin()} className="royal-btn">Join</button>
               </div>
             </div>
           )
@@ -486,7 +495,7 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
         {tab === 'all' ? (
           <>
             <input
-              className="input-dark"
+              className="input-sand"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search families by name, leader or code..."
@@ -498,8 +507,9 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
                 <div
                   key={f.id}
                   style={{
-                    background: 'rgba(255,255,255,0.06)',
-                    border: isMine ? '1.5px solid #fde047' : '1px solid rgba(255,255,255,0.1)',
+                    background: 'var(--surface-card)',
+                    border: isMine ? '1.5px solid var(--accent-royal)' : '1px solid var(--border-subtle)',
+                    boxShadow: 'var(--shadow-card)',
                     borderRadius: 16,
                     padding: 12,
                     marginBottom: 10,
@@ -507,31 +517,32 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     gap: 10,
+                    color: 'var(--text-ink)',
                   }}
                 >
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      <strong style={{ fontSize: 14, color: '#fde047' }}>{f.name}</strong>
-                      <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 999, background: 'rgba(168,85,247,0.28)', color: '#e9d5ff', fontWeight: 800 }}>
+                      <strong style={{ fontSize: 14, color: 'var(--text-ink)' }}>{f.name}</strong>
+                      <span style={{ fontSize: 10.5, padding: '1px 7px', borderRadius: 999, background: 'var(--accent-royal-soft)', color: 'var(--accent-royal)', fontWeight: 700 }}>
                         Lv.{f.level}
                       </span>
-                      <span style={{ fontSize: 10, color: '#94a3b8' }}>#{f.family_code}</span>
+                      <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>#{f.family_code}</span>
                     </div>
-                    <div style={{ fontSize: 11, color: '#cbd5e1', marginTop: 3 }}>
+                    <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 3 }}>
                       Leader: {f.owner_name} • {f.member_count}/{f.max_members} Members • {Number(f.xp || 0).toLocaleString()} XP
                     </div>
                   </div>
                   {isMine ? (
-                    <span style={{ fontSize: 11, fontWeight: 900, color: '#34d399', padding: '6px 8px' }}>Joined ✓</span>
+                    <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-emerald)', padding: '6px 8px' }}>Joined ✓</span>
                   ) : f.is_full ? (
-                    <span style={{ fontSize: 10, fontWeight: 800, color: '#f87171', padding: '6px 8px' }}>
+                    <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--danger)', padding: '6px 8px' }}>
                       Full ({f.member_count}/{f.max_members})
                     </span>
                   ) : (
                     <button
                       disabled={busy}
                       onClick={() => handleJoin(f.family_code)}
-                      className="emerald-btn"
+                      className="royal-btn"
                       style={{ padding: '7px 14px', fontSize: 12 }}
                     >
                       Join
@@ -546,8 +557,8 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
         {tab === 'levels' ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div className="card-white" style={{ marginBottom: 4 }}>
-              <strong style={{ fontSize: 14, color: '#fde047' }}>Family Level Capacity Guide</strong>
-              <div style={{ fontSize: 11, color: '#cbd5e1', marginTop: 4 }}>
+              <strong style={{ fontSize: 14, color: 'var(--text-ink)' }}>Family Level Capacity Guide</strong>
+              <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 4 }}>
                 Every Family begins at Lv.1 with 50 maximum members. Earn XP via gifts or coin contributions to unlock higher member limits:
               </div>
             </div>
@@ -560,15 +571,16 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
                   alignItems: 'center',
                   padding: '10px 14px',
                   borderRadius: 14,
-                  background: 'rgba(255,255,255,0.06)',
-                  border: '1px solid rgba(245,194,66,0.28)',
+                  background: 'var(--surface-card)',
+                  border: '1px solid var(--border-subtle)',
+                  boxShadow: 'var(--shadow-card)',
                 }}
               >
                 <div>
-                  <div style={{ fontSize: 13, fontWeight: 900, color: '#fde047' }}>{tier.title}</div>
-                  <div style={{ fontSize: 11, color: '#94a3b8' }}>Requires {tier.minXp.toLocaleString()} Family XP</div>
+                  <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-ink)' }}>{tier.title}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Requires {tier.minXp.toLocaleString()} Family XP</div>
                 </div>
-                <div style={{ fontSize: 14, fontWeight: 900, color: '#34d399' }}>Max {tier.maxMembers}</div>
+                <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text-emerald)' }}>Max {tier.maxMembers}</div>
               </div>
             ))}
           </div>

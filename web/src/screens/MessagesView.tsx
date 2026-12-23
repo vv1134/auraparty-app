@@ -199,7 +199,7 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
     filterCat === 'all' ? notices : notices.filter((n) => (n.category || 'notice') === filterCat);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', color: '#fff', position: 'relative' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', color: 'var(--text-ink)', background: 'var(--bg-light)', position: 'relative' }}>
       <LiveStageCanvas variant="cosmic" density={16} />
       <OrnateHeader
         tabs={[
@@ -224,20 +224,20 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
         <div
           className="shimmer-card"
           style={{
-            background: 'linear-gradient(125deg, rgba(76, 29, 149, 0.78) 0%, rgba(147, 51, 234, 0.45) 55%, rgba(219, 39, 119, 0.38) 100%)',
-            borderRadius: 16,
+            background: 'linear-gradient(125deg, #1d4ed8 0%, #2563eb 58%, #0f172a 100%)',
+            borderRadius: 18,
             padding: '13px 14px',
             textAlign: 'center',
-            border: '1px solid rgba(245, 194, 66, 0.35)',
-            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
+            border: '1px solid rgba(255, 255, 255, 0.16)',
+            boxShadow: '0 12px 26px rgba(37, 99, 235, 0.22)',
             marginBottom: 14,
           }}
         >
-          <div style={{ color: 'var(--gold-light)', fontWeight: 700, fontSize: 15, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}>
+          <div style={{ color: '#ffffff', fontWeight: 700, fontSize: 15.5, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}>
             <AuraIcon name="bell" size={18} />
             <span>Inbox &amp; Live Alerts</span>
           </div>
-          <div style={{ color: '#e9d5ff', fontSize: 11, marginTop: 3 }}>
+          <div style={{ color: 'rgba(226, 232, 240, 0.92)', fontSize: 11.5, marginTop: 3 }}>
             Gift Alerts, Lucky Bags, Game Wins &amp; Direct Messages
           </div>
         </div>
@@ -266,13 +266,13 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
                     }}
                     style={{
                       flexShrink: 0,
-                      padding: '4px 10px',
+                      padding: '5px 11px',
                       borderRadius: 14,
-                      border: `1px solid ${filterCat === f.id ? 'var(--emerald-mid)' : 'var(--divider)'}`,
-                      background: filterCat === f.id ? 'var(--emerald-mid)' : 'rgba(255,255,255,0.08)',
-                      color: filterCat === f.id ? '#fff' : '#cbd5e1',
-                      fontSize: 11,
-                      fontWeight: 800,
+                      border: `1px solid ${filterCat === f.id ? 'transparent' : 'var(--border-subtle)'}`,
+                      background: filterCat === f.id ? 'var(--accent-royal)' : 'var(--surface-card)',
+                      color: filterCat === f.id ? '#fff' : 'var(--text-secondary)',
+                      fontSize: 11.5,
+                      fontWeight: 700,
                       cursor: 'pointer',
                     }}
                   >
@@ -286,9 +286,9 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
                   style={{
                     background: 'none',
                     border: 'none',
-                    color: 'var(--emerald-mid)',
-                    fontSize: 11,
-                    fontWeight: 800,
+                    color: 'var(--accent-royal)',
+                    fontSize: 11.5,
+                    fontWeight: 700,
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: 4,
@@ -310,7 +310,7 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
                 {unreadNotices.length > 0 ? <span style={badgeStyle}>{unreadNotices.length}</span> : null}
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 16, fontWeight: 800 }}>Notifications</div>
+                <div style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--text-ink)' }}>Notifications</div>
                 <div style={{ fontSize: 12, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {notices[0]?.title || 'System notifications, Lucky Bags & Gift Alerts'}
                 </div>
@@ -332,10 +332,11 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
                       key={n.id}
                       onClick={() => markNoticeRead(n)}
                       style={{
-                        background: n.is_read ? 'rgba(255,255,255,0.05)' : 'rgba(245,194,66,0.12)',
+                        background: n.is_read ? 'var(--surface-card)' : 'var(--accent-royal-soft)',
                         borderRadius: 12,
                         padding: 10,
-                        border: `1px solid ${n.is_read ? 'rgba(255,255,255,0.1)' : 'var(--gold-primary)'}`,
+                        border: `1px solid ${n.is_read ? 'var(--border-subtle)' : 'var(--accent-royal-border)'}`,
+                        boxShadow: 'var(--shadow-card)',
                         textAlign: 'left',
                         cursor: 'pointer',
                         display: 'flex',
@@ -345,14 +346,14 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
                       }}
                     >
                       <div style={{ flex: 1 }}>
-                        <div style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>
-                          {!n.is_read ? '🟢 ' : ''}
+                        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-ink)' }}>
+                          {!n.is_read ? '🔵 ' : ''}
                           {n.title}
                         </div>
                         <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>{n.body}</div>
                       </div>
                       {n.action_route ? (
-                        <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--emerald-mid)' }}>Open ›</span>
+                        <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--accent-royal)' }}>Open ›</span>
                       ) : null}
                     </button>
                   ))
@@ -369,7 +370,7 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
                 {records.length > 0 ? <span style={badgeStyle}>{records.length}</span> : null}
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 16, fontWeight: 800 }}>Reward & Ledger Records</div>
+                <div style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--text-ink)' }}>Reward &amp; Ledger Records</div>
                 <div style={{ fontSize: 12, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {records[0]?.note || 'Your verified Coin, Diamond & Gem ledger'}
                 </div>
@@ -381,10 +382,10 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
 
             {conversations.length > 0 ? (
               <div style={{ marginTop: 14 }}>
-                <div style={{ fontSize: 12, fontWeight: 900, color: 'var(--gold-light)', marginBottom: 8 }}>
+                <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-ink)', marginBottom: 8 }}>
                   Direct Messages ({conversations.length})
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {conversations.map((c) => (
                     <div
                       key={c.peer_id}
@@ -392,10 +393,11 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
                         display: 'flex',
                         alignItems: 'center',
                         gap: 10,
-                        background: 'rgba(255,255,255,0.06)',
+                        background: 'var(--surface-card)',
                         borderRadius: 14,
                         padding: '9px 12px',
-                        border: '1px solid rgba(255,255,255,0.1)',
+                        border: '1px solid var(--border-subtle)',
+                        boxShadow: 'var(--shadow-card)',
                       }}
                     >
                       <button
@@ -417,12 +419,12 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
                             user_level: c.peer_level,
                           })
                         }
-                        style={{ flex: 1, minWidth: 0, background: 'none', border: 'none', textAlign: 'left', color: '#fff', padding: 0, cursor: 'pointer' }}
+                        style={{ flex: 1, minWidth: 0, background: 'none', border: 'none', textAlign: 'left', color: 'var(--text-ink)', padding: 0, cursor: 'pointer' }}
                       >
-                        <div style={{ fontSize: 14, fontWeight: 800 }}>
+                        <div style={{ fontSize: 14, fontWeight: 700 }}>
                           <VipName name={c.peer_name} vipLevel={c.peer_vip} uid={c.peer_uid} />
                         </div>
-                        <div style={{ fontSize: 11, color: '#94a3b8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {c.last_content}
                         </div>
                       </button>
@@ -439,8 +441,8 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
                             user_level: c.peer_level,
                           })
                         }
-                        className="gold-btn"
-                        style={{ padding: '4px 10px', fontSize: 11 }}
+                        className="royal-btn"
+                        style={{ padding: '5px 12px', fontSize: 11.5 }}
                       >
                         Chat
                       </button>
@@ -456,15 +458,16 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
                   <div
                     key={r.id}
                     style={{
-                      background: 'var(--sandstone)',
+                      background: 'var(--surface-card)',
                       borderRadius: 12,
                       padding: 10,
-                      border: '1px solid var(--divider)',
+                      border: '1px solid var(--border-subtle)',
+                      boxShadow: 'var(--shadow-card)',
                     }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 800 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 700, color: 'var(--text-ink)' }}>
                       <span>{r.tx_type}</span>
-                      <span style={{ color: r.delta >= 0 ? 'var(--emerald-mid)' : 'var(--danger)' }}>
+                      <span style={{ color: r.delta >= 0 ? 'var(--text-emerald)' : 'var(--danger)' }}>
                         {r.delta >= 0 ? `+${r.delta}` : r.delta} {r.currency}
                       </span>
                     </div>
@@ -476,13 +479,13 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
           </>
         ) : friends.length === 0 ? (
           <div className="card-white ap-page-enter" style={{ textAlign: 'center', padding: 24 }}>
-            <div style={{ display: 'inline-flex', padding: 12, borderRadius: '50%', background: 'rgba(147,51,234,0.2)', color: '#d8b4fe' }}>
+            <div style={{ display: 'inline-flex', padding: 12, borderRadius: '50%', background: 'var(--accent-royal-soft)', color: 'var(--accent-royal)' }}>
               <Users size={26} />
             </div>
-            <div style={{ fontSize: 14.5, fontWeight: 700, color: '#fff', marginTop: 8 }}>
+            <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text-ink)', marginTop: 8 }}>
               No Friends Added Yet
             </div>
-            <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
               Follow users in Party Rooms or Discover to message them directly!
             </div>
           </div>
@@ -496,8 +499,8 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
                   width: 48,
                   height: 48,
                   borderRadius: '50%',
-                  background: 'var(--sandstone)',
-                  border: '1.5px solid var(--gold-primary)',
+                  background: 'var(--surface-muted)',
+                  border: '1.5px solid var(--accent-royal-border)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -512,7 +515,7 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
               <button
                 type="button"
                 onClick={() => onOpenProfile?.(f.id)}
-                style={{ flex: 1, background: 'none', border: 'none', textAlign: 'left', color: 'inherit', padding: 0, cursor: 'pointer' }}
+                style={{ flex: 1, background: 'none', border: 'none', textAlign: 'left', color: 'var(--text-ink)', padding: 0, cursor: 'pointer' }}
               >
                 <div style={{ fontSize: 15.5, fontWeight: 700 }}>
                   <VipName name={f.name} vipLevel={f.vip_level} uid={f.uid} />
@@ -524,16 +527,10 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
               <button
                 type="button"
                 onClick={() => openChatWithPeer(f)}
-                className="ap-tap"
+                className="royal-btn ap-tap"
                 style={{
-                  background: 'var(--gold-primary)',
-                  border: '1px solid rgba(255,255,255,0.65)',
-                  borderRadius: 16,
                   padding: '6px 13px',
                   fontSize: 12,
-                  fontWeight: 800,
-                  color: '#2b1b06',
-                  cursor: 'pointer',
                 }}
               >
                 Chat
@@ -547,7 +544,7 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
       {showPrefs ? (
         <div className="modal-backdrop" onClick={() => setShowPrefs(false)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ margin: '0 0 12px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 7 }}>
+            <h3 style={{ margin: '0 0 12px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 7, color: 'var(--text-ink)' }}>
               <AuraIcon name="bell" size={19} />
               <span>Notification Preferences</span>
             </h3>
@@ -571,6 +568,7 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
                     borderBottom: '1px solid var(--divider)',
                     fontSize: 13,
                     fontWeight: 600,
+                    color: 'var(--text-ink)',
                     cursor: 'pointer',
                   }}
                 >
@@ -591,7 +589,7 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
                 </div>
               );
             })}
-            <button onClick={() => setShowPrefs(false)} className="gold-btn ap-tap" style={{ width: '100%', marginTop: 14 }}>
+            <button onClick={() => setShowPrefs(false)} className="royal-btn ap-tap" style={{ width: '100%', marginTop: 14 }}>
               Done
             </button>
           </div>
@@ -602,7 +600,7 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
         <div className="modal-backdrop bottom" onClick={() => setActivePeer(null)}>
           <div
             className="modal-sheet"
-            style={{ background: '#0b0f22', color: '#fff', height: '72vh', display: 'flex', flexDirection: 'column' }}
+            style={{ height: '72vh', display: 'flex', flexDirection: 'column' }}
             onClick={(e) => e.stopPropagation()}
           >
             <div
@@ -612,6 +610,7 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
                 alignItems: 'center',
                 paddingBottom: 10,
                 borderBottom: '1px solid var(--divider)',
+                color: 'var(--text-ink)',
               }}
             >
               <strong style={{ fontSize: 17 }}>
@@ -619,7 +618,7 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
               </strong>
               <button
                 onClick={() => setActivePeer(null)}
-                style={{ background: 'none', border: 'none', fontSize: 18, cursor: 'pointer' }}
+                style={{ background: 'none', border: 'none', fontSize: 18, color: 'var(--text-muted)', cursor: 'pointer' }}
               >
                 ✕
               </button>
@@ -647,8 +646,8 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
                           padding: '8px 12px',
                           borderRadius: 14,
                           maxWidth: '80%',
-                          background: mine ? 'var(--emerald-mid)' : 'rgba(255,255,255,0.1)',
-                          color: '#fff',
+                          background: mine ? 'var(--accent-royal)' : 'var(--surface-muted)',
+                          color: mine ? '#ffffff' : 'var(--text-ink)',
                           fontSize: 13,
                         }}
                       >
@@ -669,8 +668,8 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
 
             {dmPhoto ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                <img src={dmPhoto} alt="Preview" style={{ width: 44, height: 44, borderRadius: 8, objectFit: 'cover', border: '1px solid #fde047' }} />
-                <button type="button" onClick={() => setDmPhoto('')} style={{ border: 'none', background: 'rgba(239,68,68,0.8)', color: '#fff', borderRadius: 8, padding: '2px 7px', fontSize: 11, cursor: 'pointer' }}>
+                <img src={dmPhoto} alt="Preview" style={{ width: 44, height: 44, borderRadius: 8, objectFit: 'cover', border: '1px solid var(--accent-royal)' }} />
+                <button type="button" onClick={() => setDmPhoto('')} style={{ border: 'none', background: 'rgba(239,68,68,0.85)', color: '#fff', borderRadius: 8, padding: '2px 7px', fontSize: 11, cursor: 'pointer' }}>
                   Remove
                 </button>
               </div>
@@ -682,9 +681,9 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
                   width: 38,
                   height: 38,
                   borderRadius: 12,
-                  background: 'rgba(255,255,255,0.12)',
-                  border: '1px solid rgba(250,204,21,0.45)',
-                  color: '#fde047',
+                  background: 'var(--accent-royal-soft)',
+                  border: '1px solid var(--accent-royal-border)',
+                  color: 'var(--accent-royal)',
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -702,7 +701,7 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
                 onChange={(e) => setDmText(e.target.value)}
                 placeholder="Type message..."
               />
-              <button type="submit" className="emerald-btn">
+              <button type="submit" className="royal-btn">
                 Send
               </button>
             </form>
@@ -722,6 +721,7 @@ const rowBtnStyle: React.CSSProperties = {
   background: 'none',
   border: 'none',
   borderBottom: '1px solid var(--divider)',
+  color: 'var(--text-ink)',
   textAlign: 'left',
   cursor: 'pointer',
 };
@@ -730,8 +730,9 @@ const greenIconStyle: React.CSSProperties = {
   width: 46,
   height: 46,
   borderRadius: '50%',
-  background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.3), rgba(147, 51, 234, 0.35))',
-  border: '1px solid rgba(110, 231, 183, 0.42)',
+  background: 'linear-gradient(135deg, #2563eb, #0ea5e9)',
+  border: 'none',
+  boxShadow: '0 4px 12px rgba(37, 99, 235, 0.25)',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',

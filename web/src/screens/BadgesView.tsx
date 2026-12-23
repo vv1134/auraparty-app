@@ -196,21 +196,24 @@ export function BadgesView({ user, onBack, onRefreshUser, onToast }: BadgesViewP
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--bg-light)', color: 'var(--text-ink)' }}>
       <OrnateHeader title="Badges & Official Merchants" onBack={onBack} />
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, padding: '0 14px 10px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, padding: '10px 14px' }}>
         <button
           onClick={() => setTab('badges')}
           style={{
             padding: '9px',
             borderRadius: 12,
-            border: `1.5px solid ${tab === 'badges' ? 'var(--gold-primary)' : 'rgba(255,255,255,0.14)'}`,
-            background: tab === 'badges' ? 'rgba(245,194,66,0.22)' : 'rgba(255,255,255,0.06)',
-            color: '#fff',
-            fontWeight: 900,
+            border: tab === 'badges' ? '1px solid transparent' : '1px solid var(--border-subtle)',
+            background: tab === 'badges'
+              ? 'linear-gradient(135deg, var(--accent-royal) 0%, var(--accent-royal-deep) 100%)'
+              : 'var(--surface-card)',
+            color: tab === 'badges' ? '#ffffff' : 'var(--text-secondary)',
+            fontWeight: 700,
             fontSize: 12,
             cursor: 'pointer',
+            boxShadow: tab === 'badges' ? '0 4px 12px rgba(37, 99, 235, 0.24)' : 'var(--shadow-card)',
           }}
         >
           Royal Badges ({ownedSet.size})
@@ -220,12 +223,15 @@ export function BadgesView({ user, onBack, onRefreshUser, onToast }: BadgesViewP
           style={{
             padding: '9px',
             borderRadius: 12,
-            border: `1.5px solid ${tab === 'merchants' ? 'var(--gold-primary)' : 'rgba(255,255,255,0.14)'}`,
-            background: tab === 'merchants' ? 'rgba(245,194,66,0.22)' : 'rgba(255,255,255,0.06)',
-            color: '#fff',
-            fontWeight: 900,
+            border: tab === 'merchants' ? '1px solid transparent' : '1px solid var(--border-subtle)',
+            background: tab === 'merchants'
+              ? 'linear-gradient(135deg, var(--accent-royal) 0%, var(--accent-royal-deep) 100%)'
+              : 'var(--surface-card)',
+            color: tab === 'merchants' ? '#ffffff' : 'var(--text-secondary)',
+            fontWeight: 700,
             fontSize: 12,
             cursor: 'pointer',
+            boxShadow: tab === 'merchants' ? '0 4px 12px rgba(37, 99, 235, 0.24)' : 'var(--shadow-card)',
           }}
         >
           Official Merchants ({data?.merchants?.length || 0})
@@ -241,14 +247,14 @@ export function BadgesView({ user, onBack, onRefreshUser, onToast }: BadgesViewP
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div className="card-white" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div>
-                <div style={{ fontSize: 11, color: '#94a3b8' }}>Your Active Time & Equipped Crest</div>
-                <div style={{ fontSize: 14, fontWeight: 900, marginTop: 2 }}>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Your Active Time &amp; Equipped Crest</div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-ink)', marginTop: 2 }}>
                   ⏱️ {data?.activeMinutes || 0} active mins • {data?.equippedBadge ? <BadgeChip badgeId={data.equippedBadge} /> : 'None equipped'}
                 </div>
               </div>
               <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: 10, color: '#94a3b8' }}>Real Coins</div>
-                <div style={{ fontSize: 13, fontWeight: 900, color: '#fde047', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Real Coins</div>
+                <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--accent-gold)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                   <AuraIcon name="coin" size={14} /> {user.coinBalance.toLocaleString()}
                 </div>
               </div>
@@ -268,24 +274,24 @@ export function BadgesView({ user, onBack, onRefreshUser, onToast }: BadgesViewP
                     display: 'flex',
                     alignItems: 'center',
                     gap: 10,
-                    borderColor: owned ? b.color : 'rgba(245,194,66,0.2)',
+                    borderColor: owned ? b.color : 'var(--border-subtle)',
                   }}
                 >
                   <BadgeCrestSvg badgeId={b.id} size={42} />
                   <div style={{ flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      <strong style={{ fontSize: 13 }}>{b.name}</strong>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', color: 'var(--text-ink)' }}>
+                      <strong style={{ fontSize: 13.5 }}>{b.name}</strong>
                       <BadgeChip badgeId={b.id} compact />
                     </div>
-                    <div style={{ fontSize: 11, color: '#cbd5e1', marginTop: 3 }}>{b.desc}</div>
+                    <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 3 }}>{b.desc}</div>
                     {b.autoUnlock ? (
-                      <div style={{ fontSize: 10, color: '#6ee7b7', marginTop: 2 }}>
+                      <div style={{ fontSize: 10.5, color: 'var(--text-emerald)', fontWeight: 600, marginTop: 2 }}>
                         Time Progress: {Math.min(data?.activeMinutes || 0, b.minMinutes)}/{b.minMinutes} mins
                       </div>
                     ) : b.adminOnly ? (
-                      <div style={{ fontSize: 10, color: '#c4b5fd', marginTop: 2 }}>Granted exclusively by Super Admin</div>
+                      <div style={{ fontSize: 10.5, color: 'var(--accent-royal)', fontWeight: 600, marginTop: 2 }}>Granted exclusively by Super Admin</div>
                     ) : (
-                      <div style={{ fontSize: 10, color: '#fde047', marginTop: 2 }}>
+                      <div style={{ fontSize: 10.5, color: 'var(--accent-gold)', fontWeight: 700, marginTop: 2 }}>
                         Application Fee: {b.coinFee.toLocaleString()} Real Coins
                       </div>
                     )}
@@ -295,26 +301,26 @@ export function BadgesView({ user, onBack, onRefreshUser, onToast }: BadgesViewP
                     <button
                       disabled={busyId === b.id}
                       onClick={() => handleEquip(b.id)}
-                      className={equipped ? 'emerald-btn' : 'gold-btn'}
+                      className={equipped ? 'emerald-btn' : 'royal-btn'}
                       style={{ padding: '7px 12px', fontSize: 11 }}
                     >
                       {equipped ? 'Equipped ✓' : 'Equip'}
                     </button>
                   ) : pending ? (
-                    <span style={{ fontSize: 10, fontWeight: 900, color: '#fbbf24', padding: '6px 8px', background: 'rgba(251,191,36,0.16)', borderRadius: 10 }}>
+                    <span style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--accent-gold)', padding: '6px 8px', background: 'var(--accent-gold-bg)', borderRadius: 10 }}>
                       Pending
                     </span>
                   ) : b.autoUnlock ? (
                     <button
                       disabled={!canClaimMilestone || busyId === b.id}
                       onClick={() => handleClaimMilestone(b)}
-                      className="emerald-btn"
+                      className="royal-btn"
                       style={{ padding: '7px 12px', fontSize: 11, opacity: canClaimMilestone ? 1 : 0.45 }}
                     >
                       {canClaimMilestone ? 'Claim' : 'Locked'}
                     </button>
                   ) : b.adminOnly ? (
-                    <span style={{ fontSize: 10, color: '#94a3b8', fontWeight: 700 }}>Admin Only</span>
+                    <span style={{ fontSize: 10.5, color: 'var(--text-muted)', fontWeight: 700 }}>Admin Only</span>
                   ) : (
                     <button
                       disabled={busyId === b.id}
@@ -334,10 +340,10 @@ export function BadgesView({ user, onBack, onRefreshUser, onToast }: BadgesViewP
             {isMerchantOrAdmin ? (
               <>
                 <form onSubmit={handleSaveWhatsApp} className="card-white" style={{ borderColor: '#22c55e' }}>
-                  <strong style={{ fontSize: 13, color: '#86efac', display: 'block', marginBottom: 4 }}>
+                  <strong style={{ fontSize: 13.5, color: 'var(--text-emerald)', display: 'block', marginBottom: 4 }}>
                     Seller WhatsApp Contact {user.whatsappNumber ? '(Saved)' : '(Action Needed!)'}
                   </strong>
-                  <div style={{ fontSize: 11, color: '#cbd5e1', marginBottom: 8 }}>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginBottom: 8 }}>
                     Add your WhatsApp number so coin buyers and Merchants can chat with you directly before purchase.
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>
@@ -354,10 +360,10 @@ export function BadgesView({ user, onBack, onRefreshUser, onToast }: BadgesViewP
                 </form>
 
                 {(isSuperMerchant || user.role === 'super_admin') ? (
-                  <form onSubmit={handleAppointMerchant} className="card-white" style={{ borderColor: '#f59e0b' }}>
+                  <form onSubmit={handleAppointMerchant} className="card-white" style={{ borderColor: 'var(--gold-border)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
                       <BadgeChip badgeId="super_merchant" compact />
-                      <strong style={{ fontSize: 13, color: '#fde047' }}>Super Merchant Desk: Appoint Official Merchant</strong>
+                      <strong style={{ fontSize: 13, color: 'var(--text-ink)' }}>Super Merchant Desk: Appoint Official Merchant</strong>
                     </div>
                     <div style={{ display: 'flex', gap: 8 }}>
                       <input
@@ -366,22 +372,22 @@ export function BadgesView({ user, onBack, onRefreshUser, onToast }: BadgesViewP
                         value={appointUid}
                         onChange={(e) => setAppointUid(e.target.value)}
                       />
-                      <button disabled={busyId === 'appoint'} type="submit" className="gold-btn" style={{ padding: '8px 14px', fontSize: 12 }}>
+                      <button disabled={busyId === 'appoint'} type="submit" className="royal-btn" style={{ padding: '8px 14px', fontSize: 12 }}>
                         Appoint
                       </button>
                     </div>
                   </form>
                 ) : null}
 
-                <form onSubmit={handleMerchantSell} className="card-white" style={{ borderColor: '#f59e0b' }}>
+                <form onSubmit={handleMerchantSell} className="card-white" style={{ borderColor: 'var(--gold-border)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
                     <BadgeChip badgeId={isSuperMerchant ? 'super_merchant' : 'merchant'} />
-                    <strong style={{ fontSize: 13, color: '#fde047' }}>
+                    <strong style={{ fontSize: 13, color: 'var(--text-ink)' }}>
                       {isSuperMerchant ? 'Wholesale / Retail Coin Transfer' : 'Sell / Transfer Real Coins'}
                     </strong>
                   </div>
-                  <div style={{ fontSize: 11, color: '#cbd5e1', marginBottom: 8 }}>
-                    Available Stock: <strong style={{ color: '#fde047' }}>{user.coinBalance.toLocaleString()} Real Coins</strong>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginBottom: 8 }}>
+                    Available Stock: <strong style={{ color: 'var(--accent-gold)' }}>{user.coinBalance.toLocaleString()} Real Coins</strong>
                   </div>
                   <input
                     className="input-sand"
@@ -406,27 +412,27 @@ export function BadgesView({ user, onBack, onRefreshUser, onToast }: BadgesViewP
                       onChange={(e) => setSellNote(e.target.value)}
                     />
                   </div>
-                  <button disabled={busyId === 'sell'} type="submit" className="gold-btn" style={{ width: '100%' }}>
+                  <button disabled={busyId === 'sell'} type="submit" className="royal-btn" style={{ width: '100%' }}>
                     {busyId === 'sell' ? 'Transferring...' : 'Transfer Real Coins Now'}
                   </button>
                 </form>
               </>
             ) : (
-              <div className="card-white" style={{ fontSize: 12, color: '#cbd5e1', lineHeight: 1.5 }}>
-                <strong style={{ color: '#fde047' }}>How to get Real Coins (₹100 = 4,000,000 Coins):</strong>
+              <div className="card-white" style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+                <strong style={{ color: 'var(--text-ink)' }}>How to get Real Coins (₹100 = 4,000,000 Coins):</strong>
                 <br />
-                Share your UID (<strong style={{ color: '#fff' }}>{user.customUid || user.uid}</strong>) with any verified <strong>Official Merchant</strong> below to get Real Coins!
+                Share your UID (<strong style={{ color: 'var(--accent-royal)' }}>{user.customUid || user.uid}</strong>) with any verified <strong>Official Merchant</strong> below to get Real Coins!
                 <br />
                 Want to become an Official Merchant Coin Seller? Apply under the <strong>Royal Badges</strong> tab!
               </div>
             )}
 
             <div className="card-white">
-              <strong style={{ fontSize: 13, color: 'var(--gold-light)', display: 'block', marginBottom: 8 }}>
+              <strong style={{ fontSize: 13.5, color: 'var(--text-ink)', display: 'block', marginBottom: 8 }}>
                 Verified Official Coin Merchants
               </strong>
               {(data?.merchants || []).length === 0 ? (
-                <div style={{ fontSize: 12, color: '#94a3b8' }}>No Official Merchants active yet — Super Admin can grant the Merchant badge anytime.</div>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>No Official Merchants active yet — Super Admin can grant the Merchant badge anytime.</div>
               ) : (
                 data?.merchants.map((m) => (
                   <div
@@ -436,16 +442,16 @@ export function BadgesView({ user, onBack, onRefreshUser, onToast }: BadgesViewP
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       padding: '8px 0',
-                      borderBottom: '1px solid rgba(255,255,255,0.08)',
+                      borderBottom: '1px solid var(--divider)',
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <AvatarDisplay avatarUrl={m.avatar_url} size={36} userLevel={m.user_level} />
                       <div>
-                        <div style={{ fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-ink)', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                           {m.name} <BadgeChip badgeId={m.seller_role || 'merchant'} compact />
                         </div>
-                        <div style={{ fontSize: 11, color: '#94a3b8' }}>
+                        <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                           UID: {m.custom_uid || m.uid} {m.whatsapp_number ? `• ${m.whatsapp_number}` : ''}
                         </div>
                       </div>
@@ -474,7 +480,7 @@ export function BadgesView({ user, onBack, onRefreshUser, onToast }: BadgesViewP
                           navigator.clipboard?.writeText(m.custom_uid || m.uid).catch(() => {});
                           onToast(`Copied UID ${m.custom_uid || m.uid}`);
                         }}
-                        className="emerald-btn"
+                        className="royal-btn"
                         style={{ padding: '5px 10px', fontSize: 11 }}
                       >
                         Copy UID
@@ -487,15 +493,15 @@ export function BadgesView({ user, onBack, onRefreshUser, onToast }: BadgesViewP
 
             {(data?.transfers || []).length > 0 ? (
               <div className="card-white">
-                <strong style={{ fontSize: 13, color: 'var(--gold-light)', display: 'block', marginBottom: 6 }}>
+                <strong style={{ fontSize: 13.5, color: 'var(--text-ink)', display: 'block', marginBottom: 6 }}>
                   Recent Merchant Coin Transfers
                 </strong>
                 {data?.transfers.map((t) => (
-                  <div key={t.id} style={{ fontSize: 11, padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', justifyContent: 'space-between' }}>
+                  <div key={t.id} style={{ fontSize: 11.5, padding: '6px 0', borderBottom: '1px solid var(--divider)', display: 'flex', justifyContent: 'space-between', color: 'var(--text-ink)' }}>
                     <span>
                       <strong>{t.merchant_name}</strong> → <strong>{t.buyer_name}</strong> ({t.buyer_uid})
                     </span>
-                    <strong style={{ color: '#fde047' }}>+{t.coins_amount.toLocaleString()}</strong>
+                    <strong style={{ color: 'var(--accent-gold)' }}>+{t.coins_amount.toLocaleString()}</strong>
                   </div>
                 ))}
               </div>

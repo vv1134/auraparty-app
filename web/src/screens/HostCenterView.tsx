@@ -242,7 +242,7 @@ export function HostCenterView({
 
   if ((loading || error) && !payload) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'linear-gradient(180deg, #3b1768 0%, #0f0f1a 45%)', color: '#fff' }}>
+      <div data-theme="nocturne" style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'linear-gradient(180deg, #172554 0%, #090c14 48%)', color: '#fff' }}>
         <OrnateHeader title="Host Kendra" onBack={onBack} />
         <div className="scroll-area" style={{ padding: '12px 14px 24px' }}>
           {loading ? (
@@ -271,7 +271,7 @@ export function HostCenterView({
     const pctCap = Math.min(100, Math.round((memberCount / Math.max(1, cap)) * 100));
 
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#090910', color: '#fff' }}>
+      <div data-theme="nocturne" style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#090c14', color: '#fff' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'calc(12px + env(safe-area-inset-top, 0px)) 14px 12px' }}>
           <button onClick={() => setView('center')} className="back-btn" style={{ color: '#fff' }}>‹</button>
           <strong style={{ fontSize: 15, color: 'var(--gold-light)' }}>Agency & Salary Hub</strong>
@@ -327,7 +327,7 @@ export function HostCenterView({
             <form
               onSubmit={handleCreateAgency}
               style={{
-                background: 'linear-gradient(145deg, rgba(46,16,80,0.9), rgba(14,10,28,0.95))',
+                background: 'linear-gradient(145deg, rgba(30,58,138,0.65), rgba(15,23,42,0.95))',
                 border: '1.5px solid var(--gold-primary)',
                 borderRadius: 16,
                 padding: 14,
@@ -748,7 +748,7 @@ export function HostCenterView({
               navigator.clipboard?.writeText(agency?.agency_code || '7150').catch(() => {});
               onToast(`Copied Agency Code ${agency?.agency_code || '7150'} to invite Hosts!`);
             }}
-            style={{ background: 'linear-gradient(135deg, #9333ea, #a855f7)', color: '#fff', border: 'none', borderRadius: 999, padding: '11px', fontWeight: 900, fontSize: 12, cursor: 'pointer' }}
+            style={{ background: 'linear-gradient(135deg, #2563eb, #1d4ed8)', color: '#fff', border: 'none', borderRadius: 999, padding: '11px', fontWeight: 900, fontSize: 12, cursor: 'pointer' }}
           >
             Share Code {agency?.agency_code || '7150'}
           </button>
@@ -763,7 +763,7 @@ export function HostCenterView({
     const sessions = (hd.sessions || []).filter((s: any) => s.room_type === roomFilter);
 
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#0e0e18', color: '#fff' }}>
+      <div data-theme="nocturne" style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#090c14', color: '#fff' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'calc(12px + env(safe-area-inset-top, 0px)) 14px 12px' }}>
           <button onClick={() => setView('center')} className="back-btn" style={{ color: '#fff' }}>‹</button>
           <strong style={{ fontSize: 16 }}>Host data</strong>
@@ -778,14 +778,14 @@ export function HostCenterView({
                 💎 {(payload?.myMonthlyHostDiamonds ?? hd.totalXcoins).toLocaleString()}
               </div>
               <div style={{ fontSize: 11, color: '#cbd5e1', display: 'flex', flexDirection: 'column', gap: 5 }}>
-                <span>🟣 Gifts on the Mic: <strong>{hd.sources.giftsOnMic}</strong></span>
+                <span>💠 Gifts on the Mic: <strong>{hd.sources.giftsOnMic}</strong></span>
                 <span>🔵 Gift in LIVE: <strong>{hd.sources.giftInLive}</strong></span>
                 <span>🟢 Others: <strong>{hd.sources.others}</strong></span>
               </div>
             </div>
             <svg width="104" height="104" viewBox="0 0 100 100">
-              <circle cx="50" cy="50" r="34" fill="none" stroke="#312e81" strokeWidth="18" />
-              <circle cx="50" cy="50" r="34" fill="none" stroke="#9333ea" strokeWidth="18" strokeDasharray="140 214" />
+              <circle cx="50" cy="50" r="34" fill="none" stroke="#1e293b" strokeWidth="18" />
+              <circle cx="50" cy="50" r="34" fill="none" stroke="#2563eb" strokeWidth="18" strokeDasharray="140 214" />
               <circle cx="50" cy="50" r="34" fill="none" stroke="#0284c7" strokeWidth="18" strokeDasharray="55 214" strokeDashoffset="-140" />
               <circle cx="50" cy="50" r="34" fill="none" stroke="#10b981" strokeWidth="18" strokeDasharray="24 214" strokeDashoffset="-195" />
             </svg>
@@ -796,7 +796,7 @@ export function HostCenterView({
             <svg width="100%" height="120" viewBox="0 0 300 100">
               <polyline
                 fill="none"
-                stroke="#a855f7"
+                stroke="#3b82f6"
                 strokeWidth="3"
                 points={hd.trend
                   .map((pt: any, i: number) => `${20 + i * 52},${82 - (pt.value / trendMax) * 65}`)
@@ -835,7 +835,7 @@ export function HostCenterView({
                   key={t}
                   onClick={() => setRoomFilter(t)}
                   style={{
-                    background: roomFilter === t ? '#9333ea' : 'rgba(255,255,255,0.1)',
+                    background: roomFilter === t ? '#2563eb' : 'rgba(255,255,255,0.1)',
                     border: 'none',
                     borderRadius: 999,
                     padding: '6px 14px',
@@ -872,7 +872,7 @@ export function HostCenterView({
   const progressPct = Math.min(100, Math.round((hc.progressCurrent / hc.progressTarget) * 100));
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'linear-gradient(180deg, #3b1768 0%, #0f0f1a 45%)', color: '#fff' }}>
+    <div data-theme="nocturne" style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'linear-gradient(180deg, #172554 0%, #090c14 48%)', color: '#fff' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'calc(12px + env(safe-area-inset-top, 0px)) 14px 12px' }}>
         <button onClick={onBack} className="back-btn" style={{ color: '#fff' }}>‹</button>
         <strong style={{ fontSize: 16 }}>Host Kendra</strong>
@@ -882,7 +882,7 @@ export function HostCenterView({
       <div className="scroll-area" style={{ padding: '8px 14px 24px' }}>
         <div
           style={{
-            background: 'linear-gradient(135deg, rgba(124,58,237,0.4), rgba(30,27,75,0.85))',
+            background: 'linear-gradient(135deg, rgba(37,99,235,0.42), rgba(15,23,42,0.92))',
             borderRadius: 18,
             border: '1px solid rgba(255,255,255,0.16)',
             padding: 16,
@@ -912,7 +912,7 @@ export function HostCenterView({
             </span>
             <strong>Lv.{hc.hostLevel}</strong>
           </div>
-          <div style={{ fontSize: 11, color: '#d8b4fe', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          <div style={{ fontSize: 11, color: '#bfdbfe', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             <AuraIcon name="coin" size={13} /> 1-Month Target: 1,00,000 💎 = ₹800 (up to 10M = ₹80,000)
           </div>
         </div>

@@ -121,22 +121,22 @@ export function ErrorRetryCard({
           width: 44,
           height: 44,
           borderRadius: '50%',
-          background: 'rgba(244, 63, 94, 0.14)',
-          border: '1px solid rgba(244, 63, 94, 0.35)',
+          background: 'var(--danger-soft)',
+          border: '1px solid var(--danger)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          color: '#fda4af',
+          color: 'var(--danger)',
         }}
       >
         <WifiOff size={20} />
       </div>
-      <div style={{ fontSize: 14.5, fontWeight: 700, color: '#fff' }}>{title}</div>
-      <div style={{ fontSize: 12, color: '#94a3b8', maxWidth: 260, lineHeight: 1.45 }}>{message}</div>
+      <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text-ink)' }}>{title}</div>
+      <div style={{ fontSize: 12, color: 'var(--text-muted)', maxWidth: 260, lineHeight: 1.45 }}>{message}</div>
       <button
         type="button"
         onClick={onRetry}
-        className="gold-btn ap-tap"
+        className="royal-btn ap-tap"
         style={{
           marginTop: 4,
           padding: '8px 18px',
@@ -171,8 +171,9 @@ export function PartySkeleton() {
               aspectRatio: '1 / 1.06',
               borderRadius: 16,
               overflow: 'hidden',
-              background: 'rgba(255,255,255,0.04)',
-              border: '1px solid rgba(255,255,255,0.08)',
+              background: 'var(--surface-card)',
+              border: '1px solid var(--border-subtle)',
+              boxShadow: 'var(--shadow-card)',
               padding: 10,
               display: 'flex',
               flexDirection: 'column',
@@ -316,7 +317,7 @@ export function RewardsSkeleton() {
 export function ProfileModalSkeleton() {
   return (
     <div style={{ padding: '0 4px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-      <SkeletonBox width={76} height={76} radius="50%" style={{ marginTop: -34, border: '3px solid #0b0e1f' }} />
+      <SkeletonBox width={76} height={76} radius="50%" style={{ marginTop: -34, border: '3px solid var(--surface-card)' }} />
       <SkeletonBox width={150} height={18} radius={8} />
       <div style={{ display: 'flex', gap: 6 }}>
         <SkeletonBox width={54} height={20} radius={999} />

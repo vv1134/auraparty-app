@@ -90,16 +90,16 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--bg-light)', color: 'var(--text-ink)' }}>
       <OrnateHeader title="Wallet" onBack={onBack} />
 
       <div
         style={{
           display: 'flex',
           justifyContent: 'space-around',
-          background: 'rgba(18, 8, 36, 0.84)',
+          background: 'var(--header-bg)',
           backdropFilter: 'blur(16px)',
-          borderBottom: '1px solid rgba(245,194,66,0.22)',
+          borderBottom: '1px solid var(--divider)',
           paddingTop: 8,
           flexShrink: 0,
         }}
@@ -118,11 +118,11 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
                 background: 'none',
                 border: 'none',
                 paddingBottom: 9,
-                minWidth: 92,
+                minWidth: 96,
                 fontSize: 14,
-                fontWeight: active ? 800 : 600,
-                color: active ? 'var(--gold-light)' : '#94a3b8',
-                borderBottom: active ? '3px solid var(--gold-primary)' : '3px solid transparent',
+                fontWeight: active ? 700 : 600,
+                color: active ? 'var(--accent-royal)' : 'var(--text-muted)',
+                borderBottom: active ? '3px solid var(--accent-royal)' : '3px solid transparent',
                 cursor: 'pointer',
               }}
             >
@@ -132,7 +132,7 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
         })}
       </div>
 
-      <div className="scroll-area" style={{ padding: 14, color: '#fff' }}>
+      <div className="scroll-area" style={{ padding: 14, color: 'var(--text-ink)' }}>
         {loadingWallet && !wallet ? (
           <WalletSkeleton />
         ) : walletError && !wallet ? (
@@ -145,10 +145,11 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
           <>
             <div
               style={{
-                borderRadius: 16,
+                borderRadius: 18,
                 padding: '12px 14px',
-                background: 'linear-gradient(90deg, rgba(8,145,178,0.42), rgba(30,58,138,0.45))',
-                border: '1px solid rgba(34,211,238,0.45)',
+                background: 'linear-gradient(120deg, #0e7490 0%, #0369a1 100%)',
+                border: '1px solid rgba(255, 255, 255, 0.16)',
+                boxShadow: '0 10px 24px rgba(3, 105, 161, 0.22)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
@@ -159,11 +160,11 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
                 <AuraIcon name="diamond" size={28} />
                 <div>
-                  <div style={{ fontSize: 16, fontWeight: 900, color: '#ecfeff' }}>
+                  <div style={{ fontSize: 16, fontWeight: 800, color: '#ffffff' }}>
                     {(wallet?.diamondBalance ?? 0).toLocaleString()}{' '}
-                    <span style={{ fontSize: 11, fontWeight: 600, color: '#a5f3fc' }}>Creator Diamonds</span>
+                    <span style={{ fontSize: 11, fontWeight: 600, color: '#bae6fd' }}>Creator Diamonds</span>
                   </div>
-                  <div style={{ fontSize: 10, color: '#cffafe' }}>
+                  <div style={{ fontSize: 10.5, color: '#e0f2fe' }}>
                     5 💎 = 1 Real Coin • 1 💎 = 5 Fun Coins
                   </div>
                 </div>
@@ -187,7 +188,7 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
                     padding: 18,
                     background: 'linear-gradient(135deg, #3b2406 0%, #683e09 55%, #271503 100%)',
                     border: '1px solid rgba(245, 194, 66, 0.55)',
-                    boxShadow: '0 12px 28px rgba(0, 0, 0, 0.45)',
+                    boxShadow: 'var(--shadow-card)',
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
@@ -227,21 +228,21 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
                   </button>
                 </div>
 
-                <div className="card-white" style={{ marginBottom: 12, borderColor: 'rgba(245, 158, 11, 0.45)' }}>
+                <div className="card-white" style={{ marginBottom: 12, borderColor: 'var(--border-subtle)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                    <strong style={{ fontSize: 14, color: 'var(--gold-light)' }}>Official Coin Merchants</strong>
+                    <strong style={{ fontSize: 14.5, color: 'var(--text-ink)' }}>Official Coin Merchants</strong>
                     {onOpenBadges ? (
-                      <button onClick={onOpenBadges} className="gold-btn ap-tap" style={{ padding: '4px 10px', fontSize: 11 }}>
+                      <button onClick={onOpenBadges} className="royal-btn ap-tap" style={{ padding: '5px 11px', fontSize: 11 }}>
                         Open Merchant Desk
                       </button>
                     ) : null}
                   </div>
-                  <p style={{ margin: '0 0 10px', fontSize: 12, color: '#cbd5e1', lineHeight: 1.45 }}>
+                  <p style={{ margin: '0 0 10px', fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
                     Official rate: <strong>₹100 = 4,000,000 Real Coins</strong> (40,000 Coins = ₹1 INR). Buy directly from verified <strong>Official Merchants</strong> — recharges automatically count toward your <strong>VIP 1–10</strong> progression!
                   </p>
 
                   {(wallet?.merchants || []).length === 0 ? (
-                    <div style={{ fontSize: 12, color: '#94a3b8' }}>No Official Merchants listed yet — contact Super Admin or apply for the Official Merchant badge!</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>No Official Merchants listed yet — contact Super Admin or apply for the Official Merchant badge!</div>
                   ) : (
                     wallet?.merchants.map((m) => (
                       <div
@@ -252,16 +253,16 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
                           justifyContent: 'space-between',
                           gap: 8,
                           padding: '9px 0',
-                          borderTop: '1px solid rgba(255,255,255,0.08)',
+                          borderTop: '1px solid var(--divider)',
                         }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
                           <AvatarDisplay avatarUrl={m.avatar_url} size={36} userLevel={m.user_level} />
                           <div style={{ minWidth: 0 }}>
-                            <div style={{ fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-ink)', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                               {m.name} <BadgeChip badgeId={m.seller_role || 'merchant'} compact />
                             </div>
-                            <div style={{ fontSize: 11, color: '#94a3b8' }}>
+                            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                               UID: {m.custom_uid || m.uid} {m.whatsapp_number ? `• ${m.whatsapp_number}` : ''}
                             </div>
                           </div>
@@ -314,6 +315,7 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
                     border: '1px solid rgba(56, 189, 248, 0.45)',
                     color: '#fff',
                     marginBottom: 14,
+                    boxShadow: 'var(--shadow-card)',
                   }}
                 >
                   <div style={{ fontSize: 13, fontWeight: 700, color: '#bae6fd', display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -322,7 +324,7 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
                   <div style={{ fontSize: 32, fontWeight: 900, marginTop: 4 }}>
                     {(wallet?.funCoins ?? 0).toLocaleString()}
                   </div>
-                  <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+                  <div style={{ fontSize: 12, color: '#e0f2fe', marginTop: 4 }}>
                     Separate entertainment balance for practice play across all 10 AuraParty games.
                   </div>
                 </div>
@@ -330,13 +332,13 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
                 {!wallet?.funCoinsClaimed ? (
                   <button
                     onClick={() => onOpenIntegrationModal?.()}
-                    className="gold-btn ap-tap"
+                    className="royal-btn ap-tap"
                     style={{ width: '100%', padding: 12 }}
                   >
                     Claim 1-Time +10,000,000 Fun Coins Bonus
                   </button>
                 ) : (
-                  <div className="card-white" style={{ textAlign: 'center', color: '#6ee7b7', fontWeight: 800, fontSize: 12 }}>
+                  <div className="card-white" style={{ textAlign: 'center', color: 'var(--text-emerald)', fontWeight: 700, fontSize: 12.5 }}>
                     ✓ 1-Time +10,000,000 Fun Coins Welcome Bonus Claimed
                   </div>
                 )}
@@ -349,21 +351,21 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
       {recordsVisible ? (
         <div className="modal-backdrop bottom" onClick={() => setRecordsVisible(false)}>
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '72vh', overflowY: 'auto' }}>
-            <h3 style={{ margin: '0 0 10px' }}>Wallet Audit History</h3>
+            <h3 style={{ margin: '0 0 10px', color: 'var(--text-ink)' }}>Wallet Audit History</h3>
             {loadingRecords ? (
               <ListRowsSkeleton rows={4} />
             ) : ledgerRecords.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: 24, color: '#94a3b8', fontSize: 12.5 }}>
+              <div style={{ textAlign: 'center', padding: 24, color: 'var(--text-muted)', fontSize: 12.5 }}>
                 No wallet transactions yet.
               </div>
             ) : (
               ledgerRecords.map((l) => (
-                <div key={l.id} style={{ padding: '8px 0', borderBottom: '1px solid rgba(255,255,255,0.1)', display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+                <div key={l.id} style={{ padding: '8px 0', borderBottom: '1px solid var(--divider)', display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
                   <div>
-                    <div style={{ fontWeight: 700 }}>{l.note}</div>
-                    <div style={{ fontSize: 10, color: '#94a3b8' }}>{l.tx_type} • {new Date(l.created_at).toLocaleString()}</div>
+                    <div style={{ fontWeight: 700, color: 'var(--text-ink)' }}>{l.note}</div>
+                    <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>{l.tx_type} • {new Date(l.created_at).toLocaleString()}</div>
                   </div>
-                  <strong style={{ color: l.delta >= 0 ? '#34d399' : '#f87171' }}>
+                  <strong style={{ color: l.delta >= 0 ? 'var(--text-emerald)' : 'var(--danger)' }}>
                     {l.delta >= 0 ? `+${l.delta}` : l.delta} {l.currency}
                   </strong>
                 </div>
