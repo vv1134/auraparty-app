@@ -302,7 +302,7 @@ export function ProfileView({
         flexDirection: 'column',
         height: '100%',
         position: 'relative',
-        background: 'var(--bg-light)',
+        background: 'var(--app-bg, var(--bg-light))',
         color: 'var(--text-ink)',
       }}
     >

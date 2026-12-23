@@ -6,8 +6,8 @@ import { SERVER_ROOT } from '../config.mjs';
 export const GITHUB_APK_RAW_URL = 'https://github.com/vv1134/auraparty-app/releases/latest/download/auraparty-app.apk';
 
 export function readReleaseMetadata(repoRoot) {
-  let versionName = '1.0.0';
-  let versionCode = 53;
+  let versionName = '1.0.1';
+  let versionCode = 54;
   let sizeMb = '51.8';
   const metaPath = path.join(repoRoot, 'android', 'india-store-metadata', 'metadata.json');
   try {
@@ -42,8 +42,8 @@ export function readReleaseMetadata(repoRoot) {
  * Shared by Express GET /download and static Netlify build web/public/download/index.html.
  */
 export function renderPlayStoreDownloadHtml({
-  versionName = '1.0.0',
-  versionCode = 53,
+  versionName = '1.0.1',
+  versionCode = 54,
   sizeMb = '51.8',
   apkHref = '/auraparty-app.apk',
   mediaBase = '/download-media',
@@ -740,7 +740,7 @@ export function renderPlayStoreDownloadHtml({
         <h2 class="gp-h2">What&apos;s new</h2>
       </div>
       <p class="gp-body">
-        &bull; Version ${versionName} (${versionCode}) &mdash; v1.0.0 Stable UI Restart: Daylight Pearl Light UI &amp; Instant Nocturne Dark Mode Toggle, Native Shimmer Skeletons, Smooth Sheet Transitions &amp; 1,000,000 Welcome Coins<br />
+        &bull; Version ${versionName} (${versionCode}) &mdash; Upgraded Obsidian-Cobalt Nocturne Dark Mode Backdrop, Crisp Glass Cards, High-DPI Micro-Starlight Canvas, Daylight Pearl Light UI &amp; Instant Light/Dark Toggle<br />
         &bull; Private 2-Seat 1v1 Audio Duo Rooms with optional Passcode &amp; Friend UID invites<br />
         &bull; 100% live human rooms &amp; smoother multi-speaker low-latency voice engine
       </p>

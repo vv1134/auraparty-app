@@ -168,7 +168,7 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
   });
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', color: 'var(--text-ink)', background: 'var(--bg-light)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', color: 'var(--text-ink)', background: 'var(--app-bg, var(--bg-light))' }}>
       <OrnateHeader
         title="Families • Pariwar Hub"
         onBack={onBack}

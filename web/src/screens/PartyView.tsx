@@ -210,7 +210,7 @@ export function PartyView({
   const sortedRooms = [...visibleRooms].sort((a, b) => (Number(Boolean(b.isPkLive)) - Number(Boolean(a.isPkLive))) || ((b.is_featured || 0) - (a.is_featured || 0)));
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', position: 'relative', background: 'var(--bg-light)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', position: 'relative', background: 'var(--app-bg, var(--bg-light))' }}>
       <LiveStageCanvas variant="cosmic" density={20} />
       <OrnateHeader
         tabs={[
@@ -476,7 +476,7 @@ export function PartyView({
                     ? 'Claim +10,000,000 Fun Coins!'
                     : 'Welcome To AuraParty'}
                 </div>
-                <div style={{ fontSize: 11.5, color: 'rgba(226, 232, 240, 0.92)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ fontSize: 11.5, color: 'rgba(226, 232, 240, 0.92)', marginTop: 2, lineHeight: 1.35 }}>
                   Coins: {user.coinBalance.toLocaleString()} • Fun: {(user.funCoins || 0).toLocaleString()} • {formatUserLevelBadge(user.userLevel, user.role, user.uid)}
                 </div>
               </div>

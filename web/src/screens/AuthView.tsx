@@ -201,7 +201,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
     <div
       className="scroll-area"
       style={{
-        background: 'var(--bg-light)',
+        background: 'var(--app-bg, var(--bg-light))',
         padding: 'calc(20px + env(safe-area-inset-top, 0px)) 16px calc(36px + env(safe-area-inset-bottom, 0px))',
         color: 'var(--text-ink)',
         position: 'relative',
@@ -301,7 +301,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
             fontWeight: 700,
           }}
         >
-          v1.0.0 • Stable Edition
+          v1.0.1 • Stable Edition
         </div>
       </div>
 

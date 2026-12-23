@@ -45,7 +45,7 @@ export function RankingsView({ initialTab, onBack, onOpenProfile, onOpenRoom }: 
     tab === 'gift' ? data.giftRanking : tab === 'cp' ? data.cpRanking : data.familyRanking;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--bg-light)', color: 'var(--text-ink)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--app-bg, var(--bg-light))', color: 'var(--text-ink)' }}>
       <OrnateHeader title="Rankings" onBack={onBack} />
 
       <div style={{ display: 'flex', gap: 8, padding: 12 }}>

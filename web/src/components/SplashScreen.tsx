@@ -253,7 +253,7 @@ export function SplashScreen({
             color: 'rgba(254, 240, 184, 0.58)',
           }}
         >
-          STABLE EDITION • v1.0.0
+          STABLE EDITION • v1.0.1
         </div>
       </div>
     </div>

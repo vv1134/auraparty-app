@@ -196,7 +196,7 @@ export function BadgesView({ user, onBack, onRefreshUser, onToast }: BadgesViewP
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--bg-light)', color: 'var(--text-ink)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--app-bg, var(--bg-light))', color: 'var(--text-ink)' }}>
       <OrnateHeader title="Badges & Official Merchants" onBack={onBack} />
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, padding: '10px 14px' }}>

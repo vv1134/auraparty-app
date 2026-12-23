@@ -90,7 +90,7 @@ export function WalletView({ onBack, onRefreshUser, onOpenIntegrationModal, onOp
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--bg-light)', color: 'var(--text-ink)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--app-bg, var(--bg-light))', color: 'var(--text-ink)' }}>
       <OrnateHeader title="Wallet" onBack={onBack} />
 
       <div

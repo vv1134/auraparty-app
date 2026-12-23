@@ -199,7 +199,7 @@ export function MessagesView({ user, onNavigate, onOpenProfile, onStartChat }: M
     filterCat === 'all' ? notices : notices.filter((n) => (n.category || 'notice') === filterCat);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', color: 'var(--text-ink)', background: 'var(--bg-light)', position: 'relative' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', color: 'var(--text-ink)', background: 'var(--app-bg, var(--bg-light))', position: 'relative' }}>
       <LiveStageCanvas variant="cosmic" density={16} />
       <OrnateHeader
         tabs={[

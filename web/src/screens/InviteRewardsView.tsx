@@ -82,7 +82,7 @@ export function InviteRewardsView({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', position: 'relative', color: 'var(--text-ink)', background: 'var(--bg-light)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', position: 'relative', color: 'var(--text-ink)', background: 'var(--app-bg, var(--bg-light))' }}>
       <LiveStageCanvas variant="cosmic" density={16} />
       <OrnateHeader
         title="Invite & Rewards Hub"

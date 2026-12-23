@@ -175,7 +175,7 @@ export function StoreView({
         display: 'flex',
         flexDirection: 'column',
         height: '100%',
-        background: 'var(--bg-light)',
+        background: 'var(--app-bg, var(--bg-light))',
         color: 'var(--text-ink)',
         position: 'relative',
       }}

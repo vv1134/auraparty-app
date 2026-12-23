@@ -179,7 +179,7 @@ export function DiscoverView({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', position: 'relative' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', position: 'relative', background: 'var(--app-bg, var(--bg-light))' }}>
       <LiveStageCanvas variant="cosmic" density={16} />
       <OrnateHeader
         tabs={[

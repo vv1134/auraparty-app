@@ -50,6 +50,10 @@
   --skeleton-shine: #f4f7fd;
   --toast-bg: rgba(15, 23, 42, 0.93);
   --toast-text: #ffffff;
+  --app-bg:
+    radial-gradient(circle at 82% -8%, rgba(37, 99, 235, 0.08) 0%, transparent 45%),
+    radial-gradient(circle at 14% 4%, rgba(217, 155, 24, 0.07) 0%, transparent 40%),
+    linear-gradient(180deg, #f7f9fc 0%, #f1f4fa 100%);
 }
 
 * {
@@ -76,7 +80,9 @@ html, body, #root {
 html[data-theme="nocturne"],
 html[data-theme="emerald"],
 html[data-theme="damask"] {
-  background: radial-gradient(circle at 50% 0%, #162038 0%, #090c14 65%, #05070c 100%);
+  background:
+    radial-gradient(ellipse 90% 45% at 50% 0%, rgba(37, 99, 235, 0.24) 0%, transparent 65%),
+    linear-gradient(180deg, #0f172a 0%, #0b1120 55%, #070b14 100%);
 }
 
 .app-viewport {
@@ -94,10 +100,7 @@ html[data-theme="damask"] {
   height: 100%;
   min-height: 0;
   min-width: 0;
-  background:
-    radial-gradient(circle at 82% -8%, rgba(37, 99, 235, 0.08) 0%, transparent 45%),
-    radial-gradient(circle at 14% 4%, rgba(217, 155, 24, 0.07) 0%, transparent 40%),
-    linear-gradient(180deg, #f7f9fc 0%, #f1f4fa 100%);
+  background: var(--app-bg);
   display: flex;
   flex-direction: column;
   position: relative;
@@ -820,14 +823,14 @@ header {
   --emerald-bright: #16a34a;
   --emerald-glow: #34d399;
 
-  --bg-light: #090c14;
-  --bg-surface: #111726;
-  --surface-card: #131a2c;
-  --surface-muted: #1b243b;
-  --surface-elevated: rgba(18, 24, 40, 0.97);
-  --surface-overlay: rgba(255, 255, 255, 0.06);
-  --border-subtle: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(255, 255, 255, 0.16);
+  --bg-light: #0b101d;
+  --bg-surface: #121a2e;
+  --surface-card: rgba(20, 28, 48, 0.88);
+  --surface-muted: rgba(30, 41, 69, 0.82);
+  --surface-elevated: rgba(18, 25, 43, 0.96);
+  --surface-overlay: rgba(255, 255, 255, 0.05);
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --border-strong: rgba(148, 163, 184, 0.25);
 
   --text-dark: #231604;
   --text-ink: #f8fafc;
@@ -837,22 +840,36 @@ header {
   --text-emerald: #6ee7b7;
   --danger: #f87171;
   --danger-soft: rgba(239, 68, 68, 0.15);
-  --divider: rgba(255, 255, 255, 0.08);
+  --divider: rgba(148, 163, 184, 0.12);
 
-  --header-bg: rgba(13, 17, 29, 0.88);
-  --nav-bg: rgba(11, 15, 26, 0.92);
+  --header-bg: rgba(13, 19, 34, 0.82);
+  --nav-bg: rgba(10, 15, 28, 0.9);
   --input-bg: rgba(255, 255, 255, 0.07);
-  --input-border: rgba(255, 255, 255, 0.16);
-  --shadow-card: 0 12px 30px rgba(0, 0, 0, 0.45);
-  --skeleton-base: rgba(255, 255, 255, 0.05);
-  --skeleton-shine: rgba(255, 255, 255, 0.13);
+  --input-border: rgba(148, 163, 184, 0.22);
+  --shadow-card: 0 12px 28px rgba(2, 6, 23, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --skeleton-base: rgba(148, 163, 184, 0.08);
+  --skeleton-shine: rgba(148, 163, 184, 0.16);
   --toast-bg: rgba(15, 23, 42, 0.95);
   --toast-text: #f8fafc;
+  --app-bg:
+    radial-gradient(ellipse 100% 42% at 50% -4%, rgba(37, 99, 235, 0.26) 0%, rgba(56, 189, 248, 0.08) 44%, transparent 74%),
+    radial-gradient(circle at 88% 26%, rgba(99, 102, 241, 0.13) 0%, transparent 45%),
+    radial-gradient(circle at 12% 76%, rgba(14, 165, 233, 0.09) 0%, transparent 46%),
+    linear-gradient(180deg, #0f172a 0%, #0b1120 48%, #070b14 100%);
 
-  background:
-    radial-gradient(circle at 80% -5%, rgba(37, 99, 235, 0.16) 0%, transparent 45%),
-    linear-gradient(180deg, #0d121f 0%, #080b13 100%);
+  background: var(--app-bg);
   color: var(--text-ink);
+}
+
+.phone-shell[data-theme="nocturne"] .card-white {
+  background: linear-gradient(165deg, rgba(24, 34, 58, 0.88) 0%, rgba(15, 23, 42, 0.92) 100%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.phone-shell[data-theme="nocturne"] .ornate-header {
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
 }
 
 .phone-shell[data-theme="nocturne"] .center-medallion {
@@ -865,7 +882,8 @@ header {
 }
 
 .phone-shell[data-theme="nocturne"] .bottom-nav {
-  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.6);
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.55);
 }
 
 /* Gift, Mic Wave, Shimmer & Stage Animations */
@@ -1272,13 +1290,12 @@ header {
   --skeleton-shine: rgba(255, 232, 163, 0.16);
   --toast-bg: rgba(38, 6, 14, 0.96);
   --toast-text: #fff8e7;
-
-  background-color: #360611;
-  background-image:
-    url('/assets/art/damask_pattern.svg'),
+  --app-bg:
+    url('/assets/art/damask_pattern.svg') 0 0 / 160px 160px,
     radial-gradient(circle at 50% 16%, rgba(162, 24, 50, 0.52) 0%, transparent 62%),
     linear-gradient(180deg, #4f0918 0%, #34050e 58%, #25030a 100%);
-  background-size: 160px 160px, 100% 100%, 100% 100%;
+
+  background: var(--app-bg);
   color: var(--text-ink);
 }
 
@@ -1646,9 +1663,11 @@ header {
   --skeleton-shine: rgba(110, 231, 183, 0.16);
   --toast-bg: rgba(4, 30, 22, 0.96);
   --toast-text: #ecfdf5;
-
-  background: radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.24) 0%, transparent 48%),
+  --app-bg:
+    radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.24) 0%, transparent 48%),
     linear-gradient(180deg, #052e22 0%, #031a15 48%, #020b0b 100%);
+
+  background: var(--app-bg);
   color: var(--text-ink);
 }
 

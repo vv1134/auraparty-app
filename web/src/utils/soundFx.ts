@@ -59,22 +59,6 @@ function installAudioUnlock() {
       if (sharedAudioCtx && sharedAudioCtx.state === 'suspended') {
         sharedAudioCtx.resume().catch(() => {});
       }
-      if (sharedAudioCtx && !coreSfxPreloaded) {
-        coreSfxPreloaded = true;
-        // Preload core vehicle/gift WAVs once after initial gesture, staggered to avoid connection bursts
-        [
-          '/assets/audio/sfx_car_roar.wav',
-          '/assets/audio/sfx_lion_roar.wav',
-          '/assets/audio/sfx_royal_imperial.wav',
-          '/assets/audio/sfx_flower_bloom.wav',
-          '/assets/audio/sfx_rocket_jet.wav',
-          '/assets/audio/sfx_lucky_bag.wav',
-        ].forEach((src, idx) => {
-          window.setTimeout(() => {
-            if (sharedAudioCtx) loadAudioBuffer(src, sharedAudioCtx);
-          }, idx * 220);
-        });
-      }
       if (sharedAudioCtx && sharedAudioCtx.state === 'running') {
         window.removeEventListener('pointerdown', unlock);
         window.removeEventListener('touchstart', unlock);
