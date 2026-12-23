@@ -23,9 +23,9 @@ const STORE_PNG_ITEMS = new Set([
   'vip_frame_9',
   'vip_frame_10',
   'vip_frame_super_admin',
-  'frame_masti_angel_wings',
-  'frame_masti_flame_crown',
-  'frame_masti_sapphire_wings',
+  'frame_aura_angel_wings',
+  'frame_aura_flame_crown',
+  'frame_aura_sapphire_wings',
   'vip_enter_1',
   'vip_enter_2',
   'vip_enter_3',
@@ -50,13 +50,13 @@ const STORE_PNG_ITEMS = new Set([
   'card_phantom_ss',
   'card_abyss_blue',
   'card_velvet_cp',
-  'yari_card_black_gold',
-  'yari_card_blue_tassels',
-  'yari_card_green_tassels',
-  'yari_card_orange_tassels',
-  'yari_card_pink_tassels',
-  'yari_card_purple_tassels',
-  'yari_card_lucky_tassels',
+  'aura_card_black_gold',
+  'aura_card_blue_tassels',
+  'aura_card_green_tassels',
+  'aura_card_orange_tassels',
+  'aura_card_pink_tassels',
+  'aura_card_purple_tassels',
+  'aura_card_lucky_tassels',
   'bubble_hayi_cyan',
   'bubble_royal_gold',
   'bubble_emerald_vip',
@@ -69,19 +69,19 @@ const STORE_PNG_ITEMS = new Set([
   'id_vip_gold_8',
 ]);
 
-const YARI_TASSEL_URL_MAP: Record<string, string> = {
-  yari_card_black_gold: '/assets/yari/tassels/black_gold_tassels.webp',
-  yari_card_blue_tassels: '/assets/yari/tassels/blue_tassels.webp',
-  yari_card_green_tassels: '/assets/yari/tassels/green_tassels.webp',
-  yari_card_orange_tassels: '/assets/yari/tassels/orange_tassels.webp',
-  yari_card_pink_tassels: '/assets/yari/tassels/pink_tassels.webp',
-  yari_card_purple_tassels: '/assets/yari/tassels/purple_tassels.png',
-  yari_card_lucky_tassels: '/assets/yari/tassels/lucky_gift_tassels.webp',
+const AURA_TASSEL_URL_MAP: Record<string, string> = {
+  aura_card_black_gold: '/assets/aura/tassels/black_gold_tassels.webp',
+  aura_card_blue_tassels: '/assets/aura/tassels/blue_tassels.webp',
+  aura_card_green_tassels: '/assets/aura/tassels/green_tassels.webp',
+  aura_card_orange_tassels: '/assets/aura/tassels/orange_tassels.webp',
+  aura_card_pink_tassels: '/assets/aura/tassels/pink_tassels.webp',
+  aura_card_purple_tassels: '/assets/aura/tassels/purple_tassels.png',
+  aura_card_lucky_tassels: '/assets/aura/tassels/lucky_gift_tassels.webp',
 };
 
 const THEME_BACKDROPS: Record<string, string> = {
   theme_imperial_damask: '/assets/art/damask_pattern.svg',
-  theme_yari_palace: '/assets/yari/tassels/yari_room_palace_bg.webp',
+  theme_aura_palace: '/assets/aura/tassels/aura_room_palace_bg.webp',
   theme_royal_empress: '/assets/art/theme_emperor.jpg',
   theme_royal_emperor: '/assets/art/theme_emperor.jpg',
   theme_sunset_highway: '/assets/art/theme_campfire.jpg',
@@ -103,7 +103,7 @@ interface StorePropArtworkProps {
 export function StorePropArtwork({ item, user, large = false }: StorePropArtworkProps) {
   const [imgErr, setImgErr] = useState(false);
 
-  // 1. Circular Frames -> live user photo inside hollow Gemini PNG frame
+  // 1. Circular Frames -> live user photo inside hollow PNG frame
   if (item.category === 'frames') {
     return (
       <div style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -186,13 +186,13 @@ export function StorePropArtwork({ item, user, large = false }: StorePropArtwork
     );
   }
 
-  // 2. Gemini-rendered Hollow Mic Wave Rings -> live pulsing wave over user's avatar
+  // 2. Rendered Hollow Mic Wave Rings -> live pulsing wave over user's avatar
   if (item.category === 'mic_voice' && STORE_PNG_ITEMS.has(item.id) && !imgErr) {
     const ringSize = large ? 128 : 82;
     return (
       <div style={{ position: 'relative', width: ringSize, height: ringSize, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2 }}>
         <img
-          src={YARI_TASSEL_URL_MAP[item.id] || `/assets/store/${item.id}.png`}
+          src={AURA_TASSEL_URL_MAP[item.id] || `/assets/store/${item.id}.png`}
           alt={item.name}
           onError={() => setImgErr(true)}
           className="spin-slow"
@@ -212,7 +212,7 @@ export function StorePropArtwork({ item, user, large = false }: StorePropArtwork
     );
   }
 
-  // 3. Gemini-rendered Chat Bubbles, Chat Info Cards, Entrances & VIP Seal
+  // 3. Rendered Chat Bubbles, Chat Info Cards, Entrances & VIP Seal
   if (STORE_PNG_ITEMS.has(item.id) && !imgErr) {
     const isBubble = item.category === 'chat_bubble';
     const isCard = item.category === 'chat_card';
@@ -227,7 +227,7 @@ export function StorePropArtwork({ item, user, large = false }: StorePropArtwork
     return (
       <div style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%' }}>
         <img
-          src={YARI_TASSEL_URL_MAP[item.id] || `/assets/store/${item.id}.png`}
+          src={AURA_TASSEL_URL_MAP[item.id] || `/assets/store/${item.id}.png`}
           alt={item.name}
           onError={() => setImgErr(true)}
           style={{

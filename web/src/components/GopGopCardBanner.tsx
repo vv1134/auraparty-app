@@ -223,7 +223,7 @@ export function GopGopCardBanner({ uid = '58731334', compact = false, onOpenStor
                 💳 <strong>Card No:</strong> 4532 8901 2345 8888 • <strong>CVC:</strong> 786 (Exclusive to UID {uid})
               </div>
               <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(52,211,153,0.25)' }}>
-                🎁 <strong>Unlimited Gifting &amp; Store (0 Coins Needed):</strong> Unlock VIP 10, Premium Video Entries, Yari Props &amp; Gifts with full Charm/Diamonds for recipients!
+                🎁 <strong>Unlimited Gifting &amp; Store (0 Coins Needed):</strong> Unlock VIP 10, Premium Video Entries, Aura Props &amp; Gifts with full Charm/Diamonds for recipients!
               </div>
             </div>
 

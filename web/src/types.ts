@@ -101,6 +101,8 @@ export interface RoomRow {
   member_count: number;
   heat_score: number;
   room_level?: number;
+  room_mode?: 'party' | 'duo_1v1' | 'video_live' | 'video_pk';
+  likes_count?: number;
   celebrity_seat_enabled?: number;
   mic_mode?: number;
   has_passcode?: number | boolean;
@@ -121,11 +123,21 @@ export interface TopGifter {
 
 export interface RoomPkState {
   active: boolean;
+  mode?: 'team' | 'video_1v1';
   title?: string;
   startsAt?: number;
   endsAt?: number;
   redScore: number;
   blueScore: number;
+  leftVotes?: number;
+  rightVotes?: number;
+  leftUserId?: string;
+  leftName?: string;
+  leftAvatar?: string;
+  rightUserId?: string;
+  rightName?: string;
+  rightAvatar?: string;
+  winnerSide?: 'left' | 'right' | 'draw';
   mvpName?: string;
   lastResult?: string;
 }

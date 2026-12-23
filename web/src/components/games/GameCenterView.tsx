@@ -440,7 +440,7 @@ export function GameCenterView({
                   <AvatarDisplay avatarUrl={s?.avatar_url} size={32} frameId="frame_golden_laurel" reserveFrameSpace />
                   <div style={{ fontSize: 9.5, color: '#fde047', fontWeight: 700, marginTop: 4, display: 'inline-flex', alignItems: 'center', gap: 2 }}>
                     <AuraIcon name="coin" size={10} />
-                    <span>{s ? `${(s.total_won / 1000).toFixed(1)}K` : `${(3 - idx) * 10}K`}</span>
+                    <span>{s ? `${(s.total_won / 1000).toFixed(1)}K` : 'Open'}</span>
                   </div>
                 </div>
               );

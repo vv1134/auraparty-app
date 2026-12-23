@@ -477,7 +477,7 @@ export function FamilyView({ user: _user, onBack, onOpenRoom, onRefreshUser, onT
                 You haven&apos;t joined a Family yet
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 12 }}>
-                Join any Family below or create your own Lv.1 Family (50 slots) for 5,000 Coins!
+                Join any Family below or create your own Lv.1 Family (50 slots) for 3,000,000 Coins!
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
                 <input

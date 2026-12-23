@@ -359,129 +359,195 @@ const TIER_VISUAL: Record<string, { label: string; animName: string; duration: s
   SS: { label: 'SS-TIER SOVEREIGN', animName: 'rocketAscend', duration: '4.6s', accent: '#facc15' },
 };
 
+type ParticleMode =
+  | 'gift_rain'
+  | 'rose_petal_bloom'
+  | 'heart_kiss_shower'
+  | 'treats_sugar_pop'
+  | 'party_disco_eq'
+  | 'prank_splat_burst'
+  | 'sky_pyro_trail'
+  | 'speed_blaze'
+  | 'royal_shower';
+
 function resolveGiftChoreography(
   giftId: string,
   tierAnim: string
-): { anim: string; duration: string; motifLabel: string; particleMode: 'gift_rain' | 'rose_petal_bloom' | 'speed_blaze' | 'royal_shower' } {
-  if (['gift_slipper', 'gift_egg_splat', 'gift_water_splash', 'gift_tomato'].includes(giftId)) {
+): { anim: string; duration: string; motifLabel: string; particleMode: ParticleMode } {
+  const flowerLabels: Record<string, string> = {
+    gift_rose: 'Blooming Red Rose! 🌹',
+    gift_tulip: 'Golden Tulip Breeze! 🌷',
+    gift_hibiscus: 'Tropical Blossom Shower! 🌺',
+    gift_sunflower: 'Radiant Sunburst Bloom! 🌻',
+    gift_bouquet: 'Royal Floral Bouquet! 💐',
+  };
+  if (flowerLabels[giftId]) {
     return {
-      anim: giftId === 'gift_slipper' ? 'prankImpact' : 'splatDrop',
-      duration: '3.1s',
-      motifLabel: giftId === 'gift_slipper' ? 'BOOM! Couture Chappal!' : 'Direct Prank Hit!',
-      particleMode: 'gift_rain',
+      anim: 'flowerBloom',
+      duration: '3.6s',
+      motifLabel: flowerLabels[giftId],
+      particleMode: 'rose_petal_bloom',
     };
   }
-  if (giftId === 'gift_kiss') {
+  const heartLabels: Record<string, string> = {
+    gift_heart: 'Glowing Crystal Heart! ❤️',
+    gift_kiss: 'Flying Velvet Kiss! 💋',
+    gift_teddy: 'Cuddle Teddy Hug! 🧸',
+    gift_aura_cp_ring: 'AURA ETERNAL CP RING! 💍',
+  };
+  if (heartLabels[giftId]) {
     return {
       anim: 'kissBurstFloat',
-      duration: '3.5s',
-      motifLabel: 'Flying Velvet Kiss!',
-      particleMode: 'rose_petal_bloom',
+      duration: giftId === 'gift_aura_cp_ring' ? '4.4s' : '3.6s',
+      motifLabel: heartLabels[giftId],
+      particleMode: 'heart_kiss_shower',
     };
   }
-  if (giftId === 'gift_magic_wand') {
+  const prankLabels: Record<string, string> = {
+    gift_slipper: 'BOOM! Couture Chappal! 🩴',
+    gift_tomato: 'Juicy Tomato Splat! 🍅',
+    gift_water_splash: 'Crystal Splash Drench! 💦',
+    gift_egg_splat: 'Golden Egg Splat! 🥚',
+    gift_pk_gloves: 'KNOCKOUT PK STRIKE! 🥊',
+  };
+  if (prankLabels[giftId]) {
     return {
-      anim: 'magicOrbitSpin',
-      duration: '3.8s',
-      motifLabel: 'Arcane Aura Spell!',
-      particleMode: 'royal_shower',
+      anim: giftId === 'gift_slipper' || giftId === 'gift_pk_gloves' ? 'prankImpact' : 'splatDrop',
+      duration: '3.3s',
+      motifLabel: prankLabels[giftId],
+      particleMode: 'prank_splat_burst',
     };
   }
-  if (giftId === 'gift_lucky_clover') {
+  const treatLabels: Record<string, string> = {
+    gift_candy: 'Sweet Candy Pop! 🍬',
+    gift_lollipop: 'Sugar Swirl Lollipop! 🍭',
+    gift_tea: 'Steaming Chai Cheer! ☕',
+    gift_donut: 'Glazed Donut Delight! 🍩',
+    gift_cupcake: 'Frosted Party Cupcake! 🧁',
+    gift_icecream: 'Cool Sundae Scoop! 🍨',
+    gift_pizza: 'Hot Slice Fiesta! 🍕',
+    gift_cake: 'Celebration Layer Cake! 🎂',
+    gift_feast: 'Royal Banquet Feast! 🍱',
+  };
+  if (treatLabels[giftId]) {
     return {
-      anim: 'flowerBloom',
-      duration: '3.5s',
-      motifLabel: 'Fortune Clover Jackpot!',
-      particleMode: 'royal_shower',
+      anim: 'stageBeatPulse',
+      duration: '3.3s',
+      motifLabel: treatLabels[giftId],
+      particleMode: 'treats_sugar_pop',
     };
   }
-  if (giftId === 'gift_ferris_wheel') {
+  const partyLabels: Record<string, string> = {
+    gift_clap: 'Standing Ovation! 👏',
+    gift_balloon: 'Floating Sky Balloons! 🎈',
+    gift_mic: 'Golden Studio Mic! 🎤',
+    gift_headphones: 'Bass Boost Headphones! 🎧',
+    gift_guitar: 'Rockstar Guitar Solo! 🎸',
+    gift_drum: 'Desi Dholak Beats! 🥁',
+    gift_disco: 'Disco Club Laser! 🪩',
+    gift_confetti: 'Party Confetti Canon! 🎉',
+    gift_ferris_wheel: 'Royal Carnival Wheel! 🎡',
+  };
+  if (partyLabels[giftId]) {
     return {
-      anim: 'ferrisGlowSpin',
-      duration: '4.1s',
-      motifLabel: 'Royal Carnival Wheel!',
-      particleMode: 'speed_blaze',
+      anim: giftId === 'gift_ferris_wheel' ? 'ferrisGlowSpin' : 'stageBeatPulse',
+      duration: giftId === 'gift_ferris_wheel' ? '4.1s' : '3.5s',
+      motifLabel: partyLabels[giftId],
+      particleMode: 'party_disco_eq',
     };
   }
-  if (['gift_rose', 'gift_tulip', 'gift_hibiscus', 'gift_sunflower', 'gift_bouquet', 'gift_heart'].includes(giftId)) {
+  const skyLabels: Record<string, string> = {
+    gift_butterfly: 'Fluttering Morpho Wings! 🦋',
+    gift_dove: 'Peace Dove Gliding! 🕊️',
+    gift_fireworks: 'Midnight Fireworks! 🎆',
+    gift_sparkler: 'Starlight Sparkler! 🎇',
+    gift_magic_wand: 'Arcane Aura Spell! 🪄',
+    gift_chopper: 'VIP Sky Chopper! 🚁',
+    gift_jet: 'Supersonic Private Jet! ✈️',
+    gift_rocket: 'Galactic Apollo Rocket! 🚀',
+    gift_pegasus_wings: 'Celestial Pegasus Ascension! 🦄',
+  };
+  if (skyLabels[giftId]) {
     return {
-      anim: 'flowerBloom',
-      duration: '3.4s',
-      motifLabel: 'Full Screen Blossom!',
-      particleMode: 'rose_petal_bloom',
+      anim:
+        giftId === 'gift_rocket'
+          ? 'rocketAscend'
+          : giftId === 'gift_magic_wand'
+          ? 'magicOrbitSpin'
+          : giftId === 'gift_pegasus_wings'
+          ? 'flowerBloom'
+          : 'skyFlyAcross',
+      duration: '3.9s',
+      motifLabel: skyLabels[giftId],
+      particleMode: giftId === 'gift_pegasus_wings' ? 'rose_petal_bloom' : 'sky_pyro_trail',
     };
   }
-  if (['gift_jet', 'gift_chopper', 'gift_rocket', 'gift_dove', 'gift_butterfly', 'gift_fireworks', 'gift_sparkler', 'gift_balloon'].includes(giftId)) {
-    return {
-      anim: giftId === 'gift_rocket' ? 'rocketAscend' : 'skyFlyAcross',
-      duration: '3.7s',
-      motifLabel: 'Sky Spectacular!',
-      particleMode: 'gift_rain',
-    };
-  }
-  if (['gift_bike', 'gift_sportscar', 'gift_suv', 'gift_yacht', 'gift_cruiser'].includes(giftId)) {
+  const vehicleLabels: Record<string, string> = {
+    gift_bike: 'Superbike Nitro Drift! 🏍️',
+    gift_sportscar: 'Sports Supercar Roar! 🏎️',
+    gift_suv: 'Armored Royal G-Wagon! 🚙',
+    gift_yacht: 'Emerald Luxury Yacht! 🛥️',
+    gift_cruiser: 'Imperial Ocean Cruiser! 🚢',
+  };
+  if (vehicleLabels[giftId]) {
     return {
       anim: 'hypercarDriveIn',
-      duration: '3.8s',
-      motifLabel: 'VIP Grand Arrival!',
-      particleMode: 'speed_blaze',
-    };
-  }
-  if (giftId === 'gift_pk_gloves') {
-    return {
-      anim: 'prankImpact',
-      duration: '3.4s',
-      motifLabel: 'KNOCKOUT PK STRIKE!',
-      particleMode: 'speed_blaze',
-    };
-  }
-  if (giftId === 'gift_pegasus_wings') {
-    return {
-      anim: 'flowerBloom',
-      duration: '4.1s',
-      motifLabel: 'Celestial Pegasus Ascension!',
-      particleMode: 'rose_petal_bloom',
-    };
-  }
-  if (giftId === 'gift_golden_dragon' || giftId === 'gift_treasure_chest' || giftId === 'gift_yari_treasure' || giftId === 'gift_yari_money_tree') {
-    return {
-      anim: 'royalCrownDescend',
-      duration: giftId === 'gift_golden_dragon' ? '4.8s' : '4.2s',
-      motifLabel: giftId === 'gift_golden_dragon' ? 'GOLDEN DRAGON THUNDER!' : giftId === 'gift_yari_money_tree' ? 'YARI MONEY TREE JACKPOT!' : 'ROYAL TREASURE JACKPOT!',
-      particleMode: 'royal_shower',
-    };
-  }
-  if (giftId === 'gift_yari_cp_ring') {
-    return {
-      anim: 'flowerBloom',
-      duration: '4.4s',
-      motifLabel: 'YARI ETERNAL CP RING!',
-      particleMode: 'rose_petal_bloom',
-    };
-  }
-  if (['gift_crown', 'gift_palace', 'gift_castle', 'gift_villa', 'gift_gem', 'gift_ring', 'gift_necklace', 'gift_lion', 'gift_tiger', 'gift_peacock', 'gift_trophy', 'gift_medal', 'gift_diya', 'gift_lantern', 'gift_crescent'].includes(giftId)) {
-    return {
-      anim: 'royalCrownDescend',
       duration: '3.9s',
-      motifLabel: 'Imperial Blessing!',
+      motifLabel: vehicleLabels[giftId],
+      particleMode: 'speed_blaze',
+    };
+  }
+  const royalLabels: Record<string, string> = {
+    gift_lantern: 'Glowing Silk Lantern! 🏮',
+    gift_diya: 'Sacred Golden Diya! 🪔',
+    gift_crescent: 'Moonlit Crescent Blessing! 🌙',
+    gift_peacock: 'Royal Dancing Peacock! 🦚',
+    gift_tiger: 'White Tiger Strike! 🐯',
+    gift_lion: 'Sovereign Golden Lion! 🦁',
+    gift_crown: 'Imperial Crown Coronation! 👑',
+    gift_trophy: 'Champion Gold Trophy! 🏆',
+    gift_medal: 'Honor Victory Medal! 🥇',
+    gift_perfume: 'Crystal Elixir Mist! 🌸',
+    gift_watch: 'Tourbillon Chronometer! ⌚',
+    gift_bag: 'Couture Designer Tote! 👜',
+    gift_gem: 'Radiant Star Diamond! 💎',
+    gift_ring: 'Solitaire Eternity Ring! 💍',
+    gift_necklace: 'Royal Sapphire Collar! 📿',
+    gift_villa: 'Private Cliffside Villa! 🏡',
+    gift_palace: 'Emerald Dome Palace! 🕌',
+    gift_castle: 'Imperial Fortress Castle! 🏰',
+    gift_lucky_clover: 'Fortune Clover Jackpot! 🍀',
+    gift_treasure_chest: 'ROYAL TREASURE JACKPOT! 💰',
+    gift_golden_dragon: 'GOLDEN DRAGON THUNDER! 🐉',
+    gift_aura_red_bag: 'AURA GOLDEN ENVELOPE! 🧧',
+    gift_aura_gift_box: 'AURA SURPRISE BOX! 🎁',
+    gift_aura_lucky_bag: 'AURA FORTUNE POUCH! 💰',
+    gift_aura_treasure: 'AURA TREASURE CHEST! 👑',
+    gift_aura_money_tree: 'AURA MONEY TREE JACKPOT! 🌳',
+  };
+  if (royalLabels[giftId]) {
+    return {
+      anim: giftId === 'gift_lucky_clover' ? 'flowerBloom' : 'royalCrownDescend',
+      duration: giftId === 'gift_golden_dragon' ? '4.8s' : '4.0s',
+      motifLabel: royalLabels[giftId],
       particleMode: 'royal_shower',
     };
   }
   return {
     anim: tierAnim === 'giftPopIn' ? 'stageBeatPulse' : tierAnim,
-    duration: '3.0s',
-    motifLabel: 'Stage Celebration!',
+    duration: '3.2s',
+    motifLabel: 'Stage Celebration! ✨',
     particleMode: 'gift_rain',
   };
 }
 
-const YARI_GIFT_VIDEO_MAP: Record<string, string> = {
-  gift_yari_red_bag: '/assets/yari/effects/money_open_1.mp4',
-  gift_yari_lucky_bag: '/assets/yari/effects/money_open_2.mp4',
-  gift_yari_gift_box: '/assets/yari/effects/money_open_3.mp4',
-  gift_yari_treasure: '/assets/yari/effects/treasure_open_3.mp4',
-  gift_yari_cp_ring: '/assets/yari/effects/bg_cpring_dialog.mp4',
-  gift_yari_money_tree: '/assets/yari/effects/money_tree_level_3.mp4',
+const AURA_GIFT_VIDEO_MAP: Record<string, string> = {
+  gift_aura_red_bag: '/assets/aura/effects/money_open_1.mp4',
+  gift_aura_lucky_bag: '/assets/aura/effects/money_open_2.mp4',
+  gift_aura_gift_box: '/assets/aura/effects/money_open_3.mp4',
+  gift_aura_treasure: '/assets/aura/effects/treasure_open_3.mp4',
+  gift_aura_cp_ring: '/assets/aura/effects/bg_cpring_dialog.mp4',
+  gift_aura_money_tree: '/assets/aura/effects/money_tree_level_3.mp4',
 };
 
 interface VideoStageFxProps {
@@ -489,15 +555,16 @@ interface VideoStageFxProps {
   targetX: number;
   targetY: number;
   palette: string[];
+  mode?: ParticleMode;
   lightning?: boolean;
   intense?: boolean;
 }
 
 /**
- * 60fps HTML5 Canvas video-stage VFX engine adding firework bursts, rotating aurora rays,
- * rising gold coins/petals, and lightning bolts whenever a gift or VIP ride enters the stage.
+ * 60fps HTML5 Canvas stage VFX engine rendering petals, hearts, sugar pops,
+ * disco equalizer beams, prank splashes, pyro trails, speed streaks, and royal showers.
  */
-function VideoStageCanvas({ activeKey, targetX, targetY, palette, lightning, intense }: VideoStageFxProps) {
+function VideoStageCanvas({ activeKey, targetX, targetY, palette, mode = 'royal_shower', lightning, intense }: VideoStageFxProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const paletteKey = palette.join(',');
 
@@ -524,34 +591,59 @@ function VideoStageCanvas({ activeKey, targetX, targetY, palette, lightning, int
       alpha: number;
       decay: number;
       color: string;
-      kind: 'spark' | 'ribbon' | 'coin';
+      kind: 'spark' | 'ribbon' | 'coin' | 'petal' | 'heart' | 'ring' | 'droplet';
       rot: number;
       vrot: number;
+      drift: number;
     };
 
     const sparks: Spark[] = [];
+    const pickKind = (idx: number): Spark['kind'] => {
+      if (mode === 'rose_petal_bloom') return idx % 4 === 0 ? 'spark' : 'petal';
+      if (mode === 'heart_kiss_shower') return idx % 3 === 0 ? 'spark' : 'heart';
+      if (mode === 'treats_sugar_pop') return idx % 3 === 0 ? 'ring' : idx % 2 === 0 ? 'ribbon' : 'spark';
+      if (mode === 'party_disco_eq') return idx % 2 === 0 ? 'ribbon' : 'spark';
+      if (mode === 'prank_splat_burst') return idx % 3 === 0 ? 'ring' : 'droplet';
+      if (mode === 'speed_blaze') return 'ribbon';
+      if (mode === 'sky_pyro_trail') return idx % 4 === 0 ? 'ribbon' : 'spark';
+      return idx % 5 === 0 ? 'coin' : idx % 3 === 0 ? 'ribbon' : 'spark';
+    };
+
     const spawnBurst = (cx: number, cy: number, count: number) => {
       for (let i = 0; i < count; i++) {
         const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
-        const speed = (intense ? 2.4 : 1.7) + Math.random() * (intense ? 5.2 : 3.5);
-        const kind = i % 5 === 0 ? 'coin' : i % 3 === 0 ? 'ribbon' : 'spark';
+        const speed = (intense ? 2.5 : 1.8) + Math.random() * (intense ? 5.2 : 3.6);
+        const kind = pickKind(i);
+        const startX = mode === 'rose_petal_bloom' ? w * Math.random() : cx;
+        const startY =
+          mode === 'rose_petal_bloom'
+            ? Math.random() * h * 0.45
+            : mode === 'heart_kiss_shower'
+            ? Math.min(h - 40, cy + 80 + Math.random() * 80)
+            : cy;
         sparks.push({
-          x: cx,
-          y: cy,
-          vx: Math.cos(ang) * speed,
-          vy: Math.sin(ang) * speed - 0.8,
-          size: kind === 'coin' ? 4.5 + Math.random() * 2.5 : 2.4 + Math.random() * 3.6,
-          alpha: 0.95,
-          decay: 0.011 + Math.random() * 0.012,
+          x: startX,
+          y: startY,
+          vx: mode === 'rose_petal_bloom' ? (Math.random() - 0.5) * 2.2 : Math.cos(ang) * speed,
+          vy:
+            mode === 'rose_petal_bloom'
+              ? 1.1 + Math.random() * 2.1
+              : mode === 'heart_kiss_shower'
+              ? -1.8 - Math.random() * 2.6
+              : Math.sin(ang) * speed - 0.8,
+          size: kind === 'petal' || kind === 'heart' ? 6 + Math.random() * 4.5 : kind === 'coin' ? 4.8 + Math.random() * 2.5 : 3 + Math.random() * 3.8,
+          alpha: 0.96,
+          decay: mode === 'rose_petal_bloom' || mode === 'heart_kiss_shower' ? 0.007 + Math.random() * 0.006 : 0.011 + Math.random() * 0.01,
           color: palette[i % palette.length],
           kind,
           rot: Math.random() * Math.PI * 2,
-          vrot: (Math.random() - 0.5) * 0.18,
+          vrot: (Math.random() - 0.5) * 0.14,
+          drift: Math.random() * Math.PI * 2,
         });
       }
     };
 
-    spawnBurst(targetX, targetY, intense ? 56 : 34);
+    spawnBurst(targetX, targetY, intense ? 64 : 44);
     let burstTick = 0;
     let frame = 0;
     let rafId = 0;
@@ -564,12 +656,12 @@ function VideoStageCanvas({ activeKey, targetX, targetY, palette, lightning, int
       // Rotating celebration spotlight rays around target/stage center
       ctx.save();
       ctx.translate(targetX, targetY);
-      ctx.rotate(frame * 0.012);
-      const rayCount = intense ? 12 : 8;
+      ctx.rotate(frame * (mode === 'party_disco_eq' ? 0.025 : 0.012));
+      const rayCount = mode === 'party_disco_eq' || intense ? 12 : 8;
       for (let r = 0; r < rayCount; r++) {
         ctx.rotate((Math.PI * 2) / rayCount);
         const grad = ctx.createLinearGradient(0, 0, 0, -Math.max(w, h) * 0.65);
-        grad.addColorStop(0, `${palette[r % palette.length]}38`);
+        grad.addColorStop(0, `${palette[r % palette.length]}${mode === 'party_disco_eq' ? '4a' : '38'}`);
         grad.addColorStop(1, 'transparent');
         ctx.fillStyle = grad;
         ctx.beginPath();
@@ -582,12 +674,12 @@ function VideoStageCanvas({ activeKey, targetX, targetY, palette, lightning, int
       }
       ctx.restore();
 
-      // Secondary colorful firework pops across the stage
-      if (burstTick === 24 || (intense && burstTick % 42 === 0 && frame < 200)) {
-        spawnBurst(w * (0.2 + Math.random() * 0.6), h * (0.18 + Math.random() * 0.32), intense ? 36 : 24);
+      // Secondary pops across the stage
+      if (burstTick === 20 || (burstTick % 38 === 0 && frame < 190)) {
+        spawnBurst(w * (0.2 + Math.random() * 0.6), h * (0.18 + Math.random() * 0.34), intense ? 36 : 22);
       }
 
-      // Electric golden/cyan lightning arcs for Masti Dragon & PK Gloves
+      // Electric golden/cyan lightning arcs for Aura Dragon & PK Gloves
       if (lightning && frame % 16 < 5) {
         ctx.save();
         ctx.strokeStyle = frame % 2 === 0 ? '#fde047' : '#38bdf8';
@@ -610,13 +702,17 @@ function VideoStageCanvas({ activeKey, targetX, targetY, palette, lightning, int
       // Particle integration & draw
       for (let i = sparks.length - 1; i >= 0; i--) {
         const p = sparks[i];
-        p.x += p.vx;
+        p.x += p.vx + (p.kind === 'petal' ? Math.sin(frame * 0.08 + p.drift) * 0.9 : 0);
         p.y += p.vy;
-        p.vy += p.kind === 'coin' ? 0.08 : 0.05;
+        if (p.kind === 'heart') {
+          p.vy -= 0.015;
+        } else if (p.kind !== 'petal') {
+          p.vy += p.kind === 'coin' || p.kind === 'droplet' ? 0.09 : 0.045;
+        }
         p.vx *= 0.988;
         p.rot += p.vrot;
         p.alpha -= p.decay;
-        if (p.alpha <= 0.02 || p.y > h + 20) {
+        if (p.alpha <= 0.02 || p.y > h + 24 || p.y < -36) {
           sparks.splice(i, 1);
           continue;
         }
@@ -625,17 +721,40 @@ function VideoStageCanvas({ activeKey, targetX, targetY, palette, lightning, int
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rot);
         ctx.fillStyle = p.color;
+        ctx.strokeStyle = p.color;
         ctx.shadowColor = p.color;
         ctx.shadowBlur = 8;
-        if (p.kind === 'coin') {
+        if (p.kind === 'petal') {
+          ctx.beginPath();
+          ctx.moveTo(0, -p.size);
+          ctx.bezierCurveTo(p.size, -p.size * 0.6, p.size * 0.9, p.size * 0.8, 0, p.size);
+          ctx.bezierCurveTo(-p.size * 0.9, p.size * 0.8, -p.size, -p.size * 0.6, 0, -p.size);
+          ctx.fill();
+        } else if (p.kind === 'heart') {
+          const s = p.size * 0.6;
+          ctx.beginPath();
+          ctx.moveTo(0, s);
+          ctx.bezierCurveTo(s * 1.6, -s * 0.5, s * 1.2, -s * 1.6, 0, -s * 0.5);
+          ctx.bezierCurveTo(-s * 1.2, -s * 1.6, -s * 1.6, -s * 0.5, 0, s);
+          ctx.fill();
+        } else if (p.kind === 'ring') {
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (p.kind === 'droplet') {
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.size * 1.2, p.size * 0.72, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.kind === 'coin') {
           ctx.beginPath();
           ctx.ellipse(0, 0, p.size, p.size * 0.72, 0, 0, Math.PI * 2);
           ctx.fill();
         } else if (p.kind === 'ribbon') {
-          ctx.fillRect(-p.size * 1.4, -p.size * 0.45, p.size * 2.8, p.size * 0.9);
+          ctx.fillRect(-p.size * 1.5, -p.size * 0.45, p.size * 3, p.size * 0.9);
         } else {
           ctx.beginPath();
-          ctx.arc(0, 0, p.size * 0.85, 0, Math.PI * 2);
+          ctx.arc(0, 0, p.size * 0.88, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
@@ -648,7 +767,7 @@ function VideoStageCanvas({ activeKey, targetX, targetY, palette, lightning, int
 
     rafId = window.requestAnimationFrame(render);
     return () => window.cancelAnimationFrame(rafId);
-  }, [activeKey, targetX, targetY, intense, lightning, paletteKey]);
+  }, [activeKey, targetX, targetY, intense, lightning, mode, paletteKey]);
 
   return (
     <canvas
@@ -672,12 +791,21 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent: rawEntranceEven
   const enterErr = Boolean(entranceEvent && failedEnterId === entranceEvent.id);
 
   const stageKey = giftEvent?.id || entranceEvent?.id || '';
-  const stagePalette = giftEvent
-    ? ['gift_pegasus_wings', 'gift_rose', 'gift_kiss'].includes(giftEvent.giftId)
-      ? ['#f472b6', '#fde047', '#ffffff', '#c084fc']
-      : ['gift_golden_dragon', 'gift_treasure_chest', 'gift_pk_gloves'].includes(giftEvent.giftId)
-      ? ['#fde047', '#f97316', '#38bdf8', '#10b981']
-      : ['#facc15', '#34d399', '#f472b6', '#38bdf8']
+  const choreoMeta = giftEvent
+    ? resolveGiftChoreography(giftEvent.giftId, (TIER_VISUAL[giftEvent.tier || 'standard'] || TIER_VISUAL.standard).animName)
+    : null;
+  const stagePalette = choreoMeta
+    ? choreoMeta.particleMode === 'rose_petal_bloom'
+      ? ['#fb7185', '#f43f5e', '#fde047', '#fda4af']
+      : choreoMeta.particleMode === 'heart_kiss_shower'
+      ? ['#ec4899', '#fb7185', '#f43f5e', '#fde047']
+      : choreoMeta.particleMode === 'treats_sugar_pop'
+      ? ['#f472b6', '#38bdf8', '#fde047', '#34d399']
+      : choreoMeta.particleMode === 'party_disco_eq'
+      ? ['#a855f7', '#38bdf8', '#facc15', '#ec4899']
+      : choreoMeta.particleMode === 'prank_splat_burst'
+      ? ['#ef4444', '#38bdf8', '#facc15', '#fb923c']
+      : ['#facc15', '#34d399', '#38bdf8', '#f97316']
     : ['#fde047', '#34d399', '#60a5fa', '#f472b6'];
 
   return (
@@ -696,12 +824,13 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent: rawEntranceEven
           targetX={giftEvent?.targetPoint?.x ?? 195}
           targetY={giftEvent?.targetPoint?.y ?? 260}
           palette={stagePalette}
+          mode={choreoMeta?.particleMode || 'royal_shower'}
           lightning={
             Boolean(giftEvent && ['gift_golden_dragon', 'gift_pk_gloves', 'gift_treasure_chest'].includes(giftEvent.giftId)) ||
             giftEvent?.tier === 'SS'
           }
           intense={Boolean(
-            (giftEvent && (giftEvent.tier === 'S' || giftEvent.tier === 'SS' || giftEvent.giftId.startsWith('gift_masti') || ['gift_golden_dragon', 'gift_pegasus_wings', 'gift_treasure_chest', 'gift_pk_gloves'].includes(giftEvent.giftId))) ||
+            (giftEvent && (giftEvent.tier === 'S' || giftEvent.tier === 'SS' || giftEvent.giftId.startsWith('gift_aura') || ['gift_golden_dragon', 'gift_pegasus_wings', 'gift_treasure_chest', 'gift_pk_gloves'].includes(giftEvent.giftId))) ||
               entranceEvent
           )}
         />
@@ -1162,10 +1291,10 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent: rawEntranceEven
                 <LuxuryGiftArt giftId={giftEvent.giftId} size={heroSize} />
               </div>
 
-              {/* Yari Extracted MP4 Effect Layer (blended transparently over the stage) */}
-              {YARI_GIFT_VIDEO_MAP[giftEvent.giftId] ? (
+              {/* Aura Extracted MP4 Effect Layer (blended transparently over the stage) */}
+              {AURA_GIFT_VIDEO_MAP[giftEvent.giftId] ? (
                 <video
-                  src={YARI_GIFT_VIDEO_MAP[giftEvent.giftId]}
+                  src={AURA_GIFT_VIDEO_MAP[giftEvent.giftId]}
                   autoPlay
                   muted
                   playsInline
@@ -1183,30 +1312,63 @@ export function GiftAnimationOverlay({ giftEvent, entranceEvent: rawEntranceEven
                 />
               ) : null}
 
-              {/* Grand S / SS Showcase Hero (Kept for Hypercars, Dragons, Castles) */}
-              {isGrand ? (
+              {/* Animated Stage Centerpiece Bloom + Motif Tag for ALL 72 Gifts */}
+              <div
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  pointerEvents: 'none',
+                }}
+              >
                 <div
                   style={{
-                    position: 'absolute',
-                    inset: 0,
-                    display: 'flex',
+                    position: 'relative',
+                    animation: `${choreo.anim} ${choreo.duration} cubic-bezier(0.2, 0.85, 0.3, 1) forwards`,
+                    display: 'inline-flex',
+                    flexDirection: 'column',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    pointerEvents: 'none',
                   }}
                 >
                   <div
+                    className="spin-slow"
                     style={{
-                      animation: `${choreo.anim} ${choreo.duration} cubic-bezier(0.2, 0.85, 0.3, 1) forwards`,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
+                      position: 'absolute',
+                      width: isGrand ? 210 : 148,
+                      height: isGrand ? 210 : 148,
+                      borderRadius: '50%',
+                      background: `radial-gradient(circle, ${vis.accent}44 0%, transparent 70%)`,
+                      border: `1.5px dashed ${vis.accent}88`,
+                      pointerEvents: 'none',
+                    }}
+                  />
+                  <LuxuryGiftArt
+                    giftId={giftEvent.giftId}
+                    size={isVehicle ? 190 : isGrand ? 152 : isMedium ? 130 : 112}
+                  />
+                  <span
+                    style={{
+                      marginTop: 6,
+                      padding: '3px 10px',
+                      borderRadius: 999,
+                      background: 'rgba(10,14,28,0.86)',
+                      border: `1px solid ${vis.accent}`,
+                      color: '#fef08a',
+                      fontSize: 10.5,
+                      fontWeight: 900,
+                      letterSpacing: '0.03em',
+                      boxShadow: `0 4px 16px ${vis.accent}55`,
+                      whiteSpace: 'nowrap',
                     }}
                   >
-                    <LuxuryGiftArt giftId={giftEvent.giftId} size={isVehicle ? 190 : 148} />
-                  </div>
+                    {choreo.motifLabel}
+                  </span>
                 </div>
-              ) : null}
+              </div>
 
               {/* Crisp Compact Toast Banner Anchored Near Recipient Side */}
               <div

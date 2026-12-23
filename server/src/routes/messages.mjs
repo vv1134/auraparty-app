@@ -41,9 +41,13 @@ export function createMessagesRouter({ db, requireAuth, notifyUser, uploadsDir }
                 EXISTS(SELECT 1 FROM follows f WHERE f.follower_id = ? AND f.following_id = u.id) AS is_following
          FROM users u
          WHERE u.id != ?
+           AND NOT EXISTS(
+             SELECT 1 FROM user_blocks ub
+             WHERE (ub.blocker_id = ? AND ub.blocked_id = u.id) OR (ub.blocker_id = u.id AND ub.blocked_id = ?)
+           )
          ORDER BY is_following DESC, u.charm_score DESC LIMIT 40`
       )
-      .all(req.user.id, req.user.id);
+      .all(req.user.id, req.user.id, req.user.id, req.user.id);
 
     const conversations = db
       .prepare(
@@ -119,6 +123,14 @@ export function createMessagesRouter({ db, requireAuth, notifyUser, uploadsDir }
     }
     const peer = db.prepare('SELECT id FROM users WHERE id = ?').get(receiverId);
     if (!peer) return res.status(404).json({ error: 'Recipient not found' });
+    const blocked = db
+      .prepare(
+        'SELECT 1 FROM user_blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)'
+      )
+      .get(req.user.id, receiverId, receiverId, req.user.id);
+    if (blocked) {
+      return res.status(403).json({ error: 'Direct messages are blocked between you and this user' });
+    }
 
     let imageUrl = '';
     if (validSticker) {

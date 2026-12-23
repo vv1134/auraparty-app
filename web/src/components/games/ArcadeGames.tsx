@@ -258,7 +258,7 @@ export function ArcadeGameShell({
         {gameId === 'slot_frenzy' && <SlotFrenzyBoard busy={busy} onPlay={() => playRound()} wager={wager} />}
         {gameId === 'chicken_cross' && <ChickenCrossBoard busy={busy} onPlay={(steps) => playRound({ steps })} wager={wager} />}
         {gameId === 'teen_patti' && <TeenPattiBoard busy={busy} onPlay={(pot) => playRound({ pot })} wager={wager} />}
-        {gameId === 'ludo' && <LudoBoard busy={busy} onReward={(didWin) => playRound({ didWin })} />}
+        {gameId === 'ludo' && <LudoBoard busy={busy} onPlay={() => playRound({ mode: 'race' })} wager={wager} />}
       </div>
     </div>
   );
@@ -385,7 +385,7 @@ function LionTigerBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (side:
   const [phase, setPhase] = useState<'idle' | 'dealing' | 'flip_lion' | 'reveal'>('idle');
   const [cards, setCards] = useState<{ lion: number; tiger: number; outcome: string; won: number } | null>(null);
   const [winnerBanner, setWinnerBanner] = useState<{ outcome: 'lion' | 'tiger' | 'tie'; won: number } | null>(null);
-  const [history, setHistory] = useState<Array<'lion' | 'tiger' | 'tie'>>(['lion', 'tiger', 'lion', 'lion', 'tiger']);
+  const [history, setHistory] = useState<Array<'lion' | 'tiger' | 'tie'>>([]);
 
   const deal = async () => {
     if (phase !== 'idle' || busy) return;
@@ -431,34 +431,36 @@ function LionTigerBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (side:
   return (
     <div style={{ ...cardBox, position: 'relative', overflow: 'hidden', border: '2px solid #eab308' }}>
       {/* Live Bead History Row */}
-      <div style={{ display: 'flex', gap: 5, justifyContent: 'center', marginBottom: 12 }}>
-        {history.map((h, i) => (
-          <span
-            key={i}
-            style={{
-              width: 24,
-              height: 24,
-              borderRadius: '50%',
-              background: 'rgba(0,0,0,0.45)',
-              border: `1.5px solid ${h === 'lion' ? '#fde047' : h === 'tiger' ? '#fb923c' : '#c084fc'}`,
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              overflow: 'hidden',
-            }}
-          >
-            {h === 'tie' ? (
-              <span style={{ fontSize: 10, fontWeight: 900, color: '#e9d5ff' }}>TIE</span>
-            ) : (
-              <img
-                src={h === 'lion' ? '/assets/games/sprites/beast_lion_crest.png' : '/assets/games/sprites/beast_tiger_crest.png'}
-                alt={h}
-                style={{ width: 20, height: 20, objectFit: 'contain' }}
-              />
-            )}
-          </span>
-        ))}
-      </div>
+      {history.length > 0 ? (
+        <div style={{ display: 'flex', gap: 5, justifyContent: 'center', marginBottom: 12 }}>
+          {history.map((h, i) => (
+            <span
+              key={i}
+              style={{
+                width: 24,
+                height: 24,
+                borderRadius: '50%',
+                background: 'rgba(0,0,0,0.45)',
+                border: `1.5px solid ${h === 'lion' ? '#fde047' : h === 'tiger' ? '#fb923c' : '#c084fc'}`,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                overflow: 'hidden',
+              }}
+            >
+              {h === 'tie' ? (
+                <span style={{ fontSize: 10, fontWeight: 900, color: '#e9d5ff' }}>TIE</span>
+              ) : (
+                <img
+                  src={h === 'lion' ? '/assets/games/sprites/beast_lion_crest.png' : '/assets/games/sprites/beast_tiger_crest.png'}
+                  alt={h}
+                  style={{ width: 20, height: 20, objectFit: 'contain' }}
+                />
+              )}
+            </span>
+          ))}
+        </div>
+      ) : null}
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', gap: 8, marginBottom: 14 }}>
         <div
@@ -469,7 +471,7 @@ function LionTigerBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (side:
           }}
         >
           <img src="/assets/games/sprites/beast_lion_crest.png" alt="Lion" style={{ width: 48, height: 48, objectFit: 'contain' }} />
-          <div style={{ fontSize: 10, fontWeight: 900, marginTop: 2, color: '#fde047' }}>ROYAL LION (1.95x)</div>
+          <div style={{ fontSize: 10, fontWeight: 900, marginTop: 2, color: '#fde047' }}>ROYAL LION (1.92x)</div>
           <div style={{ marginTop: 6, display: 'flex', justifyContent: 'center' }}>
             {cards && (phase === 'flip_lion' || phase === 'reveal') ? (
               <div style={{ ...playingCardStyle, width: 48, height: 64, background: '#fffbeb', color: '#991b1b', fontSize: 22 }}>
@@ -499,7 +501,7 @@ function LionTigerBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (side:
           }}
         >
           <img src="/assets/games/sprites/beast_tiger_crest.png" alt="Tiger" style={{ width: 48, height: 48, objectFit: 'contain' }} />
-          <div style={{ fontSize: 10, fontWeight: 900, marginTop: 2, color: '#fdba74' }}>ROYAL TIGER (1.95x)</div>
+          <div style={{ fontSize: 10, fontWeight: 900, marginTop: 2, color: '#fdba74' }}>ROYAL TIGER (1.92x)</div>
           <div style={{ marginTop: 6, display: 'flex', justifyContent: 'center' }}>
             {cards && phase === 'reveal' ? (
               <div style={{ ...playingCardStyle, width: 48, height: 64, background: '#fffbeb', color: '#0f172a', fontSize: 22 }}>
@@ -1020,7 +1022,7 @@ function ChickenCrossBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: (s:
   const [chickenLane, setChickenLane] = useState(0);
   const [running, setRunning] = useState(false);
   const [msg, setMsg] = useState('Choose Highway Lanes & tap Dash!');
-  const laneMults = [1.25, 1.65, 2.25, 3.2, 5.0, 9.0];
+  const laneMults = [1.18, 1.5, 1.95, 2.75, 4.0, 7.2];
 
   const runCross = async () => {
     if (running || busy) return;
@@ -1409,14 +1411,14 @@ function TeenPattiBoard({
   );
 }
 
-/* 8. Interactive Ludo Royal Circuit with Gemini Crowned Pawn & Alternating Lion Bot Turns */
-function LudoBoard({ busy, onReward }: { busy: boolean; onReward: (didWin: boolean) => Promise<any> }) {
+/* 8. Interactive Ludo Royal Circuit (Server-Authoritative Dice Race vs Lion Bot) */
+function LudoBoard({ busy, onPlay, wager }: { busy: boolean; onPlay: () => Promise<any>; wager: number }) {
   const [youPos, setYouPos] = useState(0);
   const [botPos, setBotPos] = useState(0);
   const [turn, setTurn] = useState<'you' | 'bot'>('you');
   const [lastDice, setLastDice] = useState<number>(6);
   const [rolling, setRolling] = useState(false);
-  const [msg, setMsg] = useState('Your Turn! Roll Dice to reach Crown Home Step 24 first!');
+  const [msg, setMsg] = useState(`Stake ${wager.toLocaleString()} to race Lion Bot to Step 24! (1.88x Win)`);
   const GOAL = 24;
   const timersRef = useRef<number[]>([]);
   const mountedRef = useRef(true);
@@ -1430,87 +1432,68 @@ function LudoBoard({ busy, onReward }: { busy: boolean; onReward: (didWin: boole
     };
   }, []);
 
-  const schedule = (fn: () => void, ms: number) => {
-    const id = window.setTimeout(() => {
-      if (mountedRef.current) fn();
-    }, ms);
-    timersRef.current.push(id);
+  const clearTimers = () => {
+    for (const id of timersRef.current) window.clearTimeout(id);
+    timersRef.current = [];
   };
 
-  const runBotTurn = (curYouPos: number, curBotPos: number, sixStreak = 0) => {
-    setTurn('bot');
-    setMsg(sixStreak > 0 ? '🤖 Lion Bot got a 6! Bonus roll...' : '⏳ Lion Bot is getting ready to roll...');
-    schedule(() => {
-      setRolling(true);
-      playGameFx('dice');
-      setMsg('🤖 Lion Bot rolling dice...');
-      schedule(async () => {
-        setRolling(false);
-        const botRoll = Math.floor(Math.random() * 6) + 1;
-        setLastDice(botRoll);
-        const nextBot = Math.min(GOAL, curBotPos + botRoll);
-        setBotPos(nextBot);
-        playGameFx('spin');
-
-        if (nextBot >= GOAL) {
-          await onReward(false);
-          if (!mountedRef.current) return;
-          playGameFx('lose');
-          setMsg('🤖 Lion Bot reached Home first! Tap Roll Dice to play again!');
-          setYouPos(0);
-          setBotPos(0);
-          setTurn('you');
-          return;
-        }
-
-        if (botRoll === 6 && sixStreak < 2) {
-          setMsg(`🤖 Lion Bot rolled 6 (Step ${nextBot}/${GOAL}) — Bot bonus roll!`);
-          runBotTurn(curYouPos, nextBot, sixStreak + 1);
-          return;
-        }
-
-        schedule(() => {
-          setTurn('you');
-          setMsg(`🤖 Lion Bot rolled ${botRoll} (Step ${nextBot}/${GOAL}) • Your Turn!`);
-        }, 550);
-      }, 420);
-    }, 650);
-  };
-
-  const rollDice = async () => {
-    if (rolling || busy || turn !== 'you') return;
+  const startRace = async () => {
+    if (rolling || busy) return;
+    clearTimers();
     setRolling(true);
+    setYouPos(0);
+    setBotPos(0);
+    setTurn('you');
     playGameFx('dice');
-    setMsg('🎲 Rolling your dice...');
+    setMsg('🎲 Settling Ludo Race with server & starting dice turns...');
 
-    schedule(async () => {
+    const res = await onPlay();
+    if (!mountedRef.current) return;
+    if (!res) {
       setRolling(false);
-      const youRoll = Math.floor(Math.random() * 6) + 1;
-      setLastDice(youRoll);
-      const nextYou = Math.min(GOAL, youPos + youRoll);
-      setYouPos(nextYou);
-      playGameFx('spin');
+      setMsg('Ready to race Lion Bot to Step 24!');
+      return;
+    }
 
-      if (nextYou >= GOAL) {
-        await onReward(true);
+    const rolls: Array<{ actor: 'you' | 'bot'; roll: number; youPos: number; botPos: number }> =
+      Array.isArray(res.detail?.rolls) && res.detail.rolls.length > 0
+        ? res.detail.rolls
+        : [
+            {
+              actor: res.detail?.won ? 'you' : 'bot',
+              roll: Number(res.detail?.dice || 6),
+              youPos: res.detail?.won ? 24 : 18,
+              botPos: res.detail?.won ? 18 : 24,
+            },
+          ];
+
+    const stepDelay = Math.max(180, Math.min(340, Math.floor(3200 / Math.max(1, rolls.length))));
+    rolls.forEach((entry, idx) => {
+      const tid = window.setTimeout(() => {
         if (!mountedRef.current) return;
-        playGameFx('win');
-        setMsg('👑 YOU REACHED LUDO HOME FIRST! Reward Credited!');
-        setYouPos(0);
-        setBotPos(0);
-        setTurn('you');
-        return;
-      }
+        setTurn(entry.actor);
+        setLastDice(entry.roll);
+        setYouPos(entry.youPos);
+        setBotPos(entry.botPos);
+        playGameFx(entry.roll === 6 ? 'dice' : 'spin');
+        const actorLabel = entry.actor === 'you' ? '👑 You' : '🤖 Lion Bot';
+        setMsg(`${actorLabel} rolled ${entry.roll} → You ${entry.youPos}/${GOAL} • Bot ${entry.botPos}/${GOAL}`);
 
-      if (youRoll === 6) {
-        setMsg(`🎲 You rolled 6! (Step ${nextYou}/${GOAL}) — Bonus Roll, Your Turn!`);
-        setTurn('you');
-        return;
-      }
-
-      setMsg(`You rolled ${youRoll} (Step ${nextYou}/${GOAL}) — Passing turn to Lion Bot...`);
-      runBotTurn(nextYou, botPos, 0);
-    }, 380);
+        if (idx === rolls.length - 1) {
+          const payout = Number(res.payoutAmount || 0);
+          setRolling(false);
+          setTurn('you');
+          if (payout > 0) {
+            playGameFx('win');
+            setMsg(`👑 YOU REACHED HOME FIRST! Won +${payout.toLocaleString()} Coins!`);
+          } else {
+            playGameFx('lose');
+            setMsg('🤖 Lion Bot reached Crown Home first! Tap Race Again!');
+          }
+        }
+      }, (idx + 1) * stepDelay);
+      timersRef.current.push(tid);
+    });
   };
 
   return (
@@ -1529,22 +1512,22 @@ function LudoBoard({ busy, onReward }: { busy: boolean; onReward: (didWin: boole
             textAlign: 'center',
           }}
         >
-          {turn === 'you' ? '🔥 YOU' : 'YOU'} • Step {youPos}/{GOAL}
+          {turn === 'you' && rolling ? '🔥 YOU' : 'YOU'} • Step {youPos}/{GOAL}
         </div>
         <div
           style={{
             flex: 1,
             padding: '5px 10px',
             borderRadius: 12,
-            background: turn === 'bot' ? 'rgba(56,189,248,0.24)' : 'rgba(255,255,255,0.06)',
-            border: turn === 'bot' ? '1.5px solid #38bdf8' : '1px solid rgba(255,255,255,0.14)',
+            background: turn === 'bot' && rolling ? 'rgba(56,189,248,0.24)' : 'rgba(255,255,255,0.06)',
+            border: turn === 'bot' && rolling ? '1.5px solid #38bdf8' : '1px solid rgba(255,255,255,0.14)',
             fontSize: 11,
             fontWeight: 800,
             color: '#fff',
             textAlign: 'center',
           }}
         >
-          {turn === 'bot' ? '⏳ LION BOT' : 'LION BOT'} • Step {botPos}/{GOAL}
+          {turn === 'bot' && rolling ? '⏳ LION BOT' : 'LION BOT'} • Step {botPos}/{GOAL}
         </div>
       </div>
 
@@ -1602,12 +1585,8 @@ function LudoBoard({ busy, onReward }: { busy: boolean; onReward: (didWin: boole
         <span style={{ fontSize: 26, fontWeight: 900, color: '#fde047' }}>{rolling ? '...' : lastDice}</span>
       </div>
       <div style={statusLine}>{msg}</div>
-      <button disabled={rolling || busy || turn !== 'you'} onClick={rollDice} className="gold-btn" style={{ width: '100%', opacity: turn !== 'you' ? 0.55 : 1 }}>
-        {turn !== 'you'
-          ? '⏳ Waiting for Lion Bot...'
-          : rolling
-          ? 'Rolling Ivory Dice...'
-          : '🎲 Your Turn — Roll Dice'}
+      <button disabled={rolling || busy} onClick={startRace} className="gold-btn" style={{ width: '100%' }}>
+        {rolling ? '🎲 Racing to Home Step 24...' : `🎲 Start Ludo Race (${wager.toLocaleString()} Coins)`}
       </button>
     </div>
   );

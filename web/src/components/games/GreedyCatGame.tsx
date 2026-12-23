@@ -73,14 +73,17 @@ export function GreedyCatGame({
     };
   }, [spinning]);
   const [soundOn, setSoundOn] = useState(isSoundEnabled());
-  const [roundNum, setRoundNum] = useState(775820);
+  const computeSyncedRound = () => 775800 + (Math.floor(Date.now() / 18000) % 99999);
+  const computeSyncedCountdown = () => 18 - (Math.floor(Date.now() / 1000) % 18);
+  const [roundNum, setRoundNum] = useState(computeSyncedRound);
 
   const totalWager = Object.values(stakes).reduce((acc, v) => acc + Number(v || 0), 0);
   const availableBalance = useFunWallet ? Number(user.funCoins || 0) : user.coinBalance;
 
   useEffect(() => {
     const id = window.setInterval(() => {
-      setCountdown((prev) => (prev <= 1 ? 18 : prev - 1));
+      setCountdown(computeSyncedCountdown());
+      setRoundNum(computeSyncedRound());
     }, 1000);
     return () => window.clearInterval(id);
   }, []);
@@ -91,7 +94,7 @@ export function GreedyCatGame({
     setLastResult(null);
     setHighlightIdx(0);
     setStakes({});
-    setCountdown(18);
+    setCountdown(computeSyncedCountdown());
   };
 
   useEffect(() => {

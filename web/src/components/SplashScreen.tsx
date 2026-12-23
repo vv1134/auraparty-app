@@ -25,7 +25,7 @@ export function SplashScreen({
         height: '100%',
         minHeight: '100%',
         width: '100%',
-        backgroundColor: '#030d0b',
+        backgroundColor: '#060913',
         color: '#fff',
         overflow: 'hidden',
         display: 'flex',
@@ -58,13 +58,13 @@ export function SplashScreen({
           position: 'absolute',
           inset: 0,
           background:
-            'radial-gradient(circle at 50% 41%, rgba(245,194,66,0.08) 0%, rgba(3,13,11,0.22) 50%, rgba(3,13,11,0.92) 100%)',
+            'radial-gradient(circle at 50% 41%, rgba(250,204,21,0.12) 0%, rgba(15,29,61,0.42) 50%, rgba(6,9,19,0.94) 100%)',
           zIndex: 1,
           pointerEvents: 'none',
         }}
       />
 
-      {/* Breathing glow + precision orbital rings aligned over the 3D Aura Prism */}
+      {/* Breathing glow + precision orbital rings aligned over the redesigned Aura emblem */}
       <div
         className="aura-breathe-glow"
         style={{
@@ -75,7 +75,7 @@ export function SplashScreen({
           height: 220,
           marginLeft: -110,
           borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(245,194,66,0.24) 0%, rgba(16,185,129,0.09) 46%, transparent 72%)',
+          background: 'radial-gradient(circle, rgba(250,204,21,0.28) 0%, rgba(56,189,248,0.12) 46%, transparent 72%)',
           filter: 'blur(18px)',
           zIndex: 1,
           pointerEvents: 'none',
@@ -91,7 +91,7 @@ export function SplashScreen({
           height: 244,
           marginLeft: -122,
           borderRadius: '50%',
-          border: '1px dashed rgba(245, 194, 66, 0.22)',
+          border: '1px dashed rgba(250, 204, 21, 0.28)',
           zIndex: 1,
           pointerEvents: 'none',
         }}
@@ -106,7 +106,7 @@ export function SplashScreen({
           height: 196,
           marginLeft: -98,
           borderRadius: '50%',
-          border: '1px solid rgba(110, 231, 183, 0.16)',
+          border: '1px solid rgba(96, 165, 250, 0.24)',
           zIndex: 1,
           pointerEvents: 'none',
         }}
@@ -253,7 +253,7 @@ export function SplashScreen({
             color: 'rgba(254, 240, 184, 0.58)',
           }}
         >
-          STABLE EDITION • v1.0.1
+          STABLE EDITION • v2.0.0
         </div>
       </div>
     </div>

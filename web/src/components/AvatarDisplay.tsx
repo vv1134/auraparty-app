@@ -58,18 +58,18 @@ const FRAME_LAYOUT: Record<string, { scale: number; cyPct: number }> = {
   vip_frame_9: { scale: 1.94, cyPct: 53 },
   vip_frame_10: { scale: 2.42, cyPct: 54.5 },
   vip_frame_super_admin: { scale: 2.18, cyPct: 52.5 },
-  frame_masti_angel_wings: { scale: 2.39, cyPct: 53.4 },
-  frame_masti_flame_crown: { scale: 2.46, cyPct: 56.3 },
-  frame_masti_sapphire_wings: { scale: 2.62, cyPct: 52.5 },
-  yari_rank_gold: { scale: 1.98, cyPct: 55 },
-  yari_rank_silver: { scale: 1.56, cyPct: 60 },
-  yari_rank_bronze: { scale: 1.56, cyPct: 60 },
-  yari_family_gold: { scale: 1.62, cyPct: 57 },
-  yari_family_azure: { scale: 1.62, cyPct: 57 },
-  yari_family_emerald: { scale: 1.62, cyPct: 57 },
-  yari_cp_left: { scale: 1.92, cyPct: 56 },
-  yari_cp_right: { scale: 1.92, cyPct: 56 },
-  yari_imperial_0: { scale: 1.68, cyPct: 53 },
+  frame_aura_angel_wings: { scale: 2.39, cyPct: 53.4 },
+  frame_aura_flame_crown: { scale: 2.46, cyPct: 56.3 },
+  frame_aura_sapphire_wings: { scale: 2.62, cyPct: 52.5 },
+  aura_rank_gold: { scale: 1.98, cyPct: 55 },
+  aura_rank_silver: { scale: 1.56, cyPct: 60 },
+  aura_rank_bronze: { scale: 1.56, cyPct: 60 },
+  aura_family_gold: { scale: 1.62, cyPct: 57 },
+  aura_family_azure: { scale: 1.62, cyPct: 57 },
+  aura_family_emerald: { scale: 1.62, cyPct: 57 },
+  aura_cp_left: { scale: 1.92, cyPct: 56 },
+  aura_cp_right: { scale: 1.92, cyPct: 56 },
+  aura_imperial_0: { scale: 1.68, cyPct: 53 },
 };
 
 export function getFrameClearance(frameId?: string, size = 44): { top: number; bottom: number; side: number } {
@@ -93,16 +93,16 @@ function resolveDefaultPortrait(avatarUrl?: string | null, fallback?: string): s
   return '/assets/avatars/avatar_prince.jpg';
 }
 
-const YARI_FRAME_URL_MAP: Record<string, string> = {
-  yari_rank_gold: '/assets/yari/frames/yari_rank_gold.png',
-  yari_rank_silver: '/assets/yari/frames/yari_rank_silver.png',
-  yari_rank_bronze: '/assets/yari/frames/yari_rank_bronze.png',
-  yari_family_gold: '/assets/yari/frames/yari_family_gold.png',
-  yari_family_azure: '/assets/yari/frames/yari_family_azure.png',
-  yari_family_emerald: '/assets/yari/frames/yari_family_emerald.png',
-  yari_cp_left: '/assets/yari/frames/yari_cp_left.png',
-  yari_cp_right: '/assets/yari/frames/yari_cp_right.png',
-  yari_imperial_0: '/assets/yari/frames/yari_imperial_0.png',
+const AURA_FRAME_URL_MAP: Record<string, string> = {
+  aura_rank_gold: '/assets/aura/frames/aura_rank_gold.png',
+  aura_rank_silver: '/assets/aura/frames/aura_rank_silver.png',
+  aura_rank_bronze: '/assets/aura/frames/aura_rank_bronze.png',
+  aura_family_gold: '/assets/aura/frames/aura_family_gold.png',
+  aura_family_azure: '/assets/aura/frames/aura_family_azure.png',
+  aura_family_emerald: '/assets/aura/frames/aura_family_emerald.png',
+  aura_cp_left: '/assets/aura/frames/aura_cp_left.png',
+  aura_cp_right: '/assets/aura/frames/aura_cp_right.png',
+  aura_imperial_0: '/assets/aura/frames/aura_imperial_0.png',
 };
 
 const STORE_FRAME_IMAGES = new Set([
@@ -124,18 +124,18 @@ const STORE_FRAME_IMAGES = new Set([
   'vip_frame_9',
   'vip_frame_10',
   'vip_frame_super_admin',
-  'frame_masti_angel_wings',
-  'frame_masti_flame_crown',
-  'frame_masti_sapphire_wings',
-  'yari_rank_gold',
-  'yari_rank_silver',
-  'yari_rank_bronze',
-  'yari_family_gold',
-  'yari_family_azure',
-  'yari_family_emerald',
-  'yari_cp_left',
-  'yari_cp_right',
-  'yari_imperial_0',
+  'frame_aura_angel_wings',
+  'frame_aura_flame_crown',
+  'frame_aura_sapphire_wings',
+  'aura_rank_gold',
+  'aura_rank_silver',
+  'aura_rank_bronze',
+  'aura_family_gold',
+  'aura_family_azure',
+  'aura_family_emerald',
+  'aura_cp_left',
+  'aura_cp_right',
+  'aura_imperial_0',
 ]);
 
 const STORE_MIC_WAVE_IMAGES = new Set([
@@ -579,7 +579,7 @@ export function AvatarDisplay({
           const framePx = Math.round(size * 0.9 * lay.scale);
           return (
             <img
-              src={(frameId && YARI_FRAME_URL_MAP[frameId]) || `/assets/store/${frameId}.png`}
+              src={(frameId && AURA_FRAME_URL_MAP[frameId]) || `/assets/store/${frameId}.png`}
               alt=""
               onError={() => setFrameImgErr(true)}
               style={{

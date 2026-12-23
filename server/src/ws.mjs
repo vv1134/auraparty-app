@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { WebSocketServer } from 'ws';
+import { finishHostSession } from './db.mjs';
 import { verifyToken } from './auth.mjs';
 import { ANIMATED_STICKERS, QUIZ_BANK, WORD_PUZZLES } from './config.mjs';
 import { recomputeRoomLevel } from './db.mjs';
@@ -41,6 +42,8 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
   const roomRecentEntrances = new Map(); // `${roomId}:${userId}` -> timestampMs to stop duplicate vehicle replays
   const roomVideoStates = new Map(); // roomId -> { active, videoId, title, updatedBy, updatedAt }
   const roomMusicStates = new Map(); // roomId -> { active, audioUrl, title, isPlaying, basePositionSec, updatedAtMs, djId, djName }
+  const pkTimers = new Map(); // roomId -> Timeout handle
+  const pkVoteCooldowns = new Map(); // `${roomId}:${userId}` -> timestampMs
 
   function parseRoomVideoSource(raw) {
     const rawStr = String(raw || '').trim();
@@ -158,7 +161,23 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
         },
         word: { active: false, index: 0, puzzle: null, winnerName: null },
         party: {
-          teamPk: { active: false, title: 'Team PK Battle', endsAt: 0, redScore: 0, blueScore: 0 },
+          teamPk: {
+            active: false,
+            mode: 'team',
+            title: 'Aura PK Battle',
+            startsAt: 0,
+            endsAt: 0,
+            redScore: 0,
+            blueScore: 0,
+            leftVotes: 0,
+            rightVotes: 0,
+            leftUserId: '',
+            leftName: '',
+            leftAvatar: '',
+            rightUserId: '',
+            rightName: '',
+            rightAvatar: '',
+          },
           vote: { active: false, question: '', options: [], counts: [], voters: {} },
           lastLuckyNumber: null,
           lastSuperWinner: null,
@@ -167,6 +186,246 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
       });
     }
     return roomGames.get(roomId);
+  }
+
+  function clearRoomPkTimer(roomId) {
+    const t = pkTimers.get(roomId);
+    if (t) {
+      clearTimeout(t);
+      pkTimers.delete(roomId);
+    }
+  }
+
+  function finalizeRoomPk(roomId, actorUserId = '') {
+    clearRoomPkTimer(roomId);
+    const games = roomGames.get(roomId);
+    const curPk = games?.party?.teamPk;
+    if (!curPk || !curPk.active) return curPk || null;
+    const red = Number(curPk.redScore || 0);
+    const blue = Number(curPk.blueScore || 0);
+    const isVideo = curPk.mode === 'video_1v1';
+    const leftLabel = isVideo ? curPk.leftName || 'Left Challenger' : 'RED TEAM';
+    const rightLabel = isVideo ? curPk.rightName || 'Right Challenger' : 'BLUE TEAM';
+    const winnerSide = red === blue ? 'draw' : red > blue ? 'left' : 'right';
+    const winText =
+      winnerSide === 'draw'
+        ? `🤝 PK Battle Ended in a DRAW (${red.toLocaleString()} vs ${blue.toLocaleString()})!`
+        : winnerSide === 'left'
+        ? `🏆 ${leftLabel} WINS PK Battle (${red.toLocaleString()} vs ${blue.toLocaleString()})!`
+        : `🏆 ${rightLabel} WINS PK Battle (${blue.toLocaleString()} vs ${red.toLocaleString()})!`;
+    games.party.teamPk = {
+      ...curPk,
+      active: false,
+      endsAt: 0,
+      redScore: red,
+      blueScore: blue,
+      winnerSide,
+      lastResult: winText,
+    };
+    const chatUid =
+      actorUserId ||
+      curPk.leftUserId ||
+      db.prepare('SELECT host_id FROM rooms WHERE id = ?').get(roomId)?.host_id ||
+      '';
+    if (chatUid) {
+      broadcastToRoom(roomId, {
+        type: 'chat_message',
+        roomId,
+        message: {
+          id: `sys_pkend_${crypto.randomUUID()}`,
+          room_id: roomId,
+          user_id: chatUid,
+          sender_name: '🏆 PK Result',
+          type: 'game',
+          content: winText,
+          created_at: new Date().toISOString(),
+        },
+      });
+    }
+    broadcastToRoom(roomId, { type: 'game_state', roomId, games: sanitizeGameState(games) });
+    broadcastToRoom(roomId, { type: 'video_pk_ended', roomId, pk: games.party.teamPk });
+    return games.party.teamPk;
+  }
+
+  function resolvePkChallengerSlots(roomId, opponentUserId = '') {
+    const roomRow = db
+      .prepare(
+        `SELECT r.host_id, u.name AS host_name, u.avatar_url AS host_avatar
+         FROM rooms r JOIN users u ON u.id = r.host_id WHERE r.id = ?`
+      )
+      .get(roomId);
+    const seats = db
+      .prepare(
+        `SELECT rs.seat_number, rs.user_id, u.name, u.avatar_url
+         FROM room_seats rs LEFT JOIN users u ON u.id = rs.user_id
+         WHERE rs.room_id = ? AND rs.seat_number IN (1, 2) ORDER BY rs.seat_number ASC`
+      )
+      .all(roomId);
+    const s1 = seats.find((s) => s.seat_number === 1 && s.user_id);
+    const s2 = seats.find((s) => s.seat_number === 2 && s.user_id);
+    const oppRow =
+      opponentUserId
+        ? db.prepare('SELECT id, name, avatar_url FROM users WHERE id = ?').get(opponentUserId)
+        : null;
+    const leftUserId = s1?.user_id || roomRow?.host_id || '';
+    const leftName = s1?.name || roomRow?.host_name || 'Host';
+    const leftAvatar = s1?.avatar_url || roomRow?.host_avatar || '';
+    const rightUserId = oppRow?.id || s2?.user_id || '';
+    const rightName = oppRow?.name || s2?.name || '';
+    const rightAvatar = oppRow?.avatar_url || s2?.avatar_url || '';
+    return { leftUserId, leftName, leftAvatar, rightUserId, rightName, rightAvatar };
+  }
+
+  function startRoomPk(roomId, actorUserId, { durationMins = 5, title = '', pkMode = 'team', opponentUserId = '' } = {}) {
+    clearRoomPkTimer(roomId);
+    const games = getOrInitGameState(roomId);
+    const cleanMins = [1, 3, 5, 10].includes(Number(durationMins)) ? Number(durationMins) : 5;
+    const slots = resolvePkChallengerSlots(roomId, opponentUserId);
+    const cleanTitle =
+      String(title || (pkMode === 'video_1v1' ? '1v1 Video PK Showdown' : 'Aura Red vs Blue PK')).slice(0, 48);
+    const nowMs = Date.now();
+    const endsAt = nowMs + cleanMins * 60000;
+    games.party.teamPk = {
+      active: true,
+      mode: pkMode === 'video_1v1' ? 'video_1v1' : 'team',
+      title: cleanTitle,
+      startsAt: nowMs,
+      endsAt,
+      redScore: 0,
+      blueScore: 0,
+      leftVotes: 0,
+      rightVotes: 0,
+      leftUserId: slots.leftUserId,
+      leftName: slots.leftName,
+      leftAvatar: slots.leftAvatar,
+      rightUserId: slots.rightUserId,
+      rightName: slots.rightName,
+      rightAvatar: slots.rightAvatar,
+      mvpName: '',
+      lastResult: '',
+    };
+    const timer = setTimeout(() => {
+      finalizeRoomPk(roomId, actorUserId);
+    }, cleanMins * 60000);
+    if (typeof timer.unref === 'function') timer.unref();
+    pkTimers.set(roomId, timer);
+
+    broadcastToRoom(roomId, {
+      type: 'chat_message',
+      roomId,
+      message: {
+        id: `sys_pk_${crypto.randomUUID()}`,
+        room_id: roomId,
+        user_id: actorUserId,
+        sender_name: pkMode === 'video_1v1' ? '⚔️ 1v1 Video PK' : '🥊 PK Arena',
+        type: 'game',
+        content:
+          pkMode === 'video_1v1'
+            ? `⚔️ ${cleanTitle} LIVE (${cleanMins}m)! Send gifts & vote for Left or Right streamer!`
+            : `🥊 ${cleanTitle} STARTED (${cleanMins}m)! Send gifts to Red Team (Seats 1–4) or Blue Team (Seats 5+)!`,
+        created_at: new Date().toISOString(),
+      },
+    });
+    broadcastToRoom(roomId, { type: 'game_state', roomId, games: sanitizeGameState(games) });
+    return games.party.teamPk;
+  }
+
+  function setRoomPkChallenger(roomId, targetUser, action = 'join') {
+    const games = getOrInitGameState(roomId);
+    const roomRow = db.prepare('SELECT id, host_id, room_mode, mic_mode FROM rooms WHERE id = ?').get(roomId);
+    if (!roomRow) {
+      const err = new Error('Room not found');
+      err.statusCode = 404;
+      throw err;
+    }
+    const pk = games.party.teamPk;
+    if (action === 'leave') {
+      db.prepare('UPDATE room_seats SET user_id = NULL, is_muted = 0 WHERE room_id = ? AND user_id = ? AND seat_number = 2').run(
+        roomId,
+        targetUser.id
+      );
+      if (pk.rightUserId === targetUser.id) {
+        pk.rightUserId = '';
+        pk.rightName = '';
+        pk.rightAvatar = '';
+      }
+    } else {
+      if (pk.leftUserId === targetUser.id) {
+        const err = new Error('Host is already streaming on Left stage');
+        err.statusCode = 400;
+        throw err;
+      }
+      const seat2 = db.prepare('SELECT user_id FROM room_seats WHERE room_id = ? AND seat_number = 2').get(roomId);
+      if (seat2?.user_id && seat2.user_id !== targetUser.id) {
+        const err = new Error('Right 1v1 Challenger slot is currently occupied');
+        err.statusCode = 409;
+        throw err;
+      }
+      db.prepare('UPDATE room_seats SET user_id = NULL, is_muted = 0 WHERE room_id = ? AND user_id = ?').run(roomId, targetUser.id);
+      db.prepare(
+        'INSERT INTO room_seats (room_id, seat_number, user_id, charm_in_room, is_muted, is_locked) VALUES (?, 2, ?, 0, 0, 0) ON CONFLICT(room_id, seat_number) DO UPDATE SET user_id = excluded.user_id, is_muted = 0, is_locked = 0'
+      ).run(roomId, targetUser.id);
+      if (!pk.leftUserId) {
+        const slots = resolvePkChallengerSlots(roomId, targetUser.id);
+        pk.leftUserId = slots.leftUserId;
+        pk.leftName = slots.leftName;
+        pk.leftAvatar = slots.leftAvatar;
+      }
+      pk.mode = 'video_1v1';
+      pk.rightUserId = targetUser.id;
+      pk.rightName = targetUser.name;
+      pk.rightAvatar = targetUser.avatar_url || '';
+    }
+    const seats = db
+      .prepare(
+        `SELECT rs.seat_number, rs.user_id, rs.charm_in_room, rs.is_muted, rs.is_locked,
+                u.name, u.uid, u.role, u.avatar_url, u.vip_level, u.user_level,
+                u.equipped_frame, u.equipped_mic_wave, u.equipped_badge
+         FROM room_seats rs LEFT JOIN users u ON u.id = rs.user_id
+         WHERE rs.room_id = ? ORDER BY rs.seat_number ASC`
+      )
+      .all(roomId);
+    broadcastToRoom(roomId, { type: 'seats_updated', roomId, seats });
+    broadcastToRoom(roomId, { type: 'game_state', roomId, games: sanitizeGameState(games) });
+    return { pk: games.party.teamPk, seats };
+  }
+
+  function castPkVote(roomId, voterUser, side = 'left') {
+    const games = roomGames.get(roomId);
+    const pk = games?.party?.teamPk;
+    if (!pk || !pk.active) {
+      const err = new Error('Start a PK Battle first to cast audience votes');
+      err.statusCode = 400;
+      throw err;
+    }
+    const cleanSide = side === 'right' || side === 'blue' ? 'right' : 'left';
+    const coolKey = `${roomId}:${voterUser.id}`;
+    const lastTs = pkVoteCooldowns.get(coolKey) || 0;
+    const nowMs = Date.now();
+    if (nowMs - lastTs < 2000) {
+      const err = new Error('Wait 2 seconds between PK votes');
+      err.statusCode = 429;
+      throw err;
+    }
+    pkVoteCooldowns.set(coolKey, nowMs);
+
+    if (cleanSide === 'right') {
+      pk.rightVotes = Number(pk.rightVotes || 0) + 1;
+      pk.blueScore = Number(pk.blueScore || 0) + 100;
+    } else {
+      pk.leftVotes = Number(pk.leftVotes || 0) + 1;
+      pk.redScore = Number(pk.redScore || 0) + 100;
+    }
+    broadcastToRoom(roomId, {
+      type: 'pk_vote_pulse',
+      roomId,
+      side: cleanSide,
+      userName: voterUser.name,
+      leftVotes: pk.leftVotes,
+      rightVotes: pk.rightVotes,
+    });
+    broadcastToRoom(roomId, { type: 'game_state', roomId, games: sanitizeGameState(games) });
+    return pk;
   }
 
   function sendJson(ws, payload) {
@@ -301,6 +560,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
           roomRecentEntrances.delete(`${prevRoomId}:${exitingUserId}`);
           broadcastToRoom(prevRoomId, { type: 'user_left_room', roomId: prevRoomId, userId: exitingUserId });
           clearUserRoomChat(prevRoomId, exitingUserId);
+          finishHostSession(db, { userId: exitingUserId, roomId: prevRoomId });
         } else {
           // Allow 6s reconnect grace on network drop before wiping private chat messages
           const cleanupTimer = setTimeout(() => {
@@ -309,6 +569,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
             const backInRoom = getRoomVisitors(prevRoomId).some((v) => v.id === exitingUserId);
             if (!backInRoom) {
               clearUserRoomChat(prevRoomId, exitingUserId);
+              finishHostSession(db, { userId: exitingUserId, roomId: prevRoomId });
             }
           }, 6000);
           if (typeof cleanupTimer.unref === 'function') cleanupTimer.unref();
@@ -445,6 +706,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
               userId: client.user.id,
               name: client.user.name,
               hasMic: Boolean(client.hasMic),
+              hasVideo: Boolean(client.hasVideo),
             });
           }
         }
@@ -457,6 +719,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
             fromUserId: user.id,
             fromName: user.name,
             hasMic: false,
+            hasVideo: false,
           },
           ws
         );
@@ -787,85 +1050,88 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
         return;
       }
 
-      // Room Party Feature: Masti Red vs Blue Live PK Battle
-      if (msg.type === 'team_pk_start') {
-        const roomRow = db.prepare('SELECT id, host_id FROM rooms WHERE id = ?').get(roomId);
+      // Room Party & 1v1 Video PK Battle Arena (Start / Stop / Join / Leave / Vote / Cheer)
+      if (msg.type === 'team_pk_start' || msg.type === 'video_pk_start') {
+        const roomRow = db.prepare('SELECT id, host_id, room_mode FROM rooms WHERE id = ?').get(roomId);
         if (!isRoomControllerWs(roomRow, user)) {
           sendJson(ws, { type: 'error_notice', error: 'Only Room Host or Admin can start PK Battle' });
           return;
         }
-        const durationMins = [3, 5, 10].includes(Number(msg.durationMins)) ? Number(msg.durationMins) : 5;
-        const mode = String(msg.title || (msg.mode === 'mic_pk' ? 'Masti Mic PK Battle' : 'Masti Red vs Blue PK')).slice(0, 48);
-        games.party.teamPk = {
-          active: true,
-          title: mode,
-          startsAt: Date.now(),
-          endsAt: Date.now() + durationMins * 60000,
-          redScore: 0,
-          blueScore: 0,
-          mvpName: '',
-        };
-        broadcastToRoom(roomId, {
-          type: 'chat_message',
-          roomId,
-          message: {
-            id: `sys_pk_${crypto.randomUUID()}`,
-            room_id: roomId,
-            user_id: user.id,
-            sender_name: '🥊 PK Arena',
-            type: 'game',
-            content: `🥊 ${mode} STARTED (${durationMins}m)! Send gifts to Red Team (Seats 1–4) or Blue Team (Seats 5+)!`,
-            created_at: new Date().toISOString(),
-          },
+        const pkMode =
+          msg.type === 'video_pk_start' || msg.mode === 'video_1v1' || roomRow?.room_mode === 'video_pk'
+            ? 'video_1v1'
+            : 'team';
+        startRoomPk(roomId, user.id, {
+          durationMins: msg.durationMins,
+          title: msg.title || (msg.mode === 'mic_pk' ? 'Aura Mic PK Battle' : ''),
+          pkMode,
+          opponentUserId: msg.opponentUserId ? String(msg.opponentUserId) : '',
         });
-        broadcastToRoom(roomId, { type: 'game_state', roomId, games: sanitizeGameState(games) });
         return;
       }
 
-      if (msg.type === 'team_pk_stop') {
+      if (msg.type === 'team_pk_stop' || msg.type === 'video_pk_stop') {
         const roomRow = db.prepare('SELECT id, host_id FROM rooms WHERE id = ?').get(roomId);
         if (!isRoomControllerWs(roomRow, user)) {
           sendJson(ws, { type: 'error_notice', error: 'Only Room Host or Admin can end PK Battle' });
           return;
         }
-        const curPk = games.party.teamPk;
-        const red = Number(curPk?.redScore || 0);
-        const blue = Number(curPk?.blueScore || 0);
-        const winText =
-          red === blue
-            ? `🤝 PK Battle Ended in a DRAW (${red.toLocaleString()} vs ${blue.toLocaleString()})!`
-            : red > blue
-            ? `🏆 RED TEAM WINS PK Battle (${red.toLocaleString()} vs ${blue.toLocaleString()})!`
-            : `🏆 BLUE TEAM WINS PK Battle (${blue.toLocaleString()} vs ${red.toLocaleString()})!`;
-        games.party.teamPk = {
-          active: false,
-          title: curPk?.title || 'Masti PK Battle',
-          endsAt: 0,
-          redScore: red,
-          blueScore: blue,
-          lastResult: winText,
-        };
-        broadcastToRoom(roomId, {
-          type: 'chat_message',
-          roomId,
-          message: {
-            id: `sys_pkend_${crypto.randomUUID()}`,
-            room_id: roomId,
-            user_id: user.id,
-            sender_name: '🏆 PK Result',
-            type: 'game',
-            content: winText,
-            created_at: new Date().toISOString(),
-          },
-        });
-        broadcastToRoom(roomId, { type: 'game_state', roomId, games: sanitizeGameState(games) });
+        finalizeRoomPk(roomId, user.id);
+        return;
+      }
+
+      if (msg.type === 'video_pk_join' || msg.type === 'video_pk_leave') {
+        try {
+          const out = setRoomPkChallenger(roomId, ws.user, msg.type === 'video_pk_leave' ? 'leave' : 'join');
+          broadcastToRoom(roomId, {
+            type: 'chat_message',
+            roomId,
+            message: {
+              id: `sys_pkjoin_${crypto.randomUUID()}`,
+              room_id: roomId,
+              user_id: user.id,
+              sender_name: '⚔️ 1v1 Video PK',
+              type: 'game',
+              content:
+                msg.type === 'video_pk_leave'
+                  ? `steered out of the Right 1v1 PK spot.`
+                  : `stepped onto Right Stage to challenge 1v1 LIVE!`,
+              created_at: new Date().toISOString(),
+            },
+          });
+          sendJson(ws, { type: 'video_pk_challenger_ack', pk: out.pk });
+        } catch (err) {
+          sendJson(ws, { type: 'error_notice', error: err.message || 'Could not update 1v1 Challenger slot' });
+        }
+        return;
+      }
+
+      if (msg.type === 'video_pk_vote' || msg.type === 'pk_vote') {
+        try {
+          castPkVote(roomId, ws.user, msg.side === 'right' || msg.side === 'blue' ? 'right' : 'left');
+        } catch (err) {
+          sendJson(ws, { type: 'error_notice', error: err.message || 'Vote unavailable right now' });
+        }
         return;
       }
 
       if (msg.type === 'team_pk_cheer' && games.party.teamPk.active) {
-        const side = msg.side === 'blue' ? 'blueScore' : 'redScore';
+        const side = msg.side === 'blue' || msg.side === 'right' ? 'blueScore' : 'redScore';
         games.party.teamPk[side] += Math.min(100, Math.max(10, Number(msg.points || 10)));
         broadcastToRoom(roomId, { type: 'game_state', roomId, games: sanitizeGameState(games) });
+        return;
+      }
+
+      if (msg.type === 'room_like') {
+        db.prepare('UPDATE rooms SET likes_count = COALESCE(likes_count, 0) + 1 WHERE id = ?').run(roomId);
+        const rRow = db.prepare('SELECT likes_count FROM rooms WHERE id = ?').get(roomId);
+        broadcastToRoom(roomId, {
+          type: 'room_liked',
+          roomId,
+          userId: user.id,
+          userName: ws.user?.name || user.name,
+          likesCount: Number(rRow?.likes_count || 1),
+        });
         return;
       }
 
@@ -946,7 +1212,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
         return;
       }
 
-      // Live Reaction, Animated Masti GIF/WebP Stickers & On-Seat Pulse
+      // Live Reaction, Animated Aura GIF/WebP Stickers & On-Seat Pulse
       if (msg.type === 'reaction' && (msg.emoji || msg.reactionId || msg.stickerId)) {
         const allowedEmojis = ['👏', '❤️', '🔥', '😂', '👑', '🎉', '😘', '😭', '🥳', '✨', '😍', '🤑', '🥊', '😇', '🥁', '☕', '🙏', '🎤', '🍀', '🚀', '🌹', '🌙'];
         const legacyMap = { clap: 'stk_clap', laugh: 'stk_laugh', love: 'stk_love', fire: 'stk_fire', kiss: 'stk_kiss', party: 'stk_crown' };
@@ -994,7 +1260,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
             emoji: emoji || '✨',
           });
 
-          // If an Animated Masti Sticker was tapped in the Room Drawer, also post it cleanly in Room Chat!
+          // If an Animated Aura Sticker was tapped in the Room Drawer, also post it cleanly in Room Chat!
           const isExplicitSticker = Boolean(msg.stickerId || rawId.startsWith('stk_') || msg.postChat === true);
           if (matchedSticker && isExplicitSticker && msg.postChat !== false) {
             const freshPerms = db
@@ -1247,7 +1513,9 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
 
       if (msg.type === 'rtc_hello') {
         const fresh = db.prepare('SELECT is_banned, can_speak FROM users WHERE id = ?').get(user.id);
-        ws.hasMic = Boolean(msg.hasMic) && Boolean(fresh && !fresh.is_banned && fresh.can_speak);
+        const permitted = Boolean(fresh && !fresh.is_banned && fresh.can_speak);
+        ws.hasMic = Boolean(msg.hasMic) && permitted;
+        ws.hasVideo = Boolean(msg.hasVideo) && permitted;
         broadcastToRoom(
           roomId,
           {
@@ -1256,6 +1524,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
             fromUserId: user.id,
             fromName: user.name,
             hasMic: ws.hasMic,
+            hasVideo: ws.hasVideo,
           },
           ws
         );
@@ -1264,6 +1533,7 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
 
       if (msg.type === 'rtc_stopped') {
         ws.hasMic = false;
+        ws.hasVideo = false;
         broadcastToRoom(
           roomId,
           {
@@ -1277,13 +1547,18 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
       }
 
       if (msg.type === 'rtc_speaking') {
+        const seatMuteRow = db
+          .prepare('SELECT is_muted FROM room_seats WHERE room_id = ? AND user_id = ? LIMIT 1')
+          .get(roomId, user.id);
+        const userSpeakRow = db.prepare('SELECT can_speak FROM users WHERE id = ?').get(user.id);
+        const mutedOnServer = Boolean(seatMuteRow?.is_muted === 1 || userSpeakRow?.can_speak === 0);
         broadcastToRoom(
           roomId,
           {
             type: 'rtc_speaking',
             roomId,
             userId: user.id,
-            isSpeaking: Boolean(msg.isSpeaking),
+            isSpeaking: mutedOnServer ? false : Boolean(msg.isSpeaking),
           },
           ws
         );
@@ -1332,24 +1607,40 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
   wss.on('close', () => {
     for (const t of pendingExitTimers.values()) clearTimeout(t);
     pendingExitTimers.clear();
+    for (const t of pkTimers.values()) clearTimeout(t);
+    pkTimers.clear();
   });
 
-  function recordPkGiftScore(roomId, recipientId, totalCoins, senderName = '') {
+  function recordPkGiftScore(roomId, recipientId, totalCoins, senderName = '', targetSide = '') {
     const games = roomGames.get(roomId);
     if (!games?.party?.teamPk?.active) return null;
     if (games.party.teamPk.endsAt && Date.now() > games.party.teamPk.endsAt) {
-      games.party.teamPk.active = false;
+      finalizeRoomPk(roomId);
       return null;
     }
-    const seatRow = db
-      .prepare('SELECT seat_number FROM room_seats WHERE room_id = ? AND user_id = ? LIMIT 1')
-      .get(roomId, recipientId);
-    const seatNum = Number(seatRow?.seat_number || 1);
-    const side = seatNum >= 5 ? 'blueScore' : 'redScore';
-    games.party.teamPk[side] += Math.max(0, Number(totalCoins || 0));
-    if (senderName) games.party.teamPk.mvpName = senderName;
+    const pk = games.party.teamPk;
+    let side = 'redScore';
+    if (targetSide === 'right' || targetSide === 'blue') {
+      side = 'blueScore';
+    } else if (targetSide === 'left' || targetSide === 'red') {
+      side = 'redScore';
+    } else if (pk.rightUserId && recipientId === pk.rightUserId) {
+      side = 'blueScore';
+    } else {
+      const seatRow = db
+        .prepare('SELECT seat_number FROM room_seats WHERE room_id = ? AND user_id = ? LIMIT 1')
+        .get(roomId, recipientId);
+      const seatNum = Number(seatRow?.seat_number || 1);
+      if (pk.mode === 'video_1v1') {
+        side = seatNum === 2 ? 'blueScore' : 'redScore';
+      } else {
+        side = seatNum >= 5 ? 'blueScore' : 'redScore';
+      }
+    }
+    pk[side] += Math.max(0, Number(totalCoins || 0));
+    if (senderName) pk.mvpName = senderName;
     broadcastToRoom(roomId, { type: 'game_state', roomId, games: sanitizeGameState(games) });
-    return games.party.teamPk;
+    return pk;
   }
 
   function isRoomPkActive(roomId) {
@@ -1359,8 +1650,21 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
 
   function getRoomPkSnapshot(roomId) {
     const pk = roomGames.get(roomId)?.party?.teamPk;
-    if (!pk) return { active: false, title: 'Masti PK Battle', endsAt: 0, redScore: 0, blueScore: 0 };
-    if (pk.active && pk.endsAt && Date.now() > pk.endsAt) pk.active = false;
+    if (!pk) {
+      return {
+        active: false,
+        mode: 'team',
+        title: 'Aura PK Battle',
+        endsAt: 0,
+        redScore: 0,
+        blueScore: 0,
+        leftVotes: 0,
+        rightVotes: 0,
+      };
+    }
+    if (pk.active && pk.endsAt && Date.now() > pk.endsAt) {
+      finalizeRoomPk(roomId);
+    }
     return pk;
   }
 
@@ -1380,6 +1684,8 @@ export function attachWebSocketServer({ server, db, jwtSecret }) {
     isRoomPkActive,
     getRoomPkSnapshot,
     getRoomMusicSnapshot,
+    castPkVote,
+    setRoomPkChallenger,
   };
 }
 

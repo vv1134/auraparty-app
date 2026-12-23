@@ -279,7 +279,7 @@ public class MainActivity extends Activity {
         footer.addView(track, trackParams);
 
         TextView ver = new TextView(this);
-        ver.setText("STABLE EDITION • v1.0.1");
+        ver.setText("STABLE EDITION • v2.0.0");
         ver.setTextColor(Color.parseColor("#70fef0b8"));
         ver.setTextSize(9.5f);
         ver.setTypeface(Typeface.DEFAULT_BOLD);
@@ -375,6 +375,9 @@ public class MainActivity extends Activity {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             needed.add(Manifest.permission.RECORD_AUDIO);
         }
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.CAMERA);
+        }
         if (Build.VERSION.SDK_INT >= 33) {
             if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
                 needed.add("android.permission.POST_NOTIFICATIONS");
@@ -391,9 +394,22 @@ public class MainActivity extends Activity {
         if (requestCode == REQ_PERMISSIONS && pendingWebPermission != null) {
             final PermissionRequest req = pendingWebPermission;
             pendingWebPermission = null;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
-                && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                req.grant(req.getResources());
+            List<String> grantedResources = new ArrayList<>();
+            boolean hasAudio = Build.VERSION.SDK_INT < Build.VERSION_CODES.M
+                || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+            boolean hasCamera = Build.VERSION.SDK_INT < Build.VERSION_CODES.M
+                || checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+            for (String res : req.getResources()) {
+                if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res) && hasAudio) {
+                    grantedResources.add(res);
+                } else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res) && hasCamera) {
+                    grantedResources.add(res);
+                } else if (!PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res) && !PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)) {
+                    grantedResources.add(res);
+                }
+            }
+            if (!grantedResources.isEmpty()) {
+                req.grant(grantedResources.toArray(new String[0]));
             } else {
                 req.deny();
             }
@@ -541,7 +557,7 @@ public class MainActivity extends Activity {
                 Notification notification = builder
                     .setContentTitle(title != null && !title.isEmpty() ? title : "AuraParty")
                     .setContentText(body != null ? body : "")
-                    .setSmallIcon(R.mipmap.ic_launcher)
+                    .setSmallIcon(R.drawable.ic_stat_aura)
                     .setAutoCancel(true)
                     .setContentIntent(pi)
                     .build();
@@ -598,8 +614,16 @@ public class MainActivity extends Activity {
                         request.deny();
                         return;
                     }
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
-                        && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    boolean needsAudio = false;
+                    boolean needsCamera = false;
+                    for (String res : request.getResources()) {
+                        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res)) needsAudio = true;
+                        if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)) needsCamera = true;
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && (
+                        (needsAudio && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) ||
+                        (needsCamera && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)
+                    )) {
                         pendingWebPermission = request;
                         requestRuntimePermissions();
                         return;

@@ -1,3 +1,5 @@
+import { getSharedAudioContext } from './soundFx';
+
 export interface SheruVoiceHandle {
   processedStream: MediaStream;
   setEnabled: (enabled: boolean) => void;
@@ -127,8 +129,9 @@ export async function createSheruVoiceProcessor(
   rawStream: MediaStream,
   initialEnabled = true
 ): Promise<SheruVoiceHandle> {
+  const sharedCtx = getSharedAudioContext();
   const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-  if (!AudioCtx) {
+  if (!sharedCtx && !AudioCtx) {
     return {
       processedStream: rawStream,
       setEnabled: () => {},
@@ -137,7 +140,8 @@ export async function createSheruVoiceProcessor(
     };
   }
 
-  const ctx = new AudioCtx({ latencyHint: 'interactive' });
+  const ownsCtx = !sharedCtx;
+  const ctx = sharedCtx || new AudioCtx({ latencyHint: 'interactive' });
   if (ctx.state === 'suspended') {
     await ctx.resume().catch(() => {});
   }
@@ -246,12 +250,19 @@ export async function createSheruVoiceProcessor(
       try {
         pitchNode.disconnect();
       } catch {}
+      try {
+        wetOutGain.disconnect();
+        dryGain.disconnect();
+        wetGain.disconnect();
+      } catch {}
       if (workletUrl) {
         try {
           URL.revokeObjectURL(workletUrl);
         } catch {}
       }
-      ctx.close().catch(() => {});
+      if (ownsCtx) {
+        ctx.close().catch(() => {});
+      }
     },
   };
 }

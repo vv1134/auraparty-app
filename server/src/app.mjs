@@ -55,6 +55,8 @@ export function createAppServer(configOverrides = {}) {
     isRoomPkActive,
     getRoomPkSnapshot,
     getRoomMusicSnapshot,
+    castPkVote,
+    setRoomPkChallenger,
   } = attachWebSocketServer({
     server,
     db,
@@ -187,7 +189,7 @@ export function createAppServer(configOverrides = {}) {
 
   app.use('/api/auth', createAuthRouter({ db, config, requireAuth, uploadsDir, verifyGoogleToken: configOverrides.verifyGoogleToken }));
   app.use('/api/admin', createAdminRouter({ db, config, requireAuth, requireAdmin, requireSuperAdmin, aiCast }));
-  app.use('/api/rooms', createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser, uploadsDir, isRoomPkActive, getRoomPkSnapshot, getRoomMusicSnapshot }));
+  app.use('/api/rooms', createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser, uploadsDir, isRoomPkActive, getRoomPkSnapshot, getRoomMusicSnapshot, castPkVote, setRoomPkChallenger }));
   app.use('/api/wallet', createWalletRouter({ db, config, requireAuth }));
   app.use('/api/gifts', createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser, broadcastGlobal, recordPkGiftScore }));
   app.use('/api/discover', createDiscoverRouter({ db, requireAuth, uploadsDir }));

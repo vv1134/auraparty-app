@@ -687,6 +687,69 @@ export function UserProfileModal({
                       ))}
                     </div>
                   </div>
+                  {/* Block & Report User Safety Controls */}
+                  <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const res = await apiRequest<{ blocked: boolean }>(`/api/auth/block/${p.id}`, {
+                            method: 'POST',
+                            body: { blocked: !data.isBlockedByMe },
+                          });
+                          onToast(res.blocked ? `Blocked ${p.name}` : `Unblocked ${p.name}`);
+                          await loadProfile();
+                        } catch (err: any) {
+                          onToast(err.message || 'Could not update block status');
+                        }
+                      }}
+                      style={{
+                        flex: 1,
+                        padding: '7px 8px',
+                        borderRadius: 10,
+                        border: data.isBlockedByMe ? '1px solid #34d399' : '1px solid rgba(248,113,113,0.45)',
+                        background: data.isBlockedByMe ? 'rgba(16,185,129,0.16)' : 'rgba(239,68,68,0.14)',
+                        color: data.isBlockedByMe ? '#86efac' : '#fca5a5',
+                        fontSize: 11,
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {data.isBlockedByMe ? '✓ Unblock User' : '🚫 Block User'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const reason = window.prompt(
+                          `Report ${p.name} (enter reason: Spam, Harassment, Fake Profile, or Other):`,
+                          'Harassment / Abuse'
+                        );
+                        if (!reason || !reason.trim()) return;
+                        try {
+                          await apiRequest('/api/auth/report', {
+                            method: 'POST',
+                            body: { targetUserId: p.id, reason: reason.trim().slice(0, 80) },
+                          });
+                          onToast(`Report submitted to AuraParty Safety Team.`);
+                        } catch (err: any) {
+                          onToast(err.message || 'Could not submit report');
+                        }
+                      }}
+                      style={{
+                        flex: 1,
+                        padding: '7px 8px',
+                        borderRadius: 10,
+                        border: '1px solid rgba(251,191,36,0.4)',
+                        background: 'rgba(245,158,11,0.14)',
+                        color: '#fde68a',
+                        fontSize: 11,
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      ⚠️ Report User
+                    </button>
+                  </div>
                 </>
               ) : null}
 

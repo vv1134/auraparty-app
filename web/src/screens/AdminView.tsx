@@ -472,7 +472,7 @@ export function AdminView({ currentUser, onBack, onToast }: AdminViewProps) {
                 { label: 'Users / Banned', val: `${stats?.totalUsers ?? 0} / ${stats?.bannedCount ?? 0}` },
                 { label: 'Admin Team', val: stats?.adminCount ?? 1 },
                 { label: 'Gross Cashfree INR', val: `₹${stats?.paidInr ?? 0}` },
-                { label: 'Admin Profit (30%)', val: `₹${stats?.availablePlatformInr ?? 0}` },
+                { label: 'Admin Profit (40%)', val: `₹${stats?.availablePlatformInr ?? 0}` },
               ].map((s) => (
                 <div
                   key={s.label}
@@ -854,7 +854,7 @@ export function AdminView({ currentUser, onBack, onToast }: AdminViewProps) {
               }}
             >
               <div style={{ fontSize: 12, color: 'var(--gold-light)', fontWeight: 700 }}>
-                💰 Platform Commission (30% of Room Gifts)
+                💰 Platform Commission (40% of Room Gifts)
               </div>
               <div style={{ fontSize: 30, fontWeight: 900, color: 'var(--gold-primary)', margin: '4px 0' }}>
                 ₹{revenueData?.summary.availableInr ?? 0}
@@ -872,7 +872,7 @@ export function AdminView({ currentUser, onBack, onToast }: AdminViewProps) {
                   🏦 Withdraw Admin Profit (Cashfree Payouts)
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 10 }}>
-                  Withdraw realized 30% platform gift commission to Owner UPI (min ₹10).
+                  Withdraw realized 40% platform gift commission to Owner UPI (min ₹10).
                 </div>
                 <input
                   className="input-sand"

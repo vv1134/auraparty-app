@@ -10,6 +10,7 @@ let masterGainNode: GainNode | null = null;
 let ambientAudio: HTMLAudioElement | null = null;
 let musicPlaying = false;
 let externalAudioDucked = false;
+let sfxDuckLevel = 1;
 let ambientPausedByDuck = false;
 let audioUnlockInstalled = false;
 let coreSfxPreloaded = false;
@@ -47,6 +48,25 @@ function loadAudioBuffer(src: string, ctx: AudioContext): Promise<AudioBuffer | 
   return p;
 }
 
+export function preloadCoreSfx() {
+  if (coreSfxPreloaded) return;
+  const ctx = getCtx();
+  if (!ctx) return;
+  coreSfxPreloaded = true;
+  const coreUrls = [
+    '/assets/audio/sfx_car_roar.wav',
+    '/assets/audio/sfx_flower_bloom.wav',
+    '/assets/audio/sfx_dholak_party.wav',
+    '/assets/audio/sfx_prank_splat.wav',
+    '/assets/audio/sfx_royal_imperial.wav',
+    '/assets/audio/sfx_jackpot.wav',
+    '/assets/audio/sfx_lucky_bag.wav',
+  ];
+  for (const u of coreUrls) {
+    loadAudioBuffer(u, ctx).catch(() => {});
+  }
+}
+
 function installAudioUnlock() {
   if (audioUnlockInstalled || typeof window === 'undefined') return;
   audioUnlockInstalled = true;
@@ -59,6 +79,7 @@ function installAudioUnlock() {
       if (sharedAudioCtx && sharedAudioCtx.state === 'suspended') {
         sharedAudioCtx.resume().catch(() => {});
       }
+      preloadCoreSfx();
       if (sharedAudioCtx && sharedAudioCtx.state === 'running') {
         window.removeEventListener('pointerdown', unlock);
         window.removeEventListener('touchstart', unlock);
@@ -139,10 +160,30 @@ function getCtx(): AudioContext | null {
   }
 }
 
+export function getSharedAudioContext(): AudioContext | null {
+  return getCtx();
+}
+
+function computeTargetMasterGain(): number {
+  if (!isSoundEnabled() || externalAudioDucked) return 0;
+  return Math.max(0, Math.min(1, sfxDuckLevel));
+}
+
+function syncMasterGain() {
+  try {
+    if (sharedAudioCtx && masterGainNode) {
+      const target = computeTargetMasterGain();
+      masterGainNode.gain.setTargetAtTime(target, sharedAudioCtx.currentTime, 0.02);
+    }
+  } catch {
+    // ignore WebAudio gain failures
+  }
+}
+
 function getMasterGain(ctx: AudioContext): AudioNode {
   if (!masterGainNode || masterGainNode.context !== ctx) {
     masterGainNode = ctx.createGain();
-    masterGainNode.gain.value = externalAudioDucked ? 0 : 1;
+    masterGainNode.gain.value = computeTargetMasterGain();
     masterGainNode.connect(ctx.destination);
   }
   return masterGainNode;
@@ -152,15 +193,14 @@ export function isExternalAudioDucked(): boolean {
   return externalAudioDucked;
 }
 
+export function setSfxDuckLevel(level: number) {
+  sfxDuckLevel = Math.max(0, Math.min(1, Number.isFinite(level) ? level : 1));
+  syncMasterGain();
+}
+
 export function setExternalAudioDucked(ducked: boolean) {
   externalAudioDucked = Boolean(ducked);
-  try {
-    if (sharedAudioCtx && masterGainNode) {
-      masterGainNode.gain.setValueAtTime(externalAudioDucked ? 0 : 1, sharedAudioCtx.currentTime);
-    }
-  } catch {
-    // ignore WebAudio gain failures
-  }
+  syncMasterGain();
   if (ambientAudio) {
     if (externalAudioDucked) {
       if (musicPlaying && !ambientAudio.paused) {
@@ -195,6 +235,7 @@ export function setSoundEnabled(enabled: boolean) {
   } catch {
     // Ignore storage quota / security errors
   }
+  syncMasterGain();
   if (!enabled && ambientAudio) {
     ambientAudio.pause();
     musicPlaying = false;
@@ -270,14 +311,14 @@ function playSynthCarRoar(volume = 0.85) {
   playNoiseSweep(0.05, 0.9, 180, 950, Math.min(0.24, volume * 0.22));
 }
 
-function playBundledWav(src: string, volume = 0.82): boolean {
+function playBundledWav(src: string, volume = 0.82, synthFallback?: () => void): boolean {
   if (!isSoundEnabled() || externalAudioDucked) return false;
   const ctx = getCtx();
   if (ctx) {
     const cached = decodedSfxCache.get(src);
     if (cached) {
       const playBuf = () => {
-        if (externalAudioDucked) return;
+        if (!isSoundEnabled() || externalAudioDucked) return;
         const source = ctx.createBufferSource();
         source.buffer = cached;
         const gain = ctx.createGain();
@@ -294,15 +335,19 @@ function playBundledWav(src: string, volume = 0.82): boolean {
       return true;
     }
 
-    // Load async & play immediately once decoded, plus instant synth if it's a car roar
     const isCarRoar = src.includes('sfx_car_roar');
     if (isCarRoar) {
       playSynthCarRoar(volume);
     }
     loadAudioBuffer(src, ctx).then((decoded) => {
-      if (!decoded || isCarRoar || externalAudioDucked) return;
+      if (!isSoundEnabled() || externalAudioDucked) return;
+      if (!decoded) {
+        if (!isCarRoar && synthFallback) synthFallback();
+        return;
+      }
+      if (isCarRoar) return;
       const runBuf = () => {
-        if (externalAudioDucked) return;
+        if (!isSoundEnabled() || externalAudioDucked) return;
         const source = ctx.createBufferSource();
         source.buffer = decoded;
         const gain = ctx.createGain();
@@ -323,9 +368,12 @@ function playBundledWav(src: string, volume = 0.82): boolean {
   try {
     const audio = new Audio(src);
     audio.volume = volume;
-    audio.play().catch(() => {});
+    audio.play().catch(() => {
+      if (synthFallback) synthFallback();
+    });
     return true;
   } catch {
+    if (synthFallback) synthFallback();
     return false;
   }
 }
@@ -348,8 +396,14 @@ export function getNotifyPrefs(): NotifyPrefs {
 }
 
 export function saveNotifyPrefs(prefs: NotifyPrefs) {
-  localStorage.setItem(NOTIFY_PREF_KEY, JSON.stringify(prefs));
-  setSoundEnabled(prefs.sound);
+  try {
+    localStorage.setItem(NOTIFY_PREF_KEY, JSON.stringify(prefs));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('auraparty_sound_prefs_change'));
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
 }
 
 function playTone(
@@ -528,29 +582,55 @@ const GIFT_SFX_MAP: Record<string, string> = {
   gift_watch: '/assets/audio/sfx_royal_imperial.wav',
   gift_bag: '/assets/audio/sfx_royal_imperial.wav',
   gift_perfume: '/assets/audio/sfx_royal_imperial.wav',
-  // Masti Signature PK & Mythic Gifts
+  // Aura Signature PK & Mythic Gifts
   gift_pk_gloves: '/assets/audio/sfx_dholak_party.wav',
   gift_treasure_chest: '/assets/audio/sfx_jackpot.wav',
   gift_pegasus_wings: '/assets/audio/sfx_flower_bloom.wav',
   gift_golden_dragon: '/assets/audio/sfx_lion_roar.wav',
-  // Yari Royal Collection (Extracted MP3 / OGG SFX)
-  gift_yari_red_bag: '/assets/yari/audio/combo_nor.ogg',
-  gift_yari_gift_box: '/assets/yari/audio/combo_spec.ogg',
-  gift_yari_lucky_bag: '/assets/yari/audio/combo_spec.ogg',
-  gift_yari_treasure: '/assets/audio/sfx_jackpot.wav',
-  gift_yari_cp_ring: '/assets/yari/audio/become_cp_voice.mp3',
-  gift_yari_money_tree: '/assets/yari/audio/combo_spec.ogg',
+  // Aura Royal Collection (Audio SFX)
+  gift_aura_red_bag: '/assets/aura/audio/combo_nor.ogg',
+  gift_aura_gift_box: '/assets/aura/audio/combo_spec.ogg',
+  gift_aura_lucky_bag: '/assets/aura/audio/combo_spec.ogg',
+  gift_aura_treasure: '/assets/audio/sfx_jackpot.wav',
+  gift_aura_cp_ring: '/assets/aura/audio/become_cp_voice.mp3',
+  gift_aura_money_tree: '/assets/aura/audio/combo_spec.ogg',
 };
 
-export function playYariSfx(kind: 'cp' | 'pk' | 'combo' | 'combo_spec') {
+function synthCategoryGiftFallback(giftId: string, tier: string) {
+  if (['gift_rose', 'gift_tulip', 'gift_hibiscus', 'gift_sunflower', 'gift_bouquet', 'gift_heart', 'gift_kiss'].includes(giftId)) {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => playTone(f, idx * 0.06, 0.24, 'sine', 0.14));
+  } else if (['gift_tomato', 'gift_slipper', 'gift_water_splash', 'gift_egg_splat'].includes(giftId)) {
+    playTone(460, 0, 0.16, 'sawtooth', 0.14, 130);
+    playNoiseSweep(0.04, 0.2, 600, 180, 0.15);
+  } else if (['gift_candy', 'gift_lollipop', 'gift_tea', 'gift_donut', 'gift_cupcake', 'gift_icecream', 'gift_pizza', 'gift_cake', 'gift_feast'].includes(giftId)) {
+    [587.33, 739.99, 880, 1174.66].forEach((f, idx) => playTone(f, idx * 0.055, 0.18, 'triangle', 0.13));
+  } else if (['gift_mic', 'gift_headphones', 'gift_guitar', 'gift_drum', 'gift_disco', 'gift_confetti', 'gift_clap', 'gift_balloon', 'gift_fireworks', 'gift_sparkler', 'gift_pk_gloves'].includes(giftId)) {
+    [440, 554.37, 659.25, 880].forEach((f, idx) => playTone(f, idx * 0.05, 0.2, 'triangle', 0.15));
+  } else {
+    const wave: OscillatorType = tier === 'SS' || tier === 'S' ? 'triangle' : 'sine';
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => playTone(f, idx * 0.065, 0.26, wave, 0.15));
+  }
+}
+
+export function playAuraSfx(kind: 'cp' | 'pk' | 'combo' | 'combo_spec') {
   if (!isSoundEnabled() || !isEffectsEnabled() || externalAudioDucked) return;
   const map: Record<string, string> = {
-    cp: '/assets/yari/audio/become_cp_voice.mp3',
-    pk: '/assets/yari/audio/pk_start_voice.mp3',
-    combo: '/assets/yari/audio/combo_nor.ogg',
-    combo_spec: '/assets/yari/audio/combo_spec.ogg',
+    cp: '/assets/aura/audio/become_cp_voice.mp3',
+    pk: '/assets/aura/audio/pk_start_voice.mp3',
+    combo: '/assets/aura/audio/combo_nor.ogg',
+    combo_spec: '/assets/aura/audio/combo_spec.ogg',
   };
-  playBundledWav(map[kind], 0.85);
+  const fallback = () => {
+    if (kind === 'pk') {
+      playPkEventSfx('start');
+    } else if (kind === 'cp') {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => playTone(f, idx * 0.08, 0.3, 'sine', 0.16));
+    } else {
+      const notes = kind === 'combo_spec' ? [659.25, 783.99, 987.77, 1318.5] : [587.33, 783.99, 1046.5];
+      notes.forEach((f, idx) => playTone(f, idx * 0.055, 0.18, 'triangle', 0.14));
+    }
+  };
+  playBundledWav(map[kind], 0.85, fallback);
 }
 
 /**
@@ -561,7 +641,9 @@ export function playEntranceFanfare(enterEffectId = 'enter_hypercar') {
   if (isVideoEntranceEffect(enterEffectId)) return;
 
   const wav = ENTRANCE_SFX_MAP[enterEffectId] || '/assets/audio/sfx_royal_imperial.wav';
-  playBundledWav(wav, 0.92);
+  playBundledWav(wav, 0.92, () => {
+    [440, 554.37, 659.25, 880].forEach((f, idx) => playTone(f, idx * 0.08, 0.28, 'triangle', 0.15));
+  });
 
   if (
     enterEffectId === 'enter_golden_knight' ||
@@ -578,30 +660,32 @@ export function playEntranceFanfare(enterEffectId = 'enter_hypercar') {
  * Plays bespoke sound effects matching each gift (car roar, lion roar, chopper rotor, yacht horn, splash, prank slap, flower bloom, dholak beat, royal fanfare).
  */
 export function playGiftFanfare(tier: string, vipLevel = 0, giftId = '') {
-  if (!isSoundEnabled() || externalAudioDucked) return;
+  if (!isSoundEnabled() || !isEffectsEnabled() || externalAudioDucked) return;
 
   const matchedWav = GIFT_SFX_MAP[giftId];
+  const fallback = () => synthCategoryGiftFallback(giftId, tier);
   if (matchedWav) {
     const vol = tier === 'SS' || tier === 'S' ? 0.95 : tier === 'A' ? 0.88 : 0.78;
-    playBundledWav(matchedWav, vol);
+    playBundledWav(matchedWav, vol, fallback);
     if (tier === 'SS' || tier === 'S') {
       playTone(vipLevel >= 3 ? 1046 : 784, 0.95, 0.35, 'triangle', 0.12);
+    } else if (tier === 'standard' || tier === 'B') {
+      synthCategoryGiftFallback(giftId, tier);
     }
     return;
   }
 
-  // Fallback for any custom gift IDs
   if (tier === 'S' || tier === 'SS' || tier === 'A') {
-    playBundledWav('/assets/audio/sfx_gift_royal.wav', tier === 'SS' ? 0.9 : 0.72);
+    playBundledWav('/assets/audio/sfx_gift_royal.wav', tier === 'SS' ? 0.9 : 0.72, fallback);
   } else {
-    playBundledWav('/assets/audio/sfx_lucky_bag.wav', 0.55);
+    playBundledWav('/assets/audio/sfx_lucky_bag.wav', 0.55, fallback);
   }
   const wave: OscillatorType = vipLevel >= 3 || tier === 'SS' ? 'triangle' : 'sine';
   [523, 659, 784].forEach((f, idx) => playTone(f, idx * 0.075, 0.24, wave, 0.14));
 }
 
 export function playNotificationChime(kind: 'lucky_bag' | 'big_win' | 'general' = 'general') {
-  if (!isSoundEnabled() || externalAudioDucked) return;
+  if (!isSoundEnabled() || !getNotifyPrefs().sound || externalAudioDucked) return;
   if (kind === 'lucky_bag') {
     playBundledWav('/assets/audio/sfx_lucky_bag.wav', 0.75);
     playTone(659, 0, 0.16, 'triangle', 0.16);
@@ -615,8 +699,44 @@ export function playNotificationChime(kind: 'lucky_bag' | 'big_win' | 'general' 
   }
 }
 
+export function playPkEventSfx(kind: 'start' | 'tick' | 'win' | 'draw' | 'vote') {
+  if (!isSoundEnabled() || !isEffectsEnabled() || externalAudioDucked) return;
+  if (kind === 'start') {
+    playTone(587.33, 0, 0.14, 'triangle', 0.18);
+    playTone(880, 0.11, 0.24, 'triangle', 0.2);
+    playTone(1174.66, 0.22, 0.34, 'triangle', 0.22);
+  } else if (kind === 'win') {
+    playBundledWav('/assets/audio/sfx_jackpot.wav', 0.82);
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => playTone(f, i * 0.07, 0.28, 'triangle', 0.18));
+  } else if (kind === 'draw') {
+    [493.88, 587.33, 493.88].forEach((f, i) => playTone(f, i * 0.09, 0.2, 'sine', 0.14));
+  } else if (kind === 'tick') {
+    playTone(980, 0, 0.045, 'square', 0.08);
+  } else {
+    playTone(740, 0, 0.07, 'sine', 0.12);
+    playTone(1108.73, 0.055, 0.11, 'sine', 0.13);
+  }
+}
+
+export function playRoomActionSfx(kind: 'seat_join' | 'seat_leave' | 'like' | 'poll' | 'cp_accept') {
+  if (!isSoundEnabled() || !isEffectsEnabled() || externalAudioDucked) return;
+  if (kind === 'seat_join') {
+    playTone(523.25, 0, 0.09, 'sine', 0.12);
+    playTone(783.99, 0.07, 0.14, 'sine', 0.13);
+  } else if (kind === 'seat_leave') {
+    playTone(622.25, 0, 0.09, 'sine', 0.1, 415.3);
+  } else if (kind === 'like') {
+    playTone(880, 0, 0.055, 'sine', 0.09, 1174.66);
+  } else if (kind === 'poll') {
+    playTone(659.25, 0, 0.08, 'triangle', 0.12);
+    playTone(987.77, 0.06, 0.12, 'triangle', 0.12);
+  } else {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, i * 0.065, 0.24, 'sine', 0.15));
+  }
+}
+
 export function playGameFx(kind: 'spin' | 'win' | 'lose' | 'dice') {
-  if (!isSoundEnabled() || externalAudioDucked) return;
+  if (!isSoundEnabled() || !isEffectsEnabled() || externalAudioDucked) return;
   if (kind === 'win') {
     playBundledWav('/assets/audio/sfx_jackpot.wav', 0.78);
     [523, 659, 784, 1046].forEach((f, i) => playTone(f, i * 0.07, 0.24, 'triangle', 0.18));

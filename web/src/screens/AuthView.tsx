@@ -301,7 +301,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
             fontWeight: 700,
           }}
         >
-          v1.0.1 • Stable Edition
+          v2.0.0 • Stable Edition
         </div>
       </div>
 

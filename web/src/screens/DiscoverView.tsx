@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Bell, CheckSquare, Plus, Search, Trash2, X } from 'lucide-react';
+import { Bell, CheckSquare, MessageCircle, Plus, Search, Trash2, X } from 'lucide-react';
 import { apiRequest, resolveMediaUrl } from '../api';
 import { OrnateHeader } from '../components/OrnateHeader';
 import { DailyCheckinModal } from '../components/DailyCheckinModal';
@@ -88,8 +88,62 @@ export function DiscoverView({
   const [postImageDataUrl, setPostImageDataUrl] = useState('');
   const [posting, setPosting] = useState(false);
   const [checkinVisible, setCheckinVisible] = useState(false);
+  const [checkedInToday, setCheckedInToday] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchUsers, setSearchUsers] = useState<SearchUserItem[]>([]);
+  const [commentPost, setCommentPost] = useState<PostRow | null>(null);
+  const [commentsList, setCommentsList] = useState<any[]>([]);
+  const [commentsLoading, setCommentsLoading] = useState(false);
+  const [commentInput, setCommentInput] = useState('');
+  const [commentBusy, setCommentBusy] = useState(false);
+
+  const loadCheckinStatus = useCallback(async () => {
+    try {
+      const res = await apiRequest<{ checkedInToday: boolean }>('/api/rewards/summary');
+      setCheckedInToday(Boolean(res.checkedInToday));
+    } catch {
+      // ignore transient error
+    }
+  }, []);
+
+  useEffect(() => {
+    loadCheckinStatus().catch(() => {});
+  }, [loadCheckinStatus, user.checkinStreak]);
+
+  const openCommentsForPost = async (post: PostRow) => {
+    setCommentPost(post);
+    setCommentsLoading(true);
+    setCommentInput('');
+    try {
+      const res = await apiRequest<{ comments: any[] }>(`/api/discover/posts/${post.id}/comments`);
+      setCommentsList(res.comments || []);
+    } catch {
+      setCommentsList([]);
+    } finally {
+      setCommentsLoading(false);
+    }
+  };
+
+  const submitPostComment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!commentPost || !commentInput.trim() || commentBusy) return;
+    setCommentBusy(true);
+    try {
+      const res = await apiRequest<{ comment: any }>(`/api/discover/posts/${commentPost.id}/comments`, {
+        method: 'POST',
+        body: { content: commentInput.trim() },
+      });
+      setCommentsList((prev) => [...prev, res.comment]);
+      setPosts((prev) =>
+        prev.map((p) => (p.id === commentPost.id ? { ...p, comments_count: (p.comments_count || 0) + 1 } : p))
+      );
+      setCommentInput('');
+    } catch (err: any) {
+      onToast?.(err.message || 'Could not post comment');
+    } finally {
+      setCommentBusy(false);
+    }
+  };
 
   useEffect(() => {
     const q = searchQuery.trim();
@@ -520,6 +574,23 @@ export function DiscoverView({
                       <span>{post.likes_count}</span>
                     </button>
                     <button
+                      onClick={() => openCommentsForPost(post)}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: 'var(--text-secondary)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <MessageCircle size={14} />
+                      <span>{post.comments_count || 0}</span>
+                    </button>
+                    <button
                       type="button"
                       onClick={() => onOpenProfile?.(post.user_id)}
                       style={{
@@ -688,12 +759,80 @@ export function DiscoverView({
         </div>
       ) : null}
 
+      {commentPost ? (
+        <div className="modal-backdrop bottom" onClick={() => setCommentPost(null)}>
+          <div
+            className="modal-sheet"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxHeight: '76vh', display: 'flex', flexDirection: 'column', gap: 10 }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <strong style={{ fontSize: 15, color: 'var(--text-ink)' }}>
+                💬 Comments ({commentPost.comments_count || commentsList.length})
+              </strong>
+              <button
+                type="button"
+                onClick={() => setCommentPost(null)}
+                style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: 18, cursor: 'pointer' }}
+              >
+                ×
+              </button>
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)', padding: '6px 10px', borderRadius: 10, background: 'var(--surface-muted)' }}>
+              <strong>{commentPost.author_name}:</strong> {commentPost.content}
+            </div>
+            <div style={{ flex: 1, overflowY: 'auto', minHeight: 90, maxHeight: 260, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {commentsLoading ? (
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', textAlign: 'center', padding: 16 }}>Loading comments...</div>
+              ) : commentsList.length === 0 ? (
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', textAlign: 'center', padding: 16 }}>No comments yet. Say hello!</div>
+              ) : (
+                commentsList.map((c) => (
+                  <div
+                    key={c.id}
+                    style={{
+                      display: 'flex',
+                      gap: 8,
+                      alignItems: 'flex-start',
+                      padding: '8px 10px',
+                      borderRadius: 12,
+                      background: 'var(--surface-muted)',
+                    }}
+                  >
+                    <AvatarDisplay avatarUrl={c.author_avatar} size={28} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-ink)' }}>{c.author_name}</div>
+                      <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', wordBreak: 'break-word' }}>{c.content}</div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+            <form onSubmit={submitPostComment} style={{ display: 'flex', gap: 8 }}>
+              <input
+                className="input-sand"
+                value={commentInput}
+                onChange={(e) => setCommentInput(e.target.value)}
+                placeholder="Write a comment..."
+                style={{ flex: 1 }}
+              />
+              <button type="submit" disabled={commentBusy || !commentInput.trim()} className="royal-btn" style={{ padding: '8px 14px', fontSize: 12 }}>
+                {commentBusy ? '...' : 'Send'}
+              </button>
+            </form>
+          </div>
+        </div>
+      ) : null}
+
       <DailyCheckinModal
         visible={checkinVisible}
         onClose={() => setCheckinVisible(false)}
         streak={user.checkinStreak}
-        checkedInToday={false}
-        onSuccess={onRefreshUser}
+        checkedInToday={checkedInToday}
+        onSuccess={() => {
+          loadCheckinStatus();
+          onRefreshUser();
+        }}
       />
     </div>
   );

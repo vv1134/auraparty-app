@@ -7,12 +7,12 @@ Ready-to-paste store listing metadata for **PhonePe Indus Appstore**, **Samsung 
 ## 1. App Identity & Technical Details
 - **App Name / Title:** `AuraParty - Voice Party & Games`
 - **Package Name (`applicationId`):** `com.auraparty.live`
-- **Current Version Name:** `1.0.1`
-- **Current Version Code:** `54`
+- **Current Version Name:** `2.0.0`
+- **Current Version Code:** `55`
 - **Min Android SDK:** `24` (Android 7.0+)
 - **Target Android SDK:** `34` (APK) / `35` (Gradle `.aab`)
 - **Primary Category:** `Entertainment` (or `Social` / `Board & Card Games`)
-- **Age / Content Rating:** `18+` (Live voice social interaction, direct messaging, virtual coins/gifts)
+- **Age / Content Rating:** `18+` (Live voice/video social interaction, direct messaging, virtual coins/gifts)
 - **Pricing:** `Free`
 - **Direct APK Binary:** `auraparty-app.apk` (Release-signed v2/v3 APK)
 
@@ -20,14 +20,14 @@ Ready-to-paste store listing metadata for **PhonePe Indus Appstore**, **Samsung 
 
 ## 2. Short Descriptions (Max 80 Characters)
 
-### English (72 chars)
+### English (75 chars)
 ```text
-Live voice party rooms, Ludo, Carrom, UNO, royal gifts & 3D entrance VFX!
+Video Live, 1v1 Video PK Battles, HD Voice Rooms, 72 Animated Gifts & Ludo!
 ```
 
-### Hindi — हिन्दी (74 chars)
+### Hindi — हिन्दी (78 chars)
 ```text
-लाइव वॉइस पार्टी रूम्स, लूडो, कैरम, UNO और रॉयल गिफ्ट्स के साथ मस्ती करें!
+वीडियो लाइव स्ट्रीम, 1v1 वीडियो PK, 72 एनिमेटेड गिफ्ट्स, वॉइस रूम्स व लूडो!
 ```
 
 ---
@@ -36,44 +36,44 @@ Live voice party rooms, Ludo, Carrom, UNO, royal gifts & 3D entrance VFX!
 
 ### English Full Description
 ```text
-Welcome to AuraParty — India's vibrant live voice party & multiplayer social gaming arena!
+Welcome to AuraParty v2.0 — India's next-generation Video Live, 1v1 PK Battle, HD Voice Party & Multiplayer Gaming arena!
 
-Connect with friends in real-time voice chatrooms, climb the evolving Owner Throne & 8-seat stage, celebrate with custom-animated luxury gifts, and battle players or smart turn-based bots in classic board & arcade games.
+Go live on stage, battle rivals in split-screen 1v1 Video PK with real-time audience voting & comments, send all 72 custom-animated Canvas gifts, and play server-fair board & arcade games.
+
+★ VIDEO LIVE STREAMING & 1v1 VIDEO PK BATTLES ★
+• Video Live Stage (4 seats) & Split-Screen 1v1 Video PK arena with real-time audience votes, live heart likes & target-side gifting.
+• Flip camera & live studio stage fallback support even without hardware cam.
 
 ★ LIVE VOICE PARTY ROOMS ★
-• Crystal-clear WebRTC multi-seat voice chat with 8 interactive stage seats & evolving Owner Throne.
-• Host rooms with custom themes (Imperial Damask, Royal Emerald Palace, Desert Campfire & more).
-• Room Admin tools: Raise Hand queue, Mute/Lock seats, Room Rules, Notice Ticker & Lucky Bag drops.
-• Team PK & Party Room Rocket progression (Lv.1 to Lv.5) that unlocks bonus celebrations.
+• Crystal-clear WebRTC multi-seat voice chat with evolving Owner Throne & 8-seat stage.
+• Room Admin tools: Raise Hand queue, Mute/Lock seats, Audience Polls, Notice Ticker & Lucky Bag drops.
+• Team PK & Party Room Rocket progression (Lv.1 to Lv.5) + Broadcast Session Summary.
 
 ★ TURN-BASED MULTIPLAYER & ARCADE GAMES ★
-• Royal Ludo (2–4P) & Quick Ludo with smooth step-by-step pawn hops and proper turn pacing.
-• Physics Carrom Arena with live striker aiming & crisp hardwood puck collisions.
-• Royal UNO Cards, Tic-Tac-Toe 1v1 Speed Duel, Greedy Cat Feast (5x–45x), Lucky Olympus, Lion vs Tiger, Crash Rocket, Deep Fishing & Teen Patti.
-• Play free practice rounds with Free Fun Coins anytime or join open & friend tables.
+• Royal Ludo (2–4P) & Server-Authoritative Solo Ludo Race vs Lion Bot.
+• Physics Carrom Arena, Royal UNO Cards, Tic-Tac-Toe 1v1, Greedy Cat Feast, Lucky Olympus, Lion vs Tiger, Crash Rocket, Deep Fishing & Teen Patti.
 
-★ RECIPIENT-TARGETED GIFTS & BESPOKE SOUND FX ★
-• Send 54 themed gifts (Roses, Hypercars, Sovereign Lions, Castles, Jets & fun Pranks) that fly directly to the recipient's seat and burst on their profile!
-• Bespoke audio effects matching each gift & VIP entrance: V8 Hypercar roars, Sovereign Lion roars, Frost Wolf howls, Dholak beats, water splashes & royal fanfare.
+★ ALL 72 ANIMATED GIFTS & ENHANCED SOUND SYSTEM ★
+• Every single gift in the 72-gift catalog animates uniquely (Rose blooms, V8 Hypercars, Dragons, Castles & Pranks) paired with unified WebAudio sound effects.
 • VIP Kendra & Store: Equip luxury avatar frames, entrance vehicles, mic soundwaves & chat bubbles.
 
 ★ COMMUNITY, FRIENDS & SAFETY ★
-• 1-on-1 Direct Messaging with photo sharing, Moments feed & Friend / CP / Family relationship bonds.
-• HTTPS encrypted transport, Safe Browsing protection & instant in-app Account Deletion (`Me → Privacy, Terms & Account Deletion`).
+• Discover feed with photo moments & interactive comments, Who Viewed Me visitor insights, User Block & Report safety tools.
+• HTTPS/WSS encrypted transport & instant in-app Account Deletion (`Me → Privacy, Terms & Account Deletion`).
 ```
 
 ### Hindi Full Description (हिन्दी विवरण)
 ```text
-AuraParty में आपका स्वागत है — भारत का प्रीमियम लाइव वॉइस पार्टी और मल्टीप्लेयर गेमिंग ऐप!
+AuraParty v2.0 में आपका स्वागत है — भारत का प्रीमियम वीडियो लाइव, 1v1 वीडियो PK मुकाबला, वॉइस पार्टी और मल्टीप्लेयर गेमिंग ऐप!
 
-दोस्तों के साथ रियल-टाइम वॉइस चैट रूम्स में जुड़ें, 8-सीट स्टेज और रॉयल थ्रोन पर बात करें, शानदार 3D गिफ्ट एनिमेशन भेजें और लूडो, कैरम व कार्ड गेम्स का मज़ा लें।
+वीडियो लाइव स्टेज पर आएं, 1v1 वीडियो PK बैटल में मुकाबला करें, लाइव वोटिंग और कमेंट्स पाएं, और सभी 72 एनिमेटेड गिफ्ट्स व दमदार साउंड सिस्टम के साथ लूडो, कैरम और ग्रीडी कैट खेलें।
 
 ★ मुख्य विशेषताएं ★
-• लाइव वॉइस पार्टी रूम्स: क्लियर वॉइस चैट, 8 माइक सीट्स, रूम थीम्स, लकी बैग और रूम रॉकेट।
-• लूडो, कैरम और UNO कार्ड्स: असली टर्न-बेस्ड मल्टीप्लेयर मुकाबले और स्मार्ट बॉट प्रैक्टिस मोड।
-• टार्गेटेड गिफ्ट्स और असली साउंड इफेक्ट्स: हर गिफ्ट सीधे रिसीवर की प्रोफाइल पर एनिमेट होता है — कार की दहाड़, शेर की गर्जना, ढोलक बीट और रॉयल फैनफेयर के साथ!
-• 9+ मिनी गेम्स: ग्रीडी कैट, तीन पत्ती, लकी ओलंपस, क्रैश रॉकेट, डीप फिशिंग और चिकन क्रॉस।
-• सुरक्षित अनुभव: पूरी तरह HTTPS एन्क्रिप्टेड कनेक्शन, प्राइवेसी पॉलिसी और ऐप के अंदर तुरंत अकाउंट डिलीशन की सुविधा।
+• वीडियो लाइव और 1v1 वीडियो PK: स्प्लिट-स्क्रीन डुअल वीडियो स्ट्रीमिंग, लाइव वोटिंग, हार्ट लाइक्स और लेफ्ट/राइट गिफ्ट टार्गेटिंग।
+• लाइव वॉइस पार्टी रूम्स: क्लियर वॉइस चैट, 8 माइक सीट्स, ऑडियंस पोल्स, लकी बैग और रूम रॉकेट।
+• 72 एनिमेटेड गिफ्ट्स और अपग्रेडेड साउंड सिस्टम: हर गिफ्ट की खुद की कस्टम एनिमेशन और दमदार ऑडियो इफेक्ट्स!
+• 11+ मिनी गेम्स: लूडो, कैरम, UNO कार्ड्स, ग्रीडी कैट, तीन पत्ती, लकी ओलंपस और क्रैश रॉकेट।
+• सुरक्षित अनुभव: ब्लॉक/रिपोर्ट सेफ्टी, Who Viewed Me विज़िटर्स और तुरंत अकाउंट डिलीशन की सुविधा।
 ```
 
 ---

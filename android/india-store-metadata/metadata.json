@@ -1,8 +1,8 @@
 {
   "appTitle": "AuraParty - Voice Party & Games",
   "packageName": "com.auraparty.live",
-  "versionName": "1.0.1",
-  "versionCode": 54,
+  "versionName": "2.0.0",
+  "versionCode": 55,
   "minSdkVersion": 24,
   "targetSdkVersion": 34,
   "gradleTargetSdkVersion": 35,
@@ -14,20 +14,21 @@
   "supportedLanguages": ["en-IN", "hi-IN"],
   "localizations": {
     "en-IN": {
-      "title": "AuraParty - Voice Party & Games",
-      "shortDescription": "Live voice party rooms, Ludo, Carrom, UNO, royal gifts & 3D entrance VFX!",
-      "fullDescription": "Welcome to AuraParty — India's vibrant live voice party & multiplayer social gaming arena! Connect with friends in real-time voice chatrooms, climb the evolving Owner Throne & 8-seat stage, celebrate with recipient-targeted luxury gifts & bespoke sound effects (car roars, lion roars, dholak beats), and battle players or smart bots in Ludo, Carrom, Royal UNO, Tic-Tac-Toe, Greedy Cat & Teen Patti."
+      "title": "AuraParty - Live Voice, Video PK & Games",
+      "shortDescription": "Video Live, 1v1 Video PK Battles, HD Voice Rooms, 72 Animated Gifts & Ludo!",
+      "fullDescription": "Welcome to AuraParty v2.0 — India's next-generation Video Live, 1v1 PK Battle, Voice Party & Multiplayer Gaming arena! Go live on Video Stage, battle rivals in split-screen 1v1 Video PK with real-time audience voting & comments, send all 72 custom-animated Canvas gifts (Rose blooms, V8 Hypercars, Dragons, Castles & more) with immersive studio sound FX, and play server-fair Ludo, Carrom, UNO, Greedy Cat & Teen Patti."
     },
     "hi-IN": {
-      "title": "AuraParty - वॉइस पार्टी और गेम्स",
-      "shortDescription": "लाइव वॉइस पार्टी रूम्स, लूडो, कैरम, UNO और रॉयल गिफ्ट्स के साथ मस्ती करें!",
-      "fullDescription": "AuraParty भारत का लाइव वॉइस पार्टी और मल्टीप्लेयर गेमिंग ऐप है। 8-सीट वॉइस स्टेज पर जुड़ें, लूडो, कैरम और UNO खेलें, और रिसीवर की प्रोफाइल पर उड़कर जाने वाले 3D गिफ्ट्स (कार की दहाड़, शेर की गर्जना, ढोलक बीट) का आनंद लें।"
+      "title": "AuraParty - वीडियो लाइव, PK और गेम्स",
+      "shortDescription": "लाइव वीडियो स्ट्रीम, 1v1 वीडियो PK मुकाबले, 72 एनिमेटेड गिफ्ट्स, वॉइस रूम्स व लूडो!",
+      "fullDescription": "AuraParty v2.0 में आपका स्वागत है — भारत का लाइव वीडियो स्ट्रीमिंग, 1v1 वीडियो PK मुकाबला, वॉइस पार्टी और मल्टीप्लेयर गेमिंग ऐप! वीडियो लाइव आकर 1v1 PK बैटल लड़ें, लाइव वोटिंग और कमेंट्स पाएं, और 72 एनिमेटेड गिफ्ट्स व दमदार साउंड सिस्टम के साथ लूडो, कैरम और ग्रीडी कैट खेलें।"
     }
   },
   "keywords": [
     "voice party",
-    "live chatroom",
-    "indian voice chat",
+    "video live streaming",
+    "1v1 video pk",
+    "indian live chat",
     "ludo game",
     "carrom online",
     "royal uno cards",
@@ -37,14 +38,15 @@
   "developer": {
     "name": "AuraParty Interactive",
     "supportEmail": "support@auraparty.live",
-    "website": "https://auraparty-app.onrender.com",
+    "website": "https://vv1134.github.io/auraparty-app/",
     "privacyPolicyUrl": "https://auraparty-app.onrender.com/privacy",
     "termsUrl": "https://auraparty-app.onrender.com/terms",
     "accountDeletionUrl": "https://auraparty-app.onrender.com/delete-account"
   },
   "permissionsJustifications": {
-    "RECORD_AUDIO": "Used strictly when a user joins a microphone seat in an active voice room to transmit ephemeral real-time WebRTC audio.",
-    "POST_NOTIFICATIONS": "Delivers in-app alerts for gifts, direct messages, friend invites, and game turn notifications.",
+    "RECORD_AUDIO": "Used strictly when a user joins a microphone seat or Video Live/PK stage to transmit ephemeral real-time WebRTC audio.",
+    "CAMERA": "Used strictly when a broadcaster toggles live video camera in Video Live or 1v1 Video PK rooms.",
+    "POST_NOTIFICATIONS": "Delivers in-app alerts for gifts, lucky bags, direct messages, friend invites, and game turns.",
     "INTERNET": "Connects securely over HTTPS/WSS to AuraParty room servers.",
     "ACCESS_NETWORK_STATE": "Checks connectivity before rejoining rooms or syncing balances.",
     "VIBRATE": "Subtle haptic feedback when receiving high-tier gifts or game turns."

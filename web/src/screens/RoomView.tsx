@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Hand, Lock, Mic, MicOff, Minimize2, Music, Pause, Play, Power, RefreshCw, Rocket, Send, Settings, Shield, Smile, Trash2, Tv, Unlock, Upload, Users, Volume2 } from 'lucide-react';
+import { Camera, ChevronLeft, ChevronRight, Hand, Heart, Lock, Mic, MicOff, Minimize2, Music, Pause, Play, Power, RefreshCw, Rocket, Send, Settings, Shield, Smile, Swords, Trash2, Tv, Unlock, Upload, Users, Video, VideoOff, Volume2 } from 'lucide-react';
 import { apiRequest, getServerBaseUrl, getWsUrl, isNativeAndroidApk, nativeVibrate, resolveMediaUrl } from '../api';
 import { AvatarDisplay } from '../components/AvatarDisplay';
 import { formatUserLevelBadge, formatUserVipBadge, VipName } from '../components/VipName';
@@ -7,6 +7,7 @@ import { GiftModal } from '../components/GiftModal';
 import { MiniGamesDrawer } from '../components/MiniGamesDrawer';
 import { DailyCheckinModal } from '../components/DailyCheckinModal';
 import { GiftAnimationOverlay } from '../components/GiftAnimationOverlay';
+import { BeautyFilterPreset, LiveVideoTile } from '../components/LiveVideoTile';
 import { LuxuryGiftArt } from '../components/gifts/LuxuryGiftArt';
 import { LiveStageCanvas } from '../components/LiveStageCanvas';
 import { ErrorRetryCard, RoomStageSkeleton } from '../components/AppSkeleton';
@@ -67,15 +68,21 @@ import {
   UserProfile,
 } from '../types';
 import {
+  getSharedAudioContext,
   isAmbientMusicPlaying,
   isEffectsEnabled,
+  isSoundEnabled,
   playEntranceFanfare,
   playGiftFanfare,
+  playPkEventSfx,
+  playRoomActionSfx,
   setExternalAudioDucked,
+  setSfxDuckLevel,
   toggleAmbientMusic,
 } from '../utils/soundFx';
 
 interface RoomDetail {
+  host_vip?: number;
   id: string;
   room_code: string;
   title: string;
@@ -91,6 +98,8 @@ interface RoomDetail {
   member_count?: number;
   peak_visitors?: number;
   room_level?: number;
+  room_mode?: 'party' | 'duo_1v1' | 'video_live' | 'video_pk';
+  likes_count?: number;
   celebrity_seat_enabled?: number | boolean;
   public_chat_enabled?: number | boolean;
   has_passcode?: boolean;
@@ -419,11 +428,20 @@ export function RoomView({
   const verifiedPasscodeRef = useRef('');
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
   const [giftTargetUser, setGiftTargetUser] = useState<{ id: string; name: string; avatar_url?: string; user_level?: number } | null>(null);
+  const [pkTargetSide, setPkTargetSide] = useState<'left' | 'right' | undefined>(undefined);
+  const [camEnabled, setCamEnabled] = useState(false);
+  const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
+  const [beautyFilter, setBeautyFilter] = useState<BeautyFilterPreset>('soft');
+  const [localVideoStream, setLocalVideoStream] = useState<MediaStream | null>(null);
+  const [remoteVideoStreams, setRemoteVideoStreams] = useState<Record<string, MediaStream>>({});
+  const [peerVideoUsers, setPeerVideoUsers] = useState<Record<string, boolean>>({});
+  const [likesCount, setLikesCount] = useState(0);
+  const [heartPulse, setHeartPulse] = useState(false);
   const [floatingReaction, setFloatingReaction] = useState('');
   const [seatReactions, setSeatReactions] = useState<Record<string, SeatReactionItem>>({});
   const [gamesState, setGamesState] = useState<RoomGamesState | null>(null);
   const [topGifters, setTopGifters] = useState<TopGifter[]>([]);
-  const [roomPk, setRoomPk] = useState<RoomPkState>({ active: false, redScore: 0, blueScore: 0 });
+  const [roomPk, setRoomPk] = useState<RoomPkState>({ active: false, redScore: 0, blueScore: 0, leftVotes: 0, rightVotes: 0 });
   const [pkClockMs, setPkClockMs] = useState(() => Date.now());
   useEffect(() => {
     if (!roomPk.active) return;
@@ -434,6 +452,21 @@ export function RoomView({
   const [promoVisible, setPromoVisible] = useState(true);
   const [promoGameIdx, setPromoGameIdx] = useState(0);
   const [exitConfirmVisible, setExitConfirmVisible] = useState(false);
+  const [streamSummaryVisible, setStreamSummaryVisible] = useState(false);
+  const [roomEnteredAt] = useState<number>(() => Date.now());
+  const [peakAudience, setPeakAudience] = useState(1);
+  const [checkedInToday, setCheckedInToday] = useState(false);
+
+  useEffect(() => {
+    setPeakAudience((prev) => Math.max(prev, visitors.length || 1, Number(room?.member_count || 1)));
+  }, [visitors.length, room?.member_count]);
+
+  useEffect(() => {
+    if (!checkinVisible) return;
+    apiRequest<{ checkedInToday: boolean }>('/api/rewards/summary')
+      .then((res) => setCheckedInToday(Boolean(res.checkedInToday)))
+      .catch(() => {});
+  }, [checkinVisible]);
   const [aiVoiceEnabled, setAiVoiceEnabled] = useState(true);
   const aiVoiceEnabledRef = useRef(true);
   useEffect(() => {
@@ -657,11 +690,17 @@ export function RoomView({
     el.volume = sheruEntrance || musicMutedLocal ? 0 : songVolume;
   }, [songVolume, musicMutedLocal, sheruEntrance]);
 
-  // Mute every room sound source while Sheru Bhai's entrance dialogue plays, then restore cleanly
+  // Mute every room sound source while Sheru Bhai's entrance dialogue plays, duck SFX during music/video, and restore cleanly
   useEffect(() => {
     const active = Boolean(sheruEntrance);
     sheruActiveRef.current = active;
     setExternalAudioDucked(active);
+
+    const mediaPlaying =
+      !active &&
+      ((Boolean(roomMusic?.active) && roomMusic?.isPlaying !== false && !musicMutedLocal) ||
+        (Boolean(roomVideo?.active) && roomVideo?.isPlaying !== false));
+    setSfxDuckLevel(mediaPlaying ? 0.34 : 1);
 
     for (const audio of audioElemsRef.current.values()) {
       audio.muted = active;
@@ -693,7 +732,7 @@ export function RoomView({
         window.speechSynthesis?.cancel();
       } catch {}
     }
-  }, [sheruEntrance, musicMutedLocal, songVolume, roomMusic?.active, roomMusic?.isPlaying]);
+  }, [sheruEntrance, musicMutedLocal, songVolume, roomMusic?.active, roomMusic?.isPlaying, roomVideo?.active, roomVideo?.isPlaying]);
 
   useEffect(() => {
     return () => {
@@ -703,6 +742,7 @@ export function RoomView({
       }
       sheruActiveRef.current = false;
       setExternalAudioDucked(false);
+      setSfxDuckLevel(1);
       for (const audio of audioElemsRef.current.values()) {
         audio.muted = false;
       }
@@ -793,6 +833,20 @@ export function RoomView({
 
   const wsRef = useRef<WebSocket | null>(null);
   const roomThroneLevelRef = useRef<number>(0);
+  useEffect(() => {
+    const throneTier = getRoomThroneTier(
+      room?.heat_score || 0,
+      Math.max(visitors.length, 1),
+      room?.peak_visitors || room?.member_count || 1
+    );
+    if (roomThroneLevelRef.current > 0 && throneTier.level > roomThroneLevelRef.current) {
+      if (isSoundEnabled() && isEffectsEnabled()) {
+        playGiftFanfare('A', 2, 'gift_crown');
+      }
+      onToast(`👑 Room Leveled Up to Lv.${throneTier.level}: ${throneTier.title}!`);
+    }
+    roomThroneLevelRef.current = throneTier.level;
+  }, [onToast, room?.heat_score, room?.member_count, room?.peak_visitors, visitors.length]);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
   const rawMicStreamRef = useRef<MediaStream | null>(null);
@@ -819,6 +873,9 @@ export function RoomView({
     setConnectedPeersCount(peersRef.current.size);
   }, []);
 
+  const localVideoStreamRef = useRef<MediaStream | null>(null);
+  const studioCamTimerRef = useRef<number | null>(null);
+
   const closePeer = useCallback(
     (peerId: string) => {
       const pc = peersRef.current.get(peerId);
@@ -834,6 +891,12 @@ export function RoomView({
         audio.remove();
         audioElemsRef.current.delete(peerId);
       }
+      setRemoteVideoStreams((prev) => {
+        if (!prev[peerId]) return prev;
+        const next = { ...prev };
+        delete next[peerId];
+        return next;
+      });
       pendingIceRef.current.delete(peerId);
       syncConnectedCount();
     },
@@ -860,6 +923,11 @@ export function RoomView({
           pc.addTrack(track, localStreamRef.current);
         }
       }
+      if (localVideoStreamRef.current) {
+        for (const vTrack of localVideoStreamRef.current.getVideoTracks()) {
+          pc.addTrack(vTrack, localVideoStreamRef.current);
+        }
+      }
 
       pc.onicecandidate = (evt) => {
         if (evt.candidate) {
@@ -873,18 +941,24 @@ export function RoomView({
 
       pc.ontrack = (evt) => {
         const stream = evt.streams[0] || new MediaStream([evt.track]);
-        let audio = audioElemsRef.current.get(peerId);
-        if (!audio) {
-          audio = document.createElement('audio');
-          audio.autoplay = true;
-          audio.muted = sheruActiveRef.current;
-          audio.setAttribute('playsinline', 'true');
-          audio.style.display = 'none';
-          document.body.appendChild(audio);
-          audioElemsRef.current.set(peerId, audio);
+        if (evt.track.kind === 'video' || stream.getVideoTracks().length > 0) {
+          setRemoteVideoStreams((prev) => ({ ...prev, [peerId]: stream }));
+          setPeerVideoUsers((prev) => ({ ...prev, [peerId]: true }));
         }
-        audio.srcObject = stream;
-        audio.play().catch(() => setAudioBlocked(true));
+        if (evt.track.kind === 'audio' || stream.getAudioTracks().length > 0) {
+          let audio = audioElemsRef.current.get(peerId);
+          if (!audio) {
+            audio = document.createElement('audio');
+            audio.autoplay = true;
+            audio.muted = sheruActiveRef.current;
+            audio.setAttribute('playsinline', 'true');
+            audio.style.display = 'none';
+            document.body.appendChild(audio);
+            audioElemsRef.current.set(peerId, audio);
+          }
+          audio.srcObject = stream;
+          audio.play().catch(() => setAudioBlocked(true));
+        }
       };
 
       pc.onconnectionstatechange = () => {
@@ -902,7 +976,7 @@ export function RoomView({
 
   const initiateOfferTo = useCallback(
     async (peerId: string) => {
-      if (!localStreamRef.current) return;
+      if (!localStreamRef.current && !localVideoStreamRef.current) return;
       const pc = createPeerConnection(peerId);
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
@@ -915,15 +989,25 @@ export function RoomView({
     [createPeerConnection, sendWs]
   );
 
+  const meterSourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
+  const meterOwnsCtxRef = useRef<boolean>(false);
+
   const stopVoiceMeter = useCallback(() => {
     if (meterTimerRef.current !== null) {
       window.clearInterval(meterTimerRef.current);
       meterTimerRef.current = null;
     }
-    if (audioCtxRef.current) {
-      audioCtxRef.current.close().catch(() => {});
-      audioCtxRef.current = null;
+    if (meterSourceRef.current) {
+      try {
+        meterSourceRef.current.disconnect();
+      } catch {}
+      meterSourceRef.current = null;
     }
+    if (audioCtxRef.current && meterOwnsCtxRef.current) {
+      audioCtxRef.current.close().catch(() => {});
+    }
+    audioCtxRef.current = null;
+    meterOwnsCtxRef.current = false;
     setMicLevel(0);
     if (lastSpeakingRef.current) {
       lastSpeakingRef.current = false;
@@ -935,14 +1019,17 @@ export function RoomView({
   const startVoiceMeter = useCallback(
     (stream: MediaStream) => {
       stopVoiceMeter();
+      const shared = getSharedAudioContext();
       const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-      if (!AudioCtx) return;
+      if (!shared && !AudioCtx) return;
       try {
-        const ctx = new AudioCtx();
+        const ctx = shared || new AudioCtx();
+        meterOwnsCtxRef.current = !shared;
         const src = ctx.createMediaStreamSource(stream);
         const analyser = ctx.createAnalyser();
         analyser.fftSize = 256;
         src.connect(analyser);
+        meterSourceRef.current = src;
         audioCtxRef.current = ctx;
 
         const data = new Uint8Array(analyser.frequencyBinCount);
@@ -977,8 +1064,30 @@ export function RoomView({
     [sendWs, stopVoiceMeter, user.id]
   );
 
+  const stopLocalVideo = useCallback(
+    (silent = false) => {
+      if (studioCamTimerRef.current !== null) {
+        window.clearInterval(studioCamTimerRef.current);
+        studioCamTimerRef.current = null;
+      }
+      if (localVideoStreamRef.current) {
+        for (const t of localVideoStreamRef.current.getTracks()) {
+          t.stop();
+        }
+        localVideoStreamRef.current = null;
+      }
+      setLocalVideoStream(null);
+      setCamEnabled(false);
+      if (!silent) {
+        sendWs({ type: 'rtc_hello', hasMic: hasRealMicRef.current, hasVideo: false });
+      }
+    },
+    [sendWs]
+  );
+
   const stopLocalMic = useCallback(() => {
     stopVoiceMeter();
+    stopLocalVideo(true);
     hasRealMicRef.current = false;
     if (sheruVoiceProcRef.current) {
       sheruVoiceProcRef.current.destroy();
@@ -1007,7 +1116,7 @@ export function RoomView({
         closePeer(peerId);
       }
     }
-  }, [closePeer, isSheruVoiceHolder, sendWs, stopVoiceMeter, user.id]);
+  }, [closePeer, isSheruVoiceHolder, sendWs, stopLocalVideo, stopVoiceMeter, user.id]);
 
   const toggleSheruVoice = useCallback(() => {
     if (!isSheruVoiceHolder) return;
@@ -1061,7 +1170,7 @@ export function RoomView({
       localStreamRef.current = outboundStream;
       setMicStatus('live');
       startVoiceMeter(outboundStream);
-      sendWs({ type: 'rtc_hello', hasMic: true });
+      sendWs({ type: 'rtc_hello', hasMic: true, hasVideo: Boolean(localVideoStreamRef.current) });
       if (isSheruVoiceHolder) {
         sendWs({ type: 'rtc_sheru_voice', enabled: sheruVoiceOnRef.current });
         setSheruVoiceUsers((prev) => ({ ...prev, [user.id]: sheruVoiceOnRef.current }));
@@ -1080,6 +1189,125 @@ export function RoomView({
       return false;
     }
   }, [initiateOfferTo, isSheruVoiceHolder, onToast, sendWs, startVoiceMeter, user.id]);
+
+  const startLocalVideo = useCallback(
+    async (facingOverride?: 'user' | 'environment') => {
+      const targetFacing = facingOverride || facingMode;
+      stopLocalVideo(true);
+
+      let videoStream: MediaStream | null = null;
+      let usedStudioFallback = false;
+
+      if (navigator.mediaDevices?.getUserMedia) {
+        try {
+          videoStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: targetFacing, width: { ideal: 640 }, height: { ideal: 480 } },
+            audio: false,
+          });
+        } catch {
+          videoStream = null;
+        }
+      }
+
+      if (!videoStream && typeof document !== 'undefined') {
+        try {
+          const cvs = document.createElement('canvas');
+          cvs.width = 480;
+          cvs.height = 360;
+          const ctx2d = cvs.getContext('2d');
+          let tick = 0;
+          const drawFrame = () => {
+            if (!ctx2d) return;
+            tick += 1;
+            const g = ctx2d.createLinearGradient(0, 0, 480, 360);
+            g.addColorStop(0, '#091128');
+            g.addColorStop(0.5, '#172554');
+            g.addColorStop(1, '#2d124d');
+            ctx2d.fillStyle = g;
+            ctx2d.fillRect(0, 0, 480, 360);
+
+            const pulse = 58 + Math.sin(tick * 0.14) * 8;
+            ctx2d.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+            ctx2d.lineWidth = 3;
+            ctx2d.beginPath();
+            ctx2d.arc(240, 165, pulse, 0, Math.PI * 2);
+            ctx2d.stroke();
+
+            ctx2d.fillStyle = '#0f172a';
+            ctx2d.beginPath();
+            ctx2d.arc(240, 165, 44, 0, Math.PI * 2);
+            ctx2d.fill();
+            ctx2d.strokeStyle = '#fde047';
+            ctx2d.lineWidth = 2.5;
+            ctx2d.stroke();
+
+            ctx2d.fillStyle = '#fef08a';
+            ctx2d.font = 'bold 30px sans-serif';
+            ctx2d.textAlign = 'center';
+            ctx2d.textBaseline = 'middle';
+            ctx2d.fillText((user.name || 'A').charAt(0).toUpperCase(), 240, 167);
+
+            ctx2d.fillStyle = '#ffffff';
+            ctx2d.font = 'bold 16px sans-serif';
+            ctx2d.fillText(`${user.name} • LIVE STUDIO`, 240, 252);
+            ctx2d.fillStyle = '#93c5fd';
+            ctx2d.font = '12px sans-serif';
+            ctx2d.fillText('AuraParty HD Stream', 240, 276);
+          };
+          drawFrame();
+          if (typeof (cvs as any).captureStream === 'function') {
+            studioCamTimerRef.current = window.setInterval(drawFrame, 80);
+            videoStream = (cvs as any).captureStream(15);
+            usedStudioFallback = true;
+          }
+        } catch {
+          videoStream = null;
+        }
+      }
+
+      if (!videoStream) {
+        onToast('Camera unavailable on this device.');
+        return false;
+      }
+
+      localVideoStreamRef.current = videoStream;
+      setLocalVideoStream(videoStream);
+      setCamEnabled(true);
+
+      if (!hasRealMicRef.current) {
+        startLocalMic().catch(() => {});
+      }
+
+      const vTrack = videoStream.getVideoTracks()[0];
+      if (vTrack) {
+        for (const [peerId, pc] of peersRef.current.entries()) {
+          const vSender = pc.getSenders().find((s) => s.track?.kind === 'video');
+          if (vSender) {
+            await vSender.replaceTrack(vTrack).catch(() => {});
+          } else {
+            pc.addTrack(vTrack, videoStream);
+            initiateOfferTo(peerId).catch(() => {});
+          }
+        }
+      }
+      sendWs({ type: 'rtc_hello', hasMic: hasRealMicRef.current, hasVideo: true });
+      if (usedStudioFallback) {
+        onToast('📹 Studio Cam LIVE (no hardware webcam detected — streaming HD Studio Canvas)');
+      } else {
+        onToast('📹 Live Camera ON!');
+      }
+      return true;
+    },
+    [facingMode, initiateOfferTo, onToast, sendWs, startLocalMic, stopLocalVideo, user.name]
+  );
+
+  const flipCamera = useCallback(async () => {
+    const next = facingMode === 'user' ? 'environment' : 'user';
+    setFacingMode(next);
+    if (camEnabled) {
+      await startLocalVideo(next);
+    }
+  }, [camEnabled, facingMode, startLocalVideo]);
 
   const refreshRoomMpBanner = useCallback(async () => {
     try {
@@ -1179,6 +1407,7 @@ export function RoomView({
       setPasscodePromptVisible(false);
       setRoomError('');
       setRoom(roomRes.room);
+      setLikesCount(Number(roomRes.room?.likes_count || 0));
       setSeats(roomRes.seats);
       setMessages(roomRes.messages);
       setThemes(roomRes.themes);
@@ -1278,7 +1507,13 @@ export function RoomView({
             nextBan ? 'You were Chat Banned in this room by Owner/Admin.' : 'Your room chat permission was restored.'
           );
         } else if (data.type === 'seats_updated' && data.seats) {
-          setSeats(data.seats);
+          setSeats((prev) => {
+            const prevCount = prev.filter((s) => s.user_id).length;
+            const nextCount = data.seats.filter((s: SeatMember) => s.user_id).length;
+            if (nextCount > prevCount) playRoomActionSfx('seat_join');
+            else if (nextCount < prevCount) playRoomActionSfx('seat_leave');
+            return data.seats;
+          });
           if (Array.isArray(data.roomAdmins)) setRoomAdmins(data.roomAdmins);
           if (data.kickedUserId === user.id) {
             stopLocalMic();
@@ -1505,7 +1740,15 @@ export function RoomView({
             setMicRequests(data.games.party.micRequests);
           }
           if (data.games?.party?.teamPk) {
-            setRoomPk(data.games.party.teamPk);
+            const nextPk = data.games.party.teamPk;
+            setRoomPk((prev) => {
+              if (!prev?.active && nextPk.active) {
+                playPkEventSfx('start');
+              } else if (prev?.active && !nextPk.active) {
+                playPkEventSfx(Number(nextPk.redScore || 0) === Number(nextPk.blueScore || 0) ? 'draw' : 'win');
+              }
+              return nextPk;
+            });
           }
         } else if (data.type === 'room_video_state' && data.video) {
           if (!data.video.active) {
@@ -1648,15 +1891,20 @@ export function RoomView({
             [data.userId]: Boolean(data.enabled),
           }));
         } else if (data.type === 'rtc_room_peers' && Array.isArray(data.peers)) {
+          const nextVids: Record<string, boolean> = {};
           for (const p of data.peers) {
             peerMicRef.current.set(p.userId, Boolean(p.hasMic));
+            nextVids[p.userId] = Boolean(p.hasVideo);
           }
+          setPeerVideoUsers((prev) => ({ ...prev, ...nextVids }));
         } else if (data.type === 'rtc_hello' && data.fromUserId) {
           const peerId = String(data.fromUserId);
           const peerHasMic = Boolean(data.hasMic);
+          const peerHasVideo = Boolean(data.hasVideo);
           peerMicRef.current.set(peerId, peerHasMic);
+          setPeerVideoUsers((prev) => ({ ...prev, [peerId]: peerHasVideo }));
 
-          if (localStreamRef.current) {
+          if (localStreamRef.current || localVideoStreamRef.current) {
             if (!peerHasMic || user.id < peerId) {
               initiateOfferTo(peerId).catch(() => {});
             }
@@ -1664,10 +1912,34 @@ export function RoomView({
         } else if (data.type === 'rtc_peer_stopped' && data.fromUserId) {
           const peerId = String(data.fromUserId);
           peerMicRef.current.set(peerId, false);
+          setPeerVideoUsers((prev) => ({ ...prev, [peerId]: false }));
           setSpeakingUsers((prev) => ({ ...prev, [peerId]: false }));
           setSheruVoiceUsers((prev) => ({ ...prev, [peerId]: false }));
-          if (!localStreamRef.current) {
+          setRemoteVideoStreams((prev) => {
+            if (!prev[peerId]) return prev;
+            const next = { ...prev };
+            delete next[peerId];
+            return next;
+          });
+          if (!localStreamRef.current && !localVideoStreamRef.current) {
             closePeer(peerId);
+          }
+        } else if (data.type === 'room_liked') {
+          setLikesCount(Number(data.likesCount || 0));
+          setHeartPulse(true);
+          window.setTimeout(() => setHeartPulse(false), 380);
+          playRoomActionSfx('like');
+        } else if (data.type === 'pk_vote_pulse') {
+          playPkEventSfx('vote');
+          setRoomPk((prev) => ({
+            ...prev,
+            leftVotes: Number(data.leftVotes ?? prev.leftVotes ?? 0),
+            rightVotes: Number(data.rightVotes ?? prev.rightVotes ?? 0),
+          }));
+        } else if (data.type === 'video_pk_ended' && data.pk) {
+          setRoomPk(data.pk);
+          if (data.pk.lastResult) {
+            callbacksRef.current.onToast(data.pk.lastResult);
           }
         } else if (data.type === 'rtc_offer' && data.fromUserId && data.sdp) {
           const peerId = String(data.fromUserId);
@@ -2039,8 +2311,8 @@ export function RoomView({
   );
   const wallpaperUrl = isRoomPhotoBg
     ? resolveMediaUrl(room?.logo_url)
-    : activeTheme.id === 'theme_yari_palace'
-    ? '/assets/yari/tassels/yari_room_palace_bg.webp'
+    : activeTheme.id === 'theme_aura_palace'
+    ? '/assets/aura/tassels/aura_room_palace_bg.webp'
     : activeTheme.id === 'theme_obsidian_lounge'
     ? '/assets/art/crest_lion.jpg'
     : activeTheme.id === 'theme_cyber_neon'
@@ -2701,15 +2973,14 @@ export function RoomView({
                 autoPlay={roomVideo.isPlaying !== false}
                 playsInline
                 onCanPlay={(e) => {
-              const v = e.currentTarget;
-              if (v.paused) {
-                v.play().catch(() => {
-                  v.muted = true;
-                  setSheruVideoAudioMuted(true);
-                  v.play().catch(() => setSheruEntrance(null));
-                });
-              }
-            }}
+                  const v = e.currentTarget;
+                  if (v.paused && roomVideo.isPlaying !== false) {
+                    v.play().catch(() => {
+                      v.muted = true;
+                      v.play().catch(() => {});
+                    });
+                  }
+                }}
             onLoadedMetadata={(e) => {
                   const vid = e.currentTarget;
                   if (mountedStartSecRef.current > 1 && Math.abs(vid.currentTime - mountedStartSecRef.current) > 1.5) {
@@ -2869,7 +3140,7 @@ export function RoomView({
         </div>
       ) : null}
 
-      {/* Masti Top 1/2/3 Supporter Podium + Treasure Shortcut + Live PK Arena HUD */}
+      {/* Aura Top 1/2/3 Supporter Podium + Treasure Shortcut + Live PK Arena HUD */}
       <div style={{ position: 'relative', zIndex: 6, padding: '0 10px 4px', display: 'flex', flexDirection: 'column', gap: 4, flexShrink: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 5, overflowX: 'auto', scrollbarWidth: 'none' }}>
           <span
@@ -2930,7 +3201,11 @@ export function RoomView({
                   if (roomPk.active) {
                     sendWs({ type: 'team_pk_stop' });
                   } else {
-                    sendWs({ type: 'team_pk_start', durationMins: 5, title: 'Masti Red vs Blue PK' });
+                    sendWs(
+                      room?.room_mode === 'video_pk'
+                        ? { type: 'video_pk_start', durationMins: 5, title: '1v1 Video PK Battle' }
+                        : { type: 'team_pk_start', durationMins: 5, title: 'Aura Red vs Blue PK' }
+                    );
                   }
                 }}
                 style={{
@@ -2975,7 +3250,7 @@ export function RoomView({
           </div>
         </div>
 
-        {roomPk.active ? (() => {
+        {roomPk.active && roomPk.mode !== 'video_1v1' && room?.room_mode !== 'video_pk' ? (() => {
           const red = Number(roomPk.redScore || 0);
           const blue = Number(roomPk.blueScore || 0);
           const total = Math.max(1, red + blue);
@@ -3014,20 +3289,20 @@ export function RoomView({
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4, gap: 6 }}>
                 <button
                   type="button"
-                  onClick={() => sendWs({ type: 'team_pk_cheer', side: 'red', points: 25 })}
+                  onClick={() => sendWs({ type: 'video_pk_vote', side: 'left' })}
                   style={{ background: 'rgba(239,68,68,0.32)', border: '1px solid #f87171', borderRadius: 8, color: '#fee2e2', fontSize: 9.5, fontWeight: 800, padding: '1px 7px', cursor: 'pointer' }}
                 >
-                  +25 Cheer Red
+                  🗳️ Vote Red ({roomPk.leftVotes || 0})
                 </button>
                 <span style={{ fontSize: 9.5, color: '#e2e8f0', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {roomPk.mvpName ? `MVP: ${roomPk.mvpName}` : 'Seats 1–4 vs 5+'}
                 </span>
                 <button
                   type="button"
-                  onClick={() => sendWs({ type: 'team_pk_cheer', side: 'blue', points: 25 })}
+                  onClick={() => sendWs({ type: 'video_pk_vote', side: 'right' })}
                   style={{ background: 'rgba(59,130,246,0.32)', border: '1px solid #60a5fa', borderRadius: 8, color: '#dbeafe', fontSize: 9.5, fontWeight: 800, padding: '1px 7px', cursor: 'pointer' }}
                 >
-                  +25 Cheer Blue
+                  🗳️ Vote Blue ({roomPk.rightVotes || 0})
                 </button>
               </div>
             </div>
@@ -3035,8 +3310,299 @@ export function RoomView({
         })() : null}
       </div>
 
-      {/* Dedicated Private 2-Seat 1v1 Audio Duo Stage OR Evolving Royal Throne + Guest Seats */}
+      {/* Live Video Broadcast Stage OR 1v1 Split-Screen Video PK Arena OR Private Audio Duo OR Evolving Throne */}
       {(() => {
+        const isVideoPkMode = room?.room_mode === 'video_pk' || roomPk.mode === 'video_1v1';
+        const isVideoLiveMode = room?.room_mode === 'video_live' && !isVideoPkMode;
+
+        if (isVideoPkMode || isVideoLiveMode) {
+          const seat1 = seats.find((s) => s.seat_number === 1);
+          const seat2 = seats.find((s) => s.seat_number === 2);
+          const leftUid = roomPk.leftUserId || seat1?.user_id || room?.host_id || '';
+          const leftName = roomPk.leftName || seat1?.name || room?.host_name || 'Host';
+          const leftAvatar = roomPk.leftAvatar || seat1?.avatar_url || room?.host_avatar;
+          const rightUid = roomPk.rightUserId || seat2?.user_id || '';
+          const rightName = roomPk.rightName || seat2?.name || '';
+          const rightAvatar = roomPk.rightAvatar || seat2?.avatar_url;
+
+          const amLeft = Boolean(leftUid && leftUid === user.id);
+          const amRight = Boolean(rightUid && rightUid === user.id);
+          const amOnVideoStage = amLeft || amRight || (isVideoLiveMode && Boolean(mySeat));
+
+          const leftStream = amLeft ? localVideoStream : remoteVideoStreams[leftUid] || null;
+          const leftHasVid = amLeft ? camEnabled : Boolean(remoteVideoStreams[leftUid]?.getVideoTracks().length || peerVideoUsers[leftUid]);
+          const rightStream = amRight ? localVideoStream : rightUid ? remoteVideoStreams[rightUid] || null : null;
+          const rightHasVid = amRight ? camEnabled : Boolean(rightUid && (remoteVideoStreams[rightUid]?.getVideoTracks().length || peerVideoUsers[rightUid]));
+
+          const red = Number(roomPk.redScore || 0);
+          const blue = Number(roomPk.blueScore || 0);
+          const totalPk = Math.max(1, red + blue);
+          const leftPct = red + blue === 0 ? 50 : Math.max(14, Math.min(86, Math.round((red / totalPk) * 100)));
+          const remSec = roomPk.endsAt ? Math.max(0, Math.floor((roomPk.endsAt - pkClockMs) / 1000)) : 0;
+          const mm = String(Math.floor(remSec / 60)).padStart(2, '0');
+          const ss = String(remSec % 60).padStart(2, '0');
+
+          return (
+            <div style={{ position: 'relative', zIndex: 6, padding: '2px 10px 6px', flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {isVideoPkMode ? (
+                <>
+                  {/* Dual Split-Screen 1v1 Live Video Stage with Center VS Badge */}
+                  <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                    <LiveVideoTile
+                      side="left"
+                      streamerName={leftName}
+                      streamerAvatar={leftAvatar}
+                      streamerVip={seat1?.vip_level || room?.host_vip || 0}
+                      streamerLevel={seat1?.user_level || 1}
+                      stream={leftStream}
+                      isSelf={amLeft}
+                      hasVideoTrack={leftHasVid}
+                      isSpeaking={Boolean(leftUid && speakingUsers[leftUid])}
+                      beautyFilter={beautyFilter}
+                      score={red}
+                      votes={Number(roomPk.leftVotes || 0)}
+                      pkActive={roomPk.active}
+                      canStartCam={amLeft && !camEnabled}
+                      onStartCam={() => startLocalVideo()}
+                      onVote={() => {
+                        if (roomPk.active) sendWs({ type: 'video_pk_vote', side: 'left' });
+                        else sendWs({ type: 'room_like' });
+                      }}
+                      onGift={() => {
+                        setPkTargetSide('left');
+                        setGiftTargetUser({ id: leftUid, name: leftName, avatar_url: leftAvatar });
+                        setGiftModalVisible(true);
+                      }}
+                      onTapProfile={() => leftUid && onOpenProfile?.(leftUid)}
+                    />
+                    <LiveVideoTile
+                      side="right"
+                      streamerName={rightName || 'Open 1v1 Slot'}
+                      streamerAvatar={rightAvatar}
+                      streamerVip={seat2?.vip_level || 0}
+                      streamerLevel={seat2?.user_level || 1}
+                      stream={rightStream}
+                      isSelf={amRight}
+                      hasVideoTrack={rightHasVid}
+                      isSpeaking={Boolean(rightUid && speakingUsers[rightUid])}
+                      beautyFilter={beautyFilter}
+                      score={blue}
+                      votes={Number(roomPk.rightVotes || 0)}
+                      pkActive={roomPk.active}
+                      canJoinChallenger={!rightUid && !amLeft}
+                      canStartCam={amRight && !camEnabled}
+                      onJoinChallenger={() => {
+                        sendWs({ type: 'video_pk_join' });
+                        startLocalVideo().catch(() => {});
+                      }}
+                      onStartCam={() => startLocalVideo()}
+                      onVote={() => {
+                        if (roomPk.active) sendWs({ type: 'video_pk_vote', side: 'right' });
+                        else sendWs({ type: 'room_like' });
+                      }}
+                      onGift={
+                        rightUid
+                          ? () => {
+                              setPkTargetSide('right');
+                              setGiftTargetUser({ id: rightUid, name: rightName, avatar_url: rightAvatar });
+                              setGiftModalVisible(true);
+                            }
+                          : undefined
+                      }
+                      onTapProfile={() => rightUid && onOpenProfile?.(rightUid)}
+                    />
+                    {/* Center Glowing VS & Timer Medallion */}
+                    <div
+                      style={{
+                        position: 'absolute',
+                        left: '50%',
+                        top: 8,
+                        transform: 'translateX(-50%)',
+                        zIndex: 4,
+                        background: 'linear-gradient(135deg, #111827, #1e1b4b)',
+                        border: '1.5px solid #fde047',
+                        borderRadius: 999,
+                        padding: '3px 9px',
+                        boxShadow: '0 4px 16px rgba(0,0,0,0.65)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 4,
+                      }}
+                    >
+                      <Swords size={12} color="#fde047" />
+                      <span style={{ fontSize: 10, fontWeight: 900, color: '#fef08a' }}>
+                        {roomPk.active ? `${mm}:${ss}` : '1v1 VS'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* PK Score Progress Bar */}
+                  <div
+                    style={{
+                      background: 'linear-gradient(90deg, rgba(127,29,29,0.85), rgba(15,23,42,0.92), rgba(30,58,138,0.85))',
+                      border: '1px solid rgba(253,224,71,0.55)',
+                      borderRadius: 10,
+                      padding: '4px 8px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9.5, fontWeight: 800, marginBottom: 3 }}>
+                      <span style={{ color: '#fca5a5' }}>{leftName}: {red.toLocaleString()} ({roomPk.leftVotes || 0} votes)</span>
+                      <span style={{ color: '#fde047' }}>{roomPk.mvpName ? `MVP: ${roomPk.mvpName}` : roomPk.active ? 'LIVE PK' : 'READY'}</span>
+                      <span style={{ color: '#93c5fd' }}>{blue.toLocaleString()} ({roomPk.rightVotes || 0} votes)</span>
+                    </div>
+                    <div style={{ height: 7, borderRadius: 999, background: '#2563eb', overflow: 'hidden', display: 'flex' }}>
+                      <div style={{ width: `${leftPct}%`, height: '100%', background: 'linear-gradient(90deg, #ef4444, #f97316)', transition: 'width 0.3s ease' }} />
+                    </div>
+                  </div>
+                </>
+              ) : (
+                /* Solo Video Live Stage + Optional Co-Host Audio Seats */
+                <LiveVideoTile
+                  side="solo"
+                  streamerName={leftName}
+                  streamerAvatar={leftAvatar}
+                  streamerVip={room?.host_vip || 0}
+                  streamerLevel={seat1?.user_level || 1}
+                  stream={leftStream}
+                  isSelf={amLeft}
+                  hasVideoTrack={leftHasVid}
+                  isSpeaking={Boolean(leftUid && speakingUsers[leftUid])}
+                  beautyFilter={beautyFilter}
+                  score={Number(room?.heat_score || 0)}
+                  canStartCam={amLeft && !camEnabled}
+                  onStartCam={() => startLocalVideo()}
+                  onTapProfile={() => leftUid && onOpenProfile?.(leftUid)}
+                />
+              )}
+
+              {/* Video Broadcaster & Audience Live Controls Strip */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, overflowX: 'auto', scrollbarWidth: 'none', paddingBottom: 1 }}>
+                {amOnVideoStage ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => (camEnabled ? stopLocalVideo() : startLocalVideo())}
+                      style={{
+                        ...chipStyle,
+                        background: camEnabled ? 'rgba(236,72,153,0.35)' : 'rgba(16,185,129,0.3)',
+                        borderColor: camEnabled ? '#f472b6' : '#34d399',
+                        color: '#fff',
+                        fontSize: 10,
+                        fontWeight: 800,
+                        padding: '4px 9px',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        cursor: 'pointer',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {camEnabled ? <VideoOff size={12} /> : <Video size={12} />}
+                      <span>{camEnabled ? 'Cam Off' : 'Go Live Cam'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={flipCamera}
+                      style={{
+                        ...chipStyle,
+                        fontSize: 10,
+                        fontWeight: 700,
+                        padding: '4px 8px',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        cursor: 'pointer',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Camera size={12} />
+                      <span>Flip</span>
+                    </button>
+                    {(['none', 'soft', 'warm', 'glam'] as BeautyFilterPreset[]).map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setBeautyFilter(preset)}
+                        style={{
+                          ...chipStyle,
+                          padding: '3px 7px',
+                          fontSize: 9.5,
+                          fontWeight: 700,
+                          background: beautyFilter === preset ? 'rgba(250,204,21,0.28)' : 'rgba(0,0,0,0.35)',
+                          borderColor: beautyFilter === preset ? '#fde047' : 'rgba(255,255,255,0.18)',
+                          color: beautyFilter === preset ? '#fef08a' : '#e2e8f0',
+                          cursor: 'pointer',
+                          flexShrink: 0,
+                          textTransform: 'capitalize',
+                        }}
+                      >
+                        ✨ {preset}
+                      </button>
+                    ))}
+                  </>
+                ) : null}
+                {isHostOrAdmin ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (roomPk.active) sendWs({ type: 'video_pk_stop' });
+                      else sendWs({ type: 'video_pk_start', durationMins: 3, title: '1v1 Video PK Showdown' });
+                    }}
+                    style={{
+                      ...chipStyle,
+                      background: roomPk.active ? 'rgba(239,68,68,0.4)' : 'linear-gradient(135deg, #dc2626, #2563eb)',
+                      borderColor: '#fde047',
+                      color: '#fff',
+                      fontSize: 10,
+                      fontWeight: 800,
+                      padding: '4px 9px',
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {roomPk.active ? '🛑 End 1v1 PK' : '⚔️ Start 1v1 Video PK'}
+                  </button>
+                ) : null}
+                {amRight ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopLocalVideo();
+                      sendWs({ type: 'video_pk_leave' });
+                    }}
+                    style={{ ...chipStyle, background: 'rgba(239,68,68,0.3)', borderColor: '#f87171', color: '#fecaca', fontSize: 10, fontWeight: 800, padding: '4px 8px', cursor: 'pointer', flexShrink: 0 }}
+                  >
+                    Leave 1v1 Slot
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => sendWs({ type: 'room_like' })}
+                  className={heartPulse ? 'ap-tap' : ''}
+                  style={{
+                    ...chipStyle,
+                    marginLeft: 'auto',
+                    background: 'linear-gradient(135deg, rgba(225,29,72,0.55), rgba(244,63,94,0.45))',
+                    borderColor: '#fda4af',
+                    color: '#fff',
+                    fontSize: 10,
+                    fontWeight: 900,
+                    padding: '4px 9px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    cursor: 'pointer',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Heart size={12} fill="#fff" />
+                  <span>{likesCount.toLocaleString()}</span>
+                </button>
+              </div>
+            </div>
+          );
+        }
+
         if (Number(room?.mic_mode || 8) === 2) {
           const duoSeats = [seats.find((s) => s.seat_number === 1), seats.find((s) => s.seat_number === 2)].filter(
             (s): s is SeatMember => Boolean(s)
@@ -3215,11 +3781,6 @@ export function RoomView({
           Math.max(visitors.length, 1),
           room?.peak_visitors || room?.member_count || 1
         );
-        if (roomThroneLevelRef.current > 0 && throneTier.level > roomThroneLevelRef.current) {
-          playGiftFanfare('A', 2, 'gift_crown');
-          onToast(`👑 Room Leveled Up to Lv.${throneTier.level}: ${throneTier.title}!`);
-        }
-        roomThroneLevelRef.current = throneTier.level;
 
         return (
           <div style={{ position: 'relative', zIndex: 6, padding: '2px 8px 4px', flexShrink: 0 }}>
@@ -3796,7 +4357,11 @@ export function RoomView({
             <button
               onClick={() => {
                 if (roomPk.active) sendWs({ type: 'team_pk_stop' });
-                else sendWs({ type: 'team_pk_start', durationMins: 5, title: 'Masti Red vs Blue PK' });
+                else sendWs(
+                  room?.room_mode === 'video_pk'
+                    ? { type: 'video_pk_start', durationMins: 5, title: '1v1 Video PK Battle' }
+                    : { type: 'team_pk_start', durationMins: 5, title: 'Aura Red vs Blue PK' }
+                );
                 setRoomToolsOpen(false);
               }}
               className="room-damask-pill"
@@ -4079,11 +4644,11 @@ export function RoomView({
               <div
                 key={m.id}
                 style={{
-                  background: meta.chatCard && String(meta.chatCard).startsWith('yari_card_')
-                    ? `linear-gradient(95deg, rgba(11,16,32,0.88), rgba(18,12,38,0.84)), url('/assets/yari/tassels/${String(meta.chatCard).replace('yari_card_', '') === 'black_gold' ? 'black_gold_tassels.webp' : String(meta.chatCard).replace('yari_card_', '') === 'lucky_tassels' ? 'lucky_gift_tassels.webp' : String(meta.chatCard).replace('yari_card_', '') === 'purple_tassels' ? 'purple_tassels.png' : `${String(meta.chatCard).replace('yari_card_', '')}.webp`}') center/cover`
+                  background: meta.chatCard && String(meta.chatCard).startsWith('aura_card_')
+                    ? `linear-gradient(95deg, rgba(11,16,32,0.88), rgba(18,12,38,0.84)), url('/assets/aura/tassels/${String(meta.chatCard).replace('aura_card_', '') === 'black_gold' ? 'black_gold_tassels.webp' : String(meta.chatCard).replace('aura_card_', '') === 'lucky_tassels' ? 'lucky_gift_tassels.webp' : String(meta.chatCard).replace('aura_card_', '') === 'purple_tassels' ? 'purple_tassels.png' : `${String(meta.chatCard).replace('aura_card_', '')}.webp`}') center/cover`
                     : bubbleBg,
                   border:
-                    meta.chatCard && String(meta.chatCard).startsWith('yari_card_')
+                    meta.chatCard && String(meta.chatCard).startsWith('aura_card_')
                       ? '1.5px solid #fde047'
                       : meta.chatBubble === 'bubble_hayi_cyan'
                       ? '1.5px solid #67e8f9'
@@ -4609,6 +5174,7 @@ export function RoomView({
         onClose={() => {
           setGiftModalVisible(false);
           setGiftTargetUser(null);
+          setPkTargetSide(undefined);
         }}
         gifts={gifts}
         seats={seats}
@@ -4616,16 +5182,21 @@ export function RoomView({
         coinBalance={user.coinBalance}
         hasGopGopCard={isSheruVoiceHolder}
         directRecipient={giftTargetUser}
+        targetSide={pkTargetSide}
         onOpenWallet={() => {
           setGiftModalVisible(false);
           setGiftTargetUser(null);
+          setPkTargetSide(undefined);
           onOpenWallet();
         }}
         onPreviewGift={(g, recipientId) => {
           setGiftModalVisible(false);
           setGiftTargetUser(null);
-          const tier = g.tier || (g.coinCost >= 4000 ? 'SS' : g.coinCost >= 1500 ? 'S' : g.coinCost >= 450 ? 'A' : g.coinCost >= 100 ? 'B' : 'standard');
-          playGiftFanfare(tier, user.vipLevel || 0, g.id);
+          setPkTargetSide(undefined);
+          const tier = g.tier || (g.coinCost >= 15000000 ? 'SS' : g.coinCost >= 5000000 ? 'S' : g.coinCost >= 1500000 ? 'A' : g.coinCost >= 400000 ? 'B' : 'standard');
+          if (isEffectsEnabled()) {
+            playGiftFanfare(tier, user.vipLevel || 0, g.id);
+          }
           const targetSeat = seats.find((s) => s.user_id === recipientId) || seats.find((s) => s.user_id && s.user_id !== user.id);
           const cr = roomContainerRef.current?.getBoundingClientRect();
           setGiftAnim({
@@ -4650,11 +5221,12 @@ export function RoomView({
           });
           setTimeout(() => setGiftAnim(null), tier === 'SS' ? 4500 : tier === 'S' ? 3900 : 3000);
         }}
-        onSendGift={async ({ recipientId, giftId, quantity, paymentMode }) => {
+        onSendGift={async ({ recipientId, giftId, quantity, paymentMode, targetSide }) => {
           await apiRequest('/api/gifts/send', {
             method: 'POST',
-            body: { roomId, recipientId, giftId, quantity, paymentMode },
+            body: { roomId, recipientId, giftId, quantity, paymentMode, targetSide },
           });
+          setPkTargetSide(undefined);
           onRefreshUser();
         }}
       />
@@ -6180,6 +6752,28 @@ export function RoomView({
                 </span>
               </button>
               ) : null}
+              {isHostOrAdmin || room?.room_mode === 'video_live' || room?.room_mode === 'video_pk' ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExitConfirmVisible(false);
+                    setStreamSummaryVisible(true);
+                  }}
+                  style={{
+                    width: '100%',
+                    borderRadius: 12,
+                    border: '1px solid rgba(56, 189, 248, 0.5)',
+                    background: 'rgba(2, 132, 199, 0.24)',
+                    color: '#bae6fd',
+                    fontWeight: 800,
+                    fontSize: 12.5,
+                    padding: '10px 14px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  📊 End &amp; View Broadcast Summary
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={() => {
@@ -6227,12 +6821,88 @@ export function RoomView({
         </div>
       ) : null}
 
+      {streamSummaryVisible ? (
+        <div
+          className="modal-overlay"
+          style={{ alignItems: 'center', zIndex: 430 }}
+          onClick={() => setStreamSummaryVisible(false)}
+        >
+          <div
+            className="modal-card"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: 348, padding: '20px 18px', textAlign: 'center' }}
+          >
+            <div style={{ fontSize: 30, marginBottom: 4 }}>📡</div>
+            <div style={{ fontSize: 17, fontWeight: 900, color: '#fff6d5' }}>
+              Live Broadcast Summary
+            </div>
+            <div style={{ fontSize: 11.5, color: '#94a3b8', marginTop: 3, marginBottom: 14 }}>
+              {room?.title || 'AuraParty Stage'}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
+              {[
+                { label: 'Duration', val: `${Math.max(1, Math.round((Date.now() - roomEnteredAt) / 60000))} min`, color: '#38bdf8' },
+                { label: 'Peak Audience', val: `${Math.max(peakAudience, visitors.length, Number(room?.peak_visitors || 1))}`, color: '#34d399' },
+                { label: 'Hearts Liked', val: Number(room?.likes_count || 0).toLocaleString(), color: '#f472b6' },
+                { label: 'Room Heat', val: Number(room?.heat_score || 0).toLocaleString(), color: '#fde047' },
+              ].map((stat) => (
+                <div
+                  key={stat.label}
+                  style={{
+                    background: 'rgba(255,255,255,0.06)',
+                    border: '1px solid rgba(255,255,255,0.12)',
+                    borderRadius: 12,
+                    padding: '10px 8px',
+                  }}
+                >
+                  <div style={{ fontSize: 16, fontWeight: 900, color: stat.color }}>{stat.val}</div>
+                  <div style={{ fontSize: 10.5, color: '#cbd5e1', marginTop: 2 }}>{stat.label}</div>
+                </div>
+              ))}
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                type="button"
+                onClick={() => setStreamSummaryVisible(false)}
+                style={{
+                  flex: 1,
+                  borderRadius: 12,
+                  border: '1px solid rgba(255,255,255,0.18)',
+                  background: 'rgba(255,255,255,0.08)',
+                  color: '#fff',
+                  fontWeight: 700,
+                  fontSize: 12.5,
+                  padding: '10px',
+                  cursor: 'pointer',
+                }}
+              >
+                Resume Live
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setStreamSummaryVisible(false);
+                  performExitRoom();
+                }}
+                className="emerald-btn"
+                style={{ flex: 1, borderRadius: 12, padding: '10px', fontSize: 12.5 }}
+              >
+                End &amp; Leave
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       <DailyCheckinModal
         visible={checkinVisible}
         onClose={() => setCheckinVisible(false)}
         streak={user.checkinStreak}
-        checkedInToday={false}
-        onSuccess={onRefreshUser}
+        checkedInToday={checkedInToday}
+        onSuccess={() => {
+          setCheckedInToday(true);
+          onRefreshUser();
+        }}
       />
     </div>
   );

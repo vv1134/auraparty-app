@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Router } from 'express';
+import { finishHostSession, startHostSession } from '../db.mjs';
 import { z } from 'zod';
 import { saveAudioDataUrl, saveMediaDataUrl } from '../mediaStore.mjs';
 import { ROCKET_LEVEL_THRESHOLDS, ROOM_LEVEL_THRESHOLDS, ROOM_LOGOS, ROOM_THEMES } from '../config.mjs';
@@ -13,7 +14,7 @@ const createRoomSchema = z.object({
   rules: z.string().trim().max(400).optional().default('1. Respect all room guests. 2. No spam or abusive audio. 3. Have fun!'),
   logoUrl: z.string().max(3_500_000).optional().default('crown_emerald'),
   themeId: z.string().optional().default('emerald_palace'),
-  roomMode: z.enum(['party', 'duo_1v1']).optional().default('party'),
+  roomMode: z.enum(['party', 'duo_1v1', 'video_live', 'video_pk']).optional().default('party'),
   passcode: z.string().trim().max(16).optional().default(''),
   inviteUid: z.string().trim().max(32).optional().default(''),
 });
@@ -26,7 +27,7 @@ const roomSettingsSchema = z.object({
   logoUrl: z.string().max(3_500_000).optional(),
   publicChatEnabled: z.boolean().optional(),
   passcode: z.string().trim().max(16).optional(),
-  micMode: z.number().int().refine((n) => [2, 8, 9, 10, 12].includes(n)).optional(),
+  micMode: z.number().int().refine((n) => [2, 4, 8, 9, 10, 12].includes(n)).optional(),
   superMicEnabled: z.boolean().optional(),
   micAccess: z.enum(['anyone', 'invite_only', 'admin_only']).optional(),
 });
@@ -77,12 +78,14 @@ function formatRoomForViewer(room, controller = false) {
     mic_mode: Number(room.mic_mode || 8),
     super_mic_enabled: room.super_mic_enabled ?? 0,
     mic_access: room.mic_access || 'anyone',
+    room_mode: room.room_mode || (Number(room.mic_mode || 8) === 2 ? 'duo_1v1' : 'party'),
+    likes_count: Number(room.likes_count || 0),
   };
 }
 
 function resolveSeatCapacity(micMode = 8) {
   const numeric = Number(micMode || 8);
-  if (numeric === 2) return 2;
+  if (numeric === 2 || numeric === 4) return numeric;
   return Math.max(8, Math.min(12, numeric));
 }
 
@@ -143,9 +146,20 @@ function getRoomModerationLists(db, roomId) {
 }
 
 /**
- * Creates room discovery, live mic seats, room theme, moderation, and ranking endpoints.
+ * Creates room discovery, live mic seats, video live/PK, moderation, and ranking endpoints.
  */
-export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser, uploadsDir, isRoomPkActive, getRoomPkSnapshot, getRoomMusicSnapshot }) {
+export function createRoomsRouter({
+  db,
+  requireAuth,
+  broadcastToRoom,
+  notifyUser,
+  uploadsDir,
+  isRoomPkActive,
+  getRoomPkSnapshot,
+  getRoomMusicSnapshot,
+  castPkVote,
+  setRoomPkChallenger,
+}) {
   const router = Router();
 
   router.get('/', requireAuth, (req, res) => {
@@ -159,13 +173,16 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
       where = 'WHERE r.host_id = ?';
     } else if (tab === 'events') {
       where = 'WHERE r.is_featured = 1';
+    } else if (tab === 'video') {
+      where = "WHERE r.room_mode IN ('video_live', 'video_pk')";
     }
 
     const query = `
       SELECT r.id, r.room_code, r.title, r.host_id, r.theme_id, r.logo_url, r.rules, r.category,
              r.announcement, r.member_count, r.heat_score, r.room_level, r.peak_visitors,
              r.celebrity_seat_enabled, r.public_chat_enabled, r.mic_mode, r.super_mic_enabled,
-             r.mic_access, r.is_featured, r.featured_rank, r.created_at,
+             r.mic_access, r.room_mode, COALESCE(r.likes_count, 0) AS likes_count,
+             r.is_featured, r.featured_rank, r.created_at,
              CASE WHEN r.passcode != '' THEN 1 ELSE 0 END AS has_passcode,
              u.name AS host_name, u.avatar_url AS host_avatar,
              u.vip_level AS host_vip, u.role AS host_role, u.country_code AS host_country,
@@ -223,7 +240,10 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     }
     const { title, announcement, rules, logoUrl, themeId, roomMode, passcode, inviteUid } = parsed.data;
     const isDuo = roomMode === 'duo_1v1';
-    const initialMicMode = isDuo ? 2 : 8;
+    const isVideoPk = roomMode === 'video_pk';
+    const isVideoLive = roomMode === 'video_live';
+    const initialMicMode = isDuo || isVideoPk ? 2 : isVideoLive ? 4 : 8;
+    const categoryVal = isVideoPk ? 'video_pk' : isVideoLive ? 'video_live' : isDuo ? 'duo_1v1' : 'new';
     const cleanPasscode = String(passcode || '').trim();
     const validTheme = ROOM_THEMES.some((t) => t.id === themeId) ? themeId : 'emerald_palace';
     const roomId = `room_${crypto.randomUUID()}`;
@@ -239,8 +259,8 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
     const room = runInTransaction(db, () => {
       const initialRoomLevel = req.user.role === 'super_admin' ? 5 : 1;
       db.prepare(
-        `INSERT INTO rooms (id, room_code, title, host_id, theme_id, logo_url, rules, category, announcement, passcode, mic_mode, member_count, heat_score, room_level, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?)`
+        `INSERT INTO rooms (id, room_code, title, host_id, theme_id, logo_url, rules, category, announcement, passcode, mic_mode, room_mode, member_count, heat_score, room_level, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?)`
       ).run(
         roomId,
         roomCode,
@@ -249,10 +269,11 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
         validTheme,
         resolvedLogo,
         rules,
-        isDuo ? 'duo_1v1' : 'new',
+        categoryVal,
         announcement,
         cleanPasscode,
         initialMicMode,
+        roomMode,
         initialRoomLevel,
         now
       );
@@ -479,7 +500,19 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
       rocketLevels: ROCKET_LEVEL_THRESHOLDS,
       activeLuckyBag: activeLuckyBag || null,
       topGifters: queryRoomTopGifters(db, roomId, 3),
-      roomPk: getRoomPkSnapshot?.(roomId) || { active: false, title: 'Masti PK Battle', endsAt: 0, redScore: 0, blueScore: 0 },
+      roomPk: getRoomPkSnapshot?.(roomId) || {
+        active: false,
+        mode: room.room_mode === 'video_pk' ? 'video_pk' : 'audio_pk',
+        title: room.room_mode === 'video_pk' ? '1v1 Video PK Battle' : 'Aura PK Battle',
+        endsAt: 0,
+        redScore: 0,
+        blueScore: 0,
+        leftScore: 0,
+        rightScore: 0,
+        votesLeft: 0,
+        votesRight: 0,
+        challenger: null,
+      },
       roomMusic: getRoomMusicSnapshot?.(roomId) || { active: false },
     });
   });
@@ -612,12 +645,14 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
             roomId,
             seatNumber
           );
+          startHostSession(db, { userId: req.user.id, roomId, roomMode: room.room_mode });
         } else if (action === 'leave') {
           if (targetSeat.user_id === req.user.id || isRoomController(db, room, req.user)) {
             db.prepare('UPDATE room_seats SET user_id = NULL WHERE room_id = ? AND seat_number = ?').run(
               roomId,
               seatNumber
             );
+            finishHostSession(db, { userId: targetSeat.user_id || req.user.id, roomId });
           }
         } else if (action === 'toggle_mute') {
           if (targetSeat.user_id === req.user.id || isRoomController(db, room, req.user)) {
@@ -1191,6 +1226,54 @@ export function createRoomsRouter({ db, requireAuth, broadcastToRoom, notifyUser
       )
       .all(roomId);
     res.json({ rocket, rocketLevels: ROCKET_LEVEL_THRESHOLDS, kings });
+  });
+
+  // Audience PK Vote (Left vs Right) during active Video/Team PK
+  router.post('/:roomId/pk-vote', requireAuth, (req, res) => {
+    const { roomId } = req.params;
+    const side = req.body?.side === 'right' || req.body?.side === 'blue' ? 'right' : 'left';
+    if (!castPkVote) {
+      return res.status(503).json({ error: 'Real-time PK voting engine unavailable' });
+    }
+    try {
+      const pk = castPkVote(roomId, req.user, side);
+      res.json({ ok: true, side, roomPk: pk });
+    } catch (err) {
+      res.status(err.statusCode || 400).json({ error: err.message });
+    }
+  });
+
+  // Join or leave Right Challenger slot for 1v1 Video PK
+  router.post('/:roomId/pk-challenger', requireAuth, (req, res) => {
+    const { roomId } = req.params;
+    const action = req.body?.action === 'leave' ? 'leave' : 'join';
+    if (!setRoomPkChallenger) {
+      return res.status(503).json({ error: '1v1 PK challenger engine unavailable' });
+    }
+    try {
+      const out = setRoomPkChallenger(roomId, req.user, action);
+      res.json({ ok: true, roomPk: out.pk, seats: out.seats });
+    } catch (err) {
+      res.status(err.statusCode || 400).json({ error: err.message });
+    }
+  });
+
+  // Real-time Heart Tap Likes on Room / Live Video Stream
+  router.post('/:roomId/like', requireAuth, (req, res) => {
+    const { roomId } = req.params;
+    const room = db.prepare('SELECT id FROM rooms WHERE id = ?').get(roomId);
+    if (!room) return res.status(404).json({ error: 'Room not found' });
+    db.prepare('UPDATE rooms SET likes_count = COALESCE(likes_count, 0) + 1 WHERE id = ?').run(roomId);
+    const updated = db.prepare('SELECT likes_count FROM rooms WHERE id = ?').get(roomId);
+    const likesCount = Number(updated?.likes_count || 1);
+    broadcastToRoom?.(roomId, {
+      type: 'room_liked',
+      roomId,
+      userId: req.user.id,
+      userName: req.user.name,
+      likesCount,
+    });
+    res.json({ ok: true, likesCount });
   });
 
   return router;

@@ -53,12 +53,14 @@ export function createDiscoverRouter({ db, requireAuth, uploadsDir }) {
     const topic = req.query.topic ? String(req.query.topic) : '';
 
     let join = '';
-    let whereParts = [];
-    const params = [];
+    const whereParts = [
+      `NOT EXISTS(SELECT 1 FROM user_blocks ub WHERE (ub.blocker_id = ? AND ub.blocked_id = p.user_id) OR (ub.blocker_id = p.user_id AND ub.blocked_id = ?))`,
+    ];
+    const params = [req.user.id, req.user.id];
 
     if (tab === 'following') {
       join = 'JOIN follows f ON f.following_id = p.user_id AND f.follower_id = ?';
-      params.push(req.user.id);
+      params.unshift(req.user.id);
     }
     if (topic) {
       whereParts.push('p.topic = ?');

@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
+import { creditHostSessionEarned } from '../db.mjs';
 import { z } from 'zod';
 import {
   ANIMATED_STICKERS,
@@ -20,6 +21,7 @@ const sendGiftSchema = z.object({
   giftId: z.string().min(1),
   quantity: z.number().int().min(1).max(99).optional().default(1),
   paymentMode: z.enum(['coins', 'gop_card']).optional(),
+  targetSide: z.enum(['left', 'right']).optional(),
 });
 
 /**
@@ -194,6 +196,12 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
           );
           nextRoomLevel = recomputeRoomLevel(db, roomId);
           updatedHeatScore = db.prepare('SELECT heat_score FROM rooms WHERE id = ?').get(roomId)?.heat_score || 0;
+          creditHostSessionEarned(db, {
+            userId: recipient.id,
+            roomId,
+            diamonds: creatorDiamonds,
+            roomMode: room?.room_mode,
+          });
         }
 
         const { userLevel: nextLevel, vipLevel: nextVip } = applyUserProgression(db, req.user.id, {
@@ -354,7 +362,7 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
 
     let topGifters = [];
     if (isRoomGift) {
-      recordPkGiftScore?.(roomId, recipient.id, txResult.totalCoins, req.user.name);
+      recordPkGiftScore?.(roomId, recipient.id, txResult.totalCoins, req.user.name, parsed.data.targetSide);
       topGifters = queryRoomTopGifters(db, roomId, 3);
       const updatedSeats = db
         .prepare(
@@ -394,6 +402,7 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
           recipientAvatar: recipient.avatar_url,
           creatorDiamonds: txResult.creatorDiamonds,
           gopGopCardUsed: usingGopGopCard,
+          targetSide: parsed.data.targetSide || undefined,
         },
       });
     }
@@ -423,7 +432,7 @@ export function createGiftsRouter({ db, requireAuth, broadcastToRoom, notifyUser
       });
     }
 
-    if (txResult.giftTier === 'S' || txResult.giftTier === 'SS' || txResult.totalCoins >= 1000) {
+    if (txResult.giftTier === 'S' || txResult.giftTier === 'SS' || txResult.totalCoins >= 5000000) {
       broadcastGlobal?.({
         type: 'global_banner',
         banner: {

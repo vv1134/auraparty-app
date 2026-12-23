@@ -439,6 +439,39 @@ export function initDatabase(dbPath, config = {}) {
 
     CREATE INDEX IF NOT EXISTS idx_relationships_users ON relationships(user_a, user_b, status);
 
+    CREATE TABLE IF NOT EXISTS profile_views (
+      viewer_id TEXT NOT NULL,
+      target_id TEXT NOT NULL,
+      view_count INTEGER NOT NULL DEFAULT 1,
+      last_viewed_at TEXT NOT NULL,
+      PRIMARY KEY (viewer_id, target_id),
+      FOREIGN KEY (viewer_id) REFERENCES users(id) ON DELETE CASCADE,
+      FOREIGN KEY (target_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_profile_views_target ON profile_views(target_id, last_viewed_at DESC);
+
+    CREATE TABLE IF NOT EXISTS user_blocks (
+      blocker_id TEXT NOT NULL,
+      blocked_id TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (blocker_id, blocked_id),
+      FOREIGN KEY (blocker_id) REFERENCES users(id) ON DELETE CASCADE,
+      FOREIGN KEY (blocked_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS reports (
+      id TEXT PRIMARY KEY,
+      reporter_id TEXT NOT NULL,
+      target_user_id TEXT DEFAULT '',
+      target_room_id TEXT DEFAULT '',
+      target_post_id TEXT DEFAULT '',
+      reason TEXT NOT NULL,
+      details TEXT DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'open',
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (reporter_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
     CREATE TABLE IF NOT EXISTS room_admins (
       room_id TEXT NOT NULL,
       user_id TEXT NOT NULL,
@@ -696,6 +729,13 @@ function ensureRoleColumnAndAdmin(db, config) {
   }
   if (!roomCols.some((c) => c.name === 'mic_access')) {
     db.exec("ALTER TABLE rooms ADD COLUMN mic_access TEXT NOT NULL DEFAULT 'anyone';");
+  }
+  if (!roomCols.some((c) => c.name === 'room_mode')) {
+    db.exec("ALTER TABLE rooms ADD COLUMN room_mode TEXT NOT NULL DEFAULT 'party';");
+    db.exec("UPDATE rooms SET room_mode = 'duo_1v1' WHERE mic_mode = 2;");
+  }
+  if (!roomCols.some((c) => c.name === 'likes_count')) {
+    db.exec('ALTER TABLE rooms ADD COLUMN likes_count INTEGER NOT NULL DEFAULT 0;');
   }
 
   const dmCols = db.prepare('PRAGMA table_info(direct_messages)').all();
@@ -1013,7 +1053,7 @@ function ensureRoleColumnAndAdmin(db, config) {
           gender, age, bio, coin_balance, diamond_balance, gem_balance, fun_coins, fun_coins_claimed,
           charm_score, vip_level, vip_points, user_level, xp, total_wagered, kyc_status, invite_code,
           equipped_frame, equipped_enter_effect, equipped_badge, equipped_chat_card, equipped_theme, created_at
-        ) VALUES (?, '58731334', '', 'user', 'Sheru Bhai', 'sheru@auraparty.app', '+919873133400', ?, '/assets/avatars/avatar_overlord.jpg', '/assets/art/ghop_card_front.jpg', 'IN', 'male', 27, 'King of AuraParty • Exclusive GHOP GHOP BANK VIP Card Owner', 0, 0, 0, 0, 0, 0, 10, 400000000, 50, 240100000, 0, 'verified', 'SHERU1', 'vip_frame_10', 'enter_sheru_bhai', 'yari_svip_9', 'yari_card_black_gold', 'theme_yari_palace', ?)`
+        ) VALUES (?, '58731334', '', 'user', 'Sheru Bhai', 'sheru@auraparty.app', '+919873133400', ?, '/assets/avatars/avatar_overlord.jpg', '/assets/art/ghop_card_front.jpg', 'IN', 'male', 27, 'King of AuraParty • Exclusive GHOP GHOP BANK VIP Card Owner', 0, 0, 0, 0, 0, 0, 10, 400000000, 50, 240100000, 0, 'verified', 'SHERU1', 'vip_frame_10', 'enter_sheru_bhai', 'aura_vip_9', 'aura_card_black_gold', 'theme_aura_palace', ?)`
       ).run(sheruId, hashPassword(sheruPassword), nowSheru);
     } else {
       // Ensure UID 58731334 stays locked to Sheru Bhai without resetting his live balances or profile edits
@@ -1051,11 +1091,173 @@ function ensureRoleColumnAndAdmin(db, config) {
         ensureSheruInv(tier.frameId, 'frames');
         ensureSheruInv(tier.enterEffectId, 'enter_effect');
       }
-      for (const bId of ['yari_svip_9', 'yari_royal_crown', 'yari_cp_eternal', 'vip_partner']) {
+      for (const bId of ['aura_vip_9', 'aura_royal_crown', 'aura_cp_eternal', 'vip_partner']) {
         db.prepare(
           `INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, granted_by, note, created_at)
            VALUES (?, ?, ?, 'system', 'Sheru Bhai GHOP GHOP VIP', ?)`
         ).run(`ub_sh_${crypto.randomUUID().slice(0, 8)}`, sheruId, bId, nowSheru);
+      }
+    }
+
+    // AuraParty v2.0.0 Fresh Clean-Slate Migration:
+    // Purge all legacy/dummy users, rooms, posts, messages, transactions, families & stale app data,
+    // preserving ONLY Super Admin (UID 100) and Sheru Bhai (UID 58731334).
+    const cleanResetDone = db.prepare("SELECT value FROM schema_meta WHERE key = 'aura_clean_reset_v200'").get();
+    if (!cleanResetDone) {
+      const adminEmailCfg = String(config?.admin?.email || 'admin@auraparty.app').trim();
+      const preservedUsers = db
+        .prepare(
+          `SELECT id FROM users
+           WHERE role = 'super_admin'
+              OR uid IN ('100', '58731334')
+              OR custom_uid = '58731334'
+              OR LOWER(email) IN ('sheru@auraparty.app', 'admin@auraparty.app', LOWER(?))`
+        )
+        .all(adminEmailCfg);
+      const keepIds = preservedUsers.map((r) => r.id).filter(Boolean);
+      const adminKeepRow = db
+        .prepare("SELECT id FROM users WHERE role = 'super_admin' OR uid = '100' OR LOWER(email) = LOWER(?) LIMIT 1")
+        .get(adminEmailCfg);
+      const keepPlaceholders = keepIds.length ? keepIds.map(() => '?').join(',') : "''";
+
+      db.exec('PRAGMA foreign_keys = OFF;');
+      try {
+        runInTransaction(db, () => {
+          const wipeTables = [
+            'follows',
+            'posts',
+            'post_likes',
+            'post_comments',
+            'direct_messages',
+            'notices',
+            'wallet_orders',
+            'payout_requests',
+            'ledger_entries',
+            'platform_ledger',
+            'admin_payouts',
+            'merchant_transfers',
+            'gift_history',
+            'relationships',
+            'game_rounds',
+            'mines_rounds',
+            'multiplayer_tables',
+            'lucky_bags',
+            'lucky_bag_claims',
+            'room_rockets',
+            'host_sessions',
+            'room_tasks',
+            'room_messages',
+            'room_bans',
+            'room_chat_bans',
+            'room_kick_history',
+            'room_admins',
+            'badge_applications',
+            'event_participants',
+            'event_winners',
+            'events',
+            'families',
+            'family_members',
+            'agency_member_earnings',
+            'media_blobs',
+          ];
+          for (const tbl of wipeTables) {
+            db.exec(`DELETE FROM ${tbl};`);
+          }
+
+          db.prepare("DELETE FROM room_seats WHERE room_id != 'room_admin_100'").run();
+          db.prepare(
+            "UPDATE room_seats SET user_id = NULL, charm_in_room = 0, is_muted = 0, is_locked = 0 WHERE room_id = 'room_admin_100'"
+          ).run();
+          db.prepare("DELETE FROM rooms WHERE id != 'room_admin_100'").run();
+          db.prepare(
+            `UPDATE rooms
+             SET title = 'AuraParty Official Lounge',
+                 theme_id = 'theme_aura_palace',
+                 category = 'popular',
+                 announcement = 'Welcome to AuraParty v2.0! Video Live, 1v1 PK Battles & 72 Animated Gifts!',
+                 member_count = 1,
+                 heat_score = 0,
+                 peak_visitors = 1,
+                 room_level = 5
+             WHERE id = 'room_admin_100'`
+          ).run();
+
+          db.prepare("DELETE FROM agencies WHERE id != 'agency_7150'").run();
+          db.prepare("DELETE FROM agency_members WHERE agency_id != 'agency_7150'").run();
+          if (adminKeepRow?.id) {
+            db.prepare('DELETE FROM agency_members WHERE agency_id = ? AND user_id != ?').run('agency_7150', adminKeepRow.id);
+            db.prepare(
+              `UPDATE agencies
+               SET name = 'Aura Official Agency',
+                   owner_id = ?,
+                   bio = 'Official AuraParty Creator Agency — Code: 7150 (₹800 per 1L Diamonds)',
+                   member_count = 1,
+                   total_points = 0,
+                   monthly_diamonds = 0
+               WHERE id = 'agency_7150'`
+            ).run(adminKeepRow.id);
+          }
+
+          if (keepIds.length) {
+            db.prepare(`DELETE FROM user_inventory WHERE user_id NOT IN (${keepPlaceholders})`).run(...keepIds);
+            db.prepare(`DELETE FROM user_badges WHERE user_id NOT IN (${keepPlaceholders})`).run(...keepIds);
+            db.prepare(`DELETE FROM users WHERE id NOT IN (${keepPlaceholders})`).run(...keepIds);
+          }
+
+          db.prepare(
+            `UPDATE users
+             SET family_id = '',
+                 host_points = 0,
+                 active_minutes = 0,
+                 total_wagered = 0,
+                 charm_score = 0,
+                 checkin_streak = 0,
+                 last_checkin_date = '',
+                 agency_id = CASE WHEN role = 'super_admin' OR uid = '100' THEN 'agency_7150' ELSE '' END`
+          ).run();
+
+          // Upgrade any legacy item/badge IDs on remaining preserved accounts
+          const idRenames = [
+            ['yari_svip_9', 'aura_vip_9'],
+            ['yari_royal_crown', 'aura_royal_crown'],
+            ['yari_cp_eternal', 'aura_cp_eternal'],
+            ['yari_card_black_gold', 'aura_card_black_gold'],
+            ['yari_card_blue_tassels', 'aura_card_blue_tassels'],
+            ['yari_card_green_tassels', 'aura_card_green_tassels'],
+            ['yari_card_orange_tassels', 'aura_card_orange_tassels'],
+            ['yari_card_pink_tassels', 'aura_card_pink_tassels'],
+            ['yari_card_purple_tassels', 'aura_card_purple_tassels'],
+            ['yari_card_lucky_tassels', 'aura_card_lucky_tassels'],
+            ['theme_yari_palace', 'theme_aura_palace'],
+            ['yari_rank_gold', 'aura_rank_gold'],
+            ['yari_rank_silver', 'aura_rank_silver'],
+            ['yari_rank_bronze', 'aura_rank_bronze'],
+            ['yari_family_gold', 'aura_family_gold'],
+            ['yari_family_azure', 'aura_family_azure'],
+            ['yari_family_emerald', 'aura_family_emerald'],
+            ['yari_cp_left', 'aura_cp_left'],
+            ['yari_cp_right', 'aura_cp_right'],
+            ['yari_imperial_0', 'aura_imperial_0'],
+            ['frame_masti_angel_wings', 'frame_aura_angel_wings'],
+            ['frame_masti_flame_crown', 'frame_aura_flame_crown'],
+            ['frame_masti_sapphire_wings', 'frame_aura_sapphire_wings'],
+          ];
+          for (const [oldId, newId] of idRenames) {
+            db.prepare('UPDATE users SET equipped_badge = ? WHERE equipped_badge = ?').run(newId, oldId);
+            db.prepare('UPDATE users SET equipped_frame = ? WHERE equipped_frame = ?').run(newId, oldId);
+            db.prepare('UPDATE users SET equipped_chat_card = ? WHERE equipped_chat_card = ?').run(newId, oldId);
+            db.prepare('UPDATE users SET equipped_theme = ? WHERE equipped_theme = ?').run(newId, oldId);
+            db.prepare('UPDATE OR IGNORE user_inventory SET item_id = ? WHERE item_id = ?').run(newId, oldId);
+            db.prepare('DELETE FROM user_inventory WHERE item_id = ?').run(oldId);
+            db.prepare('UPDATE OR IGNORE user_badges SET badge_id = ? WHERE badge_id = ?').run(newId, oldId);
+            db.prepare('DELETE FROM user_badges WHERE badge_id = ?').run(oldId);
+          }
+
+          db.prepare("INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('aura_clean_reset_v200', '1')").run();
+          db.prepare("INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('ai_cast_disabled', '1')").run();
+        });
+      } finally {
+        db.exec('PRAGMA foreign_keys = ON;');
       }
     }
   }
@@ -1275,6 +1477,14 @@ export function applyFamilyXp(db, familyId, contributorUserId, addedXp = 0) {
 }
 
 function seedInitialData(db) {
+  try {
+    const hsCols = new Set(db.prepare('PRAGMA table_info(host_sessions)').all().map((c) => c.name));
+    if (!hsCols.has('ended_at')) {
+      db.exec("ALTER TABLE host_sessions ADD COLUMN ended_at TEXT DEFAULT ''");
+    }
+  } catch {
+    // ignore if table absent
+  }
   // Real-DB-only mode: zero dummy hosts, zero dummy rooms, zero fake posts.
   const noticeCount = db.prepare('SELECT COUNT(*) AS cnt FROM notices').get().cnt;
   if (noticeCount > 0) return;
@@ -1294,10 +1504,65 @@ function seedInitialData(db) {
      VALUES (?, NULL, ?, ?, 'game_reward', 'games', '{}', 0, ?)`
   ).run(
     'ntc_games_launch',
-    '🎮 Game Center Open: 10+ Arcade & Social Games!',
+    '🎮 Game Center Open: 11+ Arcade & Social Games!',
     `Play with your Free Welcome Coins or claim ${(ECONOMY.FUN_BONUS_COINS || 10000000).toLocaleString()} Fun Coins for practice rounds — stakes start from 30,000 Coins across Greedy Cat, Ludo, Carrom & more!`,
     now
   );
+}
+
+export function startHostSession(db, { userId, roomId, roomMode = 'audio' } = {}) {
+  try {
+    if (!userId || !roomId || db.isOpen === false) return null;
+    const roomType = roomMode === 'video_live' || roomMode === 'video_pk' ? 'LIVE Room' : 'Party Room';
+    const existing = db
+      .prepare("SELECT id FROM host_sessions WHERE user_id = ? AND room_id = ? AND COALESCE(ended_at, '') = '' LIMIT 1")
+      .get(userId, roomId);
+    if (existing) return existing.id;
+    const id = `hs_${crypto.randomUUID()}`;
+    db.prepare(
+      `INSERT INTO host_sessions (id, user_id, room_id, room_type, duration_mins, xcoins_earned, created_at, ended_at)
+       VALUES (?, ?, ?, ?, 1, 0, ?, '')`
+    ).run(id, userId, roomId, roomType, new Date().toISOString());
+    return id;
+  } catch {
+    return null;
+  }
+}
+
+export function finishHostSession(db, { userId, roomId } = {}) {
+  try {
+    if (!userId || !roomId || db.isOpen === false) return;
+    const open = db
+      .prepare("SELECT id, created_at FROM host_sessions WHERE user_id = ? AND room_id = ? AND COALESCE(ended_at, '') = '' ORDER BY created_at DESC LIMIT 1")
+      .get(userId, roomId);
+    if (!open) return;
+    const now = new Date().toISOString();
+    const mins = Math.max(1, Math.round((Date.now() - (Date.parse(open.created_at) || Date.now())) / 60000));
+    db.prepare('UPDATE host_sessions SET duration_mins = ?, ended_at = ? WHERE id = ?').run(mins, now, open.id);
+  } catch {
+    // ignore teardown errors
+  }
+}
+
+export function creditHostSessionEarned(db, { userId, roomId, diamonds = 0, roomMode = 'audio' } = {}) {
+  try {
+    if (!userId || !roomId || !diamonds || db.isOpen === false) return;
+    const open = db
+      .prepare("SELECT id FROM host_sessions WHERE user_id = ? AND room_id = ? AND COALESCE(ended_at, '') = '' ORDER BY created_at DESC LIMIT 1")
+      .get(userId, roomId);
+    if (open) {
+      db.prepare('UPDATE host_sessions SET xcoins_earned = xcoins_earned + ? WHERE id = ?').run(Math.floor(diamonds), open.id);
+    } else {
+      const roomType = roomMode === 'video_live' || roomMode === 'video_pk' ? 'LIVE Room' : 'Party Room';
+      const now = new Date().toISOString();
+      db.prepare(
+        `INSERT INTO host_sessions (id, user_id, room_id, room_type, duration_mins, xcoins_earned, created_at, ended_at)
+         VALUES (?, ?, ?, ?, 1, ?, ?, '')`
+      ).run(`hs_${crypto.randomUUID()}`, userId, roomId, roomType, Math.floor(diamonds), now);
+    }
+  } catch {
+    // ignore errors
+  }
 }
 
 function ensureAgencyAndRocketSeed(_db) {
@@ -1305,7 +1570,7 @@ function ensureAgencyAndRocketSeed(_db) {
 }
 
 /**
- * Returns top Room Supporter / Gifter podium entries (1..limit) for Masti Top-3 Podium UI.
+ * Returns top Room Supporter / Gifter podium entries (1..limit) for Aura Top-3 Podium UI.
  */
 export function queryRoomTopGifters(db, roomId, limit = 3) {
   if (!roomId) return [];

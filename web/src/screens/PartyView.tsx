@@ -81,7 +81,7 @@ export function PartyView({
   onToast,
 }: PartyViewProps) {
   const [headerTab, setHeaderTab] = useState<'mine' | 'party' | 'events'>('party');
-  const [filterPill, setFilterPill] = useState<'popular' | 'new' | 'pk'>('popular');
+  const [filterPill, setFilterPill] = useState<'popular' | 'video' | 'new' | 'pk'>('popular');
   const [rooms, setRooms] = useState<RoomRow[]>([]);
   const [loadingRooms, setLoadingRooms] = useState(true);
   const [roomsError, setRoomsError] = useState('');
@@ -91,7 +91,7 @@ export function PartyView({
   const [newAnnouncement, setNewAnnouncement] = useState('');
   const [newRules, setNewRules] = useState('1. Respect all guests. 2. Clean audio & chat. 3. Have fun!');
   const [newLogoUrl, setNewLogoUrl] = useState('crown_emerald');
-  const [newRoomMode, setNewRoomMode] = useState<'party' | 'duo_1v1'>('party');
+  const [newRoomMode, setNewRoomMode] = useState<'party' | 'video_live' | 'video_pk' | 'duo_1v1'>('party');
   const [newPasscode, setNewPasscode] = useState('');
   const [newInviteUid, setNewInviteUid] = useState('');
   const [checkinVisible, setCheckinVisible] = useState(false);
@@ -169,15 +169,19 @@ export function PartyView({
     if (!newTitle.trim() || creatingRoom) return;
     setCreatingRoom(true);
     try {
+      const defaultAnn =
+        newRoomMode === 'duo_1v1'
+          ? 'Private 1v1 Audio Duo — enjoy safe voice call!'
+          : newRoomMode === 'video_live'
+          ? 'Live Video Broadcast — tap Heart to support & send animated gifts!'
+          : newRoomMode === 'video_pk'
+          ? '1v1 Live Video PK Arena — comment, vote & gift your favorite streamer!'
+          : 'Welcome! Respect everyone, enjoy safe mini-games & creator gifting.';
       const res = await apiRequest<{ room: RoomRow; invitedUser?: { name: string } | null }>('/api/rooms', {
         method: 'POST',
         body: {
           title: newTitle.trim(),
-          announcement:
-            newAnnouncement.trim() ||
-            (newRoomMode === 'duo_1v1'
-              ? 'Private 1v1 Audio Duo — enjoy safe voice call!'
-              : 'Welcome! Respect everyone, enjoy safe mini-games & creator gifting.'),
+          announcement: newAnnouncement.trim() || defaultAnn,
           rules: newRules.trim() || '1. Respect all guests. 2. Clean audio & chat. 3. Have fun!',
           logoUrl: newLogoUrl,
           roomMode: newRoomMode,
@@ -205,9 +209,14 @@ export function PartyView({
 
   const visibleRooms =
     headerTab === 'party' && filterPill === 'pk'
-      ? rooms.filter((r) => Boolean(r.isPkLive))
+      ? rooms.filter((r) => Boolean(r.isPkLive) || r.room_mode === 'video_pk')
       : rooms;
-  const sortedRooms = [...visibleRooms].sort((a, b) => (Number(Boolean(b.isPkLive)) - Number(Boolean(a.isPkLive))) || ((b.is_featured || 0) - (a.is_featured || 0)));
+  const sortedRooms = [...visibleRooms].sort(
+    (a, b) =>
+      Number(Boolean(b.isPkLive) || b.room_mode === 'video_pk') -
+        Number(Boolean(a.isPkLive) || a.room_mode === 'video_pk') ||
+      (b.is_featured || 0) - (a.is_featured || 0)
+  );
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', position: 'relative', background: 'var(--app-bg, var(--bg-light))' }}>
@@ -511,10 +520,11 @@ export function PartyView({
             >
               {[
                 { key: 'popular', label: 'Popular', icon: 'trophy' as AuraIconName, active: filterPill === 'popular' && headerTab === 'party', onClick: () => { setHeaderTab('party'); setFilterPill('popular'); } },
+                { key: 'video', label: 'Video Live', icon: 'tv_cinema' as AuraIconName, active: filterPill === 'video' && headerTab === 'party', onClick: () => { setHeaderTab('party'); setFilterPill('video'); } },
                 { key: 'pk', label: 'PK Live', icon: 'vip' as AuraIconName, active: filterPill === 'pk' && headerTab === 'party', onClick: () => { setHeaderTab('party'); setFilterPill('pk'); } },
                 { key: 'new', label: 'New', icon: 'sparkles' as AuraIconName, active: filterPill === 'new' && headerTab === 'party', onClick: () => { setHeaderTab('party'); setFilterPill('new'); } },
                 { key: 'events_hub', label: '24h Events', icon: 'crown' as AuraIconName, active: headerTab === 'events', onClick: () => setHeaderTab('events') },
-                { key: 'games', label: '9 Games', icon: 'gamepad' as AuraIconName, active: false, onClick: () => onOpenGames?.() },
+                { key: 'games', label: '11+ Games', icon: 'gamepad' as AuraIconName, active: false, onClick: () => onOpenGames?.() },
                 { key: 'store', label: 'Store', icon: 'store' as AuraIconName, active: false, onClick: () => onOpenStore?.() },
                 { key: 'gift_top', label: 'Gift Top', icon: 'vip' as AuraIconName, active: false, onClick: () => onOpenRankings('gift') },
                 { key: 'cp_top', label: 'CP Top', icon: 'relationship' as AuraIconName, active: false, onClick: () => onOpenRankings('cp') },
@@ -683,7 +693,35 @@ export function PartyView({
                           >
                             {room.is_featured === 1 ? 'Hot' : `VIP ${room.host_vip || 1}`}
                           </span>
-                          {room.isPkLive ? (
+                          {room.room_mode === 'video_pk' ? (
+                            <span
+                              style={{
+                                background: 'linear-gradient(90deg, #dc2626, #2563eb)',
+                                border: '1px solid rgba(254,240,138,0.65)',
+                                color: '#fff',
+                                fontSize: 9.5,
+                                fontWeight: 800,
+                                padding: '2px 6px',
+                                borderRadius: 6,
+                              }}
+                            >
+                              ⚔️ VIDEO PK
+                            </span>
+                          ) : room.room_mode === 'video_live' ? (
+                            <span
+                              style={{
+                                background: 'linear-gradient(90deg, #ec4899, #8b5cf6)',
+                                border: '1px solid rgba(255,255,255,0.45)',
+                                color: '#fff',
+                                fontSize: 9.5,
+                                fontWeight: 800,
+                                padding: '2px 6px',
+                                borderRadius: 6,
+                              }}
+                            >
+                              📹 LIVE
+                            </span>
+                          ) : room.isPkLive ? (
                             <span
                               style={{
                                 background: 'linear-gradient(90deg, #ef4444, #f97316)',
@@ -812,6 +850,38 @@ export function PartyView({
                 }}
               >
                 🎙️ Party Room (8 Mics)
+              </button>
+              <button
+                type="button"
+                onClick={() => setNewRoomMode('video_live')}
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 12,
+                  border: newRoomMode === 'video_live' ? '1.5px solid #ec4899' : '1px solid var(--border-subtle)',
+                  background: newRoomMode === 'video_live' ? 'rgba(236, 72, 153, 0.14)' : 'var(--surface-muted)',
+                  color: newRoomMode === 'video_live' ? '#ec4899' : 'var(--text-ink)',
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                📹 Video Live Stream
+              </button>
+              <button
+                type="button"
+                onClick={() => setNewRoomMode('video_pk')}
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 12,
+                  border: newRoomMode === 'video_pk' ? '1.5px solid #f59e0b' : '1px solid var(--border-subtle)',
+                  background: newRoomMode === 'video_pk' ? 'rgba(245, 158, 11, 0.16)' : 'var(--surface-muted)',
+                  color: newRoomMode === 'video_pk' ? '#d97706' : 'var(--text-ink)',
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                ⚔️ 1v1 Video PK Battle
               </button>
               <button
                 type="button"

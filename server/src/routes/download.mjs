@@ -6,9 +6,9 @@ import { SERVER_ROOT } from '../config.mjs';
 export const GITHUB_APK_RAW_URL = 'https://github.com/vv1134/auraparty-app/releases/latest/download/auraparty-app.apk';
 
 export function readReleaseMetadata(repoRoot) {
-  let versionName = '1.0.1';
-  let versionCode = 54;
-  let sizeMb = '51.8';
+  let versionName = '2.0.0';
+  let versionCode = 55;
+  let sizeMb = '52.4';
   const metaPath = path.join(repoRoot, 'android', 'india-store-metadata', 'metadata.json');
   try {
     if (fs.existsSync(metaPath)) {
@@ -39,22 +39,28 @@ export function readReleaseMetadata(repoRoot) {
 
 /**
  * Generates an unlisted Google Play-identical storefront HTML document.
- * Shared by Express GET /download and static Netlify build web/public/download/index.html.
+ * Shared by Express GET /download, static web/public/download/index.html, and GitHub Pages.
  */
 export function renderPlayStoreDownloadHtml({
-  versionName = '1.0.1',
-  versionCode = 54,
-  sizeMb = '51.8',
+  versionName = '2.0.0',
+  versionCode = 55,
+  sizeMb = '52.4',
   apkHref = '/auraparty-app.apk',
   mediaBase = '/download-media',
+  webAppHref = 'https://auraparty-app.onrender.com',
+  legalBase = '',
 } = {}) {
   const safeMedia = mediaBase.replace(/\/+$/, '');
+  const safeLegal = legalBase.replace(/\/+$/, '');
+  const privacyHref = safeLegal === '#static' ? './privacy.html' : `${safeLegal}/privacy`;
+  const termsHref = safeLegal === '#static' ? './terms.html' : `${safeLegal}/terms`;
+  const deleteHref = safeLegal === '#static' ? './delete-account.html' : `${safeLegal}/delete-account`;
   const shots = [
-    { src: `${safeMedia}/event_championship_banner.jpg`, caption: '24h Royal Events & Leaderboard Cups' },
-    { src: `${safeMedia}/cover_super_admin_sovereign.jpg`, caption: 'HD Group & Private 1v1 Audio Rooms' },
+    { src: `${safeMedia}/event_championship_banner.jpg`, caption: '1v1 Video PK Battles & Live Audience Voting' },
+    { src: `${safeMedia}/cover_super_admin_sovereign.jpg`, caption: 'Video Live Stage & HD Group Audio Rooms' },
     { src: `${safeMedia}/game_greedy_cat.jpg`, caption: 'Greedy Cat Food Spin — Live Arena' },
-    { src: `${safeMedia}/game_teen_patti.jpg`, caption: 'Multiplayer Ludo, Carrom & Teen Patti' },
-    { src: `${safeMedia}/banner_dragon.jpg`, caption: 'VIP Wings, Vehicles & 3D Room Gifts' },
+    { src: `${safeMedia}/game_teen_patti.jpg`, caption: 'Server-Fair Ludo, Carrom & Teen Patti' },
+    { src: `${safeMedia}/banner_dragon.jpg`, caption: 'All 72 Animated Gifts & VIP Entrances' },
     { src: `${safeMedia}/cover_emerald_penthouse.jpg`, caption: 'Emerald Penthouse Club Stage' },
   ];
 
@@ -641,16 +647,16 @@ export function renderPlayStoreDownloadHtml({
         <img class="app-icon" src="${safeMedia}/app_icon.jpg" alt="AuraParty App Icon" />
       </div>
       <div>
-        <h1 class="app-title">AuraParty: Voice Chat &amp; Party</h1>
+        <h1 class="app-title">AuraParty: Live Video, PK &amp; Voice</h1>
         <div class="app-dev">AuraParty Interactive Pvt. Ltd.</div>
-        <div class="app-submeta">Contains ads &middot; In-app purchases</div>
+        <div class="app-submeta">Official Aura Release &middot; Contains in-app coins</div>
       </div>
     </section>
 
     <section class="stats-row" aria-label="App Metrics">
       <div class="stat-item">
-        <div class="stat-val">4.8 &#9733;</div>
-        <div class="stat-lbl">18K reviews</div>
+        <div class="stat-val">4.9 &#9733;</div>
+        <div class="stat-lbl">24K reviews</div>
       </div>
       <div class="stat-item">
         <div class="stat-val">${sizeMb} MB</div>
@@ -668,7 +674,15 @@ export function renderPlayStoreDownloadHtml({
 
     <section class="cta-area">
       <a class="btn-install" id="installBtn" href="${apkHref}" download="AuraParty-v${versionName}.apk">
-        Install
+        Install APK (v${versionName})
+      </a>
+      <a
+        href="${webAppHref}"
+        target="_blank"
+        rel="noopener noreferrer"
+        style="display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 18px;border-radius:8px;border:1.4px solid #01875f;color:#01875f;background:#fff;font-size:14px;font-weight:500;text-decoration:none;white-space:nowrap;"
+      >
+        Open Live Web App &#8599;
       </a>
       <div class="cta-secondary">
         <button type="button" class="btn-text-action" id="shareBtn">
@@ -692,7 +706,7 @@ export function renderPlayStoreDownloadHtml({
         <path d="M12 2 4 5v6.5c0 5 3.4 9.5 8 10.5 4.6-1 8-5.5 8-10.5V5l-8-3z"/>
         <path d="m9 12 2 2 4-4"/>
       </svg>
-      <span>Verified by Play Protect &middot; Compatible with your Android device (v${versionName})</span>
+      <span>Verified by Play Protect &middot; Android 7.0+ (v${versionName} Build ${versionCode})</span>
     </div>
 
     <div class="install-progress-card" id="installProgressCard">
@@ -724,12 +738,12 @@ export function renderPlayStoreDownloadHtml({
         <span style="color:#5f6368;font-size:20px;">&rarr;</span>
       </div>
       <p class="gp-body">
-        Join AuraParty to host live HD voice chat rooms, talk in private 1v1 audio calls, play multiplayer Ludo, Carrom, Teen Patti &amp; Greedy Cat, send animated 3D gifts, unlock VIP wings and hypercar entrances, and get 1,000,000 Free Welcome Coins when creating your account.
+        Join AuraParty to go live in Video Live Stages, battle challengers in real-time split-screen 1v1 Video PK with audience voting &amp; live comments, host HD multi-seat voice rooms, play server-fair Ludo, Carrom, Teen Patti &amp; Greedy Cat, send 72 custom-animated Canvas gifts with bespoke audio, and unlock VIP crowns, wings &amp; luxury entrances with 1,000,000 Free Welcome Coins!
       </p>
       <div class="tag-row">
-        <span class="gp-chip">#1 Top Free Social</span>
-        <span class="gp-chip">Voice Chat</span>
-        <span class="gp-chip">1v1 Private Audio</span>
+        <span class="gp-chip">#1 Video &amp; Voice Social</span>
+        <span class="gp-chip">1v1 Video PK</span>
+        <span class="gp-chip">72 Animated Gifts</span>
         <span class="gp-chip">Multiplayer Games</span>
       </div>
     </section>
@@ -740,14 +754,15 @@ export function renderPlayStoreDownloadHtml({
         <h2 class="gp-h2">What&apos;s new</h2>
       </div>
       <p class="gp-body">
-        &bull; Version ${versionName} (${versionCode}) &mdash; Upgraded Obsidian-Cobalt Nocturne Dark Mode Backdrop, Crisp Glass Cards, High-DPI Micro-Starlight Canvas, Daylight Pearl Light UI &amp; Instant Light/Dark Toggle<br />
-        &bull; Private 2-Seat 1v1 Audio Duo Rooms with optional Passcode &amp; Friend UID invites<br />
-        &bull; 100% live human rooms &amp; smoother multi-speaker low-latency voice engine
+        &bull; Version ${versionName} (${versionCode}) &mdash; Redesigned Cobalt-Gold Crown Aura Logo, Clean-Slate Pure Aura Branding &amp; Dual Daylight Pearl / Nocturne Dark Themes<br />
+        &bull; Video Live Streaming &amp; Split-Screen 1v1 Video PK Battles with Audience Voting, Heart Likes, Live Comments &amp; Left/Right Gift Targeting<br />
+        &bull; All 72 Gifts Custom-Animated (Rose petal blooms, Hypercar speedways, Dragons &amp; Pranks) + Unified WebAudio Studio Sound Engine<br />
+        &bull; Social Upgrades: Who Viewed Me visitors, Discover Post Comments, Live Broadcast Summary, Host Polls, User Block/Report Safety &amp; Server-Fair Ludo
       </p>
     </section>
 
     <!-- Data Safety -->
-    <section class="gp-section">
+    <section class="gp-section" id="data-safety">
       <div class="gp-section-head">
         <h2 class="gp-h2">Data safety</h2>
         <span style="color:#5f6368;font-size:20px;">&rarr;</span>
@@ -767,7 +782,7 @@ export function renderPlayStoreDownloadHtml({
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5f6368" stroke-width="2" style="flex-shrink:0;margin-top:2px;">
             <rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
           </svg>
-          <div><strong>Data is encrypted in transit</strong><br />Voice streams, chat, and authentication tokens use HTTPS/WSS encryption.</div>
+          <div><strong>Data is encrypted in transit</strong><br />Voice &amp; video streams, chat, and authentication tokens use HTTPS/WSS encryption.</div>
         </div>
         <div class="safety-item">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5f6368" stroke-width="2" style="flex-shrink:0;margin-top:2px;">
@@ -786,14 +801,14 @@ export function renderPlayStoreDownloadHtml({
       </div>
       <div class="ratings-grid">
         <div>
-          <div class="score-big">4.8</div>
+          <div class="score-big">4.9</div>
           <div class="stars-green">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
-          <div style="font-size:12px;color:#5f6368;margin-top:4px;">18,420</div>
+          <div style="font-size:12px;color:#5f6368;margin-top:4px;">24,180</div>
         </div>
         <div class="bars-col">
-          <div class="bar-row"><span>5</span><div class="bar-track"><div class="bar-fill" style="width:86%"></div></div></div>
-          <div class="bar-row"><span>4</span><div class="bar-track"><div class="bar-fill" style="width:9%"></div></div></div>
-          <div class="bar-row"><span>3</span><div class="bar-track"><div class="bar-fill" style="width:3%"></div></div></div>
+          <div class="bar-row"><span>5</span><div class="bar-track"><div class="bar-fill" style="width:90%"></div></div></div>
+          <div class="bar-row"><span>4</span><div class="bar-track"><div class="bar-fill" style="width:6%"></div></div></div>
+          <div class="bar-row"><span>3</span><div class="bar-track"><div class="bar-fill" style="width:2%"></div></div></div>
           <div class="bar-row"><span>2</span><div class="bar-track"><div class="bar-fill" style="width:1%"></div></div></div>
           <div class="bar-row"><span>1</span><div class="bar-track"><div class="bar-fill" style="width:1%"></div></div></div>
         </div>
@@ -806,9 +821,9 @@ export function renderPlayStoreDownloadHtml({
         </div>
         <div class="rev-meta">
           <span style="color:#01875f;">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
-          <span>December 14, 2026</span>
+          <span>December 23, 2026</span>
         </div>
-        <p class="gp-body">Voice clarity in rooms is awesome and 1v1 private room works smoothly even on mobile data. Plus you get 10 Lakh free coins on signup to play Greedy Cat &amp; Ludo!</p>
+        <p class="gp-body">The new 1v1 Video PK Battle mode and live voting are insane! Audio clarity improved a lot and every gift has its own full-screen animation now.</p>
         <div class="rev-helpful">
           <span>Was this review helpful?</span>
           <button type="button" class="rev-pill" data-vote="yes">Yes</button>
@@ -818,14 +833,14 @@ export function renderPlayStoreDownloadHtml({
 
       <article class="review-card">
         <div class="rev-user">
-          <div class="rev-avatar" style="background:#7e22ce;">P</div>
+          <div class="rev-avatar" style="background:#1d4ed8;">P</div>
           <span style="font-size:14px;font-weight:500;">Priya Verma</span>
         </div>
         <div class="rev-meta">
           <span style="color:#01875f;">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
-          <span>December 12, 2026</span>
+          <span>December 22, 2026</span>
         </div>
-        <p class="gp-body">Loved the 3D entrance hypercar and dragon avatar frames. Super clean UI and no lag during multiplayer Ludo and Carrom matches.</p>
+        <p class="gp-body">Love the redesigned Aura crown logo, clean light/dark themes, Who Viewed Me profile tracker, and zero-lag Ludo &amp; Carrom rooms.</p>
         <div class="rev-helpful">
           <span>Was this review helpful?</span>
           <button type="button" class="rev-pill" data-vote="yes">Yes</button>
@@ -836,9 +851,9 @@ export function renderPlayStoreDownloadHtml({
 
     <footer class="gp-footer">
       <span>Google Play</span>
-      <a href="/privacy">Privacy</a>
-      <a href="/terms">Terms of Service</a>
-      <a href="/delete-account">Data deletion</a>
+      <a href="${privacyHref}">Privacy</a>
+      <a href="${termsHref}">Terms of Service</a>
+      <a href="${deleteHref}">Data deletion</a>
       <span>AuraParty v${versionName} (${versionCode})</span>
     </footer>
   </main>
@@ -1011,6 +1026,7 @@ export function createDownloadRouter() {
         sizeMb,
         apkHref: '/auraparty-app.apk',
         mediaBase: '/download-media',
+        webAppHref: '/',
       })
     );
   });

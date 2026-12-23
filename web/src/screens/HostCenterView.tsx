@@ -122,7 +122,7 @@ export function HostCenterView({
       await loadData();
       onRefreshUser?.();
       setAgencyTab('my');
-      onToast(`Agency created! 5,000 Real Coins deducted.`);
+      onToast(`Agency created! 3,000,000 Real Coins deducted.`);
     } catch (err: any) {
       onToast(err.message);
     } finally {
@@ -200,7 +200,7 @@ export function HostCenterView({
       ctx.fillText('Gift Diamonds go to Agency Owner for UPI Cash Payout • Hosts can exchange Diamonds -> Coins anytime', 450, 1015);
       ctx.fillStyle = '#fde047';
       ctx.font = 'bold 18px sans-serif';
-      ctx.fillText('Agency Creation Fee: 5,000 Coins  •  Max 100 Hosts per Agency', 450, 1052);
+      ctx.fillText('Agency Creation Fee: 3,000,000 Coins  •  Max 100 Hosts per Agency', 450, 1052);
 
       const url = canvas.toDataURL('image/png');
       const a = document.createElement('a');
@@ -237,7 +237,7 @@ export function HostCenterView({
     ratePerLakhInr: 800,
     tiers: DEFAULT_SALARY_TIERS,
   };
-  const creationFeeCoins = payload?.creationFeeCoins || 5000;
+  const creationFeeCoins = payload?.creationFeeCoins || 3000000;
   const maxMembersCap = payload?.maxMembersCap || 100;
 
   if ((loading || error) && !payload) {
@@ -607,7 +607,7 @@ export function HostCenterView({
 
               {filteredAgencies.length === 0 ? (
                 <div className="card-white" style={{ textAlign: 'center', color: '#94a3b8', fontSize: 12 }}>
-                  No matching agencies found. Create your own Agency above for 5,000 Coins!
+                  No matching agencies found. Create your own Agency above for 3,000,000 Coins!
                 </div>
               ) : (
                 filteredAgencies.map((a) => {
@@ -783,12 +783,30 @@ export function HostCenterView({
                 <span>🟢 Others: <strong>{hd.sources.others}</strong></span>
               </div>
             </div>
-            <svg width="104" height="104" viewBox="0 0 100 100">
-              <circle cx="50" cy="50" r="34" fill="none" stroke="#1e293b" strokeWidth="18" />
-              <circle cx="50" cy="50" r="34" fill="none" stroke="#2563eb" strokeWidth="18" strokeDasharray="140 214" />
-              <circle cx="50" cy="50" r="34" fill="none" stroke="#0284c7" strokeWidth="18" strokeDasharray="55 214" strokeDashoffset="-140" />
-              <circle cx="50" cy="50" r="34" fill="none" stroke="#10b981" strokeWidth="18" strokeDasharray="24 214" strokeDashoffset="-195" />
-            </svg>
+            {(() => {
+              const micVal = Number(hd.sources?.giftsOnMic || 0);
+              const liveVal = Number(hd.sources?.giftInLive || 0);
+              const otherVal = Number(hd.sources?.others || 0);
+              const sum = micVal + liveVal + otherVal;
+              const C = 213.63;
+              const micDash = sum > 0 ? (micVal / sum) * C : 0;
+              const liveDash = sum > 0 ? (liveVal / sum) * C : 0;
+              const otherDash = sum > 0 ? Math.max(0, C - micDash - liveDash) : 0;
+              return (
+                <svg width="104" height="104" viewBox="0 0 100 100">
+                  <circle cx="50" cy="50" r="34" fill="none" stroke="#1e293b" strokeWidth="18" />
+                  {micDash > 0 ? (
+                    <circle cx="50" cy="50" r="34" fill="none" stroke="#2563eb" strokeWidth="18" strokeDasharray={`${micDash.toFixed(1)} ${C}`} />
+                  ) : null}
+                  {liveDash > 0 ? (
+                    <circle cx="50" cy="50" r="34" fill="none" stroke="#0284c7" strokeWidth="18" strokeDasharray={`${liveDash.toFixed(1)} ${C}`} strokeDashoffset={(-micDash).toFixed(1)} />
+                  ) : null}
+                  {otherDash > 0 ? (
+                    <circle cx="50" cy="50" r="34" fill="none" stroke="#10b981" strokeWidth="18" strokeDasharray={`${otherDash.toFixed(1)} ${C}`} strokeDashoffset={(-(micDash + liveDash)).toFixed(1)} />
+                  ) : null}
+                </svg>
+              );
+            })()}
           </div>
 
           <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 8 }}>Diamonds Trend</div>
@@ -955,7 +973,7 @@ export function HostCenterView({
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <h3 style={{ margin: '0 0 8px' }}>📣 Agency Policy & Monthly Payouts</h3>
             <p style={{ fontSize: 13, lineHeight: 1.5, margin: 0 }}>
-              • Anyone can create an Agency for <strong>5,000 Coins</strong> (max <strong>100 members</strong>).<br />
+              • Anyone can create an Agency for <strong>3,000,000 Coins</strong> (max <strong>100 members</strong>).<br />
               • Gift Diamonds to Agency Hosts credit directly to the <strong>Agency Owner</strong> with host-wise INR breakdown.<br />
               • Monthly Target Rate: <strong>₹800 per 1,00,000 💎</strong> up to <strong>₹80,000 (10M 💎)</strong> — valid 1 month with no hourly timer.<br />
               • Cash withdrawal is Agency Owner only; regular users exchange Diamonds → Real Coins anytime.
@@ -970,7 +988,7 @@ export function HostCenterView({
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <h3 style={{ margin: '0 0 8px' }}>📖 Host Academy</h3>
             <p style={{ fontSize: 13, lineHeight: 1.5, margin: 0 }}>
-              1. Join an active Agency or create your own for 5,000 Coins.<br />
+              1. Join an active Agency or create your own for 3,000,000 Coins.<br />
               2. Hit monthly Diamond milestones (1 Lakh = ₹800 up to 10M = ₹80,000) without any daily session timer.<br />
               3. Your Agency Owner views exact member-wise Diamonds & distributes your monthly payout!
             </p>

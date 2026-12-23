@@ -1,0 +1,86 @@
+name: Deploy Play Store Page to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: pnpm/action-setup@v4
+
+      - name: Install Server Dependencies for Generator
+        run: pnpm --dir server install
+
+      - name: Generate Play Store Site & Assets
+        run: |
+          mkdir -p _site/assets/art
+          cp -r web/public/assets/art/* _site/assets/art/
+          node --input-type=module -e '
+            import fs from "node:fs";
+            import express from "./server/node_modules/express/index.js";
+            import { renderPlayStoreDownloadHtml, readReleaseMetadata } from "./server/src/routes/download.mjs";
+            import { createLegalRouter } from "./server/src/routes/legal.mjs";
+
+            const meta = readReleaseMetadata(process.cwd());
+            const html = renderPlayStoreDownloadHtml({
+              versionName: meta.versionName,
+              versionCode: meta.versionCode,
+              sizeMb: meta.sizeMb,
+              apkHref: "https://github.com/vv1134/auraparty-app/releases/download/v" + meta.versionName + "/auraparty-app.apk",
+              mediaBase: "./assets/art",
+              webAppHref: "https://auraparty-app.onrender.com",
+              legalBase: "#static"
+            });
+            fs.writeFileSync("_site/index.html", html, "utf8");
+
+            // Render static copies of Privacy, Terms, and Account Deletion pages so every Play Store link works natively on GitHub Pages
+            const app = express();
+            app.use(createLegalRouter());
+            const srv = await new Promise((res) => { const s = app.listen(0, "127.0.0.1", () => res(s)); });
+            const port = srv.address().port;
+            for (const p of ["privacy", "terms", "delete-account"]) {
+              const r = await fetch("http://127.0.0.1:" + port + "/" + p);
+              const raw = await r.text();
+              const fixed = raw
+                .replaceAll("href=\"/privacy\"", "href=\"./privacy.html\"")
+                .replaceAll("href=\"/terms\"", "href=\"./terms.html\"")
+                .replaceAll("href=\"/delete-account\"", "href=\"./delete-account.html\"")
+                .replaceAll("href=\"/\"", "href=\"./index.html\"");
+              fs.writeFileSync("_site/" + p + ".html", fixed, "utf8");
+            }
+            srv.close();
+          '
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./_site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

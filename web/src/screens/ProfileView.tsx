@@ -95,6 +95,34 @@ export function ProfileView({
   const [serverUrlInput, setServerUrlInput] = useState(getServerBaseUrl() || DEFAULT_CLOUD_SERVER);
   const [activeTheme, setActiveTheme] = useState<AppThemeId>(() => getAppTheme());
   const [relData, setRelData] = useState<{ active: any[]; incoming: any[] }>({ active: [], incoming: [] });
+  const [profileViewsVisible, setProfileViewsVisible] = useState(false);
+  const [profileViewsList, setProfileViewsList] = useState<any[]>([]);
+  const [totalProfileViews, setTotalProfileViews] = useState(0);
+  const [blockedUsersVisible, setBlockedUsersVisible] = useState(false);
+  const [blockedUsersList, setBlockedUsersList] = useState<any[]>([]);
+
+  const loadProfileViewsCount = useCallback(async () => {
+    try {
+      const res = await apiRequest<{ views: any[]; totalViews: number }>('/api/auth/profile-views');
+      setProfileViewsList(res.views || []);
+      setTotalProfileViews(Number(res.totalViews || 0));
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const loadBlockedUsers = useCallback(async () => {
+    try {
+      const res = await apiRequest<{ blockedUsers: any[] }>('/api/auth/blocks');
+      setBlockedUsersList(res.blockedUsers || []);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    loadProfileViewsCount().catch(() => {});
+  }, [loadProfileViewsCount]);
 
   const loadRel = useCallback(async () => {
     try {
@@ -835,25 +863,45 @@ export function ProfileView({
           ) : null}
 
           {onOpenPublicProfile ? (
-            <button
-              type="button"
-              onClick={() => onOpenPublicProfile(user.id)}
-              style={{
-                width: '100%',
-                marginBottom: 10,
-                padding: '10px 12px',
-                borderRadius: 14,
-                background: 'var(--surface-card)',
-                border: '1px solid var(--border-subtle)',
-                boxShadow: 'var(--shadow-card)',
-                color: 'var(--accent-royal)',
-                fontSize: 12.5,
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              View Public Profile, Gifts Wall &amp; Photos ›
-            </button>
+            <div style={{ display: 'grid', gridTemplateColumns: '1.35fr 1fr', gap: 8, marginBottom: 10 }}>
+              <button
+                type="button"
+                onClick={() => onOpenPublicProfile(user.id)}
+                style={{
+                  padding: '10px 10px',
+                  borderRadius: 14,
+                  background: 'var(--surface-card)',
+                  border: '1px solid var(--border-subtle)',
+                  boxShadow: 'var(--shadow-card)',
+                  color: 'var(--accent-royal)',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Public Profile &amp; Wall ›
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  loadProfileViewsCount();
+                  setProfileViewsVisible(true);
+                }}
+                style={{
+                  padding: '10px 10px',
+                  borderRadius: 14,
+                  background: 'var(--surface-card)',
+                  border: '1px solid var(--border-subtle)',
+                  boxShadow: 'var(--shadow-card)',
+                  color: 'var(--text-emerald)',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                👀 Visitors ({totalProfileViews})
+              </button>
+            </div>
           ) : null}
         </div>
 
@@ -1724,11 +1772,139 @@ export function ProfileView({
                     🔔 Permissions
                   </button>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInfoModal(null);
+                    loadBlockedUsers();
+                    setBlockedUsersVisible(true);
+                  }}
+                  style={{
+                    width: '100%',
+                    marginTop: 8,
+                    padding: '9px 10px',
+                    borderRadius: 12,
+                    border: '1px solid rgba(248,113,113,0.45)',
+                    background: 'rgba(239,68,68,0.12)',
+                    color: '#fca5a5',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  🚫 Manage Blocked Users
+                </button>
               </div>
             )}
             <button onClick={() => setInfoModal(null)} className="royal-btn" style={{ width: '100%', marginTop: 10 }}>
               Close
             </button>
+          </div>
+        </div>
+      ) : null}
+
+      {profileViewsVisible ? (
+        <div className="modal-backdrop bottom" onClick={() => setProfileViewsVisible(false)}>
+          <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '74vh', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <strong style={{ fontSize: 15, color: 'var(--text-ink)' }}>👀 Who Viewed My Profile ({totalProfileViews})</strong>
+              <button type="button" onClick={() => setProfileViewsVisible(false)} style={{ background: 'none', border: 'none', fontSize: 18, color: 'var(--text-muted)', cursor: 'pointer' }}>×</button>
+            </div>
+            <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {profileViewsList.length === 0 ? (
+                <div style={{ textAlign: 'center', fontSize: 12.5, color: 'var(--text-muted)', padding: 24 }}>No recent visitors recorded yet.</div>
+              ) : (
+                profileViewsList.map((v) => (
+                  <button
+                    key={v.viewer_id}
+                    type="button"
+                    onClick={() => {
+                      setProfileViewsVisible(false);
+                      onOpenPublicProfile?.(v.viewer_id);
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: '8px 10px',
+                      borderRadius: 12,
+                      background: 'var(--surface-muted)',
+                      border: '1px solid var(--border-subtle)',
+                      color: 'var(--text-ink)',
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <AvatarDisplay avatarUrl={v.avatar_url} size={38} frameId={v.equipped_frame} userLevel={v.user_level} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 13, fontWeight: 700 }}>
+                        <VipName name={v.name} vipLevel={v.vip_level} role={v.role} uid={v.uid} />
+                      </div>
+                      <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+                        Viewed {v.view_count}× • {new Date(v.last_viewed_at).toLocaleDateString()}
+                      </div>
+                    </div>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent-royal)' }}>View ›</span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {blockedUsersVisible ? (
+        <div className="modal-backdrop bottom" onClick={() => setBlockedUsersVisible(false)}>
+          <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '70vh', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <strong style={{ fontSize: 15, color: 'var(--text-ink)' }}>🚫 Blocked Accounts ({blockedUsersList.length})</strong>
+              <button type="button" onClick={() => setBlockedUsersVisible(false)} style={{ background: 'none', border: 'none', fontSize: 18, color: 'var(--text-muted)', cursor: 'pointer' }}>×</button>
+            </div>
+            <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {blockedUsersList.length === 0 ? (
+                <div style={{ textAlign: 'center', fontSize: 12.5, color: 'var(--text-muted)', padding: 24 }}>You haven&apos;t blocked anyone.</div>
+              ) : (
+                blockedUsersList.map((b) => (
+                  <div
+                    key={b.blocked_id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: '8px 10px',
+                      borderRadius: 12,
+                      background: 'var(--surface-muted)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    <AvatarDisplay avatarUrl={b.avatar_url} size={36} userLevel={b.user_level} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-ink)' }}>{b.name}</div>
+                      <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>UID: {b.custom_uid || b.uid}</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await apiRequest(`/api/auth/block/${b.blocked_id}`, {
+                            method: 'POST',
+                            body: { blocked: false },
+                          });
+                          setBlockedUsersList((prev) => prev.filter((x) => x.blocked_id !== b.blocked_id));
+                          onToast(`Unblocked ${b.name}`);
+                        } catch (err: any) {
+                          onToast(err.message || 'Could not unblock');
+                        }
+                      }}
+                      className="emerald-btn"
+                      style={{ padding: '6px 10px', fontSize: 11 }}
+                    >
+                      Unblock
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
         </div>
       ) : null}

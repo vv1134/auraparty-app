@@ -1620,10 +1620,10 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.equal(admRow.welcome_coins_claimed, 0);
   reinitDb.close();
 
-  // v12.0.0 Masti Parity: Animated Gifts/Stickers, Winged Frames, Pegasus Ride, PK Arena, Top-3 Podium, DM Stickers & Family Check-In
+  // v12.0.0 Aura Arena: Animated Gifts/Stickers, Winged Frames, Pegasus Ride, PK Arena, Top-3 Podium, DM Stickers & Family Check-In
   const mastiFanRes = await api(srv.baseUrl, '/api/auth/register', {
     method: 'POST',
-    body: { name: 'Masti Challenger', email: 'masti.challenger@example.com', phone: '+919855551234', password: 'password123', gender: 'male', age: 25 },
+    body: { name: 'Aura Challenger', email: 'aura.challenger@example.com', phone: '+919855551234', password: 'password123', gender: 'male', age: 25 },
   });
   assert.equal(mastiFanRes.status, 201);
   const mastiFanToken = mastiFanRes.data.token;
@@ -1633,19 +1633,19 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.equal(v12Gifts.status, 200);
   for (const gid of ['gift_pk_gloves', 'gift_treasure_chest', 'gift_pegasus_wings', 'gift_golden_dragon']) {
     const found = v12Gifts.data.gifts.find((g) => g.id === gid);
-    assert.ok(found, `Missing Masti gift ${gid}`);
+    assert.ok(found, `Missing Aura gift ${gid}`);
     assert.equal(found.animatedUrl, `/assets/gifts_anim/${gid}.webp`);
   }
   assert.equal(v12Gifts.data.stickers.length, 18);
 
   const v12Store = await api(srv.baseUrl, '/api/store', { token: mastiFanToken });
-  for (const sid of ['frame_masti_angel_wings', 'frame_masti_flame_crown', 'frame_masti_sapphire_wings', 'enter_pegasus_chariot']) {
-    assert.ok(v12Store.data.catalog.some((c) => c.id === sid), `Missing Masti store item ${sid}`);
+  for (const sid of ['frame_aura_angel_wings', 'frame_aura_flame_crown', 'frame_aura_sapphire_wings', 'enter_pegasus_chariot']) {
+    assert.ok(v12Store.data.catalog.some((c) => c.id === sid), `Missing Aura store item ${sid}`);
   }
 
   const v12Events = await api(srv.baseUrl, '/api/events', { token: mastiFanToken });
-  for (const eid of ['evt_masti_pk', 'evt_masti_pegasus']) {
-    assert.ok(v12Events.data.events.some((e) => e.templateId === eid), `Missing Masti event ${eid}`);
+  for (const eid of ['evt_aura_pk', 'evt_aura_pegasus']) {
+    assert.ok(v12Events.data.events.some((e) => e.templateId === eid), `Missing Aura event ${eid}`);
   }
 
   // PK Arena Live Battle (Start -> Gift Auto-Score -> Top-3 Podium -> Stop)
@@ -1677,7 +1677,7 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
       }
     });
   });
-  pkHostWs.send(JSON.stringify({ type: 'team_pk_start', durationMins: 5, title: 'Masti Red vs Blue PK' }));
+  pkHostWs.send(JSON.stringify({ type: 'team_pk_start', durationMins: 5, title: 'Aura Red vs Blue PK' }));
   const startedPkState = await pkStarted;
   assert.equal(startedPkState.active, true);
 
@@ -1731,7 +1731,7 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   await api(srv.baseUrl, '/api/families/create', {
     method: 'POST',
     token: mastiFanToken,
-    body: { name: 'Masti Warriors', bio: 'PK & Checkin' },
+    body: { name: 'Aura Warriors', bio: 'PK & Checkin' },
   });
   const famCheckinRes = await api(srv.baseUrl, '/api/families/checkin', {
     method: 'POST',
@@ -2090,7 +2090,7 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.equal(sheruEntranceEv.enterEffectId, 'enter_sheru_bhai');
   assert.equal(sheruEntranceEv.userName, 'Sheru Bhai');
 
-  // v12.6.0: Verify auto-restored Sheru Bhai (UID 58731334) + Yari catalog & exclusive Gop Gop Card
+  // v12.6.0: Verify auto-restored Sheru Bhai (UID 58731334) + Aura Royal catalog & exclusive Gop Gop Card
   const restoredSheruLogin = await api(srv.baseUrl, '/api/auth/login', {
     method: 'POST',
     body: { email: 'sheru@auraparty.app', password: process.env.SHERU_DEFAULT_PASSWORD || 'Sheru@58731334' },
@@ -2101,22 +2101,22 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   assert.equal(restoredSheruLogin.data.user.vipLevel, 10);
   assert.equal(restoredSheruLogin.data.user.equippedEnterEffect, 'enter_sheru_bhai');
 
-  // Verify Yari Collection items exist in Store & Gift catalogs and can be equipped/sent
-  const yariStoreRes = await api(srv.baseUrl, '/api/store', { token: restoredSheruLogin.data.token });
-  assert.equal(yariStoreRes.status, 200);
-  assert.ok(yariStoreRes.data.catalog.some((x) => x.id === 'yari_rank_gold'));
-  assert.ok(yariStoreRes.data.catalog.some((x) => x.id === 'yari_card_black_gold'));
-  assert.ok(yariStoreRes.data.catalog.some((x) => x.id === 'theme_yari_palace'));
-  assert.ok(giftsCatRes.data.gifts.some((g) => g.id === 'gift_yari_treasure'));
-  assert.ok(giftsCatRes.data.gifts.some((g) => g.id === 'gift_yari_cp_ring'));
+  // Verify Aura Royal Collection items exist in Store & Gift catalogs and can be equipped/sent
+  const auraStoreRes = await api(srv.baseUrl, '/api/store', { token: restoredSheruLogin.data.token });
+  assert.equal(auraStoreRes.status, 200);
+  assert.ok(auraStoreRes.data.catalog.some((x) => x.id === 'aura_rank_gold'));
+  assert.ok(auraStoreRes.data.catalog.some((x) => x.id === 'aura_card_black_gold'));
+  assert.ok(auraStoreRes.data.catalog.some((x) => x.id === 'theme_aura_palace'));
+  assert.ok(giftsCatRes.data.gifts.some((g) => g.id === 'gift_aura_treasure'));
+  assert.ok(giftsCatRes.data.gifts.some((g) => g.id === 'gift_aura_cp_ring'));
 
-  const yariEquipRes = await api(srv.baseUrl, '/api/store/equip', {
+  const auraEquipRes = await api(srv.baseUrl, '/api/store/equip', {
     method: 'POST',
     token: restoredSheruLogin.data.token,
-    body: { itemId: 'yari_card_black_gold' },
+    body: { itemId: 'aura_card_black_gold' },
   });
-  assert.equal(yariEquipRes.status, 200);
-  assert.equal(yariEquipRes.data.user.equippedChatCard, 'yari_card_black_gold');
+  assert.equal(auraEquipRes.status, 200);
+  assert.equal(auraEquipRes.data.user.equippedChatCard, 'aura_card_black_gold');
 
   // Free uid '58731334' from auto-seed so legacy test user sheruUidReg below can verify dynamic UID assignment
   srv.db.prepare("DELETE FROM users WHERE id = 'usr_sheru_58731334'").run();
@@ -2365,3 +2365,351 @@ test('Store, 9 Games (Practice + Coins), Agency/Host Kendra, Lucky Bag, Rocket, 
   sheruWs.terminate();
   await new Promise((r) => setTimeout(r, 50));
 });
+
+test('Video Live Streaming, 1v1 Video PK Battles, Audience Voting, TargetSide Gifts & Likes', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => {
+    srv.aiCast?.stopAiCast?.();
+    srv.wss.close();
+    srv.server.closeAllConnections?.();
+    srv.server.close();
+    srv.db.close();
+    fs.rmSync(srv.uploadsDir, { recursive: true, force: true });
+  });
+
+  const hostRes = await api(srv.baseUrl, '/api/auth/register', {
+    method: 'POST',
+    body: { name: 'Video Host', email: 'vhost@example.com', phone: '+919877770001', password: 'password123', gender: 'female', age: 24 },
+  });
+  const challengerRes = await api(srv.baseUrl, '/api/auth/register', {
+    method: 'POST',
+    body: { name: 'Video Challenger', email: 'vchallenger@example.com', phone: '+919877770002', password: 'password123', gender: 'male', age: 25 },
+  });
+  const fanRes = await api(srv.baseUrl, '/api/auth/register', {
+    method: 'POST',
+    body: { name: 'Video Fan', email: 'vfan@example.com', phone: '+919877770003', password: 'password123', gender: 'male', age: 23 },
+  });
+  assert.equal(hostRes.status, 201);
+  assert.equal(challengerRes.status, 201);
+  assert.equal(fanRes.status, 201);
+
+  const hostToken = hostRes.data.token;
+  const challengerToken = challengerRes.data.token;
+  const fanToken = fanRes.data.token;
+  const hostId = hostRes.data.user.id;
+  const challengerId = challengerRes.data.user.id;
+  const fanId = fanRes.data.user.id;
+
+  srv.db.prepare('UPDATE users SET coin_balance = 5000000 WHERE id = ?').run(fanId);
+
+  // Create Video Live (4 seats) and 1v1 Video PK (2 seats) rooms
+  const liveCreate = await api(srv.baseUrl, '/api/rooms', {
+    method: 'POST',
+    token: hostToken,
+    body: { title: 'Video Live Show', category: 'Music', roomMode: 'video_live' },
+  });
+  assert.equal(liveCreate.status, 201);
+  assert.equal(liveCreate.data.room.room_mode, 'video_live');
+  assert.equal(liveCreate.data.room.mic_mode, 4);
+
+  const pkCreate = await api(srv.baseUrl, '/api/rooms', {
+    method: 'POST',
+    token: hostToken,
+    body: { title: '1v1 Battle Arena', category: 'PK', roomMode: 'video_pk' },
+  });
+  assert.equal(pkCreate.status, 201);
+  assert.equal(pkCreate.data.room.room_mode, 'video_pk');
+  assert.equal(pkCreate.data.room.mic_mode, 2);
+  const pkRoomId = pkCreate.data.room.id;
+
+  // tab=video lists both video_live and video_pk rooms
+  const videoFeed = await api(srv.baseUrl, '/api/rooms?tab=video', { token: fanToken });
+  assert.equal(videoFeed.status, 200);
+  const videoIds = new Set(videoFeed.data.rooms.map((r) => r.id));
+  assert.ok(videoIds.has(liveCreate.data.room.id));
+  assert.ok(videoIds.has(pkRoomId));
+
+  // Connect WebSockets for host, challenger, and audience viewer
+  const wsUrl = srv.baseUrl.replace('http://', 'ws://');
+  const hostWs = new WebSocket(`${wsUrl}/ws?token=${encodeURIComponent(hostToken)}`);
+  const challengerWs = new WebSocket(`${wsUrl}/ws?token=${encodeURIComponent(challengerToken)}`);
+  const fanWs = new WebSocket(`${wsUrl}/ws?token=${encodeURIComponent(fanToken)}`);
+  t.after(() => {
+    try { hostWs.terminate(); } catch {}
+    try { challengerWs.terminate(); } catch {}
+    try { fanWs.terminate(); } catch {}
+  });
+  await Promise.all([
+    new Promise((res, rej) => { hostWs.once('open', res); hostWs.once('error', rej); }),
+    new Promise((res, rej) => { challengerWs.once('open', res); challengerWs.once('error', rej); }),
+    new Promise((res, rej) => { fanWs.once('open', res); fanWs.once('error', rej); }),
+  ]);
+
+  hostWs.send(JSON.stringify({ type: 'join_room', roomId: pkRoomId }));
+  challengerWs.send(JSON.stringify({ type: 'join_room', roomId: pkRoomId }));
+  fanWs.send(JSON.stringify({ type: 'join_room', roomId: pkRoomId }));
+  await new Promise((r) => setTimeout(r, 80));
+
+  // Challenger hops onto Right Video PK stage
+  const challengerJoinedP = new Promise((resolve, reject) => {
+    const tm = setTimeout(() => reject(new Error('Timeout waiting for game_state with challenger')), 2500);
+    fanWs.on('message', (raw) => {
+      const ev = JSON.parse(String(raw));
+      if (ev.type === 'game_state' && ev.games?.party?.teamPk?.rightUserId === challengerId) {
+        clearTimeout(tm);
+        resolve(ev.games.party.teamPk);
+      }
+    });
+  });
+  challengerWs.send(JSON.stringify({ type: 'video_pk_join' }));
+  const pkWithChallenger = await challengerJoinedP;
+  assert.equal(pkWithChallenger.rightUserId, challengerId);
+  assert.equal(pkWithChallenger.mode, 'video_1v1');
+
+  // Host starts 1v1 Video PK Battle
+  const pkStartedP = new Promise((resolve, reject) => {
+    const tm = setTimeout(() => reject(new Error('Timeout waiting for video_pk_start game_state')), 2500);
+    fanWs.on('message', (raw) => {
+      const ev = JSON.parse(String(raw));
+      const tp = ev.games?.party?.teamPk;
+      if (ev.type === 'game_state' && tp?.active === true && tp?.mode === 'video_1v1') {
+        clearTimeout(tm);
+        resolve(tp);
+      }
+    });
+  });
+  hostWs.send(JSON.stringify({ type: 'video_pk_start', durationMins: 3, title: 'Supreme 1v1 Clash' }));
+  const startedPk = await pkStartedP;
+  assert.equal(startedPk.active, true);
+  assert.equal(startedPk.mode, 'video_1v1');
+
+  // Fan votes for right side via REST & hits 5s rate-limit cooldown on immediate retry
+  const voteRightRes = await api(srv.baseUrl, `/api/rooms/${pkRoomId}/pk-vote`, {
+    method: 'POST',
+    token: fanToken,
+    body: { side: 'right' },
+  });
+  assert.equal(voteRightRes.status, 200);
+  const vrPk = voteRightRes.data.roomPk || voteRightRes.data.pk;
+  assert.equal(vrPk.rightVotes ?? vrPk.votesRight, 1);
+
+  const voteCooldownRes = await api(srv.baseUrl, `/api/rooms/${pkRoomId}/pk-vote`, {
+    method: 'POST',
+    token: fanToken,
+    body: { side: 'left' },
+  });
+  assert.equal(voteCooldownRes.status, 429);
+
+  // Challenger casts a vote for left via WS
+  const voteLeftP = new Promise((resolve, reject) => {
+    const tm = setTimeout(() => reject(new Error('Timeout waiting for WS video_pk_vote')), 2500);
+    fanWs.on('message', (raw) => {
+      const ev = JSON.parse(String(raw));
+      const tp = ev.games?.party?.teamPk;
+      if (ev.type === 'game_state' && (tp?.leftVotes || 0) >= 1) {
+        clearTimeout(tm);
+        resolve(tp);
+      }
+    });
+  });
+  challengerWs.send(JSON.stringify({ type: 'video_pk_vote', side: 'left' }));
+  const afterLeftVote = await voteLeftP;
+  assert.equal(afterLeftVote.leftVotes, 1);
+  assert.equal(afterLeftVote.rightVotes, 1);
+
+  // Fan sends targeted gifts to left and right sides
+  const giftLeft = await api(srv.baseUrl, '/api/gifts/send', {
+    method: 'POST',
+    token: fanToken,
+    body: { roomId: pkRoomId, recipientId: hostId, giftId: 'gift_rose', quantity: 2, targetSide: 'left' },
+  });
+  assert.equal(giftLeft.status, 201);
+
+  const giftRight = await api(srv.baseUrl, '/api/gifts/send', {
+    method: 'POST',
+    token: fanToken,
+    body: { roomId: pkRoomId, recipientId: challengerId, giftId: 'gift_rose', quantity: 3, targetSide: 'right' },
+  });
+  assert.equal(giftRight.status, 201);
+
+  // Check room state reflects PK scores & incremental heart likes
+  const likeRes = await api(srv.baseUrl, `/api/rooms/${pkRoomId}/like`, {
+    method: 'POST',
+    token: fanToken,
+  });
+  assert.equal(likeRes.status, 200);
+  assert.ok((likeRes.data.likesCount ?? 0) >= 1);
+
+  const likeRes2 = await api(srv.baseUrl, `/api/rooms/${pkRoomId}/like`, {
+    method: 'POST',
+    token: fanToken,
+  });
+  assert.equal(likeRes2.status, 200);
+  assert.equal(likeRes2.data.likesCount, likeRes.data.likesCount + 1);
+
+  const roomDetail = await api(srv.baseUrl, `/api/rooms/${pkRoomId}`, { token: fanToken });
+  assert.equal(roomDetail.status, 200);
+  const leftPts = roomDetail.data.roomPk.redScore ?? roomDetail.data.roomPk.leftScore ?? 0;
+  const rightPts = roomDetail.data.roomPk.blueScore ?? roomDetail.data.roomPk.rightScore ?? 0;
+  assert.ok(leftPts > 0, `Expected leftPts > 0, roomPk=${JSON.stringify(roomDetail.data.roomPk)}`);
+  assert.ok(rightPts > leftPts, `Expected rightPts > leftPts, got left=${leftPts} right=${rightPts} roomPk=${JSON.stringify(roomDetail.data.roomPk)}`);
+  assert.ok((roomDetail.data.room.likes_count || 0) >= 2);
+
+  // Stop PK and challenger leaves stage
+  hostWs.send(JSON.stringify({ type: 'video_pk_stop' }));
+  challengerWs.send(JSON.stringify({ type: 'video_pk_leave' }));
+  await new Promise((r) => setTimeout(r, 80));
+  hostWs.terminate();
+  challengerWs.terminate();
+  fanWs.terminate();
+});
+
+test('Clean-Slate Reset, Server-Authoritative Ludo, Host Sessions Analytics, Profile Views & Block/Report Safety', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => {
+    srv.aiCast?.stopAiCast?.();
+    srv.wss.close();
+    srv.server.closeAllConnections?.();
+    srv.server.close();
+    srv.db.close();
+    fs.rmSync(srv.uploadsDir, { recursive: true, force: true });
+  });
+
+  // Clean-slate DB on cold start contains ONLY Super Admin (100) and Sheru Bhai (58731334)
+  const seededUsers = srv.db.prepare('SELECT uid, name, role FROM users ORDER BY uid ASC').all();
+  assert.equal(seededUsers.length, 2);
+  const seededUids = new Set(seededUsers.map((u) => u.uid));
+  assert.ok(seededUids.has('100'));
+  assert.ok(seededUids.has('58731334'));
+
+  // Register Alice & Bob
+  const aliceRes = await api(srv.baseUrl, '/api/auth/register', {
+    method: 'POST',
+    body: { name: 'Alice Host', email: 'alice6@example.com', phone: '+919877771001', password: 'password123', gender: 'female', age: 23 },
+  });
+  const bobRes = await api(srv.baseUrl, '/api/auth/register', {
+    method: 'POST',
+    body: { name: 'Bob Viewer', email: 'bob6@example.com', phone: '+919877771002', password: 'password123', gender: 'male', age: 26 },
+  });
+  assert.equal(aliceRes.status, 201);
+  assert.equal(bobRes.status, 201);
+  const aliceToken = aliceRes.data.token;
+  const bobToken = bobRes.data.token;
+  const aliceId = aliceRes.data.user.id;
+  const bobId = bobRes.data.user.id;
+
+  // 1. Server-authoritative Solo Ludo ignores client-spoofed didWin and simulates full race on server
+  const ludoRes = await api(srv.baseUrl, '/api/games/play', {
+    method: 'POST',
+    token: bobToken,
+    body: { gameId: 'ludo', betAmount: 30000, currency: 'COIN', choice: { didWin: true, mode: 'race' } },
+  });
+  assert.equal(ludoRes.status, 201);
+  assert.ok(Array.isArray(ludoRes.data.detail.rolls) && ludoRes.data.detail.rolls.length >= 4);
+  const expectedWon = ludoRes.data.detail.winner === 'you';
+  assert.equal(ludoRes.data.detail.won, expectedWon);
+  assert.equal(ludoRes.data.payoutAmount, expectedWon ? Math.floor(30000 * 1.88) : 0);
+
+  // 2. Host Sessions tracking + Real Agency/Host Diamond Analytics
+  const roomCreate = await api(srv.baseUrl, '/api/rooms', {
+    method: 'POST',
+    token: aliceToken,
+    body: { title: 'Alice Live Stage', category: 'Music', roomMode: 'video_live' },
+  });
+  assert.equal(roomCreate.status, 201);
+  const roomId = roomCreate.data.room.id;
+
+  const takeSeat = await api(srv.baseUrl, `/api/rooms/${roomId}/seats`, {
+    method: 'POST',
+    token: aliceToken,
+    body: { seatNumber: 1, action: 'take' },
+  });
+  assert.equal(takeSeat.status, 200);
+
+  const giftInLive = await api(srv.baseUrl, '/api/gifts/send', {
+    method: 'POST',
+    token: bobToken,
+    body: { roomId, recipientId: aliceId, giftId: 'gift_rose', quantity: 1 },
+  });
+  assert.equal(giftInLive.status, 201);
+
+  const leaveSeat = await api(srv.baseUrl, `/api/rooms/${roomId}/seats`, {
+    method: 'POST',
+    token: aliceToken,
+    body: { seatNumber: 1, action: 'leave' },
+  });
+  assert.equal(leaveSeat.status, 200);
+
+  const hostCenter = await api(srv.baseUrl, '/api/agency/host-center', { token: aliceToken });
+  assert.equal(hostCenter.status, 200);
+  assert.ok(hostCenter.data.hostData.sessions.length >= 1);
+  assert.equal(hostCenter.data.hostData.sources.giftInLive, giftInLive.data.creatorDiamonds);
+  assert.equal(hostCenter.data.hostData.trend.length, 6);
+  const prevMonthsSum = hostCenter.data.hostData.trend.slice(0, 5).reduce((s, p) => s + p.value, 0);
+  assert.equal(prevMonthsSum, 0, 'Past months with no ledger entries must stay 0 (no fake filler data)');
+
+  // 3. Profile Views tracking & "Who Viewed Me" history
+  const profileViewRes = await api(srv.baseUrl, `/api/auth/profile/${aliceId}`, { token: bobToken });
+  assert.equal(profileViewRes.status, 200);
+  assert.ok(profileViewRes.data.profileViewsCount >= 1);
+
+  const whoViewedRes = await api(srv.baseUrl, '/api/auth/profile-views', { token: aliceToken });
+  assert.equal(whoViewedRes.status, 200);
+  assert.equal(whoViewedRes.data.views.length, 1);
+  assert.equal(whoViewedRes.data.views[0].viewer_id, bobId);
+
+  // 4. Discover Post Comments & Block / Report Safety
+  const postRes = await api(srv.baseUrl, '/api/discover/posts', {
+    method: 'POST',
+    token: bobToken,
+    body: { topic: 'Party', content: 'Hello AuraParty v2!' },
+  });
+  assert.equal(postRes.status, 201);
+  const postId = postRes.data.post.id;
+
+  const cmtRes = await api(srv.baseUrl, `/api/discover/posts/${postId}/comments`, {
+    method: 'POST',
+    token: aliceToken,
+    body: { content: 'Welcome!' },
+  });
+  assert.equal(cmtRes.status, 201);
+
+  const blockRes = await api(srv.baseUrl, `/api/auth/block/${bobId}`, {
+    method: 'POST',
+    token: aliceToken,
+    body: { blocked: true },
+  });
+  assert.equal(blockRes.status, 200);
+  assert.equal(blockRes.data.blocked, true);
+
+  // Blocked user DMs fail cleanly with 403 & Discover feed hides blocked user posts
+  const dmBlockedRes = await api(srv.baseUrl, '/api/messages/dm', {
+    method: 'POST',
+    token: bobToken,
+    body: { receiverId: aliceId, content: 'Hi Alice' },
+  });
+  assert.equal(dmBlockedRes.status, 403);
+
+  const feedAfterBlock = await api(srv.baseUrl, '/api/discover/posts?tab=latest', { token: aliceToken });
+  assert.equal(feedAfterBlock.status, 200);
+  assert.equal(feedAfterBlock.data.posts.some((p) => p.id === postId), false);
+
+  // Report submission succeeds & Unblock restores DM capability
+  const reportRes = await api(srv.baseUrl, '/api/auth/report', {
+    method: 'POST',
+    token: aliceToken,
+    body: { targetUserId: bobId, reason: 'Spam behavior' },
+  });
+  assert.equal(reportRes.status, 201);
+  assert.equal(reportRes.data.reported, true);
+
+  const unblockRes = await api(srv.baseUrl, `/api/auth/block/${bobId}`, {
+    method: 'POST',
+    token: aliceToken,
+    body: { blocked: false },
+  });
+  assert.equal(unblockRes.status, 200);
+  assert.equal(unblockRes.data.blocked, false);
+});
+
+

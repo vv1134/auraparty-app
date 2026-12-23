@@ -167,16 +167,62 @@ export function createAgencyRouter({ db, requireAuth, notifyUser }) {
     const gap = Math.max(0, nextTarget - totalXcoinsEarned);
     const projectedIncomeP = Math.round(nextTarget * 0.6);
 
-    const sessions = db
+    const sessionsRaw = db
       .prepare('SELECT * FROM host_sessions WHERE user_id = ? ORDER BY created_at DESC LIMIT 20')
       .all(req.user.id);
+    const nowMs = Date.now();
+    const sessions = sessionsRaw.map((s) => {
+      if (!s.ended_at && s.created_at) {
+        const startMs = Date.parse(s.created_at) || nowMs;
+        const liveMins = Math.max(Number(s.duration_mins || 1), Math.round((nowMs - startMs) / 60000));
+        return { ...s, duration_mins: liveMins };
+      }
+      return s;
+    });
 
     const totalMins = sessions.reduce((acc, s) => acc + Number(s.duration_mins || 0), 0);
-    const validDays = new Set(sessions.filter((s) => s.duration_mins >= 5).map((s) => s.created_at.slice(0, 10))).size;
+    const validDays = new Set(sessions.filter((s) => Number(s.duration_mins || 0) >= 5).map((s) => String(s.created_at || '').slice(0, 10))).size;
 
-    const giftInMic = Math.round(giftDiamonds * 0.7);
-    const giftInLive = Math.round(giftDiamonds * 0.2);
-    const giftOthers = Math.max(0, giftDiamonds - giftInMic - giftInLive);
+    const sourceRows = db
+      .prepare(
+        `SELECT CASE
+                  WHEN gh.room_id = '' THEN 'others'
+                  WHEN COALESCE(r.room_mode, 'audio') IN ('video_live', 'video_pk') THEN 'live'
+                  ELSE 'mic'
+                END AS bucket,
+                COALESCE(SUM(gh.creator_diamonds), 0) AS total
+         FROM gift_history gh
+         LEFT JOIN rooms r ON r.id = gh.room_id
+         WHERE gh.recipient_id = ?
+         GROUP BY bucket`
+      )
+      .all(req.user.id);
+    const sourceMap = Object.fromEntries(sourceRows.map((r) => [r.bucket, Number(r.total || 0)]));
+    const giftInMic = sourceMap.mic || 0;
+    const giftInLive = sourceMap.live || 0;
+    const giftOthers = sourceMap.others || Math.max(0, giftDiamonds - giftInMic - giftInLive);
+
+    // Real 6-month Diamond trend from verified DIAMOND credit ledger entries
+    const ledgerByMonthRows = db
+      .prepare(
+        `SELECT substr(created_at, 1, 7) AS ym, COALESCE(SUM(delta), 0) AS total
+         FROM ledger_entries
+         WHERE user_id = ? AND currency = 'DIAMOND' AND delta > 0
+         GROUP BY ym`
+      )
+      .all(req.user.id);
+    const monthTotals = Object.fromEntries(ledgerByMonthRows.map((r) => [r.ym, Number(r.total || 0)]));
+    const MONTH_ABBR = ['Jan.', 'Feb.', 'Mar.', 'Apr.', 'May', 'Jun.', 'Jul.', 'Aug.', 'Sept.', 'Oct.', 'Nov.', 'Dec.'];
+    const baseDate = new Date();
+    const trend = [];
+    for (let offset = 5; offset >= 0; offset -= 1) {
+      const d = new Date(Date.UTC(baseDate.getUTCFullYear(), baseDate.getUTCMonth() - offset, 1));
+      const ym = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+      trend.push({
+        label: MONTH_ABBR[d.getUTCMonth()],
+        value: monthTotals[ym] || 0,
+      });
+    }
 
     const cycle = currentCycleMonth();
     const myAgencyRow = req.user.agency_id
@@ -207,14 +253,7 @@ export function createAgencyRouter({ db, requireAuth, notifyUser }) {
           giftInLive,
           others: giftOthers,
         },
-        trend: [
-          { label: 'Jul.', value: 0 },
-          { label: 'Aug.', value: 0 },
-          { label: 'Sept.', value: 0 },
-          { label: 'Oct.', value: 0 },
-          { label: 'Nov.', value: Math.max(120, Math.round(giftDiamonds * 0.45)) },
-          { label: 'Dec.', value: giftDiamonds },
-        ],
+        trend,
         validDays,
         totalDurationMins: totalMins,
         sessions,

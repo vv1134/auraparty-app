@@ -9,7 +9,7 @@ interface DailyCheckinModalProps {
   onSuccess: () => void;
 }
 
-const DAYS = [25, 40, 60, 80, 100, 140, 250];
+const DAYS = [100, 200, 350, 500, 750, 1000, 2000];
 
 export function DailyCheckinModal({
   visible,

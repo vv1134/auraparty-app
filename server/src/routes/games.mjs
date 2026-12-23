@@ -328,13 +328,67 @@ function resolveTeenPatti(choice) {
 }
 
 function resolveLudo(choice) {
-  const roll = crypto.randomInt(1, 7);
-  const pickHigh = choice?.target === 'exact6' ? roll === 6 : roll >= 4;
-  const won = typeof choice?.didWin === 'boolean' ? choice.didWin : pickHigh;
-  const mult = choice?.target === 'exact6' ? 5.2 : 1.85;
+  // Optional fast high-6 mode if explicitly selected
+  if (choice?.target === 'exact6') {
+    const roll = crypto.randomInt(1, 7);
+    const won = roll === 6;
+    return {
+      multiplier: won ? 5.2 : 0,
+      detail: { mode: 'exact6', dice: roll, won, rolls: [] },
+    };
+  }
+
+  // Server-authoritative 24-step Solo Ludo Circuit race: Player vs Lion Bot
+  const GOAL = 24;
+  let youPos = 0;
+  let botPos = 0;
+  const rolls = [];
+  let winner = 'bot';
+  let lastPlayerRoll = 1;
+
+  for (let round = 0; round < 60; round += 1) {
+    // Player turn (max 2 consecutive 6s bonus)
+    let sixStreak = 0;
+    while (true) {
+      const roll = crypto.randomInt(1, 7);
+      lastPlayerRoll = roll;
+      youPos = Math.min(GOAL, youPos + roll);
+      rolls.push({ actor: 'you', roll, youPos, botPos });
+      if (youPos >= GOAL) {
+        winner = 'you';
+        break;
+      }
+      if (roll === 6 && sixStreak < 2) {
+        sixStreak += 1;
+        continue;
+      }
+      break;
+    }
+    if (youPos >= GOAL) break;
+
+    // Lion Bot turn (max 2 consecutive 6s bonus)
+    let botSixStreak = 0;
+    while (true) {
+      const botRoll = crypto.randomInt(1, 7);
+      botPos = Math.min(GOAL, botPos + botRoll);
+      rolls.push({ actor: 'bot', roll: botRoll, youPos, botPos });
+      if (botPos >= GOAL) {
+        winner = 'bot';
+        break;
+      }
+      if (botRoll === 6 && botSixStreak < 2) {
+        botSixStreak += 1;
+        continue;
+      }
+      break;
+    }
+    if (botPos >= GOAL) break;
+  }
+
+  const won = winner === 'you';
   return {
-    multiplier: won ? mult : 0,
-    detail: { dice: roll, won },
+    multiplier: won ? 1.88 : 0,
+    detail: { mode: 'race', dice: lastPlayerRoll, youPos, botPos, winner, won, rolls },
   };
 }
 

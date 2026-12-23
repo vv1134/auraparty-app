@@ -13,6 +13,7 @@ interface GiftModalProps {
   coinBalance: number;
   hasGopGopCard?: boolean;
   directRecipient?: { id: string; name: string; avatar_url?: string; user_level?: number } | null;
+  targetSide?: 'left' | 'right';
   onOpenWallet: () => void;
   onPreviewGift?: (gift: GiftItem, recipientId?: string) => void;
   onSendGift: (payload: {
@@ -20,6 +21,7 @@ interface GiftModalProps {
     giftId: string;
     quantity: number;
     paymentMode?: 'coins' | 'gop_card';
+    targetSide?: 'left' | 'right';
   }) => Promise<void>;
 }
 
@@ -32,6 +34,7 @@ export function GiftModal({
   coinBalance,
   hasGopGopCard = false,
   directRecipient,
+  targetSide,
   onOpenWallet,
   onPreviewGift,
   onSendGift,
@@ -75,7 +78,7 @@ export function GiftModal({
 
   const activeGift = gifts.find((g) => g.id === selectedGiftId) || gifts[0];
   const totalCost = activeGift ? activeGift.coinCost * quantity : 0;
-  const creatorDiamonds = Math.floor(totalCost * 0.6);
+  const creatorDiamonds = Math.floor(totalCost * 0.7);
   const effectiveGopMode = hasGopGopCard && gopPayMode === 'gop_card';
 
   const handleSend = async () => {
@@ -88,6 +91,7 @@ export function GiftModal({
         giftId: activeGift.id,
         quantity,
         paymentMode: effectiveGopMode ? 'gop_card' : 'coins',
+        ...(targetSide ? { targetSide } : {}),
       });
       onClose();
     } catch (err: any) {

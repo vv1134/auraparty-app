@@ -791,6 +791,25 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir, verifyGo
 
     const relationships = getUserRelationships(db, target.id);
     const isSelfOrAdmin = req.user.id === target.id || req.user.role === 'super_admin';
+    const isBlockedByMe = Boolean(
+      db.prepare('SELECT 1 FROM user_blocks WHERE blocker_id = ? AND blocked_id = ?').get(req.user.id, target.id)
+    );
+    const hasBlockedMe = Boolean(
+      db.prepare('SELECT 1 FROM user_blocks WHERE blocker_id = ? AND blocked_id = ?').get(target.id, req.user.id)
+    );
+
+    if (req.user.id !== target.id && !req.user.vip_stealth_mode) {
+      db.prepare(
+        `INSERT INTO profile_views (viewer_id, target_id, view_count, last_viewed_at)
+         VALUES (?, ?, 1, ?)
+         ON CONFLICT(viewer_id, target_id) DO UPDATE SET
+           view_count = view_count + 1,
+           last_viewed_at = excluded.last_viewed_at`
+      ).run(req.user.id, target.id, new Date().toISOString());
+    }
+    const profileViewsCount =
+      db.prepare('SELECT COALESCE(SUM(view_count), 0) AS cnt FROM profile_views WHERE target_id = ?').get(target.id).cnt || 0;
+
     const isPrivacyLocked =
       !isSelfOrAdmin &&
       Number(target.vip_level || 0) >= 3 &&
@@ -800,6 +819,9 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir, verifyGo
     if (isPrivacyLocked) {
       return res.json({
         privacyProtected: true,
+        isBlockedByMe,
+        hasBlockedMe,
+        profileViewsCount,
         profile: {
           ...sanitizeUser(target, false, badges),
           bio: '🔒 Protected by VIP Profile Shield',
@@ -829,6 +851,9 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir, verifyGo
 
     res.json({
       privacyProtected: false,
+      isBlockedByMe,
+      hasBlockedMe,
+      profileViewsCount,
       profile: {
         ...sanitizeUser(target, target.id === req.user.id, badges),
         diamondBalance: Number(target.diamond_balance || 0),
@@ -890,6 +915,92 @@ export function createAuthRouter({ db, config, requireAuth, uploadsDir, verifyGo
 
     const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
     res.json({ user: sanitizeUser(updated, true, getUserBadges(db, req.user.id)) });
+  });
+
+  // Who Viewed My Profile history
+  router.get('/profile-views', requireAuth, (req, res) => {
+    const views = db
+      .prepare(
+        `SELECT pv.viewer_id, pv.view_count, pv.last_viewed_at,
+                u.uid, u.custom_uid, u.name, u.avatar_url, u.vip_level, u.user_level, u.equipped_frame, u.role
+         FROM profile_views pv
+         JOIN users u ON u.id = pv.viewer_id
+         WHERE pv.target_id = ?
+         ORDER BY pv.last_viewed_at DESC
+         LIMIT 50`
+      )
+      .all(req.user.id);
+    const totalViews =
+      db.prepare('SELECT COALESCE(SUM(view_count), 0) AS cnt FROM profile_views WHERE target_id = ?').get(req.user.id).cnt || 0;
+    res.json({ views, totalViews });
+  });
+
+  // Blocked Users List & Toggle Block
+  router.get('/blocks', requireAuth, (req, res) => {
+    const blockedUsers = db
+      .prepare(
+        `SELECT ub.blocked_id, ub.created_at, u.uid, u.custom_uid, u.name, u.avatar_url, u.vip_level, u.user_level
+         FROM user_blocks ub
+         JOIN users u ON u.id = ub.blocked_id
+         WHERE ub.blocker_id = ?
+         ORDER BY ub.created_at DESC`
+      )
+      .all(req.user.id);
+    res.json({ blockedUsers });
+  });
+
+  router.post('/block/:targetId', requireAuth, (req, res) => {
+    const targetId = String(req.params.targetId || '').trim();
+    if (!targetId || targetId === req.user.id) {
+      return res.status(400).json({ error: 'Cannot block your own account' });
+    }
+    const target = db.prepare('SELECT id, role FROM users WHERE id = ? OR uid = ? OR custom_uid = ?').get(targetId, targetId, targetId);
+    if (!target) return res.status(404).json({ error: 'User not found' });
+    if (target.id === req.user.id) return res.status(400).json({ error: 'Cannot block yourself' });
+
+    const existing = db.prepare('SELECT 1 FROM user_blocks WHERE blocker_id = ? AND blocked_id = ?').get(req.user.id, target.id);
+    const forceState = typeof req.body?.blocked === 'boolean' ? req.body.blocked : null;
+    const shouldBlock = forceState !== null ? forceState : !existing;
+
+    if (shouldBlock) {
+      db.prepare('INSERT OR REPLACE INTO user_blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)').run(
+        req.user.id,
+        target.id,
+        new Date().toISOString()
+      );
+      db.prepare('DELETE FROM follows WHERE (follower_id = ? AND following_id = ?) OR (follower_id = ? AND following_id = ?)').run(
+        req.user.id,
+        target.id,
+        target.id,
+        req.user.id
+      );
+    } else {
+      db.prepare('DELETE FROM user_blocks WHERE blocker_id = ? AND blocked_id = ?').run(req.user.id, target.id);
+    }
+
+    res.json({ blocked: shouldBlock, targetUserId: target.id });
+  });
+
+  // Safety Report Endpoint (User, Room, or Moment)
+  router.post('/report', requireAuth, (req, res) => {
+    const reason = String(req.body?.reason || '').trim();
+    const details = String(req.body?.details || '').trim().slice(0, 300);
+    const targetUserId = String(req.body?.targetUserId || '').trim();
+    const targetRoomId = String(req.body?.targetRoomId || '').trim();
+    const targetPostId = String(req.body?.targetPostId || '').trim();
+    if (reason.length < 2 || reason.length > 80) {
+      return res.status(400).json({ error: 'Please select or enter a report reason' });
+    }
+    if (!targetUserId && !targetRoomId && !targetPostId) {
+      return res.status(400).json({ error: 'Specify a user, room, or post to report' });
+    }
+    const reportId = `rpt_${crypto.randomUUID()}`;
+    db.prepare(
+      `INSERT INTO reports (id, reporter_id, target_user_id, target_room_id, target_post_id, reason, details, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?)`
+    ).run(reportId, req.user.id, targetUserId, targetRoomId, targetPostId, reason, details, new Date().toISOString());
+
+    res.status(201).json({ reported: true, reportId });
   });
 
   // Play Store Data Safety: Self-service permanent account deletion endpoint

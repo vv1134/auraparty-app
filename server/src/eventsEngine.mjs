@@ -207,17 +207,18 @@ export function recordEventProgress(db, { userId, metrics = {}, nowMs = Date.now
   for (const [metricKey, delta] of activeMetrics) {
     const val = Math.floor(Number(delta));
     if (val <= 0) continue;
-    const ev = db
-      .prepare("SELECT id FROM events WHERE status = 'active' AND metric = ? LIMIT 1")
-      .get(metricKey);
-    if (!ev) continue;
-    db.prepare(
-      `INSERT INTO event_participants (event_id, user_id, score, milestone_claimed, updated_at)
-       VALUES (?, ?, ?, 0, ?)
-       ON CONFLICT(event_id, user_id) DO UPDATE SET
-         score = event_participants.score + excluded.score,
-         updated_at = excluded.updated_at`
-    ).run(ev.id, userId, val, nowIso);
+    const matchingEvents = db
+      .prepare("SELECT id FROM events WHERE status = 'active' AND metric = ?")
+      .all(metricKey);
+    for (const ev of matchingEvents) {
+      db.prepare(
+        `INSERT INTO event_participants (event_id, user_id, score, milestone_claimed, updated_at)
+         VALUES (?, ?, ?, 0, ?)
+         ON CONFLICT(event_id, user_id) DO UPDATE SET
+           score = event_participants.score + excluded.score,
+           updated_at = excluded.updated_at`
+      ).run(ev.id, userId, val, nowIso);
+    }
   }
 }
 

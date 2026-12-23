@@ -449,27 +449,59 @@ export function MiniGamesDrawer({
         </div>
       ) : null}
 
-      {/* Create Room Vote Sub-Modal */}
+      {/* Create Room Vote / Audience Poll Sub-Modal */}
       {voteModal ? (
         <div className="modal-backdrop" onClick={() => setVoteModal(false)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ margin: '0 0 8px' }}>🗳️ Launch Room Vote</h3>
+            <h3 style={{ margin: '0 0 8px' }}>🗳️ Launch Room Poll / Dare</h3>
             <input
               className="input-sand"
               value={voteQuestion}
               onChange={(e) => setVoteQuestion(e.target.value)}
-              placeholder="Vote question..."
-              style={{ marginBottom: 12 }}
+              placeholder="Ask room a question (e.g. Next round vibe?)"
+              style={{ marginBottom: 8 }}
             />
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+              {[
+                { label: '🎵 Vibe Poll', q: 'What should we do next?', opts: ['Sing Songs 🎶', 'Shayari 🌙', 'Play Ludo 🎲'] },
+                { label: '🔥 PK Vote', q: 'Who wins this 1v1 Dare?', opts: ['Left Host 🔴', 'Right Rival 🔵', 'Both Tie 🤝'] },
+                { label: '🎭 Truth/Dare', q: 'Host Penalty Wheel!', opts: ['Truth 💬', 'Dance 💃', 'Sing Song 🎤'] },
+              ].map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => {
+                    onSendWs({ type: 'vote_start', question: preset.q, options: preset.opts });
+                    setVoteModal(false);
+                  }}
+                  style={{
+                    fontSize: 10.5,
+                    fontWeight: 800,
+                    padding: '5px 8px',
+                    borderRadius: 999,
+                    border: '1px solid var(--accent-royal)',
+                    background: 'var(--accent-royal-soft)',
+                    color: 'var(--accent-royal)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
             <button
               className="emerald-btn"
               style={{ width: '100%' }}
               onClick={() => {
-                onSendWs({ type: 'vote_start', question: voteQuestion, options: ['Songs 🎶', 'Shayari 🌙', 'Games 🎮'] });
+                onSendWs({
+                  type: 'vote_start',
+                  question: voteQuestion.trim() || 'Room Audience Poll',
+                  options: ['Songs 🎶', 'Shayari 🌙', 'Games 🎮'],
+                });
                 setVoteModal(false);
               }}
             >
-              Start Vote
+              Start Custom Poll
             </button>
           </div>
         </div>
